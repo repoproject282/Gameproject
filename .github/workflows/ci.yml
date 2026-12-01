@@ -180,7 +180,7 @@ jobs:
           if source.count(bootstrap) != 1:
               raise SystemExit("Expected bootstrap main-scene setting exactly once; refusing capture override.")
           if "boot_splash/show_image=" not in source:
-              source = source.replace(gameplay, gameplay + '\\nboot_splash/show_image=false', 1)
+              source = source.replace(gameplay, gameplay + '\nboot_splash/show_image=false', 1)
           else:
               source = source.replace("boot_splash/show_image=true", "boot_splash/show_image=false", 1)
           project.write_text(source.replace(bootstrap, gameplay, 1), encoding="utf-8")

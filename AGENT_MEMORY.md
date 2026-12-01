@@ -154,3 +154,8 @@
 - Replacing desktop screen grabbing with Godot's built-in Movie Maker output. The capture job now uses --write-movie AVI, --fixed-fps 30 and --quit-after 420, then converts the viewport-native AVI to MP4 with FFmpeg before running the same strict video-content validator. This records the rendered project viewport directly rather than whichever X11 window is in front.
 - The disposable CI-only project.godot override continues to select res://scenes/main.tscn and now disables the boot splash image only in the runner workspace. The committed Android bootstrap entry point and project settings remain unchanged.
 - This recorder change is not yet validated. Require exact-SHA job success, all four gameplay result markers, video visibility/motion reports, and manual frame inspection before marking rendered capture verified. Do not weaken near-black, contrast or motion thresholds to force a pass.
+
+
+## Movie Maker Runner Configuration Correction (2026-12-01)
+- The viewport-native recorder is implemented in commit 763de140e4547d5470e400ce6550c7effa0a4f52. During post-commit inspection, found the disposable project.godot override was writing a literal backslash-n rather than a newline before the boot_splash/show_image setting. Corrected the workflow's Python replacement string so the setting is inserted as a distinct project configuration line. This is runner-only; committed project.godot remains unchanged.
+- Re-run CI after this correction. No rendered capture has yet passed video-content validation or visual review.
