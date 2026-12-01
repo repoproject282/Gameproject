@@ -18,41 +18,53 @@ concurrency:
 
 jobs:
   build-android:
-    if: ${{ hashFiles('project.godot') != '' }}
     name: Build Android ARM64 debug APK
     runs-on: ubuntu-latest
     timeout-minutes: 12
     env:
       GODOT_VERSION: "4.7.2"
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ runner.temp }}/android-debug.keystore
-      GODOT_ANDROID_KEYSTORE_DEBUG_USER: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS || 'androiddebugkey' }}
-      GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD || 'android' }}
       ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+      ANDROID_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD || 'android' }}
+      ANDROID_DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS || 'androiddebugkey' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
           lfs: true
 
+      - name: Check whether the branch contains the Godot project
+        id: project
+        shell: bash
+        run: |
+          if [[ -f project.godot ]]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No project.godot on this branch yet; Android export is skipped."
+          fi
+
       - name: Set up JDK 17
+        if: steps.project.outputs.present == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Android SDK
+        if: steps.project.outputs.present == 'true'
         uses: android-actions/setup-android@v3
 
       - name: Install Android SDK components used by Godot 4.7
+        if: steps.project.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install             "platform-tools"             "build-tools;35.0.1"             "platforms;android-35"             "cmdline-tools;latest"             "cmake;3.10.2.4988404"             "ndk;28.1.13356709"
+          sdkmanager --sdk_root="${ANDROID_HOME}" --install             "platform-tools"             "build-tools;35.0.1"             "platforms;android-35"             "cmdline-tools;latest"             "cmake;3.10.2.4988404"             "ndk;28.1.13356709"
+          yes | sdkmanager --sdk_root="${ANDROID_HOME}" --licenses >/dev/null || true
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "${GITHUB_ENV}"
 
       - name: Download matching Godot 4.7.2 editor and export templates
+        if: steps.project.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -89,6 +101,7 @@ jobs:
           echo "GODOT_BIN=${GODOT_BIN}" >> "${GITHUB_ENV}"
 
       - name: Configure Android SDK paths for headless Godot
+        if: steps.project.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -96,37 +109,38 @@ jobs:
           cat > "${HOME}/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
           [resource]
-          export/android/android_sdk_path = "${ANDROID_SDK_ROOT}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
           export/android/java_sdk_path = "${JAVA_HOME}"
           EOF
 
       - name: Create or install debug signing keystore
+        if: steps.project.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          KEYSTORE="${GODOT_ANDROID_KEYSTORE_DEBUG_PATH}"
+          KEYSTORE="${RUNNER_TEMP}/android-debug.keystore"
           if [[ -n "${ANDROID_DEBUG_KEYSTORE_BASE64}" ]]; then
             printf '%s' "${ANDROID_DEBUG_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE}"
           else
-            keytool -genkeypair -v               -keystore "${KEYSTORE}"               -storepass "${GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD}"               -alias "${GODOT_ANDROID_KEYSTORE_DEBUG_USER}"               -keypass "${GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD}"               -keyalg RSA -keysize 2048 -validity 10000               -dname "CN=Android Debug,O=Android,C=US"
+            keytool -genkeypair -v               -keystore "${KEYSTORE}"               -storepass "${ANDROID_DEBUG_KEYSTORE_PASSWORD}"               -alias "${ANDROID_DEBUG_KEY_ALIAS}"               -keypass "${ANDROID_DEBUG_KEYSTORE_PASSWORD}"               -keyalg RSA -keysize 2048 -validity 10000               -dname "CN=Android Debug,O=Android,C=US"
           fi
           test -s "${KEYSTORE}"
           chmod 600 "${KEYSTORE}"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=${KEYSTORE}" >> "${GITHUB_ENV}"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=${ANDROID_DEBUG_KEY_ALIAS}" >> "${GITHUB_ENV}"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=${ANDROID_DEBUG_KEYSTORE_PASSWORD}" >> "${GITHUB_ENV}"
 
       - name: Verify Android ARM64 export preset exists
+        if: steps.project.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          if [[ ! -f export_presets.cfg ]]; then
-            echo "export_presets.cfg is missing; Android export preset cannot be verified." >&2
-            exit 1
-          fi
           python3 - <<'PY'
           import configparser
-          from pathlib import Path
 
           cfg = configparser.ConfigParser(interpolation=None)
-          cfg.read("export_presets.cfg", encoding="utf-8")
+          if not cfg.read("export_presets.cfg", encoding="utf-8"):
+              raise SystemExit("export_presets.cfg is missing or unreadable.")
           matches = []
           for section in cfg.sections():
               if section.startswith("preset.") and cfg.get(section, "name", fallback="").strip().strip('"') == "Android ARM64":
@@ -146,9 +160,11 @@ jobs:
           PY
 
       - name: Import project before export
-        run: "${GODOT_BIN}" --headless --editor --path "${GITHUB_WORKSPACE}" --import
+        if: steps.project.outputs.present == 'true'
+        run: "${GODOT_BIN}" --headless --path "${GITHUB_WORKSPACE}" --import
 
       - name: Export Android ARM64 debug APK
+        if: steps.project.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -161,6 +177,7 @@ jobs:
           fi
 
       - name: Upload Android ARM64 debug APK
+        if: steps.project.outputs.present == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Invincible-Android-ARM64-Debug-APK
