@@ -60,8 +60,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager --sdk_root="${ANDROID_HOME}" --install             "platform-tools"             "build-tools;35.0.1"             "platforms;android-35"             "cmdline-tools;latest"             "cmake;3.10.2.4988404"             "ndk;28.1.13356709"
           yes | sdkmanager --sdk_root="${ANDROID_HOME}" --licenses >/dev/null || true
+          sdkmanager --sdk_root="${ANDROID_HOME}" --install             "platform-tools"             "build-tools;35.0.1"             "platforms;android-35"             "cmdline-tools;latest"             "cmake;3.10.2.4988404"             "ndk;28.1.13356709"
           echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "${GITHUB_ENV}"
 
       - name: Download matching Godot 4.7.2 editor and export templates
@@ -123,7 +123,7 @@ jobs:
           if [[ -n "${ANDROID_DEBUG_KEYSTORE_BASE64}" ]]; then
             printf '%s' "${ANDROID_DEBUG_KEYSTORE_BASE64}" | base64 --decode > "${KEYSTORE}"
           else
-            keytool -genkeypair -v               -keystore "${KEYSTORE}"               -storepass "${ANDROID_DEBUG_KEYSTORE_PASSWORD}"               -alias "${ANDROID_DEBUG_KEY_ALIAS}"               -keypass "${ANDROID_DEBUG_KEYSTORE_PASSWORD}"               -keyalg RSA -keysize 2048 -validity 10000               -dname "CN=Android Debug,O=Android,C=US"
+            keytool -genkeypair -v -storetype JKS               -keystore "${KEYSTORE}"               -storepass "${ANDROID_DEBUG_KEYSTORE_PASSWORD}"               -alias "${ANDROID_DEBUG_KEY_ALIAS}"               -keypass "${ANDROID_DEBUG_KEYSTORE_PASSWORD}"               -keyalg RSA -keysize 2048 -validity 10000               -dname "CN=Android Debug,O=Android,C=US"
           fi
           test -s "${KEYSTORE}"
           chmod 600 "${KEYSTORE}"
