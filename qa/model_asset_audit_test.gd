@@ -1,0 +1,61 @@
+extends SceneTree
+const Audit = preload("res://scripts/model_asset_audit.gd")
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _run() -> void:
+	var failures := 0
+	var empty := Audit.inspect_model(null)
+	failures += _expect(not empty.detail_pass and not empty.rigged, "Null input should fail intake.")
+	var root := Node3D.new()
+	var mesh_node := MeshInstance3D.new()
+	var mesh := ArrayMesh.new()
+	var vertices := PackedVector3Array()
+	for i in range(120000):
+		vertices.append(Vector3(float(i % 3), float((i / 3) % 3), 0.0))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh_node.mesh = mesh
+	root.add_child(mesh_node)
+	var profile := Audit.inspect_model(root)
+	failures += _expect(profile.triangles == 40000, "Unindexed triangle count should use vertex count.")
+	failures += _expect(profile.detail_pass, "40k triangle intake threshold should pass.")
+	failures += _expect(not profile.mobile_warning, "Under warning threshold should remain clear.")
+	var indexed := ArrayMesh.new()
+	var indexed_arrays: Array = []
+	indexed_arrays.resize(Mesh.ARRAY_MAX)
+	indexed_arrays[Mesh.ARRAY_VERTEX] = vertices
+	var indices := PackedInt32Array()
+	for i in range(450003):
+		indices.append(i % vertices.size())
+	indexed_arrays[Mesh.ARRAY_INDEX] = indices
+	indexed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, indexed_arrays)
+	mesh_node.mesh = indexed
+	profile = Audit.inspect_model(root)
+	failures += _expect(profile.triangles == 150001, "Indexed triangle count should use index count.")
+	failures += _expect(profile.mobile_warning, "Above 150k should raise mobile warning.")
+	var skeleton := Skeleton3D.new()
+	root.add_child(skeleton)
+	var player := AnimationPlayer.new()
+	var library := AnimationLibrary.new()
+	library.add_animation("idle", Animation.new())
+	player.add_animation_library("", library)
+	root.add_child(player)
+	profile = Audit.inspect_model(root)
+	failures += _expect(profile.rigged and profile.animated, "Rig and animation presence should be detected.")
+	failures += _expect(profile.ready_for_character_integration, "Mesh, rig and animation should pass intake.")
+	root.free()
+	if failures == 0:
+		print("MODEL_ASSET_AUDIT_QA: PASS (8 checks)")
+	else:
+		push_error("MODEL_ASSET_AUDIT_QA: FAIL (%d checks)" % failures)
+	quit(failures)
+
+func _expect(condition: bool, message: String) -> int:
+	if condition:
+		return 0
+	push_error(message)
+	return 1
