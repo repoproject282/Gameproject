@@ -16,6 +16,7 @@ concurrency:
 jobs:
   restore:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - name: Check out development
         uses: actions/checkout@v4
@@ -26,9 +27,11 @@ jobs:
       - name: Verify and extract the prepared recovery archive
         shell: bash
         run: |
+          set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           import hashlib
+          import shutil
           import zipfile
 
           archive = Path("Invincible-Repository-Restore-1.zip")
@@ -57,12 +60,17 @@ jobs:
               zf.extractall(destination)
 
           project = destination / "Invincible"
-          if not (project / "project.godot").is_file():
-              raise SystemExit("Extracted archive does not contain project.godot.")
+          project_file = project / "project.godot"
+          preset_file = project / "export_presets.cfg"
+          if not project_file.is_file() or not preset_file.is_file():
+              raise SystemExit("Restoration archive must contain project.godot and export_presets.cfg.")
 
-          # Copy the complete project tree into the repository root.
-          import shutil
+          # Preserve CI workflows and repository policy already committed directly
+          # through the GitHub connection; restore all game source and assets.
+          protected = {".github", ".gitignore", ".gitattributes"}
           for item in project.iterdir():
+              if item.name in protected:
+                  continue
               target = Path(item.name)
               if item.is_dir():
                   shutil.copytree(item, target, dirs_exist_ok=True)
@@ -70,11 +78,13 @@ jobs:
                   shutil.copy2(item, target)
 
           print(f"Verified and extracted {len(names)} archive entries.")
+          print("Preserved the repository's current .github, .gitignore, and .gitattributes.")
           PY
 
       - name: Commit restored source tree
         shell: bash
         run: |
+          set -euo pipefail
           rm -f "Invincible-Repository-Restore-1.zip" "BACKUP RECOVERY .zip" ".restore-trigger"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
