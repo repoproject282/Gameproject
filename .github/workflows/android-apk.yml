@@ -47,6 +47,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Android SDK command-line tools
+        if: steps.project.outputs.present == 'true'
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
       - name: Install Android SDK components
         if: steps.project.outputs.present == 'true'
         shell: bash
