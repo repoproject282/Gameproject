@@ -1,0 +1,98 @@
+name: Godot headless CI
+
+on:
+  push:
+    branches:
+      - main
+      - development
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: ${{ hashFiles('project.godot') != '' }}
+    name: Import, parse, and headless QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Download matching Godot 4.7.2 Linux editor (headless mode)
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT_VERSION="4.7.2"
+          ARCHIVE="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          URL="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/${ARCHIVE}"
+          mkdir -p "${RUNNER_TEMP}/godot"
+          curl --fail --location --retry 3 --retry-all-errors "${URL}" -o "${RUNNER_TEMP}/godot/${ARCHIVE}"
+          unzip -q "${RUNNER_TEMP}/godot/${ARCHIVE}" -d "${RUNNER_TEMP}/godot"
+          GODOT_BIN="$(find "${RUNNER_TEMP}/godot" -maxdepth 2 -type f -name 'Godot_v4.7.2-stable_linux.x86_64' -print -quit)"
+          if [[ -z "${GODOT_BIN}" ]]; then
+            echo "Godot executable was not found in the official archive." >&2
+            exit 1
+          fi
+          chmod +x "${GODOT_BIN}"
+          VERSION_OUTPUT="$("${GODOT_BIN}" --headless --version)"
+          echo "${VERSION_OUTPUT}"
+          if [[ "${VERSION_OUTPUT}" != 4.7.2.stable* ]]; then
+            echo "Expected Godot 4.7.2 stable; received: ${VERSION_OUTPUT}" >&2
+            exit 1
+          fi
+          echo "GODOT_BIN=${GODOT_BIN}" >> "${GITHUB_ENV}"
+
+      - name: Cache Godot imports
+        uses: actions/cache@v4
+        with:
+          path: |
+            .godot/imported
+            .godot/editor
+          key: godot-imports-4.7.2-${{ runner.os }}-${{ hashFiles('project.godot', '**/*.import') }}
+          restore-keys: |
+            godot-imports-4.7.2-${{ runner.os }}-
+
+      - name: Import project resources
+        run: "${GODOT_BIN}" --headless --path "${GITHUB_WORKSPACE}" --import
+
+      - name: Start main project once
+        run: timeout 90s "${GODOT_BIN}" --headless --path "${GITHUB_WORKSPACE}" --quit
+
+      - name: Run in-game self-test when present
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -f "src/qa/in_game_self_test.gd" ]]; then
+            timeout 120s "${GODOT_BIN}" --headless --path "${GITHUB_WORKSPACE}" --script "res://src/qa/in_game_self_test.gd"
+          else
+            echo "No src/qa/in_game_self_test.gd found; skipping this optional self-test."
+          fi
+
+      - name: Run test scenes when present
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          scenes=(scenes/tests/*.tscn)
+          if (( ${#scenes[@]} == 0 )); then
+            echo "No scenes/tests/*.tscn scenes found; skipping scene smoke tests."
+            exit 0
+          fi
+          for scene in "${scenes[@]}"; do
+            echo "::group::Headless scene smoke test: ${scene}"
+            timeout 90s "${GODOT_BIN}" --headless --path "${GITHUB_WORKSPACE}" --scene "res://${scene}" --quit-after 120
+            echo "::endgroup::"
+          done
+
+      - name: Note optional capture jobs
+        run: echo "Optional video and filmstrip rendering is intentionally skipped by fast headless CI."
