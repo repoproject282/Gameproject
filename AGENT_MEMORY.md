@@ -137,3 +137,12 @@
 - Current implementation commit is pending CI execution. Do not mark rendered gameplay as verified until the new workflow run completes and its exact-SHA artifacts/logs are inspected. Do not claim the footage has been visually reviewed until the artifact is downloaded and frames are inspected.
 - Coverage status at implementation: flight capture route gates are implemented but not yet CI verified; combat/boss/world render routes are connected but not yet CI verified; visual appearance, art quality, Fold 8 performance and sustained device behaviour remain unverified by this desktop capture.
 - Next: inspect the new exact-HEAD Godot and rendered-capture job results, download and inspect the MP4/filmstrip evidence, then repair any genuine capture/runtime failures without weakening the gameplay assertions.
+
+
+## Rendered Capture First-Run Diagnosis (2026-12-01)
+- Exact tested commit: 8b35aebfd3df595240ee368911ca666c41a1e1a1. Godot headless CI passed on this SHA, including 154/154 live-scene assertions and successful report/artifact validation.
+- The first rendered capture job failed correctly at video QA. Clip A gameplay telemetry itself passed: flight=1, boost=1, dive=1, max/boost speed=63.74, altitude gain=29.43 m, horizontal displacement=415.32 m, camera FOV=90 degrees. However, the recorded 1280x720/30fps MP4 showed the static INVINCIBLE bootstrap screen for the entire 10 seconds; the video validator measured zero changing frame pairs and correctly rejected it. Do not count this as a successful gameplay recording or visually verified flight.
+- Downloaded and inspected artifact 15547916735. The captured frames confirm that the persistent bootstrap overlay, not the gameplay scene, covered the running game. This is a capture-entry/presentation issue, not evidence that flight movement is frozen.
+- Capture workflow correction: after project import, the rendered job temporarily overrides run/main_scene to res://scenes/main.tscn in its disposable runner workspace only. The committed project.godot remains unchanged; normal headless CI and Android export continue to enter through res://scenes/android_bootstrap.tscn. This preserves separate startup validation while recording the actual gameplay scene.
+- Extended each recording to 12 seconds so the 9.5-second Clip A movement assertion can complete after scene startup. The video validator remains unchanged and strict; no frozen-frame thresholds were weakened.
+- Follow-up run is pending. Inspect its exact-SHA logs, artifacts and actual frames before marking any capture route verified.

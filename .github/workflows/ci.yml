@@ -167,6 +167,22 @@ jobs:
         shell: bash
         run: '"${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'
 
+      - name: Select gameplay scene for rendered capture
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          project = Path("project.godot")
+          source = project.read_text(encoding="utf-8")
+          bootstrap = 'run/main_scene="res://scenes/android_bootstrap.tscn"'
+          gameplay = 'run/main_scene="res://scenes/main.tscn"'
+          if source.count(bootstrap) != 1:
+              raise SystemExit("Expected bootstrap main-scene setting exactly once; refusing capture override.")
+          project.write_text(source.replace(bootstrap, gameplay, 1), encoding="utf-8")
+          print("RENDERED_CAPTURE_ENTRY_SCENE=res://scenes/main.tscn")
+          PY
+
       - name: Record and validate real gameplay captures
         shell: bash
         run: |
@@ -218,12 +234,12 @@ jobs:
 
                 ffmpeg -y -nostdin -hide_banner -loglevel error \
                   -f x11grab -framerate 30 -video_size 1280x720 -i "$DISPLAY" \
-                  -t 10 -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p \
+                  -t 12 -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p \
                   "$VIDEO_PATH" > "$FFMPEG_LOG" 2>&1 &
                 recorder_pid=$!
 
                 passed=0
-                for attempt in $(seq 1 40); do
+                for attempt in $(seq 1 50); do
                   if grep -Fq "$FAIL_MARKER" "$LOG_PATH"; then
                     cat "$LOG_PATH"
                     echo "Gameplay capture reported its explicit failure marker: $FAIL_MARKER"
