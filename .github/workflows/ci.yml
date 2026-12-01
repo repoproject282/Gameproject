@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   validate:
+    if: ${{ hashFiles('project.godot') != '' }}
     name: Import, parse, and headless QA
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -94,4 +95,4 @@ jobs:
           done
 
       - name: Note optional capture jobs
-        run: echo "Optional video and filmstrip rendering is not part of this fast headless CI job; it is intentionally skipped."
+        run: echo "Optional video and filmstrip rendering is intentionally skipped by fast headless CI."
