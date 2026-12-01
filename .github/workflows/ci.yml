@@ -59,8 +59,75 @@ jobs:
         if: steps.project.outputs.present == 'true'
         run: timeout 90s "${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --quit
 
-      - name: Note in-game self-test execution mode
+      - name: Run live-scene gameplay self-tests
         if: steps.project.outputs.present == 'true'
-        run: echo "The in-game self-test extends Node and needs a live scene host; it is not a standalone SceneTree script."
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/qa
+          export INVINCIBLE_SELF_TEST_REPORT="$GITHUB_WORKSPACE/build/qa/self_test_report.json"
+          echo "Starting the production main scene with its in-game QA runner."
+          timeout 360s "${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" -- --self-test 2>&1 | tee build/qa/self-test.log
+
+      - name: Verify live-scene self-test report
+        if: always() && steps.project.outputs.present == 'true'
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import pathlib
+          import sys
+
+          report_path = pathlib.Path("build/qa/self_test_report.json")
+          if not report_path.is_file():
+              raise SystemExit(f"Live-scene self-test report is missing: {report_path}")
+
+          try:
+              report = json.loads(report_path.read_text(encoding="utf-8"))
+          except (OSError, json.JSONDecodeError) as exc:
+              raise SystemExit(f"Could not read live-scene self-test report: {exc}")
+
+          checks = report.get("checks")
+          if not isinstance(checks, list) or not checks:
+              raise SystemExit("Live-scene self-test report contains no assertion list.")
+
+          failed = [
+              item for item in checks
+              if not isinstance(item, dict) or item.get("passed") is not True
+          ]
+          passed_count = sum(1 for item in checks if isinstance(item, dict) and item.get("passed") is True)
+          reported_passed = report.get("passed_checks")
+          reported_failed = report.get("failed_checks")
+          print(f"LIVE_SCENE_SELF_TEST_SUMMARY: {passed_count} passed / {len(failed)} failed / {len(checks)} total")
+          for item in failed:
+              if isinstance(item, dict):
+                  print(f"FAIL: {item.get('name', 'unnamed')} — {item.get('detail', 'no detail')}")
+              else:
+                  print(f"FAIL: malformed assertion entry: {item!r}")
+
+          counts_match = reported_passed == passed_count and reported_failed == len(failed)
+          report_passed = report.get("success") is True
+          if failed or not counts_match or not report_passed:
+              raise SystemExit("Live-scene gameplay self-tests failed or the report summary is inconsistent.")
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as summary:
+                  summary.write(f"### Live-scene gameplay self-tests\\n\\nPASS — {passed_count}/{len(checks)} assertions.\\n")
+
+          print("LIVE_SCENE_SELF_TEST_REPORT: PASS")
+          PY
+
+      - name: Upload live-scene QA evidence
+        if: always() && steps.project.outputs.present == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-live-scene-qa-${{ github.sha }}
+          path: |
+            build/qa/self-test.log
+            build/qa/self_test_report.json
+          if-no-files-found: warn
+          retention-days: 14
 
 
