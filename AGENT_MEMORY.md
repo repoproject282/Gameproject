@@ -8,7 +8,8 @@
 - Device, Save & Controller: ARM64 APK export/package/signature checks pass. User physically tested the game on Samsung Fold 8 / Snapdragon 8 Elite Gen 5 on 2026-12-01 and confirmed it launches and runs; the reported black-screen/boot blocker is cleared. This confirms launch/runtime only—not 60 FPS, long-session stability, every gameplay system or DualSense haptics. The Android emulator smoke job is still in progress at the latest snapshot. Save/controller automated cases pass.
 
 ## Active State & Known Blockers
-- Repo: repoproject282/Gameproject, development branch only. This turn starts from verified head ed6c50944ace59a8a4cbee34372e093b8404287c.
+- Repo: repoproject282/Gameproject, development branch only.
+- Memory checkpoint base SHA: 8e976ed883970a9683a1c222b8f52d36013b71fb (verified development HEAD immediately before this memory-agent implementation commit).
 - CI run 46609724377 for ed6c509 completed successfully: source archive, Godot import/runtime/self-tests, automatic traversal smoke render/video-content QA and regional world QA passed. Artifact review found the capture was still ground-only (5.979m) despite the loose 1m movement gate; the diagnosis and new capture-only flight driver are this turn's target.
 - Android run 46609724472: ARM64 APK export/verification job passed; API 35 emulator install/launch smoke job was in progress at the last one-time snapshot. Separately, user-confirmed physical Fold 8 test reports the game runs.
 - Mandatory every-turn coverage: inspect flight/movement, combat, character/assets/shaders, world/travel/map, campaign/bosses, UI/cosmetics, performance/device, save/controller, and build/boot/QA. Report skipped jobs and evidence gaps; never infer whole-topic success from inspecting one source file.
@@ -159,3 +160,13 @@
 ## Movie Maker Runner Configuration Correction (2026-12-01)
 - The viewport-native recorder is implemented in commit 763de140e4547d5470e400ce6550c7effa0a4f52. During post-commit inspection, found the disposable project.godot override was writing a literal backslash-n rather than a newline before the boot_splash/show_image setting. Corrected the workflow's Python replacement string so the setting is inserted as a distinct project configuration line. This is runner-only; committed project.godot remains unchanged.
 - Re-run CI after this correction. No rendered capture has yet passed video-content validation or visual review.
+
+
+## Project Memory Agent — Operating Contract
+- A read-only repository continuity auditor runs on each development push and manual workflow dispatch.
+- It checks repository/branch identity, required memory sections, the 200 KB memory limit, exact first-parent checkpoint SHA, referenced historical commit SHAs, current-state file paths and obvious credential patterns.
+- It emits JSON and Markdown reports under build/agent-memory/ and uploads them as a CI artifact. It runs independently from gameplay validation.
+- Every development commit must update AGENT_MEMORY.md with its verified parent SHA. Missing or stale checkpoints fail the audit.
+- It never auto-edits memory or invents project status. Historical-reference warnings require human review.
+- This is event-driven, not always-on: it runs on development pushes and manual dispatch, not while the repository is idle.
+- A passing audit validates continuity metadata only, not game correctness, visual quality, builds or device performance.

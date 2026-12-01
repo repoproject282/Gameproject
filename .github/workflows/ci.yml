@@ -15,6 +15,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  agent_memory_audit:
+    name: Project memory continuity audit
+    if: github.ref == 'refs/heads/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: development
+          fetch-depth: 0
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Audit project memory
+        run: python3 scripts/ci/audit_agent_memory.py --repository repoproject282/Gameproject --branch development --output-dir build/agent-memory
+      - name: Upload memory audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-memory-audit-${{ github.sha }}
+          path: build/agent-memory/
+          if-no-files-found: warn
+          retention-days: 30
+
   validate:
     name: Import, parse, and headless QA
     runs-on: ubuntu-latest
