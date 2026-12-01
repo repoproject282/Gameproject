@@ -5,9 +5,6 @@ on:
   push:
     branches:
       - development
-    paths:
-      - "Invincible-Repository-Restore-1.zip"
-      - ".github/workflows/restore-from-backup.yml"
 
 permissions:
   contents: write
@@ -78,7 +75,7 @@ jobs:
       - name: Commit restored source tree
         shell: bash
         run: |
-          rm -f "Invincible-Repository-Restore-1.zip" "BACKUP RECOVERY .zip"
+          rm -f "Invincible-Repository-Restore-1.zip" "BACKUP RECOVERY .zip" ".restore-trigger"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
