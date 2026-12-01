@@ -9,7 +9,7 @@
 
 ## Active State & Known Blockers
 - Repo: repoproject282/Gameproject, development branch only.
-- Memory checkpoint base SHA: 8e976ed883970a9683a1c222b8f52d36013b71fb (verified development HEAD immediately before this memory-agent implementation commit).
+- Memory checkpoint base SHA: fb2f0f4bade756658230f114c3f08c8591db6bc1 (verified development HEAD immediately before this memory-agent implementation commit).
 - CI run 46609724377 for ed6c509 completed successfully: source archive, Godot import/runtime/self-tests, automatic traversal smoke render/video-content QA and regional world QA passed. Artifact review found the capture was still ground-only (5.979m) despite the loose 1m movement gate; the diagnosis and new capture-only flight driver are this turn's target.
 - Android run 46609724472: ARM64 APK export/verification job passed; API 35 emulator install/launch smoke job was in progress at the last one-time snapshot. Separately, user-confirmed physical Fold 8 test reports the game runs.
 - Mandatory every-turn coverage: inspect flight/movement, combat, character/assets/shaders, world/travel/map, campaign/bosses, UI/cosmetics, performance/device, save/controller, and build/boot/QA. Report skipped jobs and evidence gaps; never infer whole-topic success from inspecting one source file.
@@ -170,3 +170,5 @@
 - It never auto-edits memory or invents project status. Historical-reference warnings require human review.
 - This is event-driven, not always-on: it runs on development pushes and manual dispatch, not while the repository is idle.
 - A passing audit validates continuity metadata only, not game correctness, visual quality, builds or device performance.
+
+- Audit-script correction: fixed Python regex and newline escaping before first execution; the initial generated script had over-escaped backslashes. This follow-up commit updates the checkpoint to its verified parent SHA.
