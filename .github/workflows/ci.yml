@@ -59,12 +59,8 @@ jobs:
         if: steps.project.outputs.present == 'true'
         run: timeout 90s "${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --quit
 
-      - name: Run optional self-test
+      - name: Note in-game self-test execution mode
         if: steps.project.outputs.present == 'true'
-        shell: bash
-        run: |
-          if [[ -f src/qa/in_game_self_test.gd ]]; then
-            timeout 120s "${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --script res://src/qa/in_game_self_test.gd
-          else
-            echo "Optional self-test not present; skipped."
-          fi
+        run: echo "The in-game self-test extends Node and needs a live scene host; it is not a standalone SceneTree script."
+
+
