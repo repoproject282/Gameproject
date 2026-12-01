@@ -1,6 +1,7 @@
 name: Restore project source from recovery archive
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - development
