@@ -1,0 +1,89 @@
+name: Restore project source from recovery archive
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - "Invincible-Repository-Restore-1.zip"
+      - ".github/workflows/restore-from-backup.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: restore-project-development
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out development
+        uses: actions/checkout@v4
+        with:
+          ref: development
+          fetch-depth: 0
+
+      - name: Verify and extract the prepared recovery archive
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import zipfile
+
+          archive = Path("Invincible-Repository-Restore-1.zip")
+          expected_sha256 = "50dd36969a9310611018153382806195355aa6b3348810e452b451219742bf35"
+          if not archive.is_file():
+              raise SystemExit("Prepared recovery archive is missing.")
+
+          actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+          if actual != expected_sha256:
+              raise SystemExit(f"Archive SHA-256 mismatch: {actual}")
+
+          destination = Path("/tmp/invincible-recovery")
+          destination.mkdir(parents=True, exist_ok=True)
+
+          with zipfile.ZipFile(archive) as zf:
+              bad = zf.testzip()
+              if bad:
+                  raise SystemExit(f"Archive integrity failure: {bad}")
+              names = zf.namelist()
+              if not names or any(not n.startswith("Invincible/") for n in names):
+                  raise SystemExit("Unexpected archive layout; expected all files under Invincible/.")
+              for info in zf.infolist():
+                  target = (destination / info.filename).resolve()
+                  if destination.resolve() not in target.parents and target != destination.resolve():
+                      raise SystemExit(f"Unsafe archive path: {info.filename}")
+              zf.extractall(destination)
+
+          project = destination / "Invincible"
+          if not (project / "project.godot").is_file():
+              raise SystemExit("Extracted archive does not contain project.godot.")
+
+          # Copy the complete project tree into the repository root.
+          import shutil
+          for item in project.iterdir():
+              target = Path(item.name)
+              if item.is_dir():
+                  shutil.copytree(item, target, dirs_exist_ok=True)
+              else:
+                  shutil.copy2(item, target)
+
+          print(f"Verified and extracted {len(names)} archive entries.")
+          PY
+
+      - name: Commit restored source tree
+        shell: bash
+        run: |
+          rm -f "Invincible-Repository-Restore-1.zip" "BACKUP RECOVERY .zip"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes detected."
+            exit 0
+          fi
+          git commit -m "Restore Godot project source and original workflows"
+          git push origin HEAD:development
