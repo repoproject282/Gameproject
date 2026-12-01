@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: restore-project-development
@@ -23,6 +24,7 @@ jobs:
         with:
           ref: development
           fetch-depth: 0
+          lfs: true
 
       - name: Verify and extract the prepared recovery archive
         shell: bash
@@ -65,8 +67,7 @@ jobs:
           if not project_file.is_file() or not preset_file.is_file():
               raise SystemExit("Restoration archive must contain project.godot and export_presets.cfg.")
 
-          # Preserve CI workflows and repository policy already committed directly
-          # through the GitHub connection; restore all game source and assets.
+          # Preserve the CI and repository policy committed directly to GitHub.
           protected = {".github", ".gitignore", ".gitattributes"}
           for item in project.iterdir():
               if item.name in protected:
@@ -81,7 +82,7 @@ jobs:
           print("Preserved the repository's current .github, .gitignore, and .gitattributes.")
           PY
 
-      - name: Commit restored source tree
+      - name: Commit restored source tree to development
         shell: bash
         run: |
           set -euo pipefail
@@ -91,7 +92,18 @@ jobs:
           git add -A
           if git diff --cached --quiet; then
             echo "No source changes detected."
-            exit 0
+          else
+            git commit -m "Restore Godot project source and assets"
+            git push origin HEAD:development
           fi
-          git commit -m "Restore Godot project source and original workflows"
-          git push origin HEAD:development
+
+      - name: Trigger headless CI and Android APK workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in ci.yml android-apk.yml; do
+            echo "Dispatching ${workflow} on development..."
+            curl --fail --silent --show-error --request POST               --url "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/workflows/${workflow}/dispatches"               --header "Accept: application/vnd.github+json"               --header "Authorization: Bearer ${GH_TOKEN}"               --header "X-GitHub-Api-Version: 2022-11-28"               --data '{"ref":"development"}'
+          done
