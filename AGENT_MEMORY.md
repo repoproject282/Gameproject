@@ -146,3 +146,11 @@
 - Capture workflow correction: after project import, the rendered job temporarily overrides run/main_scene to res://scenes/main.tscn in its disposable runner workspace only. The committed project.godot remains unchanged; normal headless CI and Android export continue to enter through res://scenes/android_bootstrap.tscn. This preserves separate startup validation while recording the actual gameplay scene.
 - Extended each recording to 12 seconds so the 9.5-second Clip A movement assertion can complete after scene startup. The video validator remains unchanged and strict; no frozen-frame thresholds were weakened.
 - Follow-up run is pending. Inspect its exact-SHA logs, artifacts and actual frames before marking any capture route verified.
+
+
+## Rendered Capture Viewport Recorder Diagnosis (2026-12-01)
+- Exact tested commit: 62f61db742dc2917d6bfc74c3cf4064b3fd5b277. Headless Godot QA passed; the rendered job again failed at the unchanged visual gate, which is behaving correctly.
+- Downloaded and inspected artifact 15547272921. After the gameplay-scene override, Clip A telemetry again passed, but the X11 desktop recording showed black frames followed by the Godot splash window rather than the game viewport. This proves the desktop-root screen-grab approach is not a reliable way to identify the game render window on the Xvfb runner. Do not treat the second video as gameplay evidence.
+- Replacing desktop screen grabbing with Godot's built-in Movie Maker output. The capture job now uses --write-movie AVI, --fixed-fps 30 and --quit-after 420, then converts the viewport-native AVI to MP4 with FFmpeg before running the same strict video-content validator. This records the rendered project viewport directly rather than whichever X11 window is in front.
+- The disposable CI-only project.godot override continues to select res://scenes/main.tscn and now disables the boot splash image only in the runner workspace. The committed Android bootstrap entry point and project settings remain unchanged.
+- This recorder change is not yet validated. Require exact-SHA job success, all four gameplay result markers, video visibility/motion reports, and manual frame inspection before marking rendered capture verified. Do not weaken near-black, contrast or motion thresholds to force a pass.

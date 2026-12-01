@@ -179,8 +179,13 @@ jobs:
           gameplay = 'run/main_scene="res://scenes/main.tscn"'
           if source.count(bootstrap) != 1:
               raise SystemExit("Expected bootstrap main-scene setting exactly once; refusing capture override.")
+          if "boot_splash/show_image=" not in source:
+              source = source.replace(gameplay, gameplay + '\\nboot_splash/show_image=false', 1)
+          else:
+              source = source.replace("boot_splash/show_image=true", "boot_splash/show_image=false", 1)
           project.write_text(source.replace(bootstrap, gameplay, 1), encoding="utf-8")
           print("RENDERED_CAPTURE_ENTRY_SCENE=res://scenes/main.tscn")
+          print("RENDERED_CAPTURE_BOOT_SPLASH=DISABLED_IN_RUNNER_ONLY")
           PY
 
       - name: Record and validate real gameplay captures
@@ -195,10 +200,11 @@ jobs:
             local pass_marker="$3"
             local fail_marker="$4"
             local log="$GITHUB_WORKSPACE/build/qa/rendered/${name}.log"
+            local avi="$GITHUB_WORKSPACE/build/qa/rendered/${name}.avi"
             local video="$GITHUB_WORKSPACE/build/qa/rendered/${name}.mp4"
             local ffmpeg_log="$GITHUB_WORKSPACE/build/qa/rendered/${name}-ffmpeg.log"
 
-            echo "Starting rendered capture: $name ($mode)"
+            echo "Starting viewport-native Movie Maker capture: $name ($mode)"
             xvfb-run -a -s "-screen 0 1280x720x24" env \
               GODOT_BIN="$GODOT_BIN" \
               GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
@@ -206,66 +212,30 @@ jobs:
               PASS_MARKER="$pass_marker" \
               FAIL_MARKER="$fail_marker" \
               LOG_PATH="$log" \
+              AVI_PATH="$avi" \
               VIDEO_PATH="$video" \
               FFMPEG_LOG="$ffmpeg_log" \
               bash -euo pipefail -c '
                 export LIBGL_ALWAYS_SOFTWARE=1
-                "$GODOT_BIN" --path "$GITHUB_WORKSPACE" --windowed --resolution 1280x720 -- "$CAPTURE_MODE" > "$LOG_PATH" 2>&1 &
-                game_pid=$!
-                recorder_pid=""
-                cleanup() {
-                  if [[ -n "${recorder_pid:-}" ]] && kill -0 "$recorder_pid" 2>/dev/null; then
-                    kill -INT "$recorder_pid" 2>/dev/null || true
-                    wait "$recorder_pid" 2>/dev/null || true
-                  fi
-                  if kill -0 "$game_pid" 2>/dev/null; then
-                    kill -TERM "$game_pid" 2>/dev/null || true
-                    wait "$game_pid" 2>/dev/null || true
-                  fi
-                }
-                trap cleanup EXIT
+                timeout 180s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
+                  --windowed --resolution 1280x720 \
+                  --write-movie "$AVI_PATH" --fixed-fps 30 --disable-vsync --quit-after 420 \
+                  -- "$CAPTURE_MODE" > "$LOG_PATH" 2>&1
 
-                sleep 2
-                if ! kill -0 "$game_pid" 2>/dev/null; then
+                if grep -Fq "$FAIL_MARKER" "$LOG_PATH"; then
                   cat "$LOG_PATH"
-                  echo "Godot exited before recording began."
+                  echo "Gameplay capture reported its explicit failure marker: $FAIL_MARKER"
                   exit 1
                 fi
-
+                if ! grep -Fq "$PASS_MARKER" "$LOG_PATH"; then
+                  cat "$LOG_PATH"
+                  echo "Required gameplay assertion was not reached: $PASS_MARKER"
+                  exit 1
+                fi
+                test -s "$AVI_PATH"
                 ffmpeg -y -nostdin -hide_banner -loglevel error \
-                  -f x11grab -framerate 30 -video_size 1280x720 -i "$DISPLAY" \
-                  -t 12 -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p \
-                  "$VIDEO_PATH" > "$FFMPEG_LOG" 2>&1 &
-                recorder_pid=$!
-
-                passed=0
-                for attempt in $(seq 1 50); do
-                  if grep -Fq "$FAIL_MARKER" "$LOG_PATH"; then
-                    cat "$LOG_PATH"
-                    echo "Gameplay capture reported its explicit failure marker: $FAIL_MARKER"
-                    exit 1
-                  fi
-                  if grep -Fq "$PASS_MARKER" "$LOG_PATH"; then
-                    passed=1
-                    break
-                  fi
-                  if ! kill -0 "$game_pid" 2>/dev/null; then
-                    wait "$game_pid" || true
-                    cat "$LOG_PATH"
-                    echo "Godot exited before the required capture assertion."
-                    exit 1
-                  fi
-                  sleep 1
-                done
-
-                if [[ "$passed" -ne 1 ]]; then
-                  cat "$LOG_PATH"
-                  echo "Timed out waiting for capture assertion: $PASS_MARKER"
-                  exit 1
-                fi
-
-                wait "$recorder_pid"
-                recorder_pid=""
+                  -i "$AVI_PATH" -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p \
+                  "$VIDEO_PATH" > "$FFMPEG_LOG" 2>&1
                 test -s "$VIDEO_PATH"
                 echo "RENDERED_CAPTURE_ASSERTION=PASS|$PASS_MARKER"
               '
