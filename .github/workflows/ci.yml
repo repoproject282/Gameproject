@@ -1,4 +1,5 @@
 name: Godot headless CI
+# Workflow-only commit to verify the restored development branch.
 
 on:
   workflow_dispatch:
