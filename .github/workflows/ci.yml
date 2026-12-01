@@ -131,3 +131,175 @@ jobs:
           retention-days: 14
 
 
+  rendered_capture:
+    name: Rendered gameplay capture and visual QA
+    if: github.ref == 'refs/heads/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install desktop rendering and capture dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg xvfb libgl1-mesa-dri libglx-mesa0 libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
+
+      - name: Install Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
+          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          test -x "$binary" || chmod +x "$binary"
+          version="$("$binary" --headless --version)"
+          echo "$version"
+          [[ "$version" == 4.7.2.stable* ]]
+          echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
+
+      - name: Import project
+        shell: bash
+        run: '"${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'
+
+      - name: Record and validate real gameplay captures
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/qa/rendered
+
+          capture_one() {
+            local name="$1"
+            local mode="$2"
+            local pass_marker="$3"
+            local fail_marker="$4"
+            local log="$GITHUB_WORKSPACE/build/qa/rendered/${name}.log"
+            local video="$GITHUB_WORKSPACE/build/qa/rendered/${name}.mp4"
+            local ffmpeg_log="$GITHUB_WORKSPACE/build/qa/rendered/${name}-ffmpeg.log"
+
+            echo "Starting rendered capture: $name ($mode)"
+            xvfb-run -a -s "-screen 0 1280x720x24" env \
+              GODOT_BIN="$GODOT_BIN" \
+              GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
+              CAPTURE_MODE="$mode" \
+              PASS_MARKER="$pass_marker" \
+              FAIL_MARKER="$fail_marker" \
+              LOG_PATH="$log" \
+              VIDEO_PATH="$video" \
+              FFMPEG_LOG="$ffmpeg_log" \
+              bash -euo pipefail -c '
+                export LIBGL_ALWAYS_SOFTWARE=1
+                "$GODOT_BIN" --path "$GITHUB_WORKSPACE" --windowed --resolution 1280x720 -- "$CAPTURE_MODE" > "$LOG_PATH" 2>&1 &
+                game_pid=$!
+                recorder_pid=""
+                cleanup() {
+                  if [[ -n "${recorder_pid:-}" ]] && kill -0 "$recorder_pid" 2>/dev/null; then
+                    kill -INT "$recorder_pid" 2>/dev/null || true
+                    wait "$recorder_pid" 2>/dev/null || true
+                  fi
+                  if kill -0 "$game_pid" 2>/dev/null; then
+                    kill -TERM "$game_pid" 2>/dev/null || true
+                    wait "$game_pid" 2>/dev/null || true
+                  fi
+                }
+                trap cleanup EXIT
+
+                sleep 2
+                if ! kill -0 "$game_pid" 2>/dev/null; then
+                  cat "$LOG_PATH"
+                  echo "Godot exited before recording began."
+                  exit 1
+                fi
+
+                ffmpeg -y -nostdin -hide_banner -loglevel error \
+                  -f x11grab -framerate 30 -video_size 1280x720 -i "$DISPLAY" \
+                  -t 10 -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p \
+                  "$VIDEO_PATH" > "$FFMPEG_LOG" 2>&1 &
+                recorder_pid=$!
+
+                passed=0
+                for attempt in $(seq 1 40); do
+                  if grep -Fq "$FAIL_MARKER" "$LOG_PATH"; then
+                    cat "$LOG_PATH"
+                    echo "Gameplay capture reported its explicit failure marker: $FAIL_MARKER"
+                    exit 1
+                  fi
+                  if grep -Fq "$PASS_MARKER" "$LOG_PATH"; then
+                    passed=1
+                    break
+                  fi
+                  if ! kill -0 "$game_pid" 2>/dev/null; then
+                    wait "$game_pid" || true
+                    cat "$LOG_PATH"
+                    echo "Godot exited before the required capture assertion."
+                    exit 1
+                  fi
+                  sleep 1
+                done
+
+                if [[ "$passed" -ne 1 ]]; then
+                  cat "$LOG_PATH"
+                  echo "Timed out waiting for capture assertion: $PASS_MARKER"
+                  exit 1
+                fi
+
+                wait "$recorder_pid"
+                recorder_pid=""
+                test -s "$VIDEO_PATH"
+                echo "RENDERED_CAPTURE_ASSERTION=PASS|$PASS_MARKER"
+              '
+
+            python3 scripts/ci/validate_capture_video.py "$video" --report "$GITHUB_WORKSPACE/build/qa/rendered/${name}-visual-report.json"
+          }
+
+          assert_log_markers() {
+            local log="$1"
+            shift
+            for marker in "$@"; do
+              if ! grep -Fq "$marker" "$log"; then
+                echo "Missing required gameplay evidence marker: $marker"
+                cat "$log"
+                return 1
+              fi
+            done
+          }
+
+          common_markers=(
+            "CAPTURE_PRESENTATION_OVERLAY_CHECK=PASS"
+            "BOOT_CLIP_MAIN_CAMERA_HUD_CHECK=PASS"
+            "BOOT_CLIP_CAMPAIGN_HUD_SIGNAL_CHECK=PASS"
+            "CLIP_CAMERA_FRAMING_CHECK=PASS"
+            "CLIP_HERO_SAFE_FRAME_CHECK=PASS"
+            "CLIP_HERO_SILHOUETTE_CHECK=PASS"
+            "CLIP_POSE_ENVELOPE_CHECK=PASS"
+          )
+
+          capture_one "flight-traversal" "--capture-clip-a" "CLIP_A_FLIGHT_ROUTE=PASS" "CLIP_A_FLIGHT_ROUTE=FAIL"
+          assert_log_markers "build/qa/rendered/flight-traversal.log" "${common_markers[@]}" "CLIP_A_MOVEMENT_CHECK=PASS"
+          capture_one "combat" "--capture-combat-clip" "COMBAT_CLIP_RESULT=PASS" "COMBAT_CLIP_RESULT=FAIL"
+          assert_log_markers "build/qa/rendered/combat.log" "${common_markers[@]}" "COMBAT_CLIP_ASSERTIONS=PASS|COUNT=13"
+          capture_one "boss-campaign" "--capture-boss-clip" "BOSS_CLIP_RESULT=PASS" "BOSS_CLIP_RESULT=FAIL"
+          assert_log_markers "build/qa/rendered/boss-campaign.log" "${common_markers[@]}" "BOSS_CLIP_PHASE_CHECK=PASS"
+          capture_one "world-travel" "--capture-world-clip" "WORLD_CLIP_RESULT=PASS" "WORLD_CLIP_RESULT=FAIL"
+          assert_log_markers "build/qa/rendered/world-travel.log" "${common_markers[@]}" "WORLD_CLIP_ASSERTIONS=PASS|COUNT=12|PASSED=12"
+
+          echo "### Rendered gameplay capture and visual QA" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Flight/traversal: passed with flight, boost, dive, speed, altitude, camera and displacement gates." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Combat: passed the production combo, launcher, juggle, dash-cancel and slam sequence." >> "$GITHUB_STEP_SUMMARY"
+          echo "- Boss/campaign: passed the three-phase encounter and telegraph checks." >> "$GITHUB_STEP_SUMMARY"
+          echo "- World travel: passed regional travel, map, waypoint and state-restoration checks." >> "$GITHUB_STEP_SUMMARY"
+          echo "- All four MP4 files passed decoded-frame visibility and motion analysis." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload rendered gameplay footage and QA logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-rendered-gameplay-qa-${{ github.sha }}
+          path: build/qa/rendered/
+          if-no-files-found: warn
+          retention-days: 14

@@ -149,7 +149,7 @@ func _ready() -> void:
 		var test_runner = self_test_script.new()
 		test_runner.exit_when_done = true
 		add_child(test_runner)
-	elif user_args.has("--capture-clip-a") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip"):
+	elif user_args.has("--capture-clip-a") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip") or user_args.has("--capture-save-clip") or user_args.has("--capture-flight-clip") or user_args.has("--capture-controller-clip"):
 		var clip_director_script := load("res://src/qa/clip_director.gd") as Script
 		if clip_director_script != null:
 			add_child(clip_director_script.new())
