@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
-GODOT_BIN="\${GODOT_BIN:-godot}"
-ANDROID_HOME="\${ANDROID_HOME:-\${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+GODOT_BIN="${GODOT_BIN:-godot}"
+ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
 ANDROID_SDK_ROOT="$ANDROID_HOME"
 export ANDROID_HOME ANDROID_SDK_ROOT
 
@@ -40,7 +40,7 @@ fi
 [[ "$(tr -d '\r\n' < "$TEMPLATE_DIR/version.txt")" == "4.7.2.stable" ]] || { echo "Godot export template version mismatch." >&2; exit 2; }
 
 mkdir -p "$HOME/.config/godot"
-JAVA_HOME_RESOLVED="\${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
+JAVA_HOME_RESOLVED="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
 cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
 [gd_resource type="EditorSettings" format=3]
 [resource]
@@ -51,7 +51,7 @@ EOF
 BUILD_DIR="$ROOT/build/android"
 APK="$BUILD_DIR/Invincible-android-arm64-debug.apk"
 mkdir -p "$BUILD_DIR"
-if [[ -z "\${GODOT_ANDROID_KEYSTORE_DEBUG_PATH:-}" ]]; then
+if [[ -z "${GODOT_ANDROID_KEYSTORE_DEBUG_PATH:-}" ]]; then
   command -v keytool >/dev/null 2>&1 || { echo "keytool is required to create a debug keystore." >&2; exit 2; }
   KEYSTORE="$BUILD_DIR/android-debug.keystore"
   if [[ ! -f "$KEYSTORE" ]]; then
@@ -84,8 +84,8 @@ cp "$APK" "$BUNDLE/APK/"
 cp "$ROOT/export_presets.cfg" "$BUNDLE/Tools/"
 cp "$ROOT/project.godot" "$BUNDLE/Tools/"
 cp "$ROOT/tools/rebuild_android_debug.sh" "$BUNDLE/Tools/"
-SOURCE_SHA="\${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
-SOURCE_BRANCH="\${GITHUB_REF_NAME:-$(git -C "$ROOT" branch --show-current 2>/dev/null || echo source-snapshot)}"
+SOURCE_SHA="${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
+SOURCE_BRANCH="${GITHUB_REF_NAME:-$(git -C "$ROOT" branch --show-current 2>/dev/null || echo source-snapshot)}"
 tar -czf "$BUNDLE/Source/Invincible-source-$SOURCE_SHA.tar.gz" \
   --exclude='./.git' --exclude='./.godot' --exclude='./.android' --exclude='./.gradle' \
   --exclude='./build' --exclude='./BACKUP RECOVERY .zip' --exclude='*.apk' --exclude='*.aab' \
