@@ -1,5 +1,6 @@
 extends Node3D
 const Hero = preload("res://scripts/hero_controller.gd")
+const HeroVisualEnhancer = preload("res://scripts/hero_visual_enhancer.gd")
 const Target = preload("res://scripts/training_target.gd")
 const HUD = preload("res://scripts/touch_hud.gd")
 const CityWorld = preload("res://scripts/city_world.gd")
@@ -109,6 +110,10 @@ func _ready() -> void:
 	var hero = Hero.new()
 	hero.position = Vector3(0, 0.05, 4)
 	add_child(hero)
+	var hero_visual_enhancer := HeroVisualEnhancer.new()
+	hero_visual_enhancer.name = "HeroVisualEnhancer"
+	hero.add_child(hero_visual_enhancer)
+	hero_visual_enhancer.configure(hero)
 	var target = Target.new()
 	target.position = Vector3(0, 0.05, -8)
 	add_child(target)

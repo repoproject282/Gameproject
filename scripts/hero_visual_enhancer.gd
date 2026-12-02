@@ -1,0 +1,152 @@
+extends Node
+## Adds lightweight comic armour, animated stabiliser fins and material separation to the procedural hero.
+## Attachments are parented to existing animated body pieces; this deliberately avoids pretending the placeholder is a skinned production rig.
+
+const ComicToonShader = preload("res://materials/comic_toon.gdshader")
+const ComicOutlineShader = preload("res://materials/comic_outline.gdshader")
+
+var _hero: CharacterBody3D
+var _visual_root: Node3D
+var _fin_root: Node3D
+var _elapsed := 0.0
+var _detail_count := 0
+var _outline_count := 0
+
+func configure(owner: CharacterBody3D) -> void:
+	_hero = owner
+	call_deferred("_build_enhancements")
+
+func _toon_material(base: Color, rim: Color, roughness: float, metallic: float, glow: float = 0.0) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = ComicToonShader
+	material.set_shader_parameter("base_color", base)
+	material.set_shader_parameter("rim_color", rim)
+	material.set_shader_parameter("rim_strength", 0.24 + glow * 0.2)
+	material.set_shader_parameter("comic_dot_strength", 0.09)
+	material.set_shader_parameter("comic_hatch_strength", 0.055)
+	material.set_shader_parameter("material_roughness", roughness)
+	material.set_shader_parameter("material_metallic", metallic)
+	return material
+
+func _add_piece(parent: Node3D, name: String, mesh: Mesh, local_position: Vector3, local_rotation: Vector3, material: Material, scale_value: Vector3 = Vector3.ONE) -> MeshInstance3D:
+	var outline := MeshInstance3D.new()
+	outline.name = name + "_Ink"
+	outline.mesh = mesh
+	outline.position = local_position
+	outline.rotation_degrees = local_rotation
+	outline.scale = scale_value * 1.075
+	var ink := ShaderMaterial.new()
+	ink.shader = ComicOutlineShader
+	ink.set_shader_parameter("outline_color", Color(0.006, 0.012, 0.027))
+	ink.set_shader_parameter("outline_width", 0.018)
+	outline.material_override = ink
+	outline.add_to_group("comic_outlines")
+	parent.add_child(outline)
+
+	var piece := MeshInstance3D.new()
+	piece.name = name
+	piece.mesh = mesh
+	piece.position = local_position
+	piece.rotation_degrees = local_rotation
+	piece.scale = scale_value
+	piece.material_override = material
+	piece.add_to_group("comic_toon_surfaces")
+	piece.add_to_group("hero_visual_parts")
+	parent.add_child(piece)
+	_detail_count += 1
+	_outline_count += 1
+	return piece
+
+func _build_enhancements() -> void:
+	if _hero == null or not is_instance_valid(_hero):
+		push_error("HeroVisualEnhancer lost its hero owner.")
+		return
+	_visual_root = _hero.get_node_or_null("HeroVisualRoot") as Node3D
+	if _visual_root == null:
+		push_error("HeroVisualEnhancer could not resolve HeroVisualRoot.")
+		return
+	if _visual_root.get_node_or_null("HeroDetailArmour") != null:
+		return
+
+	var armour := _toon_material(Color(0.44, 0.035, 0.075), Color(1.0, 0.18, 0.24), 0.34, 0.58)
+	var dark_metal := _toon_material(Color(0.022, 0.055, 0.105), Color(0.12, 0.58, 0.92), 0.28, 0.82)
+	var energy := _toon_material(Color(0.035, 0.50, 0.76), Color(0.22, 0.95, 1.0), 0.24, 0.38, 0.7)
+	var gold := _toon_material(Color(0.92, 0.48, 0.08), Color(1.0, 0.85, 0.28), 0.32, 0.62, 0.2)
+	var created_root := Node3D.new()
+	created_root.name = "HeroDetailArmour"
+	_visual_root.add_child(created_root)
+
+	# 1) Layered torso armour and segmented abdominal ribs improve the hero's read at gameplay distance.
+	var torso := _visual_root.get_node_or_null("HeroBody") as MeshInstance3D
+	if torso != null:
+		var chest := BoxMesh.new()
+		chest.size = Vector3(0.54, 0.52, 0.105)
+		_add_piece(torso, "HeroChestPlate", chest, Vector3(0.0, 0.06, -0.355), Vector3.ZERO, dark_metal)
+		var crest := PrismMesh.new()
+		crest.size = Vector3(0.20, 0.30, 0.11)
+		_add_piece(torso, "HeroArmourCrest", crest, Vector3(0.0, 0.06, -0.425), Vector3(0.0, 0.0, 0.0), gold)
+		var rib_mesh := BoxMesh.new()
+		rib_mesh.size = Vector3(0.40, 0.075, 0.075)
+		for index in range(3):
+			_add_piece(torso, "HeroCoreRib_%02d" % index, rib_mesh, Vector3(0.0, -0.17 - float(index) * 0.13, -0.365), Vector3.ZERO, armour)
+
+	# 2) Shoulder caps, forearm shields, shin guards and boot spurs follow existing procedural limb animation.
+	for side in [-1.0, 1.0]:
+		var suffix := str(side)
+		var shoulder := _visual_root.get_node_or_null("HeroShoulder_" + suffix) as MeshInstance3D
+		if shoulder != null:
+			var cap := SphereMesh.new()
+			cap.radius = 0.255
+			cap.height = 0.30
+			_add_piece(shoulder, "HeroShoulderGuard_" + suffix, cap, Vector3(0.0, 0.0, -0.06), Vector3(0.0, 0.0, side * -8.0), armour, Vector3(1.0, 0.82, 0.72))
+		var forearm := _visual_root.get_node_or_null("HeroForearm_" + suffix) as MeshInstance3D
+		if forearm != null:
+			var bracer := BoxMesh.new()
+			bracer.size = Vector3(0.265, 0.34, 0.12)
+			_add_piece(forearm, "HeroForearmGuard_" + suffix, bracer, Vector3(0.0, 0.0, -0.135), Vector3.ZERO, dark_metal)
+			var strip := BoxMesh.new()
+			strip.size = Vector3(0.055, 0.24, 0.025)
+			_add_piece(forearm, "HeroForearmEnergy_" + suffix, strip, Vector3(0.0, 0.0, -0.205), Vector3.ZERO, energy)
+		var shin := _visual_root.get_node_or_null("HeroShin_" + suffix) as MeshInstance3D
+		if shin != null:
+			var greave := BoxMesh.new()
+			greave.size = Vector3(0.25, 0.38, 0.105)
+			_add_piece(shin, "HeroShinGuard_" + suffix, greave, Vector3(0.0, 0.02, -0.13), Vector3.ZERO, armour)
+		var boot := _visual_root.get_node_or_null("HeroBoot_" + suffix) as MeshInstance3D
+		if boot != null:
+			var toe := BoxMesh.new()
+			toe.size = Vector3(0.29, 0.09, 0.16)
+			_add_piece(boot, "HeroBootToeArmour_" + suffix, toe, Vector3(0.0, 0.045, -0.22), Vector3.ZERO, gold)
+
+	# 3) Twin back stabilisers add a distinctive flight silhouette; they flex subtly with lift and bank.
+	var body_root := _visual_root.get_node_or_null("HeroBody") as Node3D
+	if body_root != null:
+		_fin_root = Node3D.new()
+		_fin_root.name = "HeroFlightStabilisers"
+		_fin_root.position = Vector3(0.0, 0.03, 0.19)
+		body_root.add_child(_fin_root)
+		var fin_mesh := PrismMesh.new()
+		fin_mesh.size = Vector3(0.24, 0.68, 0.16)
+		for side in [-1.0, 1.0]:
+			_add_piece(_fin_root, "HeroFlightFin_" + str(side), fin_mesh, Vector3(side * 0.40, 0.02, 0.02), Vector3(0.0, 0.0, side * -18.0), energy, Vector3(0.88, 1.0, 0.66))
+			var fin_edge := BoxMesh.new()
+			fin_edge.size = Vector3(0.055, 0.52, 0.035)
+			_add_piece(_fin_root, "HeroFlightFinEdge_" + str(side), fin_edge, Vector3(side * 0.42, 0.02, -0.07), Vector3(0.0, 0.0, side * -18.0), gold)
+
+	var paired_groups := get_tree().get_nodes_in_group("comic_toon_surfaces").size() == get_tree().get_nodes_in_group("comic_outlines").size()
+	var passed := _detail_count >= 20 and _outline_count == _detail_count and paired_groups
+	print("HERO_DETAIL_ARMOUR_CHECK=%s|DETAIL_MESHES=%d|MATCHING_OUTLINES=%d" % ["PASS" if passed else "FAIL", _detail_count, _outline_count])
+	if not passed:
+		push_error("Hero detail armour failed its paired toon-surface/outline checks.")
+
+func _process(delta: float) -> void:
+	if _fin_root == null or not is_instance_valid(_fin_root) or _hero == null:
+		return
+	_elapsed += delta
+	var speed := Vector2(_hero.velocity.x, _hero.velocity.z).length()
+	var flight_ratio := clampf(speed / maxf(float(_hero.get("flight_speed")), 1.0), 0.0, 1.0)
+	var flying := bool(_hero.get("flying"))
+	var spread := 0.04 + (0.16 if flying else 0.0) + flight_ratio * 0.12
+	# Tuned: a restrained oscillation keeps the fins alive without stealing attention from the hero silhouette.
+	_fin_root.rotation_degrees.z = sin(_elapsed * (7.0 if flying else 2.2)) * spread * 5.0
+	_fin_root.rotation_degrees.x = sin(_elapsed * 4.0) * spread * 2.2

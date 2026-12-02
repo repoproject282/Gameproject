@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 870534c19dd0c2330e177b7337d53c14663a7edb (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 3741175b96af05d2e280e51a87bc9b23ea543e1b (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -286,3 +286,9 @@
 - Reworked nearest-target selection to prefer enemies in the camera-forward arc and weight centred targets, while preserving explicit aim/precision-aim cones and original range limits.
 - Expanded the fixed-capacity combat impact pool with a synchronized secondary accent ring (prewarmed per slot; no hit-time node allocation) and added side-dependent enemy recoil roll so hit direction is readable in the short stagger window.
 - Exact-HEAD regression pending. Existing combat capture and all 13 combat assertions passed on 870534c19dd0c2330e177b7337d53c14663a7edb; repeat on the new HEAD before marking this batch verified. The existing training-target group remains unchanged. Fold 8 performance remains unverified.
+
+
+## Character visual upgrade cycle — parent 3741175b96af05d2e280e51a87bc9b23ea543e1b
+- Added HeroVisualEnhancer to the live procedural hero without changing the >30KB HeroController or promoting the imported GLB. It creates layered chest/core armour, shoulder caps, forearm bracers/energy lines, shin guards, boot armour and twin animated flight stabilisers.
+- All attachment surfaces receive matching comic outline shells and are parented to the corresponding already-animated limb/body nodes. Added restrained stabiliser flex tied to flight state/speed, plus a runtime paired-surface/outline count check.
+- This is a new high-detail procedural placeholder silhouette and animation layer, not a rigged production model. Exact-HEAD character clip, import and Fold 8 performance verification pending; detail draw-call impact must be reviewed from the next visual/performance evidence.
