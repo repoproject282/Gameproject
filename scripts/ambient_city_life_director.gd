@@ -201,6 +201,8 @@ func _update_drone_transforms() -> void:
 			_drone_lights.multimesh.set_instance_transform(index * 2 + light_index, Transform3D(basis, centre + basis * Vector3(side, -0.22, -0.26)))
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
 	_elapsed += delta
 	_advance_vehicle_routes(delta)
 	_update_vehicle_transforms()

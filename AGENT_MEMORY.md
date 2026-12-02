@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: eee30eb9351083cae1f4c67028ba817494e1b3bc (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 9e6aff2a5806dd4c8176a82ea8dec9ac8ccdea03 (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -373,3 +373,9 @@
 - Added priority-aware haptic arbitration: high-impact/parry/heavy pulses (priority 3) are protected from weaker same-frame incidental hits; lower-priority pulses can briefly extend the tail but cannot overwrite the stronger magnitude/profile.
 - Added automatic strength-to-priority mapping, an opt-out toggle, readable controller/haptics state telemetry and controller connection-change signal. Fixed disconnect flow so the tracked device transitions to a replacement pad or disconnected state through one refresh path instead of clearing the ID before the state-change check.
 - CombatSystem now assigns priorities from requested vibration strength. Exact-HEAD controller clip and no-controller/disconnect regression pending; physical gamepad testing still required.
+
+
+## Regional world dressing upgrade — parent 9e6aff2a5806dd4c8176a82ea8dec9ac8ccdea03
+- Applied the four-vehicle traffic fleet, two patrol drones and four licensed ModKit street-prop placements to every newly built global-travel destination, alongside a destination/country identity plate tinted to that region's accent colour.
+- Cached/hidden regional ambience now exits its per-frame update immediately while not visible in the scene tree, preserving the two-region cache without background traffic/drone CPU work.
+- Exact-HEAD world navigation clip must verify regional arrival/revisit and cache state; object count, render frame-time and LRU memory still require CI/device review.

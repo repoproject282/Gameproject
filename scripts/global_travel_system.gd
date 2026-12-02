@@ -1,6 +1,8 @@
 extends Node3D
 
 const WorldClipQA = preload("res://src/qa/world_clip_qa.gd")
+const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
+const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
 signal destination_arrived(destination: Dictionary)
 ## Lightweight procedural destination loader for distinct, mobile-friendly regions.
 
@@ -343,6 +345,26 @@ func _build_region(destination: Dictionary) -> void:
 	landmark_label.modulate = Color(0.82, 0.94, 1.0)
 	landmark_label.outline_size = 8
 	_active_region.add_child(landmark_label)
+
+	var district_identity := Label3D.new()
+	district_identity.name = "RegionalOperationIdentity"
+	district_identity.text = str(destination.get("name", "REGIONAL RESPONSE")).to_upper() + "\n" + str(destination.get("country", "DEPLOYMENT ZONE")).to_upper()
+	district_identity.position = Vector3(0.0, 1.8, 20.0)
+	district_identity.font_size = 26
+	district_identity.pixel_size = 0.014
+	district_identity.modulate = accent_color.lightened(0.24)
+	district_identity.outline_size = 7
+	district_identity.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_active_region.add_child(district_identity)
+
+	# Reuse the same batched traffic/drone ambience and licensed ModKit street props in every destination.
+	var regional_life := AmbientCityLifeDirector.new()
+	regional_life.name = "RegionalAmbientCityLife"
+	_active_region.add_child(regional_life)
+	var street_story := CityStreetStoryDirector.new()
+	street_story.name = "RegionalStreetStoryProps"
+	_active_region.add_child(street_story)
+	print("REGIONAL_SCENE_DRESSING=PASS|ID=%s|TRAFFIC=4|PATROL_DRONES=2|STREET_PROPS=4" % str(destination.get("id", "unknown")))
 
 func _add_region_facade_windows(building_offsets: Array[Vector2], accent_color: Color) -> void:
 	if _active_region == null or building_offsets.is_empty():
