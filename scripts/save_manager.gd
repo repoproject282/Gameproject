@@ -3,6 +3,7 @@ extends RefCounted
 
 const SAVE_VERSION: int = 1
 const SAVE_DIRECTORY: String = "user://saves"
+const MAX_SAVE_FILE_BYTES: int = 2 * 1024 * 1024
 
 static func get_slot_path(slot: String) -> String:
 	var normalized_slot := slot.strip_edges().to_lower()
@@ -39,6 +40,8 @@ static func load_slot(slot: String) -> Dictionary:
 	if typeof(payload_value) != TYPE_DICTIONARY:
 		return {"data": {}, "payload": {}, "used_backup": false, "error": "Save slot payload is invalid."}
 	loaded["payload"] = payload_value.duplicate(true)
+	loaded["recovery_source"] = "backup" if bool(loaded.get("used_backup", false)) else "primary"
+	loaded["recovery_notice"] = "Primary save was unreadable; previous backup restored." if bool(loaded.get("used_backup", false)) else ""
 	return loaded
 
 static func delete_slot(slot: String) -> bool:
@@ -65,13 +68,22 @@ static func save_profile(path: String, payload: Dictionary) -> Dictionary:
 		if directory_error != OK:
 			return {"success": false, "error": error_string(directory_error), "backup_updated": false}
 
+	var serialized := JSON.stringify(payload)
+	var serialized_bytes := serialized.to_utf8_buffer().size()
+	if serialized_bytes > MAX_SAVE_FILE_BYTES:
+		return {"success": false, "error": "Save exceeds the 2 MiB safety limit.", "backup_updated": false}
 	var temporary_path := path + ".tmp"
 	var backup_path := path + ".bak"
+	var temporary_absolute := ProjectSettings.globalize_path(temporary_path)
+	if FileAccess.file_exists(temporary_path):
+		var stale_temp_error := DirAccess.remove_absolute(temporary_absolute)
+		if stale_temp_error != OK:
+			return {"success": false, "error": "Could not clear stale temporary save: " + error_string(stale_temp_error), "backup_updated": false}
 	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
 	if file == null:
 		return {"success": false, "error": error_string(FileAccess.get_open_error()), "backup_updated": false}
 
-	file.store_string(JSON.stringify(payload))
+	file.store_string(serialized)
 	file.flush()
 	var write_error := file.get_error()
 	file.close()
@@ -80,7 +92,6 @@ static func save_profile(path: String, payload: Dictionary) -> Dictionary:
 		return {"success": false, "error": error_string(write_error), "backup_updated": false}
 
 	var save_absolute := ProjectSettings.globalize_path(path)
-	var temporary_absolute := ProjectSettings.globalize_path(temporary_path)
 	var backup_absolute := ProjectSettings.globalize_path(backup_path)
 	var backup_updated := false
 
@@ -104,6 +115,19 @@ static func save_profile(path: String, payload: Dictionary) -> Dictionary:
 
 	return {"success": true, "error": "", "backup_updated": backup_updated}
 
+static func get_slot_diagnostics(slot: String) -> Dictionary:
+	var path := get_slot_path(slot)
+	if path.is_empty():
+		return {"valid_slot": false}
+	return {
+		"valid_slot": true,
+		"primary_exists": FileAccess.file_exists(path),
+		"backup_exists": FileAccess.file_exists(path + ".bak"),
+		"temporary_exists": FileAccess.file_exists(path + ".tmp"),
+		"primary_bytes": FileAccess.get_size(path) if FileAccess.file_exists(path) else 0,
+		"backup_bytes": FileAccess.get_size(path + ".bak") if FileAccess.file_exists(path + ".bak") else 0
+	}
+
 static func load_profile(path: String, supported_version: int, expected_slot: String = "") -> Dictionary:
 	for candidate_path in [path, path + ".bak"]:
 		if not FileAccess.file_exists(candidate_path):
@@ -111,8 +135,15 @@ static func load_profile(path: String, supported_version: int, expected_slot: St
 		var file := FileAccess.open(candidate_path, FileAccess.READ)
 		if file == null:
 			continue
-		var parsed: Variant = JSON.parse_string(file.get_as_text())
+		if file.get_length() > MAX_SAVE_FILE_BYTES:
+			file.close()
+			push_warning("Save candidate exceeded the 2 MiB safety limit: " + candidate_path)
+			continue
+		var text_data := file.get_as_text()
 		file.close()
+		if text_data.is_empty():
+			continue
+		var parsed: Variant = JSON.parse_string(text_data)
 		if typeof(parsed) != TYPE_DICTIONARY:
 			continue
 		var data: Dictionary = parsed
