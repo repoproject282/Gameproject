@@ -10,9 +10,9 @@ const ENEMY_OFFSETS := [
 	Vector3(0.0, 0.05, -6.0)
 ]
 const CONTRACTS: Array[Dictionary] = [
-	{"id":"foundry_relay","title":"FOUNDRY RELAY","brief":"Reach the damaged relay beacon at Foundry Row, then clear the enforcers.","reward":180,"position":Vector3(-42.0, 0.0, 42.0),"enemies":["striker","striker","bruiser"]},
-	{"id":"helix_courier","title":"HELIX COURIER","brief":"Recover the emergency capsule and defeat the aerial interception team.","reward":220,"position":Vector3(42.0, 0.0, -42.0),"enemies":["aerial","striker","bruiser"]},
-	{"id":"station_rescue","title":"STATION RESCUE","brief":"Secure the stranded responders and stop the heavy assault leader.","reward":260,"position":Vector3(0.0, 0.0, -64.0),"enemies":["boss","striker","aerial"]}
+	{"id":"foundry_relay","title":"FOUNDRY RELAY","brief":"Reach the damaged relay beacon at Foundry Row, then clear three escalating response waves.","reward":180,"position":Vector3(-42.0, 0.0, 42.0),"enemies":["striker","striker","bruiser"],"waves":[["striker","striker"],["striker","bruiser"],["aerial"]]},
+	{"id":"helix_courier","title":"HELIX COURIER","brief":"Recover the emergency capsule and survive three interception waves.","reward":220,"position":Vector3(42.0, 0.0, -42.0),"enemies":["aerial","striker","bruiser"],"waves":[["aerial","striker"],["bruiser","striker"],["aerial","aerial"]]},
+	{"id":"station_rescue","title":"STATION RESCUE","brief":"Secure the stranded responders and defeat the final heavy assault leader.","reward":260,"position":Vector3(0.0, 0.0, -64.0),"enemies":["boss","striker","aerial"],"waves":[["striker","aerial"],["bruiser","aerial"],["boss"]]}
 ]
 
 var _city: Node3D
@@ -22,6 +22,7 @@ var _active_contract: Dictionary = {}
 var _encounter_enemies: Array[CharacterBody3D] = []
 var _encounter_active := false
 var _contract_index := 0
+var _active_wave_index := 0
 var completed_count := 0
 
 func configure(city: Node3D) -> void:
@@ -52,7 +53,7 @@ func _process(_delta: float) -> void:
 		if not enemy.is_queued_for_deletion():
 			remaining += 1
 	if _encounter_active and remaining == 0:
-		_complete_active_contract()
+		_advance_contract_wave_or_finish()
 
 func _build_marker_pool() -> void:
 	for index in range(CONTRACTS.size()):
@@ -102,6 +103,7 @@ func accept_next_contract() -> bool:
 		return false
 	var marker_index := posmod(_contract_index, _markers.size())
 	_active_contract = CONTRACTS[marker_index].duplicate(true)
+	_active_wave_index = 0
 	_active_marker = _markers[marker_index]
 	_encounter_active = false
 	_contract_index += 1
@@ -126,6 +128,11 @@ func _spawn_contract_encounter() -> void:
 	if _active_contract.is_empty():
 		return
 	var enemy_types: Variant = _active_contract.get("enemies", [])
+	var waves_value: Variant = _active_contract.get("waves", [])
+	if waves_value is Array and not (waves_value as Array).is_empty():
+		var waves: Array = waves_value
+		_active_wave_index = clampi(_active_wave_index, 0, waves.size() - 1)
+		enemy_types = waves[_active_wave_index]
 	if typeof(enemy_types) != TYPE_ARRAY:
 		return
 	var spawn_origin := _active_marker.global_position if _active_marker != null and is_instance_valid(_active_marker) else global_position
@@ -158,6 +165,22 @@ func _count_remaining_enemies() -> int:
 			remaining += 1
 	return remaining
 
+func _advance_contract_wave_or_finish() -> void:
+	if _active_contract.is_empty():
+		return
+	var waves_value: Variant = _active_contract.get("waves", [])
+	if waves_value is Array:
+		var waves: Array = waves_value
+		if _active_wave_index + 1 < waves.size():
+			_active_wave_index += 1
+			_spawn_contract_encounter()
+			var spawn_position := _active_marker.global_position if _active_marker != null and is_instance_valid(_active_marker) else global_position
+			if _city != null and is_instance_valid(_city):
+				_city.call("set_waypoint", "WAVE %d: %s" % [_active_wave_index + 1, str(_active_contract["title"])], spawn_position)
+			print("SIDE_CONTRACT_WAVE_STARTED=%d/%d|ENEMIES=%d" % [_active_wave_index + 1, waves.size(), _encounter_enemies.size()])
+			return
+	_complete_active_contract()
+
 func _complete_active_contract() -> void:
 	if _active_contract.is_empty():
 		return
@@ -173,6 +196,7 @@ func _complete_active_contract() -> void:
 	_encounter_active = false
 	_active_marker = null
 	_active_contract.clear()
+	_active_wave_index = 0
 	contract_completed.emit(title, reward, completed_count)
 
 func get_active_status_text() -> String:
@@ -180,7 +204,9 @@ func get_active_status_text() -> String:
 		return ""
 	var title := str(_active_contract.get("title", "ACTIVE"))
 	if _encounter_active:
-		return "SIDE FIGHT: %s  //  %d HOSTILES LEFT" % [title, _count_remaining_enemies()]
+		var waves_value: Variant = _active_contract.get("waves", [])
+		var wave_count := waves_value.size() if waves_value is Array else 1
+		return "SIDE FIGHT: %s  //  WAVE %d/%d  //  %d HOSTILES" % [title, _active_wave_index + 1, wave_count, _count_remaining_enemies()]
 	return "SIDE OBJECTIVE: " + title + "  //  REACH BEACON"
 
 func get_save_data() -> Dictionary:
@@ -188,7 +214,8 @@ func get_save_data() -> Dictionary:
 		"contract_index": _contract_index,
 		"completed_count": completed_count,
 		"active_contract_id": str(_active_contract.get("id", "")),
-		"encounter_active": _encounter_active
+		"encounter_active": _encounter_active,
+		"wave_index": _active_wave_index
 	}
 
 func load_save_data(data: Dictionary) -> void:
@@ -198,6 +225,7 @@ func load_save_data(data: Dictionary) -> void:
 	_active_contract.clear()
 	_active_marker = null
 	_encounter_active = false
+	_active_wave_index = maxi(0, int(data.get("wave_index", 0)))
 	var active_id := str(data.get("active_contract_id", ""))
 	if active_id.is_empty():
 		return

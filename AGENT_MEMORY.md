@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 406db71f49daeb538589b097e58cb97e606cfdb5 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: d56ab62917363ce379f5643ac47c09cd4629fb3a (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -304,3 +304,9 @@
 - Added a district visual layer without rewriting the existing 34KB city-world source: 16 roof antennas plus locator beacons are rendered via two MultiMeshes, repeated pedestrian bollards via a MultiMesh, and eight low-poly canopy crowns via a MultiMesh.
 - Added five readable district wayfinding signs for Civic Spire, Helix Plaza, Foundry Row, Skyline Exchange and Central Station. The existing road/building/collision construction remains unchanged.
 - This creates three focused improvements: skyline silhouettes, pedestrian-scale street detail and landmark navigation cues, with the repeated meshes batched and no new physics bodies. Exact-HEAD world clip and renderer object/draw-call evidence pending; no Fold 8 performance claim.
+
+
+## Campaign encounter upgrade cycle — parent d56ab62917363ce379f5643ac47c09cd4629fb3a
+- Side contracts now run three sequential combat waves each, with escalating archetype combinations and a final aerial pair or boss, rather than ending after the first group. The status line reports WAVE X/Y, wave progression updates the waypoint, and current wave index is included in save data so a loaded encounter resumes at the same stage. Original enemies arrays remain as first-wave compatibility fallback.
+- Boss combat now uses a second rotating outer warning ring whose radius and emission follow each phase's growing attack area. Phase two sweeps with a moderate player displacement; phase three adds a stronger knockback/lift burst. Existing phase checkpoint, title, attack speed/windup profile and three-stage boss health thresholds remain.
+- Verification pending exact-HEAD campaign clip, mission save/reload and boss phase QA. This changes gameplay mechanics; no campaign pass is claimed until those checks pass.

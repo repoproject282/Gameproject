@@ -47,6 +47,8 @@ var _base_mesh_scale := Vector3.ONE
 var _base_mesh_rotation := Vector3.ZERO
 var _base_color := Color(0.78, 0.18, 0.12)
 var telegraph_ring: MeshInstance3D
+var boss_telegraph_outer: MeshInstance3D
+var boss_telegraph_outer_material: StandardMaterial3D
 var telegraph_ring_material: StandardMaterial3D
 var boss_phase := 0
 var boss_attack_radius := 5.2
@@ -294,6 +296,23 @@ func _ready() -> void:
 		telegraph_ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		telegraph_ring.material_override = telegraph_ring_material
 		add_child(telegraph_ring)
+		boss_telegraph_outer = MeshInstance3D.new()
+		boss_telegraph_outer.name = "BossAttackOuterWarning"
+		var outer_ring := TorusMesh.new()
+		outer_ring.inner_radius = 6.0
+		outer_ring.outer_radius = 6.24
+		boss_telegraph_outer.mesh = outer_ring
+		boss_telegraph_outer.position.y = 0.10
+		boss_telegraph_outer.visible = false
+		boss_telegraph_outer_material = StandardMaterial3D.new()
+		boss_telegraph_outer_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		boss_telegraph_outer_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		boss_telegraph_outer_material.albedo_color = Color(1.0, 0.32, 0.06, 0.42)
+		boss_telegraph_outer_material.emission_enabled = true
+		boss_telegraph_outer_material.emission = Color(1.0, 0.12, 0.025)
+		boss_telegraph_outer_material.emission_energy_multiplier = 1.1
+		boss_telegraph_outer.material_override = boss_telegraph_outer_material
+		add_child(boss_telegraph_outer)
 		_create_boss_health_bar()
 		_create_boss_damage_visuals()
 		_update_boss_phase()
@@ -441,6 +460,11 @@ func _update_boss_phase() -> void:
 		ring.outer_radius = boss_attack_radius - 0.62
 		telegraph_ring_material.albedo_color = _base_color
 		telegraph_ring_material.emission = _base_color
+	if boss_telegraph_outer != null and boss_telegraph_outer.mesh is TorusMesh:
+		var outer := boss_telegraph_outer.mesh as TorusMesh
+		outer.inner_radius = boss_attack_radius + 0.45
+		outer.outer_radius = boss_attack_radius + 0.72
+		boss_telegraph_outer_material.emission = _base_color.lightened(0.20)
 	if target_material != null:
 		target_material.albedo_color = _base_color
 	boss_damage_level = clampi(boss_phase - 1, 0, 2)
@@ -556,6 +580,13 @@ func _physics_process(delta: float) -> void:
 
 	if telegraph_ring != null:
 		telegraph_ring.visible = telegraph_timer > 0.0 and stagger_timer <= 0.0
+	if boss_telegraph_outer != null:
+		boss_telegraph_outer.visible = archetype == "boss" and telegraph_timer > 0.0 and stagger_timer <= 0.0
+		if boss_telegraph_outer.visible:
+			boss_telegraph_outer.rotation.y += delta * (1.2 + float(boss_phase) * 0.55)
+			var outer_tint := boss_telegraph_outer_material.albedo_color
+			outer_tint.a = 0.34 + sin(Time.get_ticks_msec() * 0.009) * 0.10
+			boss_telegraph_outer_material.albedo_color = outer_tint
 		if telegraph_ring.visible:
 			var countdown := clampf(telegraph_timer / maxf(attack_windup, 0.001), 0.0, 1.0)
 			var pulse := 1.0 + countdown * 0.18 + sin(Time.get_ticks_msec() * 0.012) * 0.035
@@ -630,6 +661,12 @@ func _resolve_attack(hero: CharacterBody3D) -> void:
 	var boss_area_attack := archetype == "boss" and distance_to_hero <= boss_attack_radius
 	if distance_to_hero <= attack_range + 0.35 or boss_area_attack:
 		hero.call("take_damage", attack_damage)
+		if archetype == "boss":
+			# Tuned: phase two sweeps the player off the marked ring; phase three adds a stronger launch to punish staying inside the warning radius.
+			var phase_knockback := 2.8 if boss_phase == 2 else (6.2 if boss_phase >= 3 else 0.0)
+			var phase_lift := 1.4 if boss_phase == 2 else (3.4 if boss_phase >= 3 else 0.0)
+			if phase_knockback > 0.0:
+				hero.velocity += _attack_direction * phase_knockback + Vector3.UP * phase_lift
 		lunge_timer = boss_lunge_duration if archetype == "boss" else LUNGE_DURATION
 
 func receive_parry_stagger() -> void:
