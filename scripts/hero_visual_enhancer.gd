@@ -140,7 +140,7 @@ func _build_enhancements() -> void:
 			fin_edge.size = Vector3(0.055, 0.52, 0.035)
 			_add_piece(_fin_root, "HeroFlightFinEdge_" + str(side), fin_edge, Vector3(side * 0.42, 0.02, -0.07), Vector3(0.0, 0.0, side * -18.0), gold)
 
-	_build_boost_trails(energy)
+	_build_boost_trails(Color(0.035, 0.50, 0.76))
 	var hero_surface_count := 0
 	var hero_outline_count := 0
 	for surface_value in get_tree().get_nodes_in_group("comic_toon_surfaces"):
