@@ -8,6 +8,8 @@ const ABILITY_RADIUS := 8.0
 const FINISHER_RADIUS := 5.5
 const AIR_COMBO_WINDOW := 2.4
 const AIR_DASH_COOLDOWN := 0.72
+const LIGHT_INPUT_BUFFER_SECONDS := 0.18
+const TARGET_FRONT_DOT_MIN := -0.18
 const ABILITY_NAMES := ["SHOCKWAVE", "GUARD BREAK", "KINETIC SURGE"]
 var hero: CharacterBody3D
 var combo_stage := 0
@@ -28,6 +30,7 @@ var air_combo_count := 0
 var air_dash_cooldown := 0.0
 var heavy_charge_active := false
 var heavy_charge_time := 0.0
+var _light_buffer_remaining := 0.0
 const HEAVY_CHARGE_MAX_TIME := 1.25
 
 func configure(owner: CharacterBody3D) -> void:
@@ -43,6 +46,7 @@ static func next_light_combo_stage(current_stage: int, remaining_window: float) 
 
 func _process(delta: float) -> void:
 	light_cooldown = maxf(0.0, light_cooldown - delta)
+	_light_buffer_remaining = maxf(0.0, _light_buffer_remaining - delta)
 	heavy_cooldown = maxf(0.0, heavy_cooldown - delta)
 	dodge_cooldown = maxf(0.0, dodge_cooldown - delta)
 	dodge_timer = maxf(0.0, dodge_timer - delta)
@@ -59,6 +63,9 @@ func _process(delta: float) -> void:
 		heavy_charge_time = minf(HEAVY_CHARGE_MAX_TIME, heavy_charge_time + delta)
 	if combo_window <= 0.0:
 		combo_stage = 0
+	if _light_buffer_remaining > 0.0 and light_cooldown <= 0.0 and not heavy_charge_active and not slam_pending:
+		_light_buffer_remaining = 0.0
+		light_attack()
 
 func light_attack() -> bool:
 	if hero == null:
@@ -66,7 +73,9 @@ func light_attack() -> bool:
 	if not hero.is_on_floor() and air_combo_window > 0.0:
 		return air_juggle_attack()
 	if light_cooldown > 0.0:
-		return false
+		# Tuned: accept one short buffered tap so rapid combo inputs are not lost between animation beats.
+		_light_buffer_remaining = LIGHT_INPUT_BUFFER_SECONDS
+		return true
 	combo_stage = next_light_combo_stage(combo_stage, combo_window)
 	combo_window = 0.82
 	var pose_kind := "medium" if combo_stage == 2 else "light"
@@ -90,6 +99,7 @@ func sweep_attack() -> bool:
 	if hero == null or ability_cooldown > 0.0:
 		return false
 	ability_cooldown = 0.72
+	_light_buffer_remaining = 0.0
 	combo_window = 0.0
 	combo_stage = 0
 	if hero.has_method("play_combat_animation"):
@@ -130,6 +140,7 @@ func heavy_attack(charge_ratio: float = 0.0) -> bool:
 	if heavy_cooldown > 0.0:
 		return false
 	var charge := clampf(charge_ratio, 0.0, 1.0)
+	_light_buffer_remaining = 0.0
 	if combo_stage >= 2 and combo_window > 0.0:
 		return geyser_launcher(charge)
 	heavy_cooldown = 0.88 + charge * 0.18
@@ -372,20 +383,29 @@ func _nearest_target(max_distance: float) -> Node3D:
 	var camera_node := hero.get_node_or_null("CameraPivot/Camera3D") as Camera3D
 	var aim_forward: Vector3 = -camera_node.global_basis.z if camera_node != null else -hero.global_basis.z
 	var minimum_aim_dot := 0.78 if precision_strength >= 0.7 else 0.35
-	var nearest_distance := range_limit
+	var nearest_score := range_limit
+	var flat_forward := Vector3(aim_forward.x, 0.0, aim_forward.z).normalized()
 	for node in get_tree().get_nodes_in_group("training_targets"):
 		if node is Node3D:
 			var offset: Vector3 = node.global_position - hero.global_position
 			var distance: float = offset.length()
-			if distance >= nearest_distance:
+			if distance > range_limit:
 				continue
-			if aiming:
-				var flat_offset := Vector3(offset.x, 0.0, offset.z)
-				var flat_forward := Vector3(aim_forward.x, 0.0, aim_forward.z).normalized()
-				if flat_offset.length_squared() > 0.001 and flat_forward.dot(flat_offset.normalized()) < minimum_aim_dot:
-					continue
+			var flat_offset := Vector3(offset.x, 0.0, offset.z)
+			var alignment := 1.0
+			if flat_offset.length_squared() > 0.001:
+				alignment = flat_forward.dot(flat_offset.normalized())
+			if aiming and alignment < minimum_aim_dot:
+				continue
+			if not aiming and alignment < TARGET_FRONT_DOT_MIN:
+				continue
+			# Tuned: soft preference for centred targets prevents attacks snapping to a closer enemy behind the hero.
+			var alignment_penalty := 1.0 - maxf(alignment, 0.0) * (0.18 if not aiming else 0.08)
+			var score := distance * alignment_penalty
+			if score >= nearest_score:
+				continue
 			nearest = node
-			nearest_distance = distance
+			nearest_score = score
 	return nearest
 
 func _knockback(target: Node3D, strength: float) -> Vector3:

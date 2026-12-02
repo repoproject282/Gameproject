@@ -42,6 +42,7 @@ var _combat_capture_readability_reported := false
 var _attack_direction := Vector3.ZERO
 var _hit_reaction_timer := 0.0
 var _hit_reaction_strength := 0.0
+var _hit_reaction_roll := 0.0
 var _base_mesh_scale := Vector3.ONE
 var _base_mesh_rotation := Vector3.ZERO
 var _base_color := Color(0.78, 0.18, 0.12)
@@ -513,6 +514,7 @@ func _process(delta: float) -> void:
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
 	var recoil_tilt := clampf(horizontal_speed * 0.025, 0.0, 0.22) * reaction
 	target_mesh.rotation.x = _base_mesh_rotation.x - recoil_tilt
+	target_mesh.rotation.z = _base_mesh_rotation.z + _hit_reaction_roll * reaction
 	var flash := clampf(reaction * _hit_reaction_strength, 0.0, 1.0)
 	target_material.albedo_color = _base_color.lerp(Color(0.35, 0.88, 1.0), flash)
 
@@ -646,6 +648,8 @@ func take_damage(amount: float, impulse: Vector3) -> void:
 	var applied_damage := amount * (0.72 if super_armor and archetype != "boss" else 1.0)
 	health = maxf(0.0, health - applied_damage)
 	velocity += impulse
+	# Tuned: visible recoil rolls away from the side of the incoming hit, not only along the forward axis.
+	_hit_reaction_roll = clampf(global_basis.x.dot(impulse) * 0.012, -0.18, 0.18)
 	if _vfx_pool != null and is_instance_valid(_vfx_pool) and _vfx_pool.has_method("spawn_combat_impact"):
 		_vfx_pool.call("spawn_combat_impact", global_position + Vector3.UP * 0.85, clampf(applied_damage / 35.0, 0.5, 2.0), enemy_tier)
 	_hit_reaction_timer = 0.24
@@ -663,6 +667,7 @@ func take_damage(amount: float, impulse: Vector3) -> void:
 		velocity = Vector3.ZERO
 		stagger_timer = 0.0
 		_hit_reaction_timer = 0.0
+		_hit_reaction_roll = 0.0
 	else:
 		if not super_armor:
 			stagger_timer = maxf(stagger_timer, 0.32)

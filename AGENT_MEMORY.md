@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 1ef19d3347ad54a0b14e91f85932d552c83df466 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 870534c19dd0c2330e177b7337d53c14663a7edb (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -279,3 +279,10 @@
 - Actual MP4/contact-sheet review at this SHA: flight route metrics pass (155.74m route, 67.26m displacement, 28.97m altitude, max city radius 63.42m), but the hero exits the populated skyline and ends against a largely empty horizon. Camera framing is visually worse than intended despite telemetry pass. Combat assertions pass 13/13 and enemy projected silhouette is 143.5px high, but sampled motion is sparse (video QA max mean delta 2.099); clip appears mostly idle. Boss phases/telegraphs pass but its silhouette and arena remain blockout-like. Character clip shows the primitive procedural hero, not validated production rig. World capture shows sparse repeating block buildings and empty streets. UI assertions pass, but on-screen information density remains excessive. These are visual-review findings, not automated test failures.
 - This pass improves flight camera feedback with smooth lateral bank roll and small acceleration-side offset, and tightens the capture's maximum city radius to 72m while bringing the camera closer and pitching down to -24 degrees. This preserves production flight physics and the existing stricter telemetry checks; exact-new-HEAD footage must prove the city stays engaged before claiming visual improvement.
 - Main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Fold 8 sustained FPS, frame pacing, thermals, memory and battery remain UNVERIFIED. Continue the nine-domain upgrade cycle; do not substitute llvmpipe or short idle samples for device evidence.
+
+
+## Combat upgrade cycle — parent 870534c19dd0c2330e177b7337d53c14663a7edb
+- Added a one-tap 180ms light-combo input buffer that consumes the buffered press when cooldown clears, and cancels the buffer on sweep/heavy/air-slam transitions to prevent stray post-action punches.
+- Reworked nearest-target selection to prefer enemies in the camera-forward arc and weight centred targets, while preserving explicit aim/precision-aim cones and original range limits.
+- Expanded the fixed-capacity combat impact pool with a synchronized secondary accent ring (prewarmed per slot; no hit-time node allocation) and added side-dependent enemy recoil roll so hit direction is readable in the short stagger window.
+- Exact-HEAD regression pending. Existing combat capture and all 13 combat assertions passed on 870534c19dd0c2330e177b7337d53c14663a7edb; repeat on the new HEAD before marking this batch verified. The existing training-target group remains unchanged. Fold 8 performance remains unverified.
