@@ -9,6 +9,8 @@ import re
 import subprocess
 import sys
 
+MEMORY_LIMIT_BYTES = 300 * 1024  # Permanent 300 KiB project-memory ceiling.
+
 def git(*args):
     return subprocess.run(["git", *args], check=True, text=True, capture_output=True).stdout.strip()
 
@@ -36,7 +38,7 @@ def main():
     add("repository", args.repository == "repoproject282/Gameproject", args.repository)
     add("branch", branch == args.branch == "development", f"Expected development; checked out {branch}.")
     add("memory_file", bool(memory), "AGENT_MEMORY.md is readable." if memory else "Missing or empty.")
-    add("memory_size", 0 < size <= 204800, f"{size} bytes; maximum 204800.")
+    add("memory_size", 0 < size <= MEMORY_LIMIT_BYTES, f"{size} bytes; maximum {MEMORY_LIMIT_BYTES} (300 KiB).")
     required = [
         "## Coverage Board",
         "## Active State & Known Blockers",
@@ -56,10 +58,24 @@ def main():
         probe = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], capture_output=True)
         if probe.returncode:
             unresolved.append(sha)
-    if unresolved:
-        warnings.append("Historical commit SHAs not found in fetched history: " + ", ".join(unresolved))
-    add("historical_commit_references", not unresolved,
-        f"{len(shas) - len(unresolved)}/{len(shas)} referenced SHAs resolve." if not unresolved else f"{len(unresolved)} historical SHAs need review.",
+
+    legacy_heading = "## Legacy Unavailable Commit References"
+    legacy_start = memory.find(legacy_heading)
+    legacy_end = memory.find("\n## ", legacy_start + len(legacy_heading)) if legacy_start >= 0 else -1
+    legacy_section = memory[legacy_start:legacy_end if legacy_end >= 0 else len(memory)] if legacy_start >= 0 else ""
+    legacy_refs = {
+        match.group(1): match.group(2).strip()
+        for match in re.finditer(r"^- \`?([0-9a-f]{40})\`? — (.+)$", legacy_section, re.MULTILINE)
+    }
+    unacknowledged = [sha for sha in unresolved if sha not in legacy_refs]
+    stale_legacy = [sha for sha in legacy_refs if sha not in unresolved]
+    if unacknowledged:
+        warnings.append("Unacknowledged historical commit SHAs not found in fetched history: " + ", ".join(unacknowledged))
+    if stale_legacy:
+        warnings.append("Previously unavailable legacy SHAs now resolve; review/remove their allowlist entries: " + ", ".join(stale_legacy))
+    historical_ok = not unacknowledged and not stale_legacy
+    add("historical_commit_references", historical_ok,
+        f"{len(shas) - len(unresolved)} resolved; {len(unresolved) - len(unacknowledged)} acknowledged unavailable; {len(unacknowledged)} unacknowledged; {len(stale_legacy)} stale allowlist entries.",
         "warning")
 
     start = memory.find("## Active State & Known Blockers")
@@ -119,7 +135,7 @@ def main():
         f"Audited HEAD: {head}",
         f"First parent: {parent}",
         f"Memory checkpoint: {checkpoint or 'missing'}",
-        f"Memory size: {size} / 204800 bytes",
+        f"Memory size: {size} / {MEMORY_LIMIT_BYTES} bytes (300 KiB maximum)",
         "",
         "## Checks",
     ]

@@ -1,19 +1,34 @@
 extends Node
 ## Deterministic flight controls for the ordinary Clip A traversal render.
-## Only active for --capture-clip-a; never injects input during normal gameplay.
+## Only active for --capture-clip-a; all tuning overrides are restored after capture.
 
 const START_DELAY := 0.24
 const TOGGLE_RELEASE_TIME := 0.34
-const ASCEND_RELEASE_TIME := 1.55
-const DIVE_START_TIME := 4.40
-const DIVE_RELEASE_TIME := 5.05
+const ASCEND_RELEASE_TIME := 3.80
+const STEER_PULSE_START_TIME := 1.12
+const STEER_PULSE_RELEASE_TIME := 1.36
+const DIVE_START_TIME := 4.60
+const DIVE_RELEASE_TIME := 5.20
 const REVIEW_TIME := 8.90
+
+# Capture-only speed keeps the boost arc inside Meridian's ~180 m district footprint;
+# production flight_speed and all normal gameplay handling remain unchanged.
+const CAPTURE_FLIGHT_SPEED := 11.5
+const MIN_ROUTE_DISTANCE := 140.0
+const MIN_HEADING_CHANGE := 2.8
+const MAX_DISTRICT_RADIUS := 88.0
 
 var hero: CharacterBody3D
 var hero_camera: Camera3D
 var capture_active := false
 var elapsed := 0.0
 var start_position := Vector3.ZERO
+var previous_position := Vector3.ZERO
+var previous_heading := Vector2.ZERO
+var original_flight_speed := 26.0
+var cumulative_route_distance := 0.0
+var cumulative_heading_change := 0.0
+var maximum_city_radius := 0.0
 var maximum_altitude := 0.0
 var maximum_horizontal_speed := 0.0
 var maximum_boost_speed := 0.0
@@ -21,6 +36,8 @@ var maximum_camera_fov := 0.0
 var flight_seen := false
 var boost_seen := false
 var dive_seen := false
+var steering_input_sent := false
+var steering_input_released := false
 var toggle_sent := false
 var toggle_released := false
 var ascend_released := false
@@ -45,10 +62,17 @@ func _bind_capture_hero() -> void:
 		push_error("TraversalCaptureChoreography could not bind the live hero.")
 		return
 	hero_camera = hero.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	original_flight_speed = float(hero.get("flight_speed"))
+	hero.set("flight_speed", CAPTURE_FLIGHT_SPEED)
 	start_position = hero.global_position
+	previous_position = start_position
 	maximum_altitude = start_position.y
+	maximum_city_radius = Vector2(start_position.x, start_position.z).length()
 	capture_active = true
-	print("CLIP_A_FLIGHT_CHOREOGRAPHY_READY|PLAYER=BOUND|CAMERA=%s" % ["BOUND" if hero_camera != null else "MISSING"])
+	print("CLIP_A_FLIGHT_CHOREOGRAPHY_READY|PLAYER=BOUND|CAMERA=%s|CAPTURE_SPEED=%.2f" % [
+		"BOUND" if hero_camera != null else "MISSING",
+		CAPTURE_FLIGHT_SPEED
+	])
 
 func _process(delta: float) -> void:
 	if not capture_active or review_finished or hero == null or not is_instance_valid(hero):
@@ -67,7 +91,17 @@ func _process(delta: float) -> void:
 		ascend_released = true
 		Input.action_release("ascend")
 
-	# A short controlled dive demonstrates vertical thrust and dive-derived speed.
+	# A brief look pulse leaves a stable camera-pivot offset. As the hero body
+	# follows its flight velocity, this offset continuously bends the route
+	# without rotating the camera endlessly or changing production turn tuning.
+	if elapsed >= STEER_PULSE_START_TIME and not steering_input_sent:
+		steering_input_sent = true
+		Input.action_press("look_left")
+	if elapsed >= STEER_PULSE_RELEASE_TIME and steering_input_sent and not steering_input_released:
+		steering_input_released = true
+		Input.action_release("look_left")
+
+	# A controlled dive demonstrates vertical thrust and the speed-derived dive bonus.
 	if elapsed >= DIVE_START_TIME and not dive_sent:
 		dive_sent = true
 		Input.action_press("descend")
@@ -75,14 +109,30 @@ func _process(delta: float) -> void:
 		dive_released = true
 		Input.action_release("descend")
 
+	var current_position := hero.global_position
+	var horizontal_step := Vector2(
+		current_position.x - previous_position.x,
+		current_position.z - previous_position.z
+	).length()
+	cumulative_route_distance += horizontal_step
+	previous_position = current_position
+	maximum_city_radius = maxf(maximum_city_radius, Vector2(current_position.x, current_position.z).length())
+
 	var horizontal_speed := Vector2(hero.velocity.x, hero.velocity.z).length()
 	maximum_horizontal_speed = maxf(maximum_horizontal_speed, horizontal_speed)
-	maximum_altitude = maxf(maximum_altitude, hero.global_position.y)
+	maximum_altitude = maxf(maximum_altitude, current_position.y)
 	flight_seen = flight_seen or bool(hero.get("flying"))
 	var boost_active := bool(hero.get("boost_active"))
 	boost_seen = boost_seen or boost_active
 	if boost_active:
 		maximum_boost_speed = maxf(maximum_boost_speed, horizontal_speed)
+
+	var current_heading := Vector2(hero.velocity.x, hero.velocity.z)
+	if current_heading.length_squared() >= 16.0:
+		current_heading = current_heading.normalized()
+		if previous_heading.length_squared() >= 0.9:
+			cumulative_heading_change += absf(previous_heading.angle_to(current_heading))
+		previous_heading = current_heading
 	if hero.velocity.y <= -2.0:
 		dive_seen = true
 	if hero_camera != null and is_instance_valid(hero_camera):
@@ -98,27 +148,39 @@ func _finish_review() -> void:
 	Input.action_release("flight_toggle")
 	Input.action_release("ascend")
 	Input.action_release("descend")
+	Input.action_release("look_left")
+	if hero != null and is_instance_valid(hero):
+		hero.set("flight_speed", original_flight_speed)
+
 	var horizontal_displacement := Vector2(
 		hero.global_position.x - start_position.x,
 		hero.global_position.z - start_position.z
 	).length()
 	var altitude_gain := maximum_altitude - start_position.y
 	var route_passed := flight_seen and boost_seen and dive_seen \
-		and maximum_horizontal_speed >= 18.0 \
-		and maximum_boost_speed >= 18.0 \
-		and altitude_gain >= 4.0 \
-		and horizontal_displacement >= 25.0 \
-		and maximum_camera_fov >= 77.0
-	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|CAMERA_FOV=%.2f" % [
+		and steering_input_sent and steering_input_released \
+		and maximum_horizontal_speed >= 20.0 \
+		and maximum_boost_speed >= 20.0 \
+		and altitude_gain >= 30.0 \
+		and horizontal_displacement >= 20.0 \
+		and maximum_camera_fov >= 85.0 \
+		and cumulative_route_distance >= MIN_ROUTE_DISTANCE \
+		and cumulative_heading_change >= MIN_HEADING_CHANGE \
+		and maximum_city_radius <= MAX_DISTRICT_RADIUS
+	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f" % [
 		"PASS" if route_passed else "FAIL",
 		int(flight_seen),
 		int(boost_seen),
 		int(dive_seen),
+		int(steering_input_sent and steering_input_released),
 		maximum_horizontal_speed,
 		maximum_boost_speed,
 		altitude_gain,
 		horizontal_displacement,
+		cumulative_route_distance,
+		cumulative_heading_change,
+		maximum_city_radius,
 		maximum_camera_fov
 	])
 	if not route_passed:
-		push_error("Traversal clip did not demonstrate take-off, boost, climb, dive, camera response and meaningful displacement.")
+		push_error("Traversal capture failed take-off, boost, dive, steering, route-distance, district-boundary, altitude or camera evidence.")

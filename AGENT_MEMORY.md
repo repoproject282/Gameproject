@@ -1,5 +1,5 @@
 ## Coverage Board
-- Flying & Movement: Runtime flight physics and camera exist, but the normal traversal clip measured only 5.979 m in 10 seconds because its choreography never enabled flight; the boost input was ignored while grounded. This turn adds a capture-only flight driver and evidence gates for take-off, boost, climb, dive, camera response and meaningful displacement.
+- Flying & Movement: Runtime flight physics and camera exist. The original 5.979 m ground-only traversal defect was addressed by a capture-only flight driver; subsequent exact-HEAD telemetry and capture CI pass, but the inspected footage still leaves the populated district. The current continuation adds a capture-only aerial turning arc, cumulative route/heading telemetry and a district-radius gate; this correction remains pending exact-HEAD runtime and visual review.
 - Fighting & Combos: Four-stage chain, Geyser launcher, aerial juggle/dash-cancel, charged heavy and defence windows exist; no dedicated combat/boss capture was run on the latest ordinary push.
 - 3D Models, Animations & Shaders: Procedural hero remains the gameplay character; uploaded GLB imports and fits triangle budget but has no usable deformable rig/skin weights. Do not replace the hero yet.
 - World, Global Travel & Map: Regional world QA now passes 28/28; field-map panel has nonzero dimensions, viewport fit and visible hierarchy after the responsive layout repair. LRU cache remains capped at two regions.
@@ -9,7 +9,8 @@
 
 ## Active State & Known Blockers
 - Repo: repoproject282/Gameproject, development branch only.
-- Memory checkpoint base SHA: fb2f0f4bade756658230f114c3f08c8591db6bc1 (verified development HEAD immediately before this memory-agent implementation commit).
+- Memory checkpoint base SHA: b639aee8bacd2fd92505784b0874c0778c630b61 (verified live development HEAD immediately before the current continuation commit).
+- Exact development HEAD at this inspection: b639aee8bacd2fd92505784b0874c0778c630b61. Godot CI run 46765051528 and Android ARM64 run 46765050965 both completed successfully on this exact SHA. Godot jobs: import/headless/live-scene self-tests PASS; rendered gameplay capture PASS; memory continuity audit PASS. Android ARM64 debug APK export/upload PASS. These establish CI/export evidence, not physical Fold 8 performance.
 - CI run 46609724377 for ed6c509 completed successfully: source archive, Godot import/runtime/self-tests, automatic traversal smoke render/video-content QA and regional world QA passed. Artifact review found the capture was still ground-only (5.979m) despite the loose 1m movement gate; the diagnosis and new capture-only flight driver are this turn's target.
 - Android run 46609724472: ARM64 APK export/verification job passed; API 35 emulator install/launch smoke job was in progress at the last one-time snapshot. Separately, user-confirmed physical Fold 8 test reports the game runs.
 - Mandatory every-turn coverage: inspect flight/movement, combat, character/assets/shaders, world/travel/map, campaign/bosses, UI/cosmetics, performance/device, save/controller, and build/boot/QA. Report skipped jobs and evidence gaps; never infer whole-topic success from inspecting one source file.
@@ -25,7 +26,7 @@
 - Protections: development only; one coherent milestone commit, no force push, safe compare-and-swap, verify post-commit head; standing user approval covers workflow/config/docs while preservation and recovery safeguards remain mandatory. No full reads/replacements above 30KB; do not replace large clip_director/in_game_self_test/HUD/city scripts wholesale; no TODO/pass stubs.
  
 ## Locked Tuning & Architecture Decisions (Permanent - Max 15 Lines)
-- Persistent memory allowance: AGENT_MEMORY.md may grow to 200 KB; 8 KB is obsolete and must not trigger compression.
+- Persistent memory allowance: AGENT_MEMORY.md may grow to 300 KiB (307,200 bytes); the former 8 KB and 200 KB ceilings are obsolete and must not trigger compression.
 - Godot 4.7.2 Stable; Android target Samsung Fold 8, Snapdragon 8 Elite Gen 5 / Adreno.
 - Keep gl_compatibility until renderer/performance parity is established; physical Fold 8 launch/run is user-confirmed, while 60 FPS remains an unverified target.
 - Preserve bootstrap progress screen, non-black viewport boot check and boot_preview.png capture.
@@ -39,6 +40,10 @@
 - Avoid wholesale replacement of city_world.gd; extract substantial new systems into focused modules where that improves maintainability, but no arbitrary per-commit line cap should prevent a major justified improvement. Do not change renderer without Fold 8 evidence.
 - Benchmarks: Spider-Man 2 PS5 traversal/world presentation; Invincible VS silhouette/impact; original IP only.
 - Add inline # Tuned rationale to non-obvious physics, camera, shader, VFX and hit-stop tuning values.
+
+## Legacy Unavailable Commit References
+- `230ecbd22cb08537f9b98aec24bd261c21d26667` — pre-recovery commit reference retained from project notes; the uploaded recovery ZIP contained no `.git` database, so this commit is not present in the recovered repository history.
+- `86ba004eeca35f324589201a8054d7c4b2baa9e1` — pre-recovery commit reference retained from the user's earlier continuity prompt; the uploaded recovery ZIP contained no `.git` database, so this commit is not present in the recovered repository history.
 
 ## Latest All-Topic Inspection (2026-12-01)
 - Flight/movement: HeroController sets 26 m/s base flight, 2.15x boost (55.9 m/s nominal cap), up to 15% dive-derived horizontal speed and speed-dependent camera FOV. FlightCameraDirector binds to the hero. Despite this code, the actual 10-second capture moved only 5.979 m; the filmstrip shows almost unchanged street-level framing and no convincing high-speed pass. The capture gate only requires 1 m, so it is too permissive.
@@ -162,9 +167,11 @@
 - Re-run CI after this correction. No rendered capture has yet passed video-content validation or visual review.
 
 
+- [Capture-only district flight route and 300 KiB memory ceiling] src/qa/traversal_capture_choreography.gd, scripts/ci/audit_agent_memory.py, AGENT_MEMORY.md | Replace the straight-line presentation with a capture-only turning arc and evidence for cumulative distance, heading change and district bounds; raise the enforced memory limit permanently to 300 KiB and acknowledge pre-recovery commit references | Exact-new-HEAD CI, rendered route log and MP4/filmstrip inspection pending.
+
 ## Project Memory Agent — Operating Contract
 - A read-only repository continuity auditor runs on each development push and manual workflow dispatch.
-- It checks repository/branch identity, required memory sections, the 200 KB memory limit, exact first-parent checkpoint SHA, referenced historical commit SHAs, current-state file paths and obvious credential patterns.
+- It checks repository/branch identity, required memory sections, the 300 KiB (307,200-byte) memory limit, exact first-parent checkpoint SHA, referenced historical commit SHAs, current-state file paths and obvious credential patterns.
 - It emits JSON and Markdown reports under build/agent-memory/ and uploads them as a CI artifact. It runs independently from gameplay validation.
 - Every development commit must update AGENT_MEMORY.md with its verified parent SHA. Missing or stale checkpoints fail the audit.
 - It never auto-edits memory or invents project status. Historical-reference warnings require human review.
@@ -172,3 +179,16 @@
 - A passing audit validates continuity metadata only, not game correctness, visual quality, builds or device performance.
 
 - Audit-script correction: fixed Python regex and newline escaping before first execution; the initial generated script had over-escaped backslashes. This follow-up commit updates the checkpoint to its verified parent SHA.
+
+
+## Latest Continuation — 2026-12-01 (flight route and permanent memory ceiling)
+- Live repository: `repoproject282/Gameproject`, branch `development`; starting HEAD for this task: `b639aee8bacd2fd92505784b0874c0778c630b61`. The user's pasted `15ded5a4bb67704623cc32a4d7536d4709026590` is not the current branch HEAD and was not used as a write base.
+- Exact-HEAD evidence at `b639aee8bacd2fd92505784b0874c0778c630b61`: Godot run `46765051528` completed successfully, with import/headless/live-scene QA, rendered gameplay capture and project memory audit jobs all successful. Android run `46765050965` completed successfully and exported/uploaded the ARM64 debug APK. Artifacts on the Godot run: memory audit `15550735684`, rendered gameplay QA `15548678547`, live-scene QA `15548238500`.
+- The rendered MP4/filmstrip artifact was visually inspected. The flight telemetry shows large movement, but the hero exits the populated city framing and becomes tiny against open horizon. The combat sample does not clearly show a readable opponent; the boss sample emphasises its red telegraph more than its body. World capture includes the regional map/travel UI. Automated contrast/change checks are not an art-quality score.
+- Source diagnosis: `src/qa/traversal_capture_choreography.gd` enabled flight/climb/dive but did not steer. `src/qa/clip_director.gd` then held forward/boost on a long straight route. `scripts/flight_camera_director.gd` adjusts chase distance/height/pitch but does not guide the view toward the district. Hero spawns at approximately (0, 0.05, 4); the city is centred near (0,0), with its main tower grid around ±48 m and its road/floor span about ±90 m.
+- Current implementation task: alter only the capture helper, not production flight tuning. A short left-look pulse leaves a camera-pivot offset so the hero's velocity-following yaw creates a sustained turning route; a capture-only lower base flight speed tightens the turn radius while retaining boosted motion. The helper records cumulative horizontal route distance, cumulative heading change, maximum radius from district centre, altitude gain, boost speed, FOV and net displacement. Acceptance thresholds are deliberately stronger than the prior 25 m straight-line gate.
+- This route adjustment is QA-only and restores the original hero flight speed at the end of capture. No production renderer, Android export preset, campaign, combat or normal gameplay settings are changed.
+- Combat/boss presentation remains the next visual-QA target after the new flight artifact is inspected. Enemy/boss model presence in the scene tree is not sufficient; future checks must include rendered on-screen size/visibility across sustained samples.
+- The physical Fold 8 launch/run remains user-confirmed on 2026-12-01. Sustained FPS, frame-time percentiles, thermal behaviour, memory pressure, battery impact, physical controller haptics and interrupted-save recovery remain unverified. Keep `gl_compatibility`; do not claim 60 FPS.
+- Permanent memory ceiling: 300 KiB (307,200 bytes), enforced by `scripts/ci/audit_agent_memory.py`; 200 KB and 8 KB limits are superseded. Historical pre-recovery SHAs `230ecbd22cb08537f9b98aec24bd261c21d26667` and `86ba004eeca35f324589201a8054d7c4b2baa9e1` are documented as unavailable because the recovery archive had no Git history.
+- Next: validate the capture helper on the exact new development HEAD, inspect CI logs and the actual flight MP4/filmstrip, then tune only against measured route/camera evidence. After flight is accepted, repair combat/boss framing and visual acceptance gates.
