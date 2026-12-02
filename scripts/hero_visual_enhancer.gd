@@ -85,6 +85,12 @@ func _build_enhancements() -> void:
 		var crest := PrismMesh.new()
 		crest.size = Vector3(0.20, 0.30, 0.11)
 		_add_piece(torso, "HeroArmourCrest", crest, Vector3(0.0, 0.06, -0.425), Vector3(0.0, 0.0, 0.0), gold)
+		var collar := BoxMesh.new()
+		collar.size = Vector3(0.68, 0.10, 0.13)
+		_add_piece(torso, "HeroCollarGuard", collar, Vector3(0.0, 0.30, -0.30), Vector3.ZERO, armour)
+		var spine := BoxMesh.new()
+		spine.size = Vector3(0.18, 0.58, 0.08)
+		_add_piece(torso, "HeroSpineEmitter", spine, Vector3(0.0, 0.02, 0.24), Vector3.ZERO, energy)
 		var rib_mesh := BoxMesh.new()
 		rib_mesh.size = Vector3(0.40, 0.075, 0.075)
 		for index in range(3):
@@ -133,7 +139,15 @@ func _build_enhancements() -> void:
 			fin_edge.size = Vector3(0.055, 0.52, 0.035)
 			_add_piece(_fin_root, "HeroFlightFinEdge_" + str(side), fin_edge, Vector3(side * 0.42, 0.02, -0.07), Vector3(0.0, 0.0, side * -18.0), gold)
 
-	var paired_groups := get_tree().get_nodes_in_group("comic_toon_surfaces").size() == get_tree().get_nodes_in_group("comic_outlines").size()
+	var hero_surface_count := 0
+	var hero_outline_count := 0
+	for surface_value in get_tree().get_nodes_in_group("comic_toon_surfaces"):
+		if surface_value is Node and _visual_root.is_ancestor_of(surface_value):
+			hero_surface_count += 1
+	for outline_value in get_tree().get_nodes_in_group("comic_outlines"):
+		if outline_value is Node and _visual_root.is_ancestor_of(outline_value):
+			hero_outline_count += 1
+	var paired_groups := hero_surface_count == hero_outline_count
 	var passed := _detail_count >= 20 and _outline_count == _detail_count and paired_groups
 	print("HERO_DETAIL_ARMOUR_CHECK=%s|DETAIL_MESHES=%d|MATCHING_OUTLINES=%d" % ["PASS" if passed else "FAIL", _detail_count, _outline_count])
 	if not passed:
