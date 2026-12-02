@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 9e6aff2a5806dd4c8176a82ea8dec9ac8ccdea03 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 9bfd1b9d707794048a3fa252106277f7add7d1f9 (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -379,3 +379,8 @@
 - Applied the four-vehicle traffic fleet, two patrol drones and four licensed ModKit street-prop placements to every newly built global-travel destination, alongside a destination/country identity plate tinted to that region's accent colour.
 - Cached/hidden regional ambience now exits its per-frame update immediately while not visible in the scene tree, preserving the two-region cache without background traffic/drone CPU work.
 - Exact-HEAD world navigation clip must verify regional arrival/revisit and cache state; object count, render frame-time and LRU memory still require CI/device review.
+
+
+## Haptics arbitration correction — parent 9bfd1b9d707794048a3fa252106277f7add7d1f9
+- Fixed same-priority arbitration so a weaker/equal incidental pulse cannot overwrite a stronger active pulse. A higher priority, an equal-priority pulse of equal/greater strength, or a clearly stronger pulse (>=0.12 magnitude gain) may replace it.
+- This addresses a concrete code-review regression before any physical-device claim. Static priority boundary tests are being added in the next isolated QA commit; exact-HEAD controller clip still pending.

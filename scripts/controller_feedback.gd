@@ -75,7 +75,7 @@ static func priority_for_strength(strength: float) -> int:
 	return 0
 
 static func should_replace_active_pulse(current_priority: int, current_strength: float, requested_priority: int, requested_strength: float) -> bool:
-	return requested_priority >= current_priority or requested_strength >= current_strength + 0.12
+	return requested_priority > current_priority or (requested_priority == current_priority and requested_strength >= current_strength) or requested_strength >= current_strength + 0.12
 
 func set_haptics_enabled(enabled: bool) -> void:
 	if _enabled == enabled:
