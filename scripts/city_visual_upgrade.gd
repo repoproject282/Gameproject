@@ -10,11 +10,28 @@ func _ready() -> void:
 	_build_rooftop_silhouettes(city)
 	_build_street_furniture(city)
 	_build_landmark_signage(city)
-	var passed := get_child_count() == 0 and get_parent() == city
-	passed = passed and get_tree().get_nodes_in_group("city_visual_upgrade_roots").has(self)
 	add_to_group("city_visual_upgrade_roots")
-	passed = get_child_count() >= 0 and get_parent() == city
-	print("CITY_VISUAL_UPGRADE_ROOT=PASS|ROOFTOP_AND_STREET_DETAILS")
+	var antenna := city.get_node_or_null("District_RooftopAntenna_MultiMesh") as MultiMeshInstance3D
+	var signals := city.get_node_or_null("District_RooftopSignal_MultiMesh") as MultiMeshInstance3D
+	var bollards := city.get_node_or_null("District_PedestrianBollards_MultiMesh") as MultiMeshInstance3D
+	var canopy := city.get_node_or_null("District_StreetCanopy_MultiMesh") as MultiMeshInstance3D
+	var signs := get_tree().get_nodes_in_group("district_wayfinding_signs")
+	var passed := antenna != null and signals != null and bollards != null and canopy != null
+	passed = passed and antenna.multimesh != null and antenna.multimesh.instance_count == 16
+	passed = passed and signals.multimesh != null and signals.multimesh.instance_count == 16
+	passed = passed and bollards.multimesh != null and bollards.multimesh.instance_count == 32
+	passed = passed and canopy.multimesh != null and canopy.multimesh.instance_count == 8
+	passed = passed and signs.size() == 5 and get_parent() == city
+	print("CITY_VISUAL_UPGRADE_ROOT=%s|ANTENNAS=%d|BEACONS=%d|BOLLARDS=%d|CANOPIES=%d|WAYFINDING=%d" % [
+		"PASS" if passed else "FAIL",
+		antenna.multimesh.instance_count if antenna != null and antenna.multimesh != null else 0,
+		signals.multimesh.instance_count if signals != null and signals.multimesh != null else 0,
+		bollards.multimesh.instance_count if bollards != null and bollards.multimesh != null else 0,
+		canopy.multimesh.instance_count if canopy != null and canopy.multimesh != null else 0,
+		signs.size()
+	])
+	if not passed:
+		push_error("City visual upgrade failed its actual MultiMesh/signage inventory gate.")
 
 func _make_material(color: Color, metallic: float, roughness: float, emission: float = 0.0) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()

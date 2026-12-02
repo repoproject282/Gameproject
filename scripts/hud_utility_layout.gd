@@ -22,6 +22,7 @@ const MIN_MENU_WIDTH := 168.0
 var _menu_width := MENU_WIDTH
 var _toggle_width := MENU_TOGGLE_WIDTH
 var _hud_root: Control
+var _upgrades_button: Button
 var _viewport: Viewport
 var menu_panel: PanelContainer
 var menu_toggle: Button
@@ -61,7 +62,8 @@ func _install_utility_menu() -> void:
 
 	# Preserve the original node, parent and name because progression overlay
 	# focus restoration targets this exact HUD button after the panel closes.
-	var upgrades_button := buttons_by_label.get(PERSISTENT_UPGRADE_ACTION) as Button
+	_upgrades_button = buttons_by_label.get(PERSISTENT_UPGRADE_ACTION) as Button
+	var upgrades_button := _upgrades_button
 	var upgrades_pinned := upgrades_button != null and upgrades_button.get_parent() == hud_root
 	if upgrades_pinned:
 		upgrades_button.anchor_left = 1.0
@@ -188,7 +190,7 @@ func _relayout_controls() -> void:
 	menu_toggle.position = Vector2(-_toggle_width - 14.0, 12.0)
 	menu_toggle.custom_minimum_size = Vector2(_toggle_width, 46.0)
 	menu_toggle.size = Vector2(_toggle_width, 46.0)
-	var upgrades_button := _hud_root.get_node_or_null("HERO_UPGRADES") as Button
+	var upgrades_button := _upgrades_button
 	if upgrades_button != null:
 		upgrades_button.position = Vector2(-_toggle_width * 2.0 - 22.0, 12.0)
 		upgrades_button.custom_minimum_size = Vector2(_toggle_width, 46.0)
