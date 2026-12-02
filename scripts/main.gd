@@ -5,6 +5,7 @@ const Target = preload("res://scripts/training_target.gd")
 const HUD = preload("res://scripts/touch_hud.gd")
 const CityWorld = preload("res://scripts/city_world.gd")
 const CityVisualUpgrade = preload("res://scripts/city_visual_upgrade.gd")
+const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
 const GlobalTravel = preload("res://scripts/global_travel_system.gd")
 const CombatEffectPool = preload("res://scripts/combat_effect_pool.gd")
 const SideMissionSpawner = preload("res://scripts/side_mission_spawner.gd")
@@ -90,6 +91,9 @@ func _ready() -> void:
 	var city_visual_upgrade := CityVisualUpgrade.new()
 	city_visual_upgrade.name = "CityVisualUpgrade"
 	city.add_child(city_visual_upgrade)
+	var ambient_city_life := AmbientCityLifeDirector.new()
+	ambient_city_life.name = "AmbientCityLifeDirector"
+	city.add_child(ambient_city_life)
 	# Mark and present completion of the synchronous city build before remaining systems.
 	if OS.has_feature("android"):
 		_set_android_boot_probe_text(android_boot_probe, "ANDROID STARTUP CHECK\nCITY READY - SYSTEMS INITIALIZING")

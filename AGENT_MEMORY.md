@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 16397d0d8ad798a807859ce52a6630dc0f7a9ed8 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: f5c2890883cfd6457287306b1acb2bd078136124 (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -322,3 +322,9 @@
 - Stored the original pinned HERO UPGRADES button reference so Fold orientation reflow resizes/repositions the actual node rather than relying on an assumed node name.
 - Replaced the city visual-upgrade unconditional PASS log with measurable checks: 16 antennas, 16 roof beacons, 32 bollard instances, 8 canopy instances, five named wayfinding labels, and correct city ownership.
 - These are structural QA repairs; exact-HEAD CI and rendered review remain pending.
+
+
+## Ambient city life upgrade — parent f5c2890883cfd6457287306b1acb2bd078136124
+- Added four looping traffic vehicles with individual speed/lane offsets; body, cabin, glazing, tyres, headlights and tail lights are batched in six MultiMeshes rather than individual physics bodies or per-car spawned scenes.
+- Added two high-altitude patrol drones with animated elliptical flight paths, rotor-arm silhouettes and emissive navigation lights; their body/arms/rotors/lights are batched in four MultiMeshes.
+- Added startup inventory checks for the four vehicles, 16 wheels, two drones and eight rotor instances. No collision or navigation is added for decorative traffic/aircraft. Exact-HEAD rendered world clip, import/headless QA and renderer metrics pending.
