@@ -151,6 +151,12 @@ func _ready() -> void:
 	call_deferred("_verify_android_boot_view")
 	var user_args := OS.get_cmdline_user_args()
 	if user_args.has("--capture-visuals-clip"):
+		var capture_hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
+		var capture_enhancer: Node = capture_hero.get_node_or_null("HeroVisualEnhancer") if capture_hero != null else null
+		var capture_enhancements_ready := capture_enhancer != null and capture_enhancer.has_method("ensure_built_for_capture") and bool(capture_enhancer.call("ensure_built_for_capture"))
+		if not capture_enhancements_ready:
+			push_error("Visual capture could not finish the hero armour/outline build before scope validation.")
+			return
 		_prepare_visuals_capture_scope()
 	var capture_requested := user_args.has("--capture-clip-a") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-world-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip") or user_args.has("--capture-save-clip") or user_args.has("--capture-flight-clip") or user_args.has("--capture-controller-clip")
 	if capture_requested:
@@ -188,7 +194,7 @@ func _ready() -> void:
 			if clip_director != null:
 				clip_director.name = "CaptureClipDirector"
 				add_child(clip_director)
-				var finish_managed_capture := user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip")
+				var finish_managed_capture := user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip")
 				if finish_managed_capture:
 					_capture_completion_director = clip_director
 					_capture_completion_watchdog_enabled = true

@@ -17,6 +17,14 @@ func configure(owner: CharacterBody3D) -> void:
 	_hero = owner
 	call_deferred("_build_enhancements")
 
+func ensure_built_for_capture() -> bool:
+	# Capture-only synchronous handoff: avoid measuring the hero before its deferred armour build completes.
+	if _visual_root == null or not is_instance_valid(_visual_root) or _visual_root.get_node_or_null("HeroDetailArmour") == null:
+		_build_enhancements()
+	return _visual_root != null and is_instance_valid(_visual_root) \
+		and _visual_root.get_node_or_null("HeroDetailArmour") != null \
+		and _detail_count >= 20 and _outline_count == _detail_count
+
 func _toon_material(base: Color, rim: Color, roughness: float, metallic: float, glow: float = 0.0) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = ComicToonShader
