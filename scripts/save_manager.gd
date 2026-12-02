@@ -124,9 +124,19 @@ static func get_slot_diagnostics(slot: String) -> Dictionary:
 		"primary_exists": FileAccess.file_exists(path),
 		"backup_exists": FileAccess.file_exists(path + ".bak"),
 		"temporary_exists": FileAccess.file_exists(path + ".tmp"),
-		"primary_bytes": FileAccess.get_size(path) if FileAccess.file_exists(path) else 0,
-		"backup_bytes": FileAccess.get_size(path + ".bak") if FileAccess.file_exists(path + ".bak") else 0
+		"primary_bytes": _get_file_size(path),
+		"backup_bytes": _get_file_size(path + ".bak")
 	}
+
+static func _get_file_size(path: String) -> int:
+	if not FileAccess.file_exists(path):
+		return 0
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return 0
+	var size := file.get_length()
+	file.close()
+	return size
 
 static func load_profile(path: String, supported_version: int, expected_slot: String = "") -> Dictionary:
 	for candidate_path in [path, path + ".bak"]:
