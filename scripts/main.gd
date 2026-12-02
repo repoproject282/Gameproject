@@ -224,7 +224,7 @@ func _ready() -> void:
 			if clip_director != null:
 				clip_director.name = "CaptureClipDirector"
 				add_child(clip_director)
-				var finish_managed_capture := user_args.has("--capture-clip-a") or user_args.has("--capture-flight-clip") or user_args.has("--capture-world-clip") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip")
+				var finish_managed_capture := user_args.has("--capture-clip-a") or user_args.has("--capture-flight-clip") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip")
 				if finish_managed_capture:
 					_capture_completion_director = clip_director
 					_capture_completion_watchdog_enabled = true
@@ -237,6 +237,17 @@ func _ready() -> void:
 
 	if not android_boot_probe.is_empty():
 		_set_android_boot_probe_text(android_boot_probe, "ANDROID STARTUP CHECK\nMAIN SCENE + HUD INITIALIZED")
+
+func register_managed_capture_director(director: Node) -> void:
+	if not is_instance_valid(director):
+		push_error("Managed capture watchdog cannot register an invalid director.")
+		return
+	_capture_completion_director = director
+	_capture_completion_watchdog_enabled = true
+	_capture_completion_reported = false
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 100
+	print("CAPTURE_COMPLETION_WATCHDOG=REGISTERED|MODE=%s" % str(director.get("capture_mode")))
 
 func _process(_delta: float) -> void:
 	if not _capture_completion_watchdog_enabled or _capture_completion_reported:

@@ -37,5 +37,17 @@ func _ready() -> void:
 			push_error("World clip director failed to load.")
 			print("WORLD_CLIP_DIRECTOR_HANDOFF=FAIL")
 			return
-		add_child(clip_director_script.new())
-		print("WORLD_CLIP_DIRECTOR_HANDOFF=PASS")
+		var clip_director := clip_director_script.new() as Node
+		if clip_director == null:
+			push_error("World clip director did not instantiate a Node.")
+			print("WORLD_CLIP_DIRECTOR_HANDOFF=FAIL|DIRECTOR=INVALID")
+			return
+		clip_director.name = "CaptureClipDirector"
+		add_child(clip_director)
+		var main_scene := get_parent()
+		if main_scene == null or not main_scene.has_method("register_managed_capture_director"):
+			push_error("World clip could not register its completion watchdog with the main scene.")
+			print("WORLD_CLIP_DIRECTOR_HANDOFF=FAIL|WATCHDOG=UNAVAILABLE")
+			return
+		main_scene.call("register_managed_capture_director", clip_director)
+		print("WORLD_CLIP_DIRECTOR_HANDOFF=PASS|WATCHDOG=REGISTERED")
