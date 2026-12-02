@@ -469,8 +469,13 @@ func _process(delta: float) -> void:
 		if _combat_capture_readability_timer >= 0.12:
 			var capture_camera := get_viewport().get_camera_3d()
 			if capture_camera != null and target_mesh != null and is_instance_valid(target_mesh):
-				var target_top := target_mesh.global_position + Vector3.UP * 1.18
-				var target_bottom := target_mesh.global_position + Vector3.UP * 0.05
+				# Project actual scaled mesh bounds instead of fixed offsets that ignore archetype scale.
+				var mesh_bounds := target_mesh.get_aabb()
+				var mesh_transform := target_mesh.global_transform
+				var top_local := Vector3(mesh_bounds.position.x + mesh_bounds.size.x * 0.5, mesh_bounds.end.y, mesh_bounds.position.z + mesh_bounds.size.z * 0.5)
+				var bottom_local := Vector3(mesh_bounds.position.x + mesh_bounds.size.x * 0.5, mesh_bounds.position.y, mesh_bounds.position.z + mesh_bounds.size.z * 0.5)
+				var target_top := mesh_transform * top_local
+				var target_bottom := mesh_transform * bottom_local
 				var top_screen := capture_camera.unproject_position(target_top)
 				var bottom_screen := capture_camera.unproject_position(target_bottom)
 				var projected_height := absf(top_screen.y - bottom_screen.y)

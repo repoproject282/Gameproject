@@ -241,3 +241,12 @@
 - Boss silhouette currently uses a multi-part static armour assembly but most pieces inherited the same red body material, reducing part separation. This update gives the armour a dark metallic material while retaining the blue emissive visor and warm chest emblem. This is a visual refinement, not a completed rig or animated character.
 - Current source change scope: scripts/training_target.gd only. No protected workflow or project configuration files changed. Do not infer fixes for the outstanding clip_director global-group count or the 180s Movie Maker timeouts from this change.
 - Continue the nine-domain scan every pass. Existing world/map, save/recovery and controller checks passed on e836793; no device-level claims are upgraded. Keep GL Compatibility and the existing Android export configuration unchanged.
+
+
+## Rendered capture follow-up — 2026-12-02 (parent c9c4b9d)
+- Exact-head run `46808245138`: import/parse/headless QA and memory audit passed. Rendered: flight/traversal, boss/campaign, world/travel, controller and save/recovery passed; combat and character visuals failed; dedicated UI capture timed out (exit 124).
+- Combat failure was caused by fixed 1.13m projection offsets that ignored the capture target's scaled mesh. `scripts/training_target.gd` now projects the actual local mesh AABB top/bottom through its global transform. The 60px threshold and safe-frame gates remain unchanged. This correction is pending next-run verification.
+- Character QA compares scene-wide comic surfaces (934) against hero outlines (108), a scope mismatch. The hero's visual root is the correct comparison scope. `src/qa/clip_director.gd` exceeds the 30KB full-file replacement limit and was not rewritten; repair only with a safe targeted patch, without weakening the requirement.
+- UI capture logs show all five progression assertions PASS, followed by workflow timeout before the dedicated clip completed. Treat as capture lifecycle/runtime issue, not a UI feature failure. Protected workflow files were not modified.
+- Boss/world rendered video checks passed. Flight pass still requires human visual review for city composition. Android export passed on the baseline; no new physical Fold 8 performance validation was performed.
+- Development parent: `c9c4b9dc6ba1a8755d7ba46c25b117ff3cc5659b`; main remains untouched. Preserve GL Compatibility and Android constraints.
