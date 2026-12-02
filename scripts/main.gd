@@ -211,10 +211,23 @@ func _prepare_visuals_capture_scope() -> void:
 			surface.remove_from_group("comic_toon_surfaces")
 			surface.add_to_group("environment_comic_toon_surfaces")
 			environment_surface_count += 1
-	var outline_count := get_tree().get_nodes_in_group("comic_outlines").size()
-	var passed := hero_surface_count >= 18 and outline_count == hero_surface_count
-	print("VISUALS_CLIP_SCOPE_CHECK=%s|HERO_SURFACES=%d|OUTLINES=%d|ENVIRONMENT_SURFACES_RECLASSIFIED=%d" % [
-		"PASS" if passed else "FAIL", hero_surface_count, outline_count, environment_surface_count
+
+	var hero_outline_count := 0
+	var environment_outline_count := 0
+	for outline_value in get_tree().get_nodes_in_group("comic_outlines"):
+		var outline := outline_value as Node
+		if outline == null:
+			continue
+		if visual_root.is_ancestor_of(outline):
+			hero_outline_count += 1
+		else:
+			# Other outline groups may belong to previews or diagnostics, not this gameplay hero.
+			outline.remove_from_group("comic_outlines")
+			outline.add_to_group("environment_comic_outlines")
+			environment_outline_count += 1
+	var passed := hero_surface_count >= 18 and hero_outline_count == hero_surface_count
+	print("VISUALS_CLIP_SCOPE_CHECK=%s|HERO_SURFACES=%d|HERO_OUTLINES=%d|ENVIRONMENT_SURFACES_RECLASSIFIED=%d|ENVIRONMENT_OUTLINES_RECLASSIFIED=%d" % [
+		"PASS" if passed else "FAIL", hero_surface_count, hero_outline_count, environment_surface_count, environment_outline_count
 	])
 	if not passed:
 		push_error("Hero visual capture scope does not contain matching toon surfaces and outline meshes.")
