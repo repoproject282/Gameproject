@@ -88,6 +88,23 @@ static func run_surface_material_checks(kinds: Array[String], materials: Array[S
 		checks.append({"name":"surface_" + kind + "_albedo_normal_detail", "passed":maps_valid, "albedo_size":albedo_size, "normal_size":normal_size})
 		all_profiles_valid = all_profiles_valid and maps_valid
 		print("VISUALS_SURFACE_KEYFRAME=%02d|%s_DETAIL_MAPS" % [index, kind.to_upper()])
+	var roughness_profiles_valid := true
+	var ao_profiles_valid := true
+	for index in range(profile_count):
+		var profile := materials[index]
+		var roughness_map := profile.roughness_texture
+		var ao_map := profile.ao_texture
+		var roughness_valid := roughness_map != null and roughness_map.get_size() == Vector2i(256, 256)
+		var ao_valid := profile.ao_enabled and ao_map != null and ao_map.get_size() == Vector2i(256, 256)
+		roughness_profiles_valid = roughness_profiles_valid and roughness_valid
+		ao_profiles_valid = ao_profiles_valid and ao_valid
+	checks.append({"name":"surface_roughness_map_coverage", "passed":roughness_profiles_valid})
+	checks.append({"name":"surface_ambient_occlusion_map_coverage", "passed":ao_profiles_valid})
+	print("VISUALS_SURFACE_ROUGHNESS_AO=%s|ROUGHNESS=%s|AO=%s" % [
+		"PASS" if roughness_profiles_valid and ao_profiles_valid else "FAIL",
+		str(roughness_profiles_valid), str(ao_profiles_valid)
+	])
+
 	var glass_material: StandardMaterial3D
 	var metal_material: StandardMaterial3D
 	for index in range(profile_count):
@@ -125,7 +142,7 @@ static func run_surface_material_checks(kinds: Array[String], materials: Array[S
 	print("VISUALS_COMIC_PBR_CHECK=%s" % ("PASS" if comic_pbr_maps_valid else "FAIL"))
 
 	var passed := all_profiles_valid and pbr_response_valid and outline_world_space_valid
-	passed = passed and comic_halftone_valid and comic_pbr_maps_valid and checks.size() == 13
+	passed = passed and comic_halftone_valid and comic_pbr_maps_valid and roughness_profiles_valid and ao_profiles_valid and checks.size() == 15
 	var passed_count := 0
 	for check in checks:
 		if bool(check.get("passed", false)):

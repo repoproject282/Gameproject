@@ -66,6 +66,8 @@ static func ensure_sky(root: Node3D) -> void:
 
 static var _surface_texture_cache: Dictionary = {}
 static var _surface_normal_cache: Dictionary = {}
+static var _surface_roughness_cache: Dictionary = {}
+static var _surface_ao_cache: Dictionary = {}
 
 static func surface_texture(kind: String) -> Texture2D:
 	if _surface_texture_cache.has(kind):
@@ -123,6 +125,81 @@ static func surface_texture(kind: String) -> Texture2D:
 	image.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(image)
 	_surface_texture_cache[kind] = texture
+	return texture
+
+static func surface_roughness_texture(kind: String) -> Texture2D:
+	if _surface_roughness_cache.has(kind):
+		return _surface_roughness_cache[kind] as Texture2D
+	var image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	for y in range(256):
+		for x in range(256):
+			var grain := sin(float(x * 9 + y * 13) * 0.083 + sin(float(y) * 0.047) * 1.8)
+			var fine := sin(float(x * 31 + y * 17) * 0.21)
+			var value := 0.78
+			match kind:
+				"asphalt":
+					value = 0.94 + grain * 0.025 + fine * 0.012
+				"concrete":
+					value = 0.91 + grain * 0.035 + fine * 0.012
+				"pavers":
+					var joint := (x % 48 < 2 or y % 32 < 2)
+					value = 0.88 if joint else 0.80 + grain * 0.035 + fine * 0.012
+				"brick":
+					var row := y / 32
+					var stagger := 16 if row % 2 == 1 else 0
+					var joint := ((x + stagger) % 64 < 3 or y % 32 < 3)
+					value = 0.92 if joint else 0.84 + grain * 0.035
+				"glass":
+					value = 0.16 + absf(grain) * 0.035
+				"metal":
+					value = 0.38 + sin(float(y) * 0.82) * 0.045 + fine * 0.012
+				"foliage":
+					value = 0.93 + grain * 0.025
+				"wood":
+					value = 0.84 + sin(float(y) * 0.12 + grain) * 0.055 + fine * 0.01
+				"paint":
+					value = 0.52 + grain * 0.025 + fine * 0.012
+			value = clampf(value, 0.04, 1.0)
+			image.set_pixel(x, y, Color(value, value, value, 1.0))
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	_surface_roughness_cache[kind] = texture
+	return texture
+
+static func surface_ao_texture(kind: String) -> Texture2D:
+	if _surface_ao_cache.has(kind):
+		return _surface_ao_cache[kind] as Texture2D
+	var image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	for y in range(256):
+		for x in range(256):
+			var value := 0.90
+			var fine := sin(float(x * 7 + y * 11) * 0.11) * 0.025
+			match kind:
+				"brick":
+					var row := y / 32
+					var stagger := 16 if row % 2 == 1 else 0
+					value = 0.34 if (x + stagger) % 64 < 3 or y % 32 < 3 else 0.90 + fine
+				"pavers":
+					value = 0.30 if x % 48 < 2 or y % 32 < 2 else 0.89 + fine
+				"asphalt":
+					value = 0.78 + fine
+				"concrete":
+					value = 0.86 + fine
+				"metal":
+					value = 0.94 + fine * 0.5
+				"wood":
+					value = 0.90 + fine
+				"glass":
+					value = 1.0
+				"foliage":
+					value = 0.76 + fine
+				"paint":
+					value = 0.95 + fine * 0.5
+			value = clampf(value, 0.12, 1.0)
+			image.set_pixel(x, y, Color(value, value, value, 1.0))
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	_surface_ao_cache[kind] = texture
 	return texture
 
 static func surface_normal_texture(kind: String) -> Texture2D:
@@ -187,6 +264,10 @@ static func apply_surface_profile(material: StandardMaterial3D, kind: String) ->
 		material.normal_enabled = true
 		material.normal_texture = surface_normal_texture(kind)
 		material.normal_scale = 0.12 if kind == "glass" else (0.28 if kind == "paint" else 0.38)
+		material.roughness_texture = surface_roughness_texture(kind)
+		material.ao_enabled = true
+		material.ao_texture = surface_ao_texture(kind)
+		material.ao_light_affect = 0.42
 	match kind:
 		"asphalt":
 			material.roughness = 0.96

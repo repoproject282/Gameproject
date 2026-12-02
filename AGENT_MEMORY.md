@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: f5c2890883cfd6457287306b1acb2bd078136124 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: ac90d276f6d4ce01dd90f557a0080e51a6276d3e (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -328,3 +328,9 @@
 - Added four looping traffic vehicles with individual speed/lane offsets; body, cabin, glazing, tyres, headlights and tail lights are batched in six MultiMeshes rather than individual physics bodies or per-car spawned scenes.
 - Added two high-altitude patrol drones with animated elliptical flight paths, rotor-arm silhouettes and emissive navigation lights; their body/arms/rotors/lights are batched in four MultiMeshes.
 - Added startup inventory checks for the four vehicles, 16 wheels, two drones and eight rotor instances. No collision or navigation is added for decorative traffic/aircraft. Exact-HEAD rendered world clip, import/headless QA and renderer metrics pending.
+
+
+## Procedural PBR material upgrade — parent ac90d276f6d4ce01dd90f557a0080e51a6276d3e
+- Added cached per-surface roughness and ambient-occlusion maps for all nine generated material families (asphalt, concrete, pavers, brick, glass, metal, foliage, wood, paint), preserving the existing 256x256 texture resolution and mipmaps for the mobile memory budget.
+- StandardMaterial3D profiles now bind base colour, normal, roughness and AO channels; paving/brick AO darkens joints while glass stays smooth and metal retains directional roughness variation.
+- Expanded rendered visual QA from 13 to 15 explicit checks, adding all-surface roughness coverage and AO-map coverage. Exact-HEAD import/render clip and performance gate pending.
