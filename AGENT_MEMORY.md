@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 5dd9a86c22a7ccc3ce60e566d6359249cfda2c42 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 367435e09ad9792f85c19ea0aa0ffecbefe4a222 (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -414,3 +414,8 @@
 - Added a no-gameplay-import compatibility probe that loads the CC0 superhero mesh and curated UAL1 Standard animation GLB separately, locates their first non-empty Skeleton3D and AnimationPlayer, then compares all candidate bone names, parent-bone names and local rest transforms.
 - The probe records the animation clip list and how many tracks target the candidate character's bone names. Direct binding is marked proven only if every character bone has a match, every parent and rest transform match, animation clips exist and at least one bone track resolves. Otherwise it explicitly reports retarget/rest-pose reconciliation required.
 - The probe is part of the character runtime asset handoff, but it does not assign any animation to the live player. Exact-HEAD Godot import/parse and clip playback remain pending.
+
+
+## Animation compatibility handoff wired — parent 367435e09ad9792f85c19ea0aa0ffecbefe4a222
+- Connected the candidate animation compatibility probe to run_runtime_audit(), included its full dictionary in the runtime asset handoff JSON and added an explicit log line with character/animation bone counts, shared bones, parent/rest transform matches, clips and resolved track counts.
+- This ensures the CI self-test actually exercises both candidate imports and reports a concrete binding verdict, rather than leaving the helper dormant. No animation is attached to the live hero.

@@ -343,9 +343,22 @@ static func inspect_best_candidate() -> Dictionary:
 
 static func run_runtime_audit() -> Dictionary:
 	var report := inspect_best_candidate()
+	var animation_compatibility := inspect_animation_candidate_compatibility()
+	report["animation_compatibility"] = animation_compatibility
 	print("CHARACTER_MODEL_ASSET_RESULT_HANDOFF_BEGIN")
 	print(JSON.stringify(report, "\t"))
 	print("CHARACTER_MODEL_ASSET_RESULT_HANDOFF_END")
+	print("CHARACTER_ANIMATION_COMPATIBILITY=%s|CHARACTER_BONES=%d|ANIMATION_BONES=%d|SHARED=%d|PARENTS=%d|REST=%d|CLIPS=%d|BONE_TRACKS=%d/%d" % [
+		str(animation_compatibility.get("status", "UNKNOWN")),
+		int(animation_compatibility.get("character_bones", 0)),
+		int(animation_compatibility.get("animation_bones", 0)),
+		int(animation_compatibility.get("shared_bones", 0)),
+		int(animation_compatibility.get("parent_matches", 0)),
+		int(animation_compatibility.get("rest_transform_matches", 0)),
+		int(animation_compatibility.get("animation_clip_count", 0)),
+		int(animation_compatibility.get("resolved_bone_track_count", 0)),
+		int(animation_compatibility.get("bone_track_count", 0))
+	])
 	var imported: bool = str(report.get("status", "")) not in ["WAITING_FOR_ASSET", "IMPORT_FAILED", "INSTANTIATE_FAILED"]
 	var mesh_valid: bool = bool(report.get("has_mesh", false)) and int(report.get("triangle_count", 0)) > 0
 	var rig_valid: bool = bool(report.get("has_deformable_rig", false))
