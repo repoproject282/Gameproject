@@ -1,30 +1,30 @@
 ## Coverage Board
-- Flying & Movement: Runtime flight physics and camera exist. The original 5.979 m ground-only traversal defect was addressed by a capture-only flight driver; subsequent exact-HEAD telemetry and capture CI pass, but the inspected footage still leaves the populated district. The current continuation adds a capture-only aerial turning arc, cumulative route/heading telemetry and a district-radius gate; this correction remains pending exact-HEAD runtime and visual review.
-- Fighting & Combos: Four-stage chain, Geyser launcher, aerial juggle/dash-cancel, charged heavy and defence windows exist; no dedicated combat/boss capture was run on the latest ordinary push.
-- 3D Models, Animations & Shaders: Procedural hero remains the gameplay character; uploaded GLB imports and fits triangle budget but has no usable deformable rig/skin weights. Do not replace the hero yet.
-- World, Global Travel & Map: Regional world QA now passes 28/28; field-map panel has nonzero dimensions, viewport fit and visible hierarchy after the responsive layout repair. LRU cache remains capped at two regions.
-- Campaign, Cutscenes & Bosses: Three boss phases/checkpoints and escalating attack profiles exist; full boss/campaign render suite remains skipped on ordinary pushes.
-- UI, Cosmetics & 3D Upgrades: Utility-menu layout passes, progression focus/touch QA passes 5/5, and map-panel layout is now runtime verified.
-- Device, Save & Controller: ARM64 APK export/package/signature checks pass. User physically tested the game on Samsung Fold 8 / Snapdragon 8 Elite Gen 5 on 2026-12-01 and confirmed it launches and runs; the reported black-screen/boot blocker is cleared. This confirms launch/runtime only—not 60 FPS, long-session stability, every gameplay system or DualSense haptics. The Android emulator smoke job is still in progress at the latest snapshot. Save/controller automated cases pass.
+- Flying & Movement: Production momentum-based flight/boost/dive/braking remains unchanged; exact-HEAD c538ddd flight capture failed its district-radius gate (92.29m > 88m) despite boost, dive, steering and 79.83m net displacement. New capture-only tuning starts at 9.8m/s to keep the boosted arc within the populated skyline; exact-SHA proof pending.
+- Fighting & Combos: Four-stage chain, charged heavy, Geyser launcher, aerial juggle/dash-cancel, dodge/parry, slam and abilities exist. New hard CI gate requires a visible enemy silhouette >=60 projected pixels with top, bottom and centre inside the safe frame.
+- 3D Models, Animations & Shaders: Procedural original hero remains active; imported GLB has no validated deformable rig/skin weights. Boss receives an original multipart armoured silhouette with visor, chest emblem, gauntlets and greaves; visual capture review pending.
+- World, Global Travel & Map: Meridian blockout, landmarks, map/pulse scan, waypoint navigation and two-region LRU exist. Flight and world captures are independent; city still needs a high-impact modular art/landmark pass.
+- Campaign, Cutscenes & Bosses: Mission progression, checkpoints and three escalating boss phases exist. Independent boss/campaign capture now runs even if flight/combat fail; exact-HEAD visual sign-off pending.
+- UI, Cosmetics & 3D Upgrades: Collapsible utility menu, responsive field map, progression focus/touch navigation and six-tier Armour Vault exist. Independent UI/cosmetics capture added; Fold 8 interaction review outstanding.
+- Device, Performance, Save & Controller: ARM64 debug APK export passes and user confirmed basic Fold 8 launch/run. Idle llvmpipe data is not device evidence; sustained FPS/thermals/memory remain unverified. Save recovery and controller disconnect services now receive independent diagnostic capture jobs; physical interruption and DualSense testing remain outstanding.
+- Build, Boot & QA: Godot import and main-scene launch passed; 154/154 gameplay self-tests passed; memory audit and Android ARM64 export passed on c538ddd. Sequential rendered CI failed only after flight boundary gate and suppressed later suites. New matrix runs eight topic jobs with fail-fast disabled.
 
 ## Active State & Known Blockers
-- Repo: repoproject282/Gameproject, development branch only.
-- Memory checkpoint base SHA: c06b65e97a8df9e5b97bee8c58bc51441419a063 (verified live development HEAD immediately before the current continuation commit).
-- Exact development HEAD at this inspection: c06b65e97a8df9e5b97bee8c58bc51441419a063. Godot CI run 46765051528 and Android ARM64 run 46765050965 both completed successfully on this exact SHA. Godot jobs: import/headless/live-scene self-tests PASS; rendered gameplay capture PASS; memory continuity audit PASS. Android ARM64 debug APK export/upload PASS. These establish CI/export evidence, not physical Fold 8 performance.
-- CI run 46609724377 for ed6c509 completed successfully: source archive, Godot import/runtime/self-tests, automatic traversal smoke render/video-content QA and regional world QA passed. Artifact review found the capture was still ground-only (5.979m) despite the loose 1m movement gate; the diagnosis and new capture-only flight driver are this turn's target.
-- Android run 46609724472: ARM64 APK export/verification job passed; API 35 emulator install/launch smoke job was in progress at the last one-time snapshot. Separately, user-confirmed physical Fold 8 test reports the game runs.
-- Mandatory every-turn coverage: inspect flight/movement, combat, character/assets/shaders, world/travel/map, campaign/bosses, UI/cosmetics, performance/device, save/controller, and build/boot/QA. Report skipped jobs and evidence gaps; never infer whole-topic success from inspecting one source file.
-- Biggest-progression-first: pursue the largest coherent high-impact improvement, not a tiny diff. Fine-tuning and cosmetic polish later.
-- World regional travel uses a bounded two-region LRU cache; inactive cached hubs have collision layers/masks disabled and restore on reactivation. Latest CI QA passed cache bound, collision state, reuse and map checks.
-- Automatic development push smoke renders one 10-second 1280x720/30fps traversal MP4 and filmstrip, runs world QA, samples video for visible contrast/motion, emits a benchmark proxy scorecard and uploads evidence. Full boss/UI/world/isolated scene suites remain manual dispatch or [capture] only.
-- User confirmed the game runs on Fold 8 on 2026-12-01. This clears the basic launch/black-screen blocker, but not sustained performance, all-system parity or renderer-specific parity. Keep gl_compatibility.
-- The uploaded character GLB is not cleared for gameplay use because deformable rig/skin-weight checks fail. Keep procedural player until a properly rigged/animated model meets mobile budget.
-- The latest traversal clip moved only 5.979 m over ten seconds. Root cause is confirmed in src/qa/clip_director.gd: default Clip A presses move_forward and boost but never presses flight_toggle, so boost_active remains false and movement stays grounded. The new helper at src/qa/traversal_capture_choreography.gd enables take-off/climb/dive and tracks route evidence; the workflow now demands a stronger PASS marker.
-- Linux llvmpipe idle telemetry (p95 144.444 ms; 4,320 draw calls; 4,182 render objects; 2.45m primitives) is software-renderer idle-only data, not Fold 8 or gameplay frame performance.
-- Save JSON temp/backup recovery and 154/154 automated checks pass. Physical interruption recovery and DualSense haptics remain outstanding.
-- Android emulator harness repair: separate Bash smoke script, longer API 35 boot allowance, gameplay image checks after transient blue diagnostic dismissal, process/crash/ANR checks, memory/frame-stat capture and failure evidence upload. Emulator runtime result was still in progress; physical Fold 8 launch/run is user-confirmed.
-- Protections: development only; one coherent milestone commit, no force push, safe compare-and-swap, verify post-commit head; standing user approval covers workflow/config/docs while preservation and recovery safeguards remain mandatory. No full reads/replacements above 30KB; do not replace large clip_director/in_game_self_test/HUD/city scripts wholesale; no TODO/pass stubs.
- 
+- Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
+- Memory checkpoint base SHA: c538ddd52df1cbbb59b937745407b93a363187f6 (first parent of the pending coordinated all-topic upgrade commit).
+- Exact development HEAD at task start: c538ddd52df1cbbb59b937745407b93a363187f6. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
+- Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
+- Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
+- Mandatory every-turn domains: flight/movement/camera; combat/powers/enemy AI; characters/models/rigging/animation/shaders; world/city/travel/map/streaming; campaign/missions/cutscenes/bosses; HUD/UI/cosmetics/progression; Android/device/performance; save/load/controller/haptics; build/recovery/QA.
+- NEW MANDATORY USER DIRECTIVE (2026-12-02): upgrades must be planned and delivered as coordinated all-topic passes, not one narrow topic while others stagnate. Pursue the largest meaningful improvements that can be integrated safely across all pillars; parallelise independent work and QA.
+- "Fix errors later" allows noncritical polish defects to be logged for follow-up after the broad pass. It does not allow knowingly committing parse/import failures, runtime crashes, save corruption/data loss, broken exports, licence/security issues or destructive changes.
+- Regional travel remains bounded by the two-region LRU; hidden cached regions have collision disabled and restore on activation.
+- Physical Fold 8 launch/run was user-confirmed 2026-12-01. Sustained frame pacing, p50/p95/p99, thermals, memory pressure, battery and long-session stability remain UNVERIFIED. Keep `gl_compatibility`; do not claim 60 FPS.
+- Uploaded GLB is not approved for gameplay because deformable rig/skin-weight validation failed. Keep procedural hero until mesh, skeleton, weights, animations, materials and mobile budget are verified.
+- Linux llvmpipe capture performance is software rendering only, never Fold 8 evidence.
+- Save JSON temp/backup recovery and controller feedback logic have automated checks; physical interruption recovery and DualSense hardware/haptics remain outstanding.
+- Every development commit updates this file with its exact first-parent SHA. Preserve progress; no force push, history rewrite, destructive reset or branch deletion; use compare-and-swap and verify post-commit HEAD.
+- Third one-time full-file memory update was explicitly approved on 2026-12-02 and is consumed by this commit. Do not assume another exception; use a safe incremental edit mechanism or ask again.
+
 ## Locked Tuning & Architecture Decisions (Permanent - Max 15 Lines)
 - Persistent memory allowance: AGENT_MEMORY.md may grow to 300 KiB (307,200 bytes); the former 8 KB and 200 KB ceilings are obsolete and must not trigger compression.
 - Godot 4.7.2 Stable; Android target Samsung Fold 8, Snapdragon 8 Elite Gen 5 / Adreno.
@@ -58,12 +58,13 @@
 - Visual reference review: traversal/world remains about 1/5 from assistant frame review; simple blockout skyline, small procedural hero, fixed/slow street-level composition and diagnostic/status clutter remain shortcomings. Automated signal proxy is not an art score. Combat score is N/A until combat footage exists.
 
 ## Next Target
-- Verify the standalone Bash Android emulator smoke script on the next workflow push: x86_64 APK install, app launch, two non-black/non-flat gameplay frames, process survival, crash/ANR logs, memory and frame stats.
-- User has completed the physical Fold 8 launch/run smoke test. Next physical-device evidence should focus on sustained traversal/combat frame pacing, thermals, memory and save interruption—not another basic launch check.
-- Treat the 5.979 m / 10 s capture as a movement-presentation defect, not meaningful flight. Build an unmistakable aerial route with acceleration, boost, dive and skyline pass, then enforce a meaningful movement threshold.
-- Build/source a properly rigged, animated original hero with mobile geometry budget and inspect all six character frames before replacing the procedural player. Uploaded GLB fails skeleton/weights.
-- Produce dedicated combat/boss footage and review Invincible VS-inspired action independently of traversal footage.
-- Profile representative traversal/combat on Android-capable hardware before claiming 60 FPS or changing city batching. DualSense physical haptics and save interruption/recovery remain outstanding.
+- Inspect all eight independent exact-HEAD capture jobs: flight/traversal, combat, boss/campaign, world/travel, character visuals, UI/cosmetics, save recovery and controller.
+- Review every relevant MP4/filmstrip and named assertion; video contrast/motion is content-presence QA, not an art-quality rating.
+- Continue coordinated all-topic upgrades across movement/camera, combat/enemies, characters/animation/shaders, city/world/travel, campaign/bosses, HUD/cosmetics, Android performance, save/controller and build/recovery.
+- Profile representative traversal/combat on physical Fold 8 over a sustained session; collect frame-time percentiles, thermal/memory/battery state and save-interruption evidence.
+- Build/inspect a properly rigged original hero and all six character frames before replacing the procedural player.
+- Preserve GL Compatibility until comparative physical Adreno evidence supports a renderer change.
+
 ## Recent Turn Log (Rolling Last 10 Turns)
 - [Android Emulator Runtime Smoke Repair] .github/workflows/android-apk.yml, scripts/ci/android_emulator_smoke.sh, AGENT_MEMORY.md | Replaced the broken inline runner script with standalone Bash, checks actual gameplay frames/process survival/crash logs instead of a transient blue boot overlay, extends the slow emulator timeout and preserves partial evidence uploads | Next Android workflow run must confirm app install and launch; no physical Fold 8 claim.
 
@@ -201,3 +202,29 @@
 - Boss visuals: replaced the sphere-only presentation with an original multi-part armoured silhouette (head, chest plate, shoulders, arms and legs), retaining the sphere damage core and phase fracture overlays. Await runtime capture, visual review and mobile-cost check.
 - No visual or performance claim is upgraded until exact-SHA CI and footage are inspected. Fold 8 sustained performance and 60 FPS remain unverified.
 - Next: run Godot import/headless tests, automatic traversal, and explicit combat/boss capture; inspect actual footage and diagnostics before further visual iteration.
+
+
+## Mandatory All-Topic Upgrade Directive (2026-12-02)
+- User instruction: every upgrade cycle covers all major topics together and aims for the largest meaningful coherent improvements across systems, not repeated single-topic micro-passes.
+- Required domains: (1) flight/movement/camera; (2) combat/powers/enemy AI; (3) hero/enemy models, rigs, animation and shaders; (4) city/world/travel/map/streaming; (5) campaign/missions/cutscenes/bosses; (6) HUD/UI/cosmetics/progression; (7) Android/device/performance; (8) save/load/controller/haptics; (9) build/recovery/QA.
+- For each cycle, inspect every domain, select high-impact improvements, combine dependent changes, prepare independent work in parallel and run separate topic QA jobs concurrently. A failure in one domain must not suppress evidence from the others.
+- "Fix errors later" means noncritical visual/polish/balance defects may be logged for subsequent broad iterations. Parser/import failures, runtime crashes, data loss/save corruption, broken exports, licence/security issues and destructive repository mistakes remain stop-ship.
+- New capture matrix has eight fail-fast-disabled suites: flight-traversal, combat, boss-campaign, world-travel, character-visuals, UI-cosmetics, save-recovery and controller. Save/controller are short diagnostics and intentionally skip long-video frame sampling while still requiring named assertions.
+- Capture-only flight speed starts at 9.8m/s after measured district-radius breach; retain 140m minimum route, 88m maximum district radius and all altitude/speed/steering/boost/dive gates. It remains an unverified hypothesis until exact-HEAD telemetry and footage.
+- Boss visuals add original low-poly visor/helmet, chest emblem, waist armour, gauntlets and greaves; verify rendered readability and mobile cost before marking complete.
+- Fold 8 sustained FPS, frame-time percentiles, thermals, memory/battery and interruption recovery remain UNVERIFIED.
+
+
+## Coordinated All-Topic Upgrade Pass (2026-12-02)
+- User explicitly approved the third one-time full-file memory update and added a mandatory focus: all topics are upgraded together, aiming for the largest possible coherent improvements; noncritical errors can be repaired in later passes. This directive is permanent unless changed by the user.
+- Approval for this third full-file update is consumed. Do not assume another such approval; use a safe incremental mechanism or ask again.
+- Exact base HEAD for this pass: c538ddd52df1cbbb59b937745407b93a363187f6. This pending commit's AGENT_MEMORY checkpoint base is set to that first parent.
+- Exact-HEAD results on c538ddd: Godot import/main-scene launch PASS; live-scene tests 154/154 PASS; memory audit PASS; Android ARM64 debug APK export/upload PASS. Rendered flight failed the strict 88m district boundary (measured 92.29m). The previous sequential capture step stopped, so combat/boss/world footage was not produced in that run.
+- Flight adjustment is capture-only (9.8m/s base) and retains the 140m minimum route, 88m max district radius, 18–40m altitude gain, speed, steering, boost and dive gates. Confirm on exact-HEAD footage; don't claim it works from proportional estimates.
+- Combat target readability requires the top, bottom and centre of the projected silhouette to fit the safe frame and the projected height to reach at least 60px. CI requires `COMBAT_CLIP_TARGET_READABILITY=PASS` and rejects FAIL.
+- Boss silhouette gains original low-poly visor/helmet, chest emblem, waist armour, gauntlets and greaves. Rendered readability and mobile cost remain to be reviewed.
+- Rendered CI is now designed as eight independent fail-fast-disabled jobs: flight-traversal, combat, boss-campaign, world-travel, character-visuals, ui-cosmetics, save-recovery and controller. Save/controller are short diagnostics; named assertions stay mandatory while long-video sampling is skipped.
+- All-topic plan covers nine domains: movement/camera; combat/powers/enemies; character art/rigging/animation/shaders; world/travel/map/streaming; campaign/missions/cutscenes/bosses; HUD/UI/cosmetics/progression; Android/device/performance; save/controller/haptics; build/recovery/QA.
+- Quality boundary: defer noncritical polish defects to subsequent broad passes where needed, but never knowingly commit parser/import failures, runtime crashes, save corruption/data loss, broken exports, licence/security issues or destructive changes.
+- Fold 8 status remains user-confirmed basic launch/run only. Sustained FPS, frame-time percentiles, thermals, memory/battery and interruption recovery are still UNVERIFIED.
+- Development start HEAD for this coordinated upgrade: c538ddd52df1cbbb59b937745407b93a363187f6. Post-commit HEAD and CI/artifacts must replace this provisional state only after direct inspection.

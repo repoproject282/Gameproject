@@ -143,6 +143,37 @@ func _build_boss_humanoid_silhouette() -> void:
 	var chest := BoxMesh.new()
 	chest.size = Vector3(0.88, 1.02, 0.26)
 	_add_boss_visual_piece("BossChestArmour", chest, Vector3(0.0, 0.12, -0.49))
+
+	# Tuned: high-contrast face and chest landmarks keep the original boss readable at mobile view distances.
+	var visor_material := StandardMaterial3D.new()
+	visor_material.albedo_color = Color(0.018, 0.045, 0.085)
+	visor_material.metallic = 0.78
+	visor_material.roughness = 0.24
+	visor_material.emission_enabled = true
+	visor_material.emission = Color(0.035, 0.52, 0.95)
+	visor_material.emission_energy_multiplier = 1.35
+	var visor := BoxMesh.new()
+	visor.size = Vector3(0.48, 0.16, 0.075)
+	_add_boss_visual_piece("BossVisor", visor, Vector3(0.0, 1.02, -0.315), Vector3.ZERO, visor_material)
+
+	var crest := PrismMesh.new()
+	crest.size = Vector3(0.22, 0.34, 0.18)
+	_add_boss_visual_piece("BossHelmetCrest", crest, Vector3(0.0, 1.38, -0.02))
+
+	var emblem_material := StandardMaterial3D.new()
+	emblem_material.albedo_color = Color(0.98, 0.58, 0.16)
+	emblem_material.metallic = 0.42
+	emblem_material.roughness = 0.3
+	emblem_material.emission_enabled = true
+	emblem_material.emission = Color(0.7, 0.16, 0.025)
+	emblem_material.emission_energy_multiplier = 0.65
+	var chest_emblem := BoxMesh.new()
+	chest_emblem.size = Vector3(0.28, 0.38, 0.075)
+	_add_boss_visual_piece("BossChestEmblem", chest_emblem, Vector3(0.0, 0.18, -0.635), Vector3(0.0, 0.0, 45.0), emblem_material)
+
+	var belt := BoxMesh.new()
+	belt.size = Vector3(0.72, 0.18, 0.32)
+	_add_boss_visual_piece("BossWaistArmour", belt, Vector3(0.0, -0.50, -0.12))
 	var shoulder := SphereMesh.new()
 	shoulder.radius = 0.29
 	shoulder.height = 0.58
@@ -153,19 +184,27 @@ func _build_boss_humanoid_silhouette() -> void:
 	arm.height = 0.96
 	_add_boss_visual_piece("BossLeftArm", arm, Vector3(-0.72, -0.20, 0.0), Vector3(0.0, 0.0, -16.0))
 	_add_boss_visual_piece("BossRightArm", arm, Vector3(0.72, -0.20, 0.0), Vector3(0.0, 0.0, 16.0))
+	var gauntlet := BoxMesh.new()
+	gauntlet.size = Vector3(0.34, 0.46, 0.23)
+	_add_boss_visual_piece("BossLeftGauntlet", gauntlet, Vector3(-0.76, -0.40, -0.12))
+	_add_boss_visual_piece("BossRightGauntlet", gauntlet, Vector3(0.76, -0.40, -0.12))
 	var leg := CapsuleMesh.new()
 	leg.radius = 0.22
 	leg.height = 1.02
 	_add_boss_visual_piece("BossLeftLeg", leg, Vector3(-0.28, -1.03, 0.0))
 	_add_boss_visual_piece("BossRightLeg", leg, Vector3(0.28, -1.03, 0.0))
+	var greave := BoxMesh.new()
+	greave.size = Vector3(0.36, 0.56, 0.25)
+	_add_boss_visual_piece("BossLeftGreave", greave, Vector3(-0.28, -1.12, -0.17))
+	_add_boss_visual_piece("BossRightGreave", greave, Vector3(0.28, -1.12, -0.17))
 
-func _add_boss_visual_piece(piece_name: String, piece_mesh: Mesh, piece_position: Vector3, piece_rotation: Vector3 = Vector3.ZERO) -> void:
+func _add_boss_visual_piece(piece_name: String, piece_mesh: Mesh, piece_position: Vector3, piece_rotation: Vector3 = Vector3.ZERO, piece_material: Material = null) -> void:
 	var piece := MeshInstance3D.new()
 	piece.name = piece_name
 	piece.mesh = piece_mesh
 	piece.position = piece_position
 	piece.rotation_degrees = piece_rotation
-	piece.material_override = target_material
+	piece.material_override = piece_material if piece_material != null else target_material
 	target_mesh.add_child(piece)
 
 
@@ -432,7 +471,7 @@ func _process(delta: float) -> void:
 				var projected_height := absf(top_screen.y - bottom_screen.y)
 				var safe_rect := get_viewport().get_visible_rect().grow(-get_viewport().get_visible_rect().size.x * 0.04)
 				var target_centre := capture_camera.unproject_position(target_mesh.global_position + Vector3.UP * 0.62)
-				var readable := not capture_camera.is_position_behind(target_mesh.global_position) and safe_rect.has_point(target_centre) and projected_height >= 60.0
+				var readable := not capture_camera.is_position_behind(target_mesh.global_position) and safe_rect.has_point(target_centre) and safe_rect.has_point(top_screen) and safe_rect.has_point(bottom_screen) and projected_height >= 60.0
 				print("COMBAT_CLIP_TARGET_READABILITY=%s|PROJECTED_HEIGHT_PX=%.1f|LATERAL_OFFSET=%.2f|ARCHETYPE=%s" % ["PASS" if readable else "FAIL", projected_height, target_mesh.position.x, archetype])
 				_combat_capture_readability_reported = true
 	if archetype == "boss":

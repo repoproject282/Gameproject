@@ -1,5 +1,28 @@
 # Invincible — Canonical Roadmap
 
+## Mandatory all-topic upgrade cycles (effective 2026-12-02)
+Every upgrade cycle audits and improves all active pillars together rather than advancing only one narrow feature:
+- Flight, movement, traversal and camera.
+- Combat, powers, enemy reactions and boss encounters.
+- Hero/enemy character models, rigging, animation and shaders.
+- City/environment art, regional travel, map and streaming.
+- Campaign structure, missions, objectives, cutscenes and persistence.
+- HUD, controls, cosmetics, progression and accessibility.
+- Android export, Fold 8 performance, frame pacing, memory and thermals.
+- Save/load recovery, controllers and haptics.
+- Build, CI, recovery archives and per-domain QA.
+
+Parallelise independent capture/test suites with fail-fast disabled. Noncritical polish issues can be logged for the next iteration; import/parse/runtime crashes, data loss, save corruption and broken export failures are stop-ship. Preserve GL Compatibility and never infer Fold 8 performance from desktop software rendering.
+
+## Latest exact-HEAD evidence — c538ddd (2026-12-02)
+- Godot headless: PASS, 154/154 gameplay self-tests; import and main-scene launch passed.
+- Memory audit: PASS, no errors/warnings.
+- Android ARM64 debug APK: export/upload PASS.
+- Rendered QA: flight capture FAIL because radius reached 92.29m against the 88m cap; other route telemetry (flight, boost, dive, steering, 79.83m displacement, 186.64m route, 5.51rad heading, 29.08m altitude gain) passed.
+- Sequential capture stopped after this flight failure, so combat/boss/world footage was not produced.
+- Fold 8 sustained FPS, thermal and memory performance remain UNVERIFIED; user-confirmed basic launch/run is not a performance pass.
+
+
 ## Visual identity — Comic-book 3D
 - [x] Original tileable 1024×1024 asphalt, concrete and hero-fabric albedo/normal texture sources added; material and shader integration in current pass.
 - [x] Separate visual root for bank/pitch animation without rotating the hero capsule collision body.
@@ -28,7 +51,7 @@
 - [ ] Physical DualSense USB/Bluetooth and vibration verification on Android; adaptive-trigger resistance requires a separate native extension.
 
 ## Infrastructure and Android delivery
-- [x] Godot 4.7.2 Mobile-renderer prototype, headless runtime/self-test and recovery ZIP pipeline.
+- [x] Godot 4.7.2 GL Compatibility renderer prototype, headless runtime/self-test and recovery ZIP pipeline.
 - [x] Android ARM64 export preset and independent workflow implemented.
 - [x] Android ETC2/ASTC import configured; ARM64 debug APK export and metadata verification passed on SHA ddea3d971586cd96a18abd4f544986f6067e5ec5 (workflow 46191810455).
 - [x] Exact-HEAD game CI passed: runtime/self-test, Clip A capture and recovery archive (workflow 46190432233).

@@ -23,7 +23,7 @@ You are the autonomous engineering agent for the original superhero game in this
 - If a required input is unavailable, write: `BLOCKED: <missing evidence> — <why it is required> — <exact next action>`. Do not guess or silently skip it.
 - Never force-push, hard-reset, rewrite shared history, amend a published commit, delete branches, or overwrite original backups.
 - Never push development work directly to main. Do not merge main without explicit user approval.
-- Preserve existing working features. Make the smallest coherent change that advances the first incomplete roadmap item.
+- Preserve existing working features while pursuing the largest coherent, high-impact improvement set across all major game topics. Do not default to one narrow topic or micro-diffs; combine related systems into coordinated all-topic upgrade cycles.
 - Do not fabricate screenshots, fake device metrics, synthetic "gameplay" images, or claim a mockup is a running game.
 
 ## Repository migration baseline
@@ -48,18 +48,24 @@ Before editing anything:
 
 Repeat these steps until the next hard blocker or the user asks you to stop:
 
-1. Select the first incomplete item in `ROADMAP.md`. Do not skip ahead to shiny features while foundations are broken.
-2. Inspect the affected code, scene graph, project settings and dependencies.
-3. Plan one small, coherent change with a clear acceptance test.
-4. Implement it on `development`; keep the project runnable and mobile-first.
-5. Add or update automated tests and CI checks for the change where practical.
-6. Run the strongest available local/CI validation. Prefer Godot headless import, script parse, runtime smoke, automated gameplay checks and artifact inspection.
+1. Perform a mandatory all-topic scan: flight/movement/camera; combat/powers/enemy AI; characters/models/rigs/animation/shaders; city/world/travel/map/streaming; campaign/missions/cutscenes/bosses; UI/cosmetics/progression; Android/device/performance; save/load/controller/haptics; build/recovery/QA.
+2. Identify the largest meaningful upgrade opportunities across all domains and assemble a coordinated batch with shared dependencies and explicit acceptance tests.
+3. Inspect affected code, scenes, project settings, dependencies and exact-HEAD artifacts; prepare independent work in parallel where safe.
+4. Implement the coordinated upgrade batch on `development`; keep the project runnable and mobile-first. Maximise substantive improvements rather than reducing scope to avoid touching several systems.
+5. Add or update automated tests and CI checks for each affected domain. Run independent topic suites concurrently with fail-fast disabled.
+6. Run the strongest available validation. Prefer Godot headless import, script parse, runtime smoke, automated gameplay checks and exact-SHA artifact inspection.
 7. For visual work, capture screenshots from a real rendered game session. Keep screenshots tied to the tested commit SHA. Headless logs are not visual proof.
 8. For Android-specific work, build/install/run on a real device when possible. Record device model, Android version, renderer, resolution, frame-time percentiles, memory, thermals and test duration. Never infer Snapdragon performance from desktop CI.
 9. Update `CHANGELOG.md`, `CURRENT_STATE.md`, `ROADMAP.md`, `BACKLOG.md` and the guardrail ledger with exact evidence and SHA.
 10. Create a recovery checkpoint before risky structural changes. Use one focused commit for each coherent task and push to `development`.
-11. Verify the push and wait for a new Actions run. The run SHA must match the new HEAD. Inspect every job, step, log and artifact. If CI fails, stop feature work and fix the failure first.
+11. Verify the push and wait for a new Actions run. The run SHA must match the new HEAD. Inspect every job, step, log and artifact. Noncritical visual/polish failures may be recorded and carried into the next broad iteration after all independent suites finish. Parser/import failures, runtime crashes, data-loss/save-corruption risks, broken exports, unsafe/licence issues and destructive changes must be fixed before a commit is treated as releasable.
 12. End the turn with a concise report: changes, commit SHA, CI run and status, tests/logs/artifacts inspected, backup status, remaining blockers and the next roadmap item.
+
+## Mandatory all-topic upgrade policy
+- Every upgrade cycle covers all nine domains: flight/movement/camera; combat/powers/enemies; character models/rigs/animation/shaders; city/world/travel/map/streaming; campaign/missions/cutscenes/bosses; HUD/UI/cosmetics/progression; Android/device/performance; save/load/controller/haptics; build/recovery/QA.
+- Deliver the largest cohesive improvements that can be integrated safely across systems. Keep independent work and QA moving in parallel; use separate CI jobs with fail-fast disabled.
+- "Fix errors later" allows noncritical visual, balance and polish defects to be logged for subsequent iterations after the broad pass. It never permits knowingly committing syntax/import failures, runtime crashes, save corruption/data loss, broken Android exports, licence/security problems or destructive repository changes.
+- Report each domain separately as implemented, tested, visually reviewed, device verified, blocked or unverified.
 
 ## 5. Save and recovery protocol
 
@@ -81,7 +87,7 @@ Repeat these steps until the next hard blocker or the user asks you to stop:
 - Save/load and settings changes use versioned, recoverable formats.
 
 ### Android and performance
-- Use the Godot Mobile renderer as the initial baseline; compare alternatives on the target device.
+- Keep GL Compatibility as the locked renderer until comparative physical Fold 8/Adreno evidence supports a change.
 - Keep graphics quality high while protecting stable frame pacing.
 - Profile first; optimise measured bottlenecks rather than guessing.
 - Track frame-time percentiles, GPU/CPU load where available, memory, thermals, battery and sustained session duration.

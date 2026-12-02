@@ -1,5 +1,15 @@
 # Current Project State
 
+## Latest verified snapshot — 2026-12-02
+- Repository/branch: `repoproject282/Gameproject` / `development`; start HEAD `c538ddd52df1cbbb59b937745407b93a363187f6`; `main` unchanged.
+- Godot CI at that exact SHA: import/main-scene launch PASS; gameplay self-tests 154/154 PASS; memory audit PASS. Render capture failed the 88m district-radius cap (92.29m measured).
+- Android ARM64 debug APK workflow on the same SHA: export and artifact upload PASS.
+- Flight telemetry: flight/boost/dive/steering all observed; 79.83m net displacement, 186.64m route distance, 5.51rad heading change and 29.08m altitude gain; route left the approved district radius.
+- Next capture pass contains eight independent tests: flight, combat, boss/campaign, world, character visuals, UI/cosmetics, save recovery and controller.
+- User mandates coordinated all-topic upgrade cycles and largest meaningful improvements across all domains. Noncritical polish can be deferred; build/import/runtime/data integrity remain stop-ship.
+- Fold 8 basic launch/run was user-confirmed 2026-12-01. Sustained FPS, frame-time percentiles, thermals, long-session memory and interrupted-save recovery remain UNVERIFIED.
+
+
 ## Repository checkpoint
 - Repository: https://github.com/repoproject282/Gameproject
 - Branch: development; main untouched.

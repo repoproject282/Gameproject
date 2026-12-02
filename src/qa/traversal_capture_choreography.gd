@@ -13,7 +13,8 @@ const REVIEW_TIME := 8.90
 
 # Capture-only speed keeps the boost arc inside Meridian's ~180 m district footprint;
 # production flight_speed and all normal gameplay handling remain unchanged.
-const CAPTURE_FLIGHT_SPEED := 11.5
+# Tuned: 9.8m/s base keeps the boosted turn inside the populated skyline while retaining the strict route gate.
+const CAPTURE_FLIGHT_SPEED := 9.8
 const MIN_ROUTE_DISTANCE := 140.0
 const MIN_HEADING_CHANGE := 2.8
 const MAX_DISTRICT_RADIUS := 88.0

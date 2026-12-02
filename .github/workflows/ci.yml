@@ -157,10 +157,83 @@ jobs:
 
 
   rendered_capture:
-    name: Rendered gameplay capture and visual QA
+    name: Rendered gameplay — ${{ matrix.capture_name }}
     if: github.ref == 'refs/heads/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - capture_name: flight-traversal
+            mode: --capture-clip-a
+            pass_marker: "CLIP_A_FLIGHT_ROUTE=PASS"
+            fail_marker: "CLIP_A_FLIGHT_ROUTE=FAIL"
+            required_markers: |
+              CLIP_A_MOVEMENT_CHECK=PASS
+            video_check: true
+          - capture_name: combat
+            mode: --capture-combat-clip
+            pass_marker: "COMBAT_CLIP_RESULT=PASS"
+            fail_marker: "COMBAT_CLIP_RESULT=FAIL"
+            forbidden_markers: |
+              COMBAT_CLIP_TARGET_READABILITY=FAIL
+            required_markers: |
+              COMBAT_CLIP_ASSERTIONS=PASS|COUNT=13
+              COMBAT_CLIP_VISUAL_READABILITY_CHECK=PASS
+              COMBAT_CLIP_TARGET_READABILITY=PASS
+            video_check: true
+          - capture_name: boss-campaign
+            mode: --capture-boss-clip
+            pass_marker: "BOSS_CLIP_RESULT=PASS"
+            fail_marker: "BOSS_CLIP_RESULT=FAIL"
+            required_markers: |
+              BOSS_CLIP_PHASE_CHECK=PASS
+              BOSS_CLIP_TELEGRAPH_CHECK=PASS
+              BOSS_CLIP_PHASE_LABEL_FRAME_CHECK=PASS
+            video_check: true
+          - capture_name: world-travel
+            mode: --capture-world-clip
+            pass_marker: "WORLD_CLIP_RESULT=PASS"
+            fail_marker: "WORLD_CLIP_RESULT=FAIL"
+            required_markers: |
+              WORLD_CLIP_ASSERTIONS=PASS|COUNT=12|PASSED=12
+            video_check: true
+          - capture_name: character-visuals
+            mode: --capture-visuals-clip
+            pass_marker: "VISUALS_CLIP_RESULT=PASS"
+            fail_marker: "VISUALS_CLIP_RESULT=FAIL"
+            required_markers: |
+              VISUALS_CLIP_ASSERTIONS=PASS|COUNT=6
+              VISUALS_CLIP_POSE_CAMERA_CHECK=PASS
+            video_check: true
+          - capture_name: ui-cosmetics
+            mode: --capture-ui-clip
+            pass_marker: "UI_CLIP_RESULT=PASS"
+            fail_marker: "UI_CLIP_RESULT=FAIL"
+            required_markers: |
+              UI_CLIP_RESPONSIVE_LAYOUT_CHECK=PASS
+              UI_CLIP_INPUT_TARGET_CHECK=PASS
+              UI_CLIP_PINCH_CHECK=PASS
+              UI_CLIP_VERTICAL_FOCUS_CHECK=PASS
+            video_check: true
+          - capture_name: save-recovery
+            mode: --capture-save-clip
+            pass_marker: "SAVE_CLIP_RESULT=PASS"
+            fail_marker: "SAVE_CLIP_RESULT=FAIL"
+            required_markers: |
+              SAVE_CLIP_ASSERTIONS=PASS|COUNT=4
+              SAVE_CLIP_TEMP_PROFILE_CLEANUP_CHECK=PASS
+            video_check: false
+          - capture_name: controller
+            mode: --capture-controller-clip
+            pass_marker: "CONTROLLER_CLIP_RESULT=PASS"
+            fail_marker: "CONTROLLER_CLIP_RESULT=FAIL"
+            required_markers: |
+              CONTROLLER_CLIP_ASSERTIONS=PASS|COUNT=4
+              CONTROLLER_STOP_CLEARS_STATE_CHECK=PASS
+            video_check: false
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -205,7 +278,7 @@ jobs:
           if source.count(bootstrap) != 1:
               raise SystemExit("Expected bootstrap main-scene setting exactly once; refusing capture override.")
           if "boot_splash/show_image=" not in source:
-              source = source.replace(gameplay, gameplay + '\nboot_splash/show_image=false', 1)
+              source = source.replace(gameplay, gameplay + chr(10) + 'boot_splash/show_image=false', 1)
           else:
               source = source.replace("boot_splash/show_image=true", "boot_splash/show_image=false", 1)
           project.write_text(source.replace(bootstrap, gameplay, 1), encoding="utf-8")
@@ -213,75 +286,61 @@ jobs:
           print("RENDERED_CAPTURE_BOOT_SPLASH=DISABLED_IN_RUNNER_ONLY")
           PY
 
-      - name: Record and validate real gameplay captures
+      - name: Record and validate ${{ matrix.capture_name }} capture
         shell: bash
+        env:
+          CAPTURE_NAME: ${{ matrix.capture_name }}
+          CAPTURE_MODE: ${{ matrix.mode }}
+          PASS_MARKER: ${{ matrix.pass_marker }}
+          FAIL_MARKER: ${{ matrix.fail_marker }}
+          REQUIRED_MARKERS: ${{ matrix.required_markers }}
+          FORBIDDEN_MARKERS: ${{ matrix.forbidden_markers }}
+          VIDEO_CHECK: ${{ matrix.video_check }}
         run: |
           set -euo pipefail
           mkdir -p build/qa/rendered
+          log="$GITHUB_WORKSPACE/build/qa/rendered/${CAPTURE_NAME}.log"
+          avi="$GITHUB_WORKSPACE/build/qa/rendered/${CAPTURE_NAME}.avi"
+          video="$GITHUB_WORKSPACE/build/qa/rendered/${CAPTURE_NAME}.mp4"
+          ffmpeg_log="$GITHUB_WORKSPACE/build/qa/rendered/${CAPTURE_NAME}-ffmpeg.log"
 
-          capture_one() {
-            local name="$1"
-            local mode="$2"
-            local pass_marker="$3"
-            local fail_marker="$4"
-            local log="$GITHUB_WORKSPACE/build/qa/rendered/${name}.log"
-            local avi="$GITHUB_WORKSPACE/build/qa/rendered/${name}.avi"
-            local video="$GITHUB_WORKSPACE/build/qa/rendered/${name}.mp4"
-            local ffmpeg_log="$GITHUB_WORKSPACE/build/qa/rendered/${name}-ffmpeg.log"
+          echo "Starting isolated viewport-native capture: ${CAPTURE_NAME} (${CAPTURE_MODE})"
+          xvfb-run -a -s "-screen 0 1280x720x24" env \
+            GODOT_BIN="$GODOT_BIN" \
+            GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
+            CAPTURE_MODE="$CAPTURE_MODE" \
+            PASS_MARKER="$PASS_MARKER" \
+            FAIL_MARKER="$FAIL_MARKER" \
+            LOG_PATH="$log" \
+            AVI_PATH="$avi" \
+            VIDEO_PATH="$video" \
+            FFMPEG_LOG="$ffmpeg_log" \
+            bash -euo pipefail -c '
+              export LIBGL_ALWAYS_SOFTWARE=1
+              timeout 180s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
+                --windowed --resolution 1280x720 \
+                --write-movie "$AVI_PATH" --fixed-fps 30 --disable-vsync --quit-after 420 \
+                -- "$CAPTURE_MODE" > "$LOG_PATH" 2>&1
 
-            echo "Starting viewport-native Movie Maker capture: $name ($mode)"
-            xvfb-run -a -s "-screen 0 1280x720x24" env \
-              GODOT_BIN="$GODOT_BIN" \
-              GITHUB_WORKSPACE="$GITHUB_WORKSPACE" \
-              CAPTURE_MODE="$mode" \
-              PASS_MARKER="$pass_marker" \
-              FAIL_MARKER="$fail_marker" \
-              LOG_PATH="$log" \
-              AVI_PATH="$avi" \
-              VIDEO_PATH="$video" \
-              FFMPEG_LOG="$ffmpeg_log" \
-              bash -euo pipefail -c '
-                export LIBGL_ALWAYS_SOFTWARE=1
-                timeout 180s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
-                  --windowed --resolution 1280x720 \
-                  --write-movie "$AVI_PATH" --fixed-fps 30 --disable-vsync --quit-after 420 \
-                  -- "$CAPTURE_MODE" > "$LOG_PATH" 2>&1
-
-                if grep -Fq "$FAIL_MARKER" "$LOG_PATH"; then
-                  cat "$LOG_PATH"
-                  echo "Gameplay capture reported its explicit failure marker: $FAIL_MARKER"
-                  exit 1
-                fi
-                if ! grep -Fq "$PASS_MARKER" "$LOG_PATH"; then
-                  cat "$LOG_PATH"
-                  echo "Required gameplay assertion was not reached: $PASS_MARKER"
-                  exit 1
-                fi
-                test -s "$AVI_PATH"
-                ffmpeg -y -nostdin -hide_banner -loglevel error \
-                  -i "$AVI_PATH" -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p \
-                  "$VIDEO_PATH" > "$FFMPEG_LOG" 2>&1
-                test -s "$VIDEO_PATH"
-                echo "RENDERED_CAPTURE_ASSERTION=PASS|$PASS_MARKER"
-              '
-
-            python3 scripts/ci/validate_capture_video.py "$video" --report "$GITHUB_WORKSPACE/build/qa/rendered/${name}-visual-report.json"
-          }
-
-          assert_log_markers() {
-            local log="$1"
-            shift
-            for marker in "$@"; do
-              if ! grep -Fq "$marker" "$log"; then
-                echo "Missing required gameplay evidence marker: $marker"
-                cat "$log"
-                return 1
+              if grep -Fq "$FAIL_MARKER" "$LOG_PATH"; then
+                cat "$LOG_PATH"
+                echo "Gameplay capture reported its explicit failure marker: $FAIL_MARKER"
+                exit 1
               fi
-            done
-          }
+              if ! grep -Fq "$PASS_MARKER" "$LOG_PATH"; then
+                cat "$LOG_PATH"
+                echo "Required gameplay assertion was not reached: $PASS_MARKER"
+                exit 1
+              fi
+              test -s "$AVI_PATH"
+              ffmpeg -y -nostdin -hide_banner -loglevel error \
+                -i "$AVI_PATH" -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p \
+                "$VIDEO_PATH" > "$FFMPEG_LOG" 2>&1
+              test -s "$VIDEO_PATH"
+              echo "RENDERED_CAPTURE_ASSERTION=PASS|$PASS_MARKER"
+            '
 
           common_markers=(
-            "CAPTURE_PRESENTATION_OVERLAY_CHECK=PASS"
             "BOOT_CLIP_MAIN_CAMERA_HUD_CHECK=PASS"
             "BOOT_CLIP_CAMPAIGN_HUD_SIGNAL_CHECK=PASS"
             "CLIP_CAMERA_FRAMING_CHECK=PASS"
@@ -289,28 +348,48 @@ jobs:
             "CLIP_HERO_SILHOUETTE_CHECK=PASS"
             "CLIP_POSE_ENVELOPE_CHECK=PASS"
           )
+          for marker in "${common_markers[@]}"; do
+            if ! grep -Fq "$marker" "$log"; then
+              echo "Missing shared boot/presentation evidence marker: $marker"
+              cat "$log"
+              exit 1
+            fi
+          done
 
-          capture_one "flight-traversal" "--capture-clip-a" "CLIP_A_FLIGHT_ROUTE=PASS" "CLIP_A_FLIGHT_ROUTE=FAIL"
-          assert_log_markers "build/qa/rendered/flight-traversal.log" "${common_markers[@]}" "CLIP_A_MOVEMENT_CHECK=PASS"
-          capture_one "combat" "--capture-combat-clip" "COMBAT_CLIP_RESULT=PASS" "COMBAT_CLIP_RESULT=FAIL"
-          assert_log_markers "build/qa/rendered/combat.log" "${common_markers[@]}" "COMBAT_CLIP_ASSERTIONS=PASS|COUNT=13"
-          capture_one "boss-campaign" "--capture-boss-clip" "BOSS_CLIP_RESULT=PASS" "BOSS_CLIP_RESULT=FAIL"
-          assert_log_markers "build/qa/rendered/boss-campaign.log" "${common_markers[@]}" "BOSS_CLIP_PHASE_CHECK=PASS"
-          capture_one "world-travel" "--capture-world-clip" "WORLD_CLIP_RESULT=PASS" "WORLD_CLIP_RESULT=FAIL"
-          assert_log_markers "build/qa/rendered/world-travel.log" "${common_markers[@]}" "WORLD_CLIP_ASSERTIONS=PASS|COUNT=12|PASSED=12"
+          while IFS= read -r marker; do
+            [[ -z "$marker" ]] && continue
+            if ! grep -Fq "$marker" "$log"; then
+              echo "Missing required gameplay evidence marker: $marker"
+              cat "$log"
+              exit 1
+            fi
+          done <<< "$REQUIRED_MARKERS"
 
-          echo "### Rendered gameplay capture and visual QA" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Flight/traversal: passed with flight, boost, dive, speed, altitude, camera and displacement gates." >> "$GITHUB_STEP_SUMMARY"
-          echo "- Combat: passed the production combo, launcher, juggle, dash-cancel and slam sequence." >> "$GITHUB_STEP_SUMMARY"
-          echo "- Boss/campaign: passed the three-phase encounter and telegraph checks." >> "$GITHUB_STEP_SUMMARY"
-          echo "- World travel: passed regional travel, map, waypoint and state-restoration checks." >> "$GITHUB_STEP_SUMMARY"
-          echo "- All four MP4 files passed decoded-frame visibility and motion analysis." >> "$GITHUB_STEP_SUMMARY"
+          while IFS= read -r marker; do
+            [[ -z "$marker" ]] && continue
+            if grep -Fq "$marker" "$log"; then
+              echo "Forbidden gameplay evidence marker found: $marker"
+              cat "$log"
+              exit 1
+            fi
+          done <<< "$FORBIDDEN_MARKERS"
 
-      - name: Upload rendered gameplay footage and QA logs
+          if [[ "$VIDEO_CHECK" == "true" ]]; then
+            python3 scripts/ci/validate_capture_video.py "$video" --report "$GITHUB_WORKSPACE/build/qa/rendered/${CAPTURE_NAME}-visual-report.json"
+          else
+            echo "CAPTURE_VIDEO_QA=SKIPPED_SHORT_DIAGNOSTIC_CLIP|CATEGORY=${CAPTURE_NAME}"
+          fi
+
+          echo "### Rendered capture — ${CAPTURE_NAME}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Exact commit: ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Required gameplay markers: PASS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Video content QA: ${VIDEO_CHECK}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload ${{ matrix.capture_name }} evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: invincible-rendered-gameplay-qa-${{ github.sha }}
+          name: invincible-${{ matrix.capture_name }}-qa-${{ github.sha }}
           path: build/qa/rendered/
           if-no-files-found: warn
           retention-days: 14

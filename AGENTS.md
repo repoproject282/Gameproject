@@ -17,16 +17,17 @@
 - Preserve a runnable project. Make one coherent task, test, document, commit once and push once.
 - If required evidence is unavailable, report BLOCKED with the exact missing evidence.
 
-## Turn procedure
-1. Verify remote, branch, HEAD, working tree and same-HEAD CI.
-2. Read ROADMAP.md, CURRENT_STATE.md, BACKLOG.md and CHANGELOG.md.
-3. Inspect relevant source and artifacts.
-4. Continue the first incomplete milestone.
-5. Run applicable tests and inspect logs/artifacts.
-6. Update documentation and guardrail ledger.
-7. Commit and push to development; verify the new CI run.
+## Mandatory all-topic upgrade procedure
+1. Verify remote, branch, HEAD, parent, main protection and same-HEAD CI.
+2. Read ROADMAP.md, CURRENT_STATE.md, BACKLOG.md, CHANGELOG.md and AGENT_MEMORY.md.
+3. Audit all nine domains every cycle: flight/movement/camera; combat/powers/enemies; characters/models/rigs/animation/shaders; world/city/travel/map/streaming; campaign/missions/cutscenes/bosses; UI/cosmetics/progression; Android/device/performance; save/load/controller/haptics; build/recovery/QA.
+4. Select the largest meaningful coordinated upgrade set across those domains. Combine dependent source changes; do not default to one narrow task or micro-diff.
+5. Run independent topic tests/captures in parallel where safe, with fail-fast disabled. Inspect every result and report skipped/failed evidence.
+6. Keep the project importable/buildable and protect user data. Noncritical polish defects may be logged for the next pass; parser/import errors, runtime crashes, data loss, save corruption and broken exports are stop-ship.
+7. Update AGENT_MEMORY.md and canonical roadmap/state/backlog/changelog with exact SHAs and evidence.
+8. Commit and push to development using compare-and-swap; verify post-commit HEAD and exact-HEAD CI.
 
 ## Performance
-- Mobile renderer is the initial Android-oriented baseline; verify Vulkan on actual target drivers.
+- Keep the project's GL Compatibility renderer locked until comparative physical Fold 8/Adreno evidence supports changing it.
 - Profile before tuning. Do not claim sustained FPS, thermals, memory or battery results without physical-device measurements.
 - Keep touch controls and keyboard testing paths.

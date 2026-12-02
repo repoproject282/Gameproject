@@ -1,5 +1,20 @@
 # Backlog
 
+## Mandatory all-topic upgrade queue — 2026-12-02
+Treat these as one coordinated upgrade cycle rather than isolated low-impact tasks:
+- Flight/camera: keep the capture route inside the district without weakening distance, altitude or district-boundary gates; improve skyline-engaged traversal.
+- Combat/enemies: hard-gate projected opponent readability; improve hit reactions, impact, combo transitions and enemy response.
+- Characters/visuals: improve original hero/enemy silhouettes, rigging, animation, materials and LOD; do not promote the unrigged GLB.
+- World/travel: upgrade the blockout city with authored modular detail and landmarks within mobile budgets; retain two-region LRU correctness.
+- Campaign/bosses: develop a complete authored mission arc, boss phase variety, telegraphs, readable silhouettes and aftermath/save persistence.
+- UI/cosmetics: improve touch layout, accessibility, Armour Vault, progression feedback and controller focus across Fold/tablet aspect ratios.
+- Android/performance: capture sustained Fold 8 traversal/combat frame pacing, memory, thermals and battery; retain GL Compatibility until comparative evidence.
+- Save/controller: test slot/backup/corruption/interruption recovery and real USB/Bluetooth DualSense feedback; don't claim adaptive triggers without native support.
+- Build/recovery/QA: run eight independent capture suites in parallel with fail-fast disabled; retain exact-SHA artifacts and distinguish proxy checks from visual/device sign-off.
+
+Noncritical presentation errors may be deferred only after each topic produces evidence. Parser/import/runtime/data-integrity/export failures remain stop-ship.
+
+
 ## Android APK — export verified; device test pending
 - Android ARM64 preset and independent workflow are committed.
 - Run 46191178499: SDK, Java 17, Godot 4.7.2 templates and project import passed; export failed because ETC2/ASTC import was disabled.

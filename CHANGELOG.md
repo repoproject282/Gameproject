@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-02 — Coordinated all-topic upgrade cycle and parallel QA
+- Added the mandatory user directive: every upgrade cycle must cover all major gameplay, content, platform, persistence and QA domains and prioritise the largest coherent improvements.
+- Reduced capture-only traversal base speed to 9.8m/s as a first measured response to the 92.29m district-radius breach; production flight handling is unchanged and the 88m boundary gate remains strict.
+- Strengthened combat target readability to require the projected full silhouette to fit the safe frame and remain >=60px high. The combat CI job requires explicit diagnostic PASS and rejects FAIL.
+- Added original armour landmarks to the boss silhouette: visor, helmet crest, chest emblem, waist armour, gauntlets and greaves.
+- Replaced the single sequential rendered capture job with eight independent matrix jobs (flight, combat, boss/campaign, world, character visuals, UI/cosmetics, save recovery, controller). `fail-fast: false` keeps other domains running after a failure. Short save/controller diagnostics use named assertions without inappropriate long-video frame sampling.
+- Changes await exact-new-HEAD CI and actual footage review; no new visual or Fold 8 performance pass is assumed.
+
+
 ## 2026-11-28 — DualSense and gamepad integration
 - Initial CI caught right-stick and trigger action definitions outside the [input] section; moved them into InputMap.
 - Follow-up render caught strict GDScript type inference in aim target filtering; added explicit types and a stable camera node path.
