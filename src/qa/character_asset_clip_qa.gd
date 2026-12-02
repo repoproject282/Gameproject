@@ -1,7 +1,9 @@
 extends RefCounted
 
 const ASSET_ROOT := "res://assets"
-const PRIMARY_CHARACTER_ASSET := "res://assets/characters/man-base-character-light.glb"
+const PRIMARY_CHARACTER_ASSET := "res://assets/characters/quaternius_superhero_male_cc0.glb"
+const PREVIOUS_UNVERIFIED_CHARACTER_ASSET := "res://assets/characters/man-base-character-light.glb"
+const QUATERNIUS_EXPECTED_BONE_FLOOR := 60
 const COMIC_TOON_SHADER: Shader = preload("res://materials/comic_toon.gdshader")
 const RESULT_HANDOFF := "CHARACTER_MODEL_ASSET_RESULT_HANDOFF"
 const MAX_MOBILE_TRIANGLES := 180000
@@ -308,6 +310,7 @@ static func inspect_best_candidate() -> Dictionary:
 		"skeleton_bone_names": [],
 		"max_bone_count": 0,
 		"animation_player_count": 0,
+		"animation_clip_count": 0,
 		"animation_players": []
 	}
 	_scan_imported_nodes(imported_root, metrics)
@@ -315,9 +318,16 @@ static func inspect_best_candidate() -> Dictionary:
 	var has_mesh: bool = int(metrics["mesh_instances"]) > 0
 	var has_skeleton: bool = int(metrics["skeleton_count"]) > 0 and int(metrics["max_bone_count"]) >= MIN_RIG_BONES
 	var has_skin_weights: bool = int(metrics["skinned_surface_count"]) > 0 and int(metrics["weighted_vertex_count"]) > 0
-	var has_deformable_rig: bool = has_skeleton and has_skin_weights
+	var expected_bone_profile_ok := asset_path != PRIMARY_CHARACTER_ASSET or int(metrics["max_bone_count"]) >= QUATERNIUS_EXPECTED_BONE_FLOOR
+	var has_deformable_rig: bool = has_skeleton and has_skin_weights and expected_bone_profile_ok
+	var has_animation_clips: bool = int(metrics["animation_clip_count"]) > 0
 	var mobile_budget_ok: bool = int(metrics["triangle_count"]) > 0 and int(metrics["triangle_count"]) <= MAX_MOBILE_TRIANGLES
 	metrics["result_handoff"] = RESULT_HANDOFF
+	metrics["is_quaternius_candidate"] = asset_path == PRIMARY_CHARACTER_ASSET
+	metrics["previous_unverified_asset_path"] = PREVIOUS_UNVERIFIED_CHARACTER_ASSET
+	metrics["expected_humanoid_bone_floor"] = QUATERNIUS_EXPECTED_BONE_FLOOR
+	metrics["expected_humanoid_bone_profile_ok"] = expected_bone_profile_ok
+	metrics["has_animation_clips"] = has_animation_clips
 	metrics["asset_path"] = asset_path
 	metrics["candidate_paths"] = candidates
 	metrics["has_mesh"] = has_mesh
@@ -325,8 +335,9 @@ static func inspect_best_candidate() -> Dictionary:
 	metrics["has_skin_weights"] = has_skin_weights
 	metrics["has_deformable_rig"] = has_deformable_rig
 	metrics["mobile_triangle_budget_ok"] = mobile_budget_ok
-	metrics["suit_integration_ready"] = has_mesh and has_deformable_rig and mobile_budget_ok
-	metrics["status"] = "READY_FOR_SUIT_INTEGRATION" if metrics["suit_integration_ready"] else "REQUIRES_ASSET_REVIEW_OR_LOD"
+	metrics["rigged_model_candidate_ready"] = has_mesh and has_deformable_rig and mobile_budget_ok
+	metrics["suit_integration_ready"] = bool(metrics["rigged_model_candidate_ready"]) and has_animation_clips
+	metrics["status"] = "READY_FOR_SUIT_INTEGRATION" if metrics["suit_integration_ready"] else ("RIGGED_CANDIDATE_AWAITING_ANIMATION_CLIPS" if metrics["rigged_model_candidate_ready"] else "REQUIRES_ASSET_REVIEW_OR_LOD")
 	return metrics
 
 static func run_runtime_audit() -> Dictionary:
@@ -345,6 +356,8 @@ static func run_runtime_audit() -> Dictionary:
 	print("CHARACTER_MODEL_RUNTIME_CHECK=DEFORMABLE_RIG|%s" % ("PASS" if rig_valid else "FAIL"))
 	print("CHARACTER_MODEL_RUNTIME_CHECK=SKIN_WEIGHTS|%s" % ("PASS" if skin_valid else "FAIL"))
 	print("CHARACTER_MODEL_RUNTIME_CHECK=MOBILE_TRIANGLE_BUDGET|%s" % ("PASS" if mobile_valid else "FAIL"))
+	print("CHARACTER_MODEL_RUNTIME_CHECK=EXPECTED_HUMANOID_BONE_PROFILE|%s" % ("PASS" if bool(report.get("expected_humanoid_bone_profile_ok", false)) else "FAIL"))
+	print("CHARACTER_MODEL_RUNTIME_CHECK=ANIMATION_CLIPS|%s" % ("PASS" if bool(report.get("has_animation_clips", false)) else "PENDING"))
 	for frame_id in CLIP_FRAME_IDS:
 		print("CHARACTER_MODEL_CLIP_FRAME_PENDING=" + frame_id)
 	if not bool(report.get("suit_integration_ready", false)):
@@ -429,6 +442,7 @@ static func _scan_imported_nodes(node: Node, metrics: Dictionary) -> void:
 		var animation_names: Array[String] = []
 		for animation_name in animation_player.get_animation_list():
 			animation_names.append(str(animation_name))
+		metrics["animation_clip_count"] = int(metrics["animation_clip_count"]) + animation_names.size()
 		(metrics["animation_players"] as Array).append({"node": str(animation_player.name), "animations": animation_names})
 	for child in node.get_children():
 		_scan_imported_nodes(child, metrics)
