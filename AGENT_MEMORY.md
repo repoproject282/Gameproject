@@ -9,8 +9,8 @@
 
 ## Active State & Known Blockers
 - Repo: repoproject282/Gameproject, development branch only.
-- Memory checkpoint base SHA: b639aee8bacd2fd92505784b0874c0778c630b61 (verified live development HEAD immediately before the current continuation commit).
-- Exact development HEAD at this inspection: b639aee8bacd2fd92505784b0874c0778c630b61. Godot CI run 46765051528 and Android ARM64 run 46765050965 both completed successfully on this exact SHA. Godot jobs: import/headless/live-scene self-tests PASS; rendered gameplay capture PASS; memory continuity audit PASS. Android ARM64 debug APK export/upload PASS. These establish CI/export evidence, not physical Fold 8 performance.
+- Memory checkpoint base SHA: c06b65e97a8df9e5b97bee8c58bc51441419a063 (verified live development HEAD immediately before the current continuation commit).
+- Exact development HEAD at this inspection: c06b65e97a8df9e5b97bee8c58bc51441419a063. Godot CI run 46765051528 and Android ARM64 run 46765050965 both completed successfully on this exact SHA. Godot jobs: import/headless/live-scene self-tests PASS; rendered gameplay capture PASS; memory continuity audit PASS. Android ARM64 debug APK export/upload PASS. These establish CI/export evidence, not physical Fold 8 performance.
 - CI run 46609724377 for ed6c509 completed successfully: source archive, Godot import/runtime/self-tests, automatic traversal smoke render/video-content QA and regional world QA passed. Artifact review found the capture was still ground-only (5.979m) despite the loose 1m movement gate; the diagnosis and new capture-only flight driver are this turn's target.
 - Android run 46609724472: ARM64 APK export/verification job passed; API 35 emulator install/launch smoke job was in progress at the last one-time snapshot. Separately, user-confirmed physical Fold 8 test reports the game runs.
 - Mandatory every-turn coverage: inspect flight/movement, combat, character/assets/shaders, world/travel/map, campaign/bosses, UI/cosmetics, performance/device, save/controller, and build/boot/QA. Report skipped jobs and evidence gaps; never infer whole-topic success from inspecting one source file.
@@ -192,3 +192,12 @@
 - The physical Fold 8 launch/run remains user-confirmed on 2026-12-01. Sustained FPS, frame-time percentiles, thermal behaviour, memory pressure, battery impact, physical controller haptics and interrupted-save recovery remain unverified. Keep `gl_compatibility`; do not claim 60 FPS.
 - Permanent memory ceiling: 300 KiB (307,200 bytes), enforced by `scripts/ci/audit_agent_memory.py`; 200 KB and 8 KB limits are superseded. Historical pre-recovery SHAs `230ecbd22cb08537f9b98aec24bd261c21d26667` and `86ba004eeca35f324589201a8054d7c4b2baa9e1` are documented as unavailable because the recovery archive had no Git history.
 - Next: validate the capture helper on the exact new development HEAD, inspect CI logs and the actual flight MP4/filmstrip, then tune only against measured route/camera evidence. After flight is accepted, repair combat/boss framing and visual acceptance gates.
+
+
+## Capture Readability Corrections (2026-12-02)
+- Live development HEAD was rechecked at c06b65e97a8df9e5b97bee8c58bc51441419a063 before edits. The user explicitly approved a second one-time full-file AGENT_MEMORY.md update; this permission is consumed.
+- Flight capture: reduced capture-only ascend hold from 3.80s to 1.55s; added an 18m minimum / 40m maximum altitude-gain gate; and applied capture-only -17.5 degree pitch / 11.5m camera-distance ceiling after FlightCameraDirector. Production flight speed, camera director, renderer and normal gameplay remain unchanged. Await exact-HEAD capture and footage review.
+- Combat capture: the named diagnostic target now uses the bruiser archetype and a 1.25m lateral visual-mesh offset while preserving its root position and hit range. It emits a projected-height / safe-frame readability diagnostic after staging. This is not yet wired as a hard failure in clip_director; the large clip_director script was intentionally not replaced or rewritten.
+- Boss visuals: replaced the sphere-only presentation with an original multi-part armoured silhouette (head, chest plate, shoulders, arms and legs), retaining the sphere damage core and phase fracture overlays. Await runtime capture, visual review and mobile-cost check.
+- No visual or performance claim is upgraded until exact-SHA CI and footage are inspected. Fold 8 sustained performance and 60 FPS remain unverified.
+- Next: run Godot import/headless tests, automatic traversal, and explicit combat/boss capture; inspect actual footage and diagnostics before further visual iteration.

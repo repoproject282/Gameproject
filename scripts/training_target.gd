@@ -37,6 +37,8 @@ var target_material: StandardMaterial3D
 var target_mesh: MeshInstance3D
 var defeated_removes_target := false
 var _hero: CharacterBody3D
+var _combat_capture_readability_timer := 0.0
+var _combat_capture_readability_reported := false
 var _attack_direction := Vector3.ZERO
 var _hit_reaction_timer := 0.0
 var _hit_reaction_strength := 0.0
@@ -130,6 +132,41 @@ func _apply_archetype_visuals() -> void:
 		var sphere := target_mesh.mesh as SphereMesh
 		sphere.radius = 0.7
 		sphere.height = 1.4
+		_build_boss_humanoid_silhouette()
+
+func _build_boss_humanoid_silhouette() -> void:
+	# Original armoured body silhouette; the sphere remains the damage core for existing crack overlays.
+	var head := SphereMesh.new()
+	head.radius = 0.34
+	head.height = 0.68
+	_add_boss_visual_piece("BossHead", head, Vector3(0.0, 0.98, 0.0))
+	var chest := BoxMesh.new()
+	chest.size = Vector3(0.88, 1.02, 0.26)
+	_add_boss_visual_piece("BossChestArmour", chest, Vector3(0.0, 0.12, -0.49))
+	var shoulder := SphereMesh.new()
+	shoulder.radius = 0.29
+	shoulder.height = 0.58
+	_add_boss_visual_piece("BossLeftShoulder", shoulder, Vector3(-0.66, 0.38, 0.0))
+	_add_boss_visual_piece("BossRightShoulder", shoulder, Vector3(0.66, 0.38, 0.0))
+	var arm := CapsuleMesh.new()
+	arm.radius = 0.19
+	arm.height = 0.96
+	_add_boss_visual_piece("BossLeftArm", arm, Vector3(-0.72, -0.20, 0.0), Vector3(0.0, 0.0, -16.0))
+	_add_boss_visual_piece("BossRightArm", arm, Vector3(0.72, -0.20, 0.0), Vector3(0.0, 0.0, 16.0))
+	var leg := CapsuleMesh.new()
+	leg.radius = 0.22
+	leg.height = 1.02
+	_add_boss_visual_piece("BossLeftLeg", leg, Vector3(-0.28, -1.03, 0.0))
+	_add_boss_visual_piece("BossRightLeg", leg, Vector3(0.28, -1.03, 0.0))
+
+func _add_boss_visual_piece(piece_name: String, piece_mesh: Mesh, piece_position: Vector3, piece_rotation: Vector3 = Vector3.ZERO) -> void:
+	var piece := MeshInstance3D.new()
+	piece.name = piece_name
+	piece.mesh = piece_mesh
+	piece.position = piece_position
+	piece.rotation_degrees = piece_rotation
+	piece.material_override = target_material
+	target_mesh.add_child(piece)
 
 
 func _ensure_vfx_pool() -> void:
@@ -188,6 +225,10 @@ func _ready() -> void:
 	target_mesh.position.y = 0.9
 	add_child(target_mesh)
 	_apply_archetype_visuals()
+	if name == "CombatClipTrainingTarget":
+		configure_archetype("bruiser")
+		# Offset only the visible mesh; the target root and melee hit range remain authoritative.
+		target_mesh.position.x = 1.25
 	_base_mesh_scale = target_mesh.scale
 	_base_mesh_rotation = target_mesh.rotation
 	if archetype != "boss":
@@ -379,6 +420,21 @@ func _update_boss_health_bar() -> void:
 	boss_health_label.text = "BOSS // PHASE %d // %d%%" % [maxi(boss_phase, 1), roundi(ratio * 100.0)]
 
 func _process(delta: float) -> void:
+	if name == "CombatClipTrainingTarget" and not _combat_capture_readability_reported:
+		_combat_capture_readability_timer += delta
+		if _combat_capture_readability_timer >= 0.12:
+			var capture_camera := get_viewport().get_camera_3d()
+			if capture_camera != null and target_mesh != null and is_instance_valid(target_mesh):
+				var target_top := target_mesh.global_position + Vector3.UP * 1.18
+				var target_bottom := target_mesh.global_position + Vector3.UP * 0.05
+				var top_screen := capture_camera.unproject_position(target_top)
+				var bottom_screen := capture_camera.unproject_position(target_bottom)
+				var projected_height := absf(top_screen.y - bottom_screen.y)
+				var safe_rect := get_viewport().get_visible_rect().grow(-get_viewport().get_visible_rect().size.x * 0.04)
+				var target_centre := capture_camera.unproject_position(target_mesh.global_position + Vector3.UP * 0.62)
+				var readable := not capture_camera.is_position_behind(target_mesh.global_position) and safe_rect.has_point(target_centre) and projected_height >= 60.0
+				print("COMBAT_CLIP_TARGET_READABILITY=%s|PROJECTED_HEIGHT_PX=%.1f|LATERAL_OFFSET=%.2f|ARCHETYPE=%s" % ["PASS" if readable else "FAIL", projected_height, target_mesh.position.x, archetype])
+				_combat_capture_readability_reported = true
 	if archetype == "boss":
 		_update_boss_phase()
 		_update_boss_health_bar()

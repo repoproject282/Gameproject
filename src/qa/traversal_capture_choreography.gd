@@ -4,7 +4,7 @@ extends Node
 
 const START_DELAY := 0.24
 const TOGGLE_RELEASE_TIME := 0.34
-const ASCEND_RELEASE_TIME := 3.80
+const ASCEND_RELEASE_TIME := 1.55
 const STEER_PULSE_START_TIME := 1.12
 const STEER_PULSE_RELEASE_TIME := 1.36
 const DIVE_START_TIME := 4.60
@@ -17,6 +17,10 @@ const CAPTURE_FLIGHT_SPEED := 11.5
 const MIN_ROUTE_DISTANCE := 140.0
 const MIN_HEADING_CHANGE := 2.8
 const MAX_DISTRICT_RADIUS := 88.0
+const MIN_CAPTURE_ALTITUDE_GAIN := 18.0
+const MAX_CAPTURE_ALTITUDE_GAIN := 40.0
+const CAPTURE_CAMERA_PITCH_DEGREES := -17.5
+const CAPTURE_CAMERA_MAX_DISTANCE := 11.5
 
 var hero: CharacterBody3D
 var hero_camera: Camera3D
@@ -46,6 +50,7 @@ var dive_released := false
 var review_finished := false
 
 func _ready() -> void:
+	set_process_priority(20)
 	if not OS.get_cmdline_user_args().has("--capture-clip-a"):
 		set_process(false)
 		queue_free()
@@ -109,6 +114,10 @@ func _process(delta: float) -> void:
 		dive_released = true
 		Input.action_release("descend")
 
+	# Run after FlightCameraDirector so this diagnostic view stays engaged with the skyline.
+	if hero_camera != null and is_instance_valid(hero_camera):
+		hero_camera.rotation.x = deg_to_rad(CAPTURE_CAMERA_PITCH_DEGREES)
+		hero_camera.position.z = minf(hero_camera.position.z, CAPTURE_CAMERA_MAX_DISTANCE)
 	var current_position := hero.global_position
 	var horizontal_step := Vector2(
 		current_position.x - previous_position.x,
@@ -161,7 +170,8 @@ func _finish_review() -> void:
 		and steering_input_sent and steering_input_released \
 		and maximum_horizontal_speed >= 20.0 \
 		and maximum_boost_speed >= 20.0 \
-		and altitude_gain >= 30.0 \
+		and altitude_gain >= MIN_CAPTURE_ALTITUDE_GAIN \
+		and altitude_gain <= MAX_CAPTURE_ALTITUDE_GAIN \
 		and horizontal_displacement >= 20.0 \
 		and maximum_camera_fov >= 85.0 \
 		and cumulative_route_distance >= MIN_ROUTE_DISTANCE \
@@ -183,4 +193,4 @@ func _finish_review() -> void:
 		maximum_camera_fov
 	])
 	if not route_passed:
-		push_error("Traversal capture failed take-off, boost, dive, steering, route-distance, district-boundary, altitude or camera evidence.")
+		push_error("Traversal capture failed take-off, boost, dive, steering, route-distance, district-boundary, bounded altitude or camera evidence.")
