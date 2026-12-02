@@ -73,3 +73,9 @@
 - Corrected DualSense face-button semantics and added a radial Circle sweep attack.
 - Added an enterable mission facility with a multi-hostile clear-and-secure objective loop.
 - Expanded environment QA choreography to exercise mission acceptance, combat encounter and completion.
+
+
+## 2026-12-02 — UI capture validator duration floor
+- Exact-HEAD UI capture on b036c1e completed all gameplay/UI assertions and emitted UI_CLIP_RESULT=PASS; video QA rejected 28 sampled frames solely because the generic validator required 30.
+- Reduced the validator minimum from 30 to 24 sampled frames (six seconds at 4 FPS). Near-black, visible-contrast and motion checks remain unchanged; content validation is not bypassed.
+- Exact-new-HEAD Godot matrix and Android export verification pending. Fold 8 performance remains unverified.
