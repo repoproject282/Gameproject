@@ -155,6 +155,11 @@ func _ready() -> void:
 	add_child(touch_hud)
 	call_deferred("_verify_android_boot_view")
 	var user_args := OS.get_cmdline_user_args()
+	var capture_combat_slow_motion := user_args.has("--capture-combat-clip")
+	if capture_combat_slow_motion:
+		# Preserve each combat action's simulation duration while producing enough high-motion frames for review.
+		Engine.time_scale = 0.10
+		print("COMBAT_CAPTURE_TIME_SCALE=0.10|MODE=CAPTURE_ONLY")
 	if user_args.has("--capture-visuals-clip"):
 		var capture_hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
 		var capture_enhancer: Node = capture_hero.get_node_or_null("HeroVisualEnhancer") if capture_hero != null else null
@@ -239,6 +244,9 @@ func _process(_delta: float) -> void:
 		if _capture_visuals_camera_pivot != null and is_instance_valid(_capture_visuals_camera_pivot):
 			_capture_visuals_camera_pivot.rotation.y = _capture_visuals_camera_initial_yaw
 		print("VISUALS_CAPTURE_PRESENTATION_HOLD=PASS|FRAMES=%d|CAMERA_ORBIT=RESTORED" % _capture_visuals_hold_frames)
+	if mode == "combat":
+		Engine.time_scale = 1.0
+		print("COMBAT_CAPTURE_TIME_SCALE=RESTORED|VALUE=1.0")
 	_capture_completion_reported = true
 	print("CAPTURE_COMPLETION_WATCHDOG=FINISHED|MODE=%s" % mode)
 	get_tree().quit(0)
