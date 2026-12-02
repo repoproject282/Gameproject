@@ -11,6 +11,10 @@ const CampaignBossManager = preload("res://scripts/campaign_boss_manager.gd")
 const ComicToonShader = preload("res://materials/comic_toon.gdshader")
 const CharacterAssetQA = preload("res://src/qa/character_asset_clip_qa.gd")
 
+var _capture_completion_director: Node
+var _capture_completion_watchdog_enabled := false
+var _capture_completion_reported := false
+
 func _ready() -> void:
 	var ui_clip_qa := preload("res://src/qa/ui_clip_qa.gd").new()
 	ui_clip_qa.name = "UIProgressionClipQA"
@@ -126,6 +130,8 @@ func _ready() -> void:
 	add_child(touch_hud)
 	call_deferred("_verify_android_boot_view")
 	var user_args := OS.get_cmdline_user_args()
+	if user_args.has("--capture-visuals-clip"):
+		_prepare_visuals_capture_scope()
 	var capture_requested := user_args.has("--capture-clip-a") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-world-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip") or user_args.has("--capture-save-clip") or user_args.has("--capture-flight-clip") or user_args.has("--capture-controller-clip")
 	if capture_requested:
 		var capture_presentation_script := load("res://src/qa/capture_presentation_qa.gd") as Script
@@ -152,12 +158,66 @@ func _ready() -> void:
 	elif user_args.has("--capture-clip-a") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip") or user_args.has("--capture-save-clip") or user_args.has("--capture-flight-clip") or user_args.has("--capture-controller-clip"):
 		var clip_director_script := load("res://src/qa/clip_director.gd") as Script
 		if clip_director_script != null:
-			add_child(clip_director_script.new())
+			var clip_director := clip_director_script.new() as Node
+			if clip_director != null:
+				clip_director.name = "CaptureClipDirector"
+				add_child(clip_director)
+				var finish_managed_capture := user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip")
+				if finish_managed_capture:
+					_capture_completion_director = clip_director
+					_capture_completion_watchdog_enabled = true
+					process_mode = Node.PROCESS_MODE_ALWAYS
+					process_priority = 100
+			else:
+				push_error("Clip director script did not instantiate a Node.")
 		else:
 			push_error("Clip director failed to load.")
 
 	if not android_boot_probe.is_empty():
 		_set_android_boot_probe_text(android_boot_probe, "ANDROID STARTUP CHECK\nMAIN SCENE + HUD INITIALIZED")
+
+func _process(_delta: float) -> void:
+	if not _capture_completion_watchdog_enabled or _capture_completion_reported:
+		return
+	if _capture_completion_director == null or not is_instance_valid(_capture_completion_director):
+		return
+	if not bool(_capture_completion_director.get("finished")):
+		return
+	_capture_completion_reported = true
+	var mode := str(_capture_completion_director.get("capture_mode"))
+	print("CAPTURE_COMPLETION_WATCHDOG=FINISHED|MODE=%s" % mode)
+	get_tree().quit(0)
+
+func _prepare_visuals_capture_scope() -> void:
+	var hero := get_tree().get_first_node_in_group("player") as Node3D
+	if hero == null:
+		push_error("Visual capture scope could not find the live hero.")
+		return
+	var visual_root := hero.get_node_or_null("HeroVisualRoot") as Node3D
+	if visual_root == null:
+		push_error("Visual capture scope could not find HeroVisualRoot.")
+		return
+
+	var hero_surface_count := 0
+	var environment_surface_count := 0
+	for surface_value in get_tree().get_nodes_in_group("comic_toon_surfaces"):
+		var surface := surface_value as Node
+		if surface == null:
+			continue
+		if visual_root.is_ancestor_of(surface):
+			hero_surface_count += 1
+		else:
+			# Keep environment membership explicit without polluting the hero-only ink comparison.
+			surface.remove_from_group("comic_toon_surfaces")
+			surface.add_to_group("environment_comic_toon_surfaces")
+			environment_surface_count += 1
+	var outline_count := get_tree().get_nodes_in_group("comic_outlines").size()
+	var passed := hero_surface_count >= 18 and outline_count == hero_surface_count
+	print("VISUALS_CLIP_SCOPE_CHECK=%s|HERO_SURFACES=%d|OUTLINES=%d|ENVIRONMENT_SURFACES_RECLASSIFIED=%d" % [
+		"PASS" if passed else "FAIL", hero_surface_count, outline_count, environment_surface_count
+	])
+	if not passed:
+		push_error("Hero visual capture scope does not contain matching toon surfaces and outline meshes.")
 
 func _create_android_boot_probe() -> Dictionary:
 	var layer := CanvasLayer.new()
