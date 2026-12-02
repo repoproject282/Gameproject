@@ -94,8 +94,8 @@ static func run_surface_material_checks(kinds: Array[String], materials: Array[S
 		var profile := materials[index]
 		var roughness_map := profile.roughness_texture
 		var ao_map := profile.ao_texture
-		var roughness_valid := roughness_map != null and roughness_map.get_size() == Vector2i(256, 256)
-		var ao_valid := profile.ao_enabled and ao_map != null and ao_map.get_size() == Vector2i(256, 256)
+		var roughness_valid := roughness_map != null and roughness_map.get_size() == Vector2(256.0, 256.0)
+		var ao_valid := profile.ao_enabled and ao_map != null and ao_map.get_size() == Vector2(256.0, 256.0)
 		roughness_profiles_valid = roughness_profiles_valid and roughness_valid
 		ao_profiles_valid = ao_profiles_valid and ao_valid
 	checks.append({"name":"surface_roughness_map_coverage", "passed":roughness_profiles_valid})

@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 367435e09ad9792f85c19ea0aa0ffecbefe4a222 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: d66cf043b67946438c510e3a9661908f99d170ea (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -419,3 +419,9 @@
 ## Animation compatibility handoff wired — parent 367435e09ad9792f85c19ea0aa0ffecbefe4a222
 - Connected the candidate animation compatibility probe to run_runtime_audit(), included its full dictionary in the runtime asset handoff JSON and added an explicit log line with character/animation bone counts, shared bones, parent/rest transform matches, clips and resolved track counts.
 - This ensures the CI self-test actually exercises both candidate imports and reports a concrete binding verdict, rather than leaving the helper dormant. No animation is attached to the live hero.
+
+
+## CI compile repair — parent d66cf043b67946438c510e3a9661908f99d170ea
+- Latest exact-HEAD Godot CI exposed three compile blockers after new material and city-life work: Vector2 vs Vector2i texture-size comparisons and inferred Variant wave count. Corrected comparisons to Vector2(256.0, 256.0) and declared wave_count:int.
+- UI/character/flight/controller captures also failed downstream because the project scripts could not compile; those downstream failures are not treated as independent gameplay defects until compilation is restored.
+- HeroVisualEnhancer has a separate typed-argument mismatch at _build_boost_trails(energy); queued for the next repair commit.

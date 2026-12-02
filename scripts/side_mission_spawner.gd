@@ -205,7 +205,7 @@ func get_active_status_text() -> String:
 	var title := str(_active_contract.get("title", "ACTIVE"))
 	if _encounter_active:
 		var waves_value: Variant = _active_contract.get("waves", [])
-		var wave_count := waves_value.size() if waves_value is Array else 1
+		var wave_count: int = waves_value.size() if waves_value is Array else 1
 		return "SIDE FIGHT: %s  //  WAVE %d/%d  //  %d HOSTILES" % [title, _active_wave_index + 1, wave_count, _count_remaining_enemies()]
 	return "SIDE OBJECTIVE: " + title + "  //  REACH BEACON"
 
