@@ -16,6 +16,7 @@ const CityVisualUpgrade = preload("res://scripts/city_visual_upgrade.gd")
 const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
 const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
 const SaveIntegrityQA = preload("res://src/qa/save_integrity_qa.gd")
+const ControllerHapticsQA = preload("res://src/qa/controller_haptics_qa.gd")
 
 var _capture_completion_director: Node
 var _capture_completion_watchdog_enabled := false
@@ -163,6 +164,9 @@ func _ready() -> void:
 		var save_integrity_qa := SaveIntegrityQA.new()
 		save_integrity_qa.name = "SaveIntegrityQA"
 		add_child(save_integrity_qa)
+		var controller_haptics_qa := ControllerHapticsQA.new()
+		controller_haptics_qa.name = "ControllerHapticsQA"
+		add_child(controller_haptics_qa)
 		var device_review_script := load("res://src/qa/device_compatibility_review.gd") as Script
 		if device_review_script != null:
 			add_child(device_review_script.new())
