@@ -469,20 +469,33 @@ func _process(delta: float) -> void:
 		if _combat_capture_readability_timer >= 0.12:
 			var capture_camera := get_viewport().get_camera_3d()
 			if capture_camera != null and target_mesh != null and is_instance_valid(target_mesh):
-				# Project actual scaled mesh bounds instead of fixed offsets that ignore archetype scale.
+				# Project all eight transformed AABB corners so yaw, pitch and lateral extent cannot evade the framing gate.
 				var mesh_bounds := target_mesh.get_aabb()
 				var mesh_transform := target_mesh.global_transform
-				var top_local := Vector3(mesh_bounds.position.x + mesh_bounds.size.x * 0.5, mesh_bounds.end.y, mesh_bounds.position.z + mesh_bounds.size.z * 0.5)
-				var bottom_local := Vector3(mesh_bounds.position.x + mesh_bounds.size.x * 0.5, mesh_bounds.position.y, mesh_bounds.position.z + mesh_bounds.size.z * 0.5)
-				var target_top := mesh_transform * top_local
-				var target_bottom := mesh_transform * bottom_local
-				var top_screen := capture_camera.unproject_position(target_top)
-				var bottom_screen := capture_camera.unproject_position(target_bottom)
-				var projected_height := absf(top_screen.y - bottom_screen.y)
 				var safe_rect := get_viewport().get_visible_rect().grow(-get_viewport().get_visible_rect().size.x * 0.04)
-				var target_centre := capture_camera.unproject_position(target_mesh.global_position + Vector3.UP * 0.62)
-				var readable := not capture_camera.is_position_behind(target_mesh.global_position) and safe_rect.has_point(target_centre) and safe_rect.has_point(top_screen) and safe_rect.has_point(bottom_screen) and projected_height >= 60.0
-				print("COMBAT_CLIP_TARGET_READABILITY=%s|PROJECTED_HEIGHT_PX=%.1f|LATERAL_OFFSET=%.2f|ARCHETYPE=%s" % ["PASS" if readable else "FAIL", projected_height, target_mesh.position.x, archetype])
+				var screen_min := Vector2(INF, INF)
+				var screen_max := Vector2(-INF, -INF)
+				var all_corners_in_front := true
+				for corner_index in range(8):
+					var corner := mesh_bounds.position
+					if corner_index & 1:
+						corner.x += mesh_bounds.size.x
+					if corner_index & 2:
+						corner.y += mesh_bounds.size.y
+					if corner_index & 4:
+						corner.z += mesh_bounds.size.z
+					var world_corner := mesh_transform * corner
+					if capture_camera.is_position_behind(world_corner):
+						all_corners_in_front = false
+					var screen_corner := capture_camera.unproject_position(world_corner)
+					screen_min.x = minf(screen_min.x, screen_corner.x)
+					screen_min.y = minf(screen_min.y, screen_corner.y)
+					screen_max.x = maxf(screen_max.x, screen_corner.x)
+					screen_max.y = maxf(screen_max.y, screen_corner.y)
+				var screen_bounds := Rect2(screen_min, screen_max - screen_min)
+				var projected_height := screen_bounds.size.y
+				var readable := all_corners_in_front and safe_rect.encloses(screen_bounds) and projected_height >= 60.0
+				print("COMBAT_CLIP_TARGET_READABILITY=%s|PROJECTED_HEIGHT_PX=%.1f|BOUNDS_WIDTH_PX=%.1f|LATERAL_OFFSET=%.2f|ARCHETYPE=%s" % ["PASS" if readable else "FAIL", projected_height, screen_bounds.size.x, target_mesh.position.x, archetype])
 				_combat_capture_readability_reported = true
 	if archetype == "boss":
 		_update_boss_phase()
