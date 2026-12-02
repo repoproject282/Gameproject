@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: b16a3fd48e8522e427591e3b99e0dd66fc6a9a9b (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 406db71f49daeb538589b097e58cb97e606cfdb5 (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -298,3 +298,9 @@
 - Corrected the hero-detail paired outline check to count only descendants of HeroVisualRoot, not the entire scene (environment surfaces intentionally do not all have hero ink shells).
 - Added collar protection and a rear spine energy emitter so the expected procedural-detail inventory meets its explicit 20-piece minimum. No character rig or GLB status changed.
 - Exact-HEAD character clip/import validation pending. This is an implementation repair, not visual sign-off.
+
+
+## City/world upgrade cycle — parent 406db71f49daeb538589b097e58cb97e606cfdb5
+- Added a district visual layer without rewriting the existing 34KB city-world source: 16 roof antennas plus locator beacons are rendered via two MultiMeshes, repeated pedestrian bollards via a MultiMesh, and eight low-poly canopy crowns via a MultiMesh.
+- Added five readable district wayfinding signs for Civic Spire, Helix Plaza, Foundry Row, Skyline Exchange and Central Station. The existing road/building/collision construction remains unchanged.
+- This creates three focused improvements: skyline silhouettes, pedestrian-scale street detail and landmark navigation cues, with the repeated meshes batched and no new physics bodies. Exact-HEAD world clip and renderer object/draw-call evidence pending; no Fold 8 performance claim.
