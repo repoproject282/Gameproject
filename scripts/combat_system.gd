@@ -428,7 +428,8 @@ func _add_rage(amount: float) -> void:
 func _feedback(weak: float, strong: float, duration: float) -> void:
 	var feedback := get_node_or_null("/root/ControllerFeedback")
 	if feedback != null:
-		feedback.call("pulse", weak, strong, duration)
+		var priority := 3 if strong >= 0.90 else (2 if strong >= 0.62 else (1 if strong >= 0.30 else 0))
+		feedback.call("pulse", weak, strong, duration, priority)
 
 func get_status_text() -> String:
 	var combo_label := "AIR %d" % air_combo_count if air_combo_window > 0.0 and air_combo_count > 0 else ("COMBO %d" % combo_stage if combo_stage > 0 else "COMBO --")

@@ -1,10 +1,13 @@
 extends Node
-## Small, optional gamepad haptics service. Safely does nothing without a connected pad.
+signal controller_state_changed(connected: bool, device_id: int)
+## Small, optional gamepad haptics service with priority-aware pulse arbitration.
 var last_device_id := -1
 var _pulse_remaining := 0.0
 var _weak_magnitude := 0.0
 var _strong_magnitude := 0.0
 var _pulse_active := false
+var _pulse_priority := 0
+var _enabled := true
 
 func _enter_tree() -> void:
 	if not Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
@@ -34,7 +37,6 @@ func _on_joy_connection_changed(device: int, connected: bool) -> void:
 		if _pulse_active:
 			Input.stop_joy_vibration(device)
 		_clear_pulse_state()
-		last_device_id = -1
 	_refresh_device()
 
 func _refresh_device() -> void:
@@ -45,12 +47,14 @@ func _refresh_device() -> void:
 	_stop_active_pulse()
 	last_device_id = next_device
 	_clear_pulse_state()
+	controller_state_changed.emit(last_device_id >= 0, last_device_id)
 
 func _clear_pulse_state() -> void:
 	_pulse_remaining = 0.0
 	_weak_magnitude = 0.0
 	_strong_magnitude = 0.0
 	_pulse_active = false
+	_pulse_priority = 0
 
 func _stop_active_pulse() -> void:
 	if _pulse_active and last_device_id >= 0:
@@ -61,13 +65,56 @@ func has_controller() -> bool:
 	_refresh_device()
 	return last_device_id >= 0
 
-func pulse(weak_magnitude: float, strong_magnitude: float, duration: float) -> bool:
+static func priority_for_strength(strength: float) -> int:
+	if strength >= 0.90:
+		return 3
+	if strength >= 0.62:
+		return 2
+	if strength >= 0.30:
+		return 1
+	return 0
+
+static func should_replace_active_pulse(current_priority: int, current_strength: float, requested_priority: int, requested_strength: float) -> bool:
+	return requested_priority >= current_priority or requested_strength >= current_strength + 0.12
+
+func set_haptics_enabled(enabled: bool) -> void:
+	if _enabled == enabled:
+		return
+	_enabled = enabled
+	if not _enabled:
+		_stop_active_pulse()
+		_clear_pulse_state()
+
+func is_haptics_enabled() -> bool:
+	return _enabled
+
+func get_haptics_state() -> Dictionary:
+	return {
+		"enabled": _enabled,
+		"connected": last_device_id >= 0,
+		"device_id": last_device_id,
+		"pulse_active": _pulse_active,
+		"pulse_priority": _pulse_priority,
+		"remaining_seconds": _pulse_remaining
+	}
+
+func pulse(weak_magnitude: float, strong_magnitude: float, duration: float, priority: int = -1) -> bool:
 	_refresh_device()
-	if last_device_id < 0:
+	if not _enabled or last_device_id < 0:
 		return false
-	_weak_magnitude = maxf(_weak_magnitude, clampf(weak_magnitude, 0.0, 1.0))
-	_strong_magnitude = maxf(_strong_magnitude, clampf(strong_magnitude, 0.0, 1.0))
-	_pulse_remaining = maxf(_pulse_remaining, clampf(duration, 0.02, 1.0))
+	var requested_weak := clampf(weak_magnitude, 0.0, 1.0)
+	var requested_strong := clampf(strong_magnitude, 0.0, 1.0)
+	var requested_strength := maxf(requested_weak, requested_strong)
+	var requested_priority := priority_for_strength(requested_strength) if priority < 0 else clampi(priority, 0, 3)
+	var requested_duration := clampf(duration, 0.02, 1.0)
+	if _pulse_active and not should_replace_active_pulse(_pulse_priority, maxf(_weak_magnitude, _strong_magnitude), requested_priority, requested_strength):
+		# Weak incidental hits may extend the tail briefly, but cannot overwrite a stronger parry/heavy pulse.
+		_pulse_remaining = maxf(_pulse_remaining, minf(requested_duration, 0.075))
+		return true
+	_weak_magnitude = requested_weak
+	_strong_magnitude = requested_strong
+	_pulse_priority = requested_priority
+	_pulse_remaining = requested_duration
 	Input.start_joy_vibration(last_device_id, _weak_magnitude, _strong_magnitude, _pulse_remaining)
 	_pulse_active = true
 	return true
