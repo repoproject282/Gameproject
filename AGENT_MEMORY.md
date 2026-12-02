@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: bdbbbb21b828eaa57f596aa35ba1c5d8f3f16f14 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 1f5d5ba698425adae6bfafbdbcb3a58e6dbcddfd (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -390,3 +390,9 @@
 - Added a standalone static QA runner with 12 no-device-required checks: four strength/priority boundaries, weaker/equal/stronger same-tier arbitration, higher-priority override, decisive strength override and matching/nonmatching/invalid disconnect IDs.
 - Wired it into the self-test/boot-preview launch path. Tests do not invoke Input.start_joy_vibration and do not require or simulate physical controller hardware.
 - Exact-HEAD Godot controller clip and all import/self-test jobs pending.
+
+
+## Quaternius rigged hero candidate imported — parent 1f5d5ba698425adae6bfafbdbcb3a58e6dbcddfd
+- Added candidate model assets/characters/quaternius_superhero_male_cc0.glb (741,320 bytes) sourced from programasweights/avatar commit a488723e3a93d73d5c562d88f8a85353c37bc721, blob b3fd79533fdb9fcedd077744f7e120920eb6cc97. The upstream ASSETS.md identifies it as the Superhero Male from Quaternius Universal Base Characters Standard; its preserved verbatim licence file is included beside it and states CC0 1.0 Universal.
+- Upstream description states mesh normals, skin weights, bone names, hierarchy, reference pose and inverse bind matrices preserved; jade matte material, no image payloads. This is suitable for rig/skin import validation but not yet the final hero design. It is quarantined as a candidate and is not referenced by gameplay or exported as the active player.
+- Next gate: exact-HEAD Godot import/parse and runtime scan of mesh, material, skeleton, bone count, skin weights and AABB; produce front/three-quarter/LOD preview. Do not promote it to the production player unless all required rig/render/mobile checks pass.
