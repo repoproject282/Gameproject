@@ -22,6 +22,14 @@ var _capture_completion_director: Node
 var _capture_completion_watchdog_enabled := false
 var _capture_completion_reported := false
 const VISUALS_CAPTURE_HOLD_FRAMES := 210
+const COMBAT_CAPTURE_ORBIT_FRAMES := 240
+const COMBAT_CAPTURE_ORBIT_YAW := 0.50
+var _capture_combat_camera_pivot: Node3D
+var _capture_combat_camera: Camera3D
+var _capture_combat_camera_initial_rotation := Vector3.ZERO
+var _capture_combat_camera_initial_position := Vector3.ZERO
+var _capture_combat_camera_initial_fov := 76.0
+var _capture_combat_camera_frame := 0
 var _capture_visuals_hold_active := false
 var _capture_visuals_hold_frames := 0
 var _capture_visuals_camera_pivot: Node3D
@@ -155,6 +163,18 @@ func _ready() -> void:
 	add_child(touch_hud)
 	call_deferred("_verify_android_boot_view")
 	var user_args := OS.get_cmdline_user_args()
+	if user_args.has("--capture-combat-clip"):
+		Engine.time_scale = 0.10
+		var combat_capture_hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
+		_capture_combat_camera_pivot = combat_capture_hero.get_node_or_null("CameraPivot") as Node3D if combat_capture_hero != null else null
+		if _capture_combat_camera_pivot != null:
+			_capture_combat_camera_initial_rotation = _capture_combat_camera_pivot.rotation
+			_capture_combat_camera = _capture_combat_camera_pivot.get_node_or_null("Camera3D") as Camera3D
+			if _capture_combat_camera != null:
+				_capture_combat_camera_initial_position = _capture_combat_camera.position
+				_capture_combat_camera_initial_fov = _capture_combat_camera.fov
+		print("COMBAT_CAPTURE_TIME_SCALE=0.10|MODE=CAPTURE_ONLY")
+		print("COMBAT_CAPTURE_CAMERA_READY=%s" % ["YES" if _capture_combat_camera_pivot != null and _capture_combat_camera != null else "NO"])
 	var capture_combat_slow_motion := user_args.has("--capture-combat-clip")
 	if capture_combat_slow_motion:
 		# Preserve each combat action's simulation duration while producing enough high-motion frames for review.
@@ -223,9 +243,11 @@ func _process(_delta: float) -> void:
 		return
 	if _capture_completion_director == null or not is_instance_valid(_capture_completion_director):
 		return
-	if not bool(_capture_completion_director.get("finished")):
-		return
 	var mode := str(_capture_completion_director.get("capture_mode"))
+	if not bool(_capture_completion_director.get("finished")):
+		if mode == "combat":
+			_advance_combat_capture_camera()
+		return
 	if mode == "visuals":
 		if not _capture_visuals_hold_active:
 			var hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
@@ -245,11 +267,34 @@ func _process(_delta: float) -> void:
 			_capture_visuals_camera_pivot.rotation.y = _capture_visuals_camera_initial_yaw
 		print("VISUALS_CAPTURE_PRESENTATION_HOLD=PASS|FRAMES=%d|CAMERA_ORBIT=RESTORED" % _capture_visuals_hold_frames)
 	if mode == "combat":
+		if _capture_combat_camera_pivot != null and is_instance_valid(_capture_combat_camera_pivot):
+			_capture_combat_camera_pivot.rotation = _capture_combat_camera_initial_rotation
+			_capture_combat_camera_pivot.force_update_transform()
+		if _capture_combat_camera != null and is_instance_valid(_capture_combat_camera):
+			_capture_combat_camera.position = _capture_combat_camera_initial_position
+			_capture_combat_camera.fov = _capture_combat_camera_initial_fov
+			_capture_combat_camera.force_update_transform()
 		Engine.time_scale = 1.0
+		print("COMBAT_CAPTURE_CAMERA_ORBIT=RESTORED|FRAMES=%d|YAW_RANGE_RAD=%.2f" % [_capture_combat_camera_frame, COMBAT_CAPTURE_ORBIT_YAW])
 		print("COMBAT_CAPTURE_TIME_SCALE=RESTORED|VALUE=1.0")
 	_capture_completion_reported = true
 	print("CAPTURE_COMPLETION_WATCHDOG=FINISHED|MODE=%s" % mode)
 	get_tree().quit(0)
+
+func _advance_combat_capture_camera() -> void:
+	if _capture_combat_camera_pivot == null or not is_instance_valid(_capture_combat_camera_pivot):
+		return
+	_capture_combat_camera_frame += 1
+	var progress := clampf(float(_capture_combat_camera_frame) / float(COMBAT_CAPTURE_ORBIT_FRAMES), 0.0, 1.0)
+	var orbit := sin(progress * TAU)
+	var dolly_in := (1.0 - cos(progress * TAU)) * 0.5 * 0.45
+	_capture_combat_camera_pivot.rotation = Vector3(
+		_capture_combat_camera_initial_rotation.x + sin(progress * TAU * 2.0) * 0.022,
+		_capture_combat_camera_initial_rotation.y + orbit * COMBAT_CAPTURE_ORBIT_YAW,
+		_capture_combat_camera_initial_rotation.z
+	)
+	if _capture_combat_camera != null and is_instance_valid(_capture_combat_camera):
+		_capture_combat_camera.position = _capture_combat_camera_initial_position + Vector3(0.0, 0.0, -dolly_in)
 
 func _prepare_visuals_capture_scope() -> void:
 	var hero := get_tree().get_first_node_in_group("player") as Node3D

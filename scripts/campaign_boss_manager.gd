@@ -29,6 +29,9 @@ var phase_transition_count := 0
 var _last_clip_review_handoff: Dictionary = {}
 
 var _capture_boss_clip := false
+var _capture_boss_camera_pivot: Node3D
+var _capture_boss_camera_original_rotation := Vector3.ZERO
+var _capture_boss_camera_rotation_saved := false
 
 func _process(_delta: float) -> void:
 	if not _capture_boss_clip or not _encounter_active or _boss == null or not is_instance_valid(_boss):
@@ -84,6 +87,13 @@ func start_encounter(force_for_qa: bool = false) -> bool:
 			return false
 
 	_capture_boss_clip = force_for_qa and OS.get_cmdline_user_args().has("--capture-boss-clip")
+	_capture_boss_camera_pivot = null
+	_capture_boss_camera_rotation_saved = false
+	if _capture_boss_clip:
+		_capture_boss_camera_pivot = _hero.get_node_or_null("CameraPivot") as Node3D
+		if _capture_boss_camera_pivot != null:
+			_capture_boss_camera_original_rotation = _capture_boss_camera_pivot.rotation
+			_capture_boss_camera_rotation_saved = true
 	var boss := BossTarget.new() as CharacterBody3D
 	if boss == null:
 		return false
@@ -148,6 +158,23 @@ func _on_boss_phase_changed(phase: int, previous_phase: int) -> void:
 			phase_offset = Vector3(-6.0, 0.0, -16.0)
 		_boss.global_position = _hero.global_position + phase_offset
 		_boss.velocity = Vector3.ZERO
+		if phase == 3 and _capture_boss_clip:
+			# Hold the final boss at the staged range and aim the QA camera at the warning zone.
+			_boss.set_physics_process(false)
+			if _capture_boss_camera_pivot != null and is_instance_valid(_capture_boss_camera_pivot):
+				var local_boss_direction := _hero.to_local(_boss.global_position)
+				_capture_boss_camera_pivot.rotation.y = atan2(-local_boss_direction.x, -local_boss_direction.z)
+				_capture_boss_camera_pivot.force_update_transform()
+				var active_camera := get_viewport().get_camera_3d()
+				if active_camera != null:
+					active_camera.force_update_transform()
+					var viewport_rect := get_viewport().get_visible_rect()
+					var safe_rect := Rect2(viewport_rect.position + viewport_rect.size * 0.06, viewport_rect.size * 0.88)
+					var boss_focus := _boss.global_position + Vector3.UP
+					var hero_focus := _hero.global_position + Vector3.UP
+					var boss_screen := active_camera.unproject_position(boss_focus)
+					var hero_screen := active_camera.unproject_position(hero_focus)
+					print("BOSS_CAPTURE_CAMERA_STAGE=PHASE3|BOSS_SCREEN=(%.1f,%.1f)|HERO_SCREEN=(%.1f,%.1f)|BOSS_BEHIND=%s|HERO_BEHIND=%s|BOSS_SAFE=%s|HERO_SAFE=%s" % [boss_screen.x, boss_screen.y, hero_screen.x, hero_screen.y, str(active_camera.is_position_behind(boss_focus)), str(active_camera.is_position_behind(hero_focus)), str(safe_rect.has_point(boss_screen)), str(safe_rect.has_point(hero_screen))])
 		_spawn_phase_transition_burst(phase, _boss.global_position)
 	if _campaign != null and is_instance_valid(_campaign) and _campaign.has_method("record_boss_phase_checkpoint"):
 		_campaign.call("record_boss_phase_checkpoint", phase)
@@ -256,6 +283,11 @@ func is_encounter_completed() -> bool:
 	return _encounter_completed
 
 func abort_encounter() -> void:
+	if _capture_boss_camera_rotation_saved and _capture_boss_camera_pivot != null and is_instance_valid(_capture_boss_camera_pivot):
+		_capture_boss_camera_pivot.rotation = _capture_boss_camera_original_rotation
+		_capture_boss_camera_pivot.force_update_transform()
+	_capture_boss_camera_pivot = null
+	_capture_boss_camera_rotation_saved = false
 	if _boss != null and is_instance_valid(_boss) and not _boss.is_queued_for_deletion():
 		_boss.queue_free()
 	_boss = null
