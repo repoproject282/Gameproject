@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 011c3d79d48fbee837db9c5bc0ae358d0004aacf (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 6e6814d658323660bb16113c1e954aba3ff78320 (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -345,3 +345,9 @@
 - Confirmed the already-vendored assets/modkit/SM_Crate_Stack.glb and assets/modkit/SM_Debris_Scatter.glb are from Jaron K. Bragg's ModKit source pack, whose source README identifies the meshes as CC0 1.0.
 - Added four authored street-prop placements (two crate stacks, two debris scatters) near Foundry Row, Helix Plaza, Central Station and the riverside edge. Assets are loaded from repository files, never downloaded at runtime, and surfaces are classified for the game's visual system.
 - Exact-HEAD import/render proof pending; no other third-party model, character or texture has been added without verified provenance.
+
+
+## Finale boss arena upgrade — parent 6e6814d658323660bb16113c1e954aba3ff78320
+- Added an original reusable combat deck with 8 armoured pylons and emissive beacons (two MultiMesh batches), concentric energy rings, 32 radial floor markers, four low-cost shadowless phase lights and an encounter title plate. It spawns at the boss/hero encounter position and has no collision bodies.
+- Arena colour/lighting escalates cyan → orange → red at boss phases one to three, with a brief energy fade on victory. The boss manager creates, updates and clears the arena director with encounter lifecycle.
+- Exact-HEAD boss clip, memory, parse/import and mobile object/render evidence pending.

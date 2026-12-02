@@ -3,6 +3,7 @@ extends Node3D
 
 const BossTarget = preload("res://scripts/training_target.gd")
 const CampaignClipQA = preload("res://src/qa/campaign_clip_qa.gd")
+const BossArenaDirector = preload("res://scripts/boss_arena_visual_director.gd")
 const PHASE_TITLES: Array[String] = [
 	"",
 	"OPENING ASSAULT",
@@ -20,6 +21,7 @@ signal encounter_completed
 var _hero: Node3D
 var _campaign: Node
 var _boss: CharacterBody3D
+var _arena_director: Node3D
 var _encounter_active := false
 var _encounter_completed := false
 var _current_phase := 0
@@ -89,9 +91,16 @@ func start_encounter(force_for_qa: bool = false) -> bool:
 		boss.connect("boss_defeated", Callable(self, "_on_boss_defeated"))
 
 	_boss = boss
+	if _arena_director != null and is_instance_valid(_arena_director):
+		_arena_director.queue_free()
+	_arena_director = BossArenaDirector.new() as Node3D
+	_arena_director.name = "BossArenaVisualDirector"
+	add_child(_arena_director)
+	_arena_director.call("configure", _hero.global_position)
 	_encounter_active = true
 	_encounter_completed = false
 	_current_phase = maxi(starting_phase, 1)
+	_arena_director.call("set_phase", _current_phase)
 	phase_transition_count = 0
 	_last_clip_review_handoff.clear()
 	if _campaign.has_method("record_boss_phase_checkpoint"):
@@ -103,6 +112,8 @@ func _on_boss_phase_changed(phase: int, previous_phase: int) -> void:
 	if not _encounter_active or phase <= _current_phase or phase < 1 or phase > 3:
 		return
 	_current_phase = phase
+	if _arena_director != null and is_instance_valid(_arena_director):
+		_arena_director.call("set_phase", phase)
 	if _boss != null and is_instance_valid(_boss) and _hero != null and is_instance_valid(_hero):
 		var phase_offset := Vector3(0.0, 0.0, -10.0)
 		if phase == 2:
@@ -196,6 +207,8 @@ func _on_boss_defeated() -> void:
 		return
 	_encounter_active = false
 	_encounter_completed = true
+	if _arena_director != null and is_instance_valid(_arena_director):
+		_arena_director.call("play_victory_clear")
 	if _campaign != null and is_instance_valid(_campaign) and _campaign.has_method("record_boss_defeated"):
 		_campaign.call("record_boss_defeated")
 	encounter_completed.emit()
@@ -219,6 +232,9 @@ func abort_encounter() -> void:
 	if _boss != null and is_instance_valid(_boss) and not _boss.is_queued_for_deletion():
 		_boss.queue_free()
 	_boss = null
+	if _arena_director != null and is_instance_valid(_arena_director):
+		_arena_director.queue_free()
+	_arena_director = null
 	_encounter_active = false
 	_encounter_completed = false
 	_current_phase = 0
