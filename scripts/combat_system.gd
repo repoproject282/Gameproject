@@ -384,6 +384,10 @@ func _nearest_target(max_distance: float) -> Node3D:
 	var aim_forward: Vector3 = -camera_node.global_basis.z if camera_node != null else -hero.global_basis.z
 	var minimum_aim_dot := 0.78 if precision_strength >= 0.7 else 0.35
 	var nearest_score := range_limit
+	# Tuned: retain a very short proximity assist for melee when the player has just turned past an enemy.
+	# Front-arc targets still take priority; explicit aim/precision-aim never uses this fallback.
+	var close_assist_distance := minf(range_limit, max_distance * 0.58)
+	var close_assist_target: Node3D
 	var flat_forward := Vector3(aim_forward.x, 0.0, aim_forward.z).normalized()
 	for node in get_tree().get_nodes_in_group("training_targets"):
 		if node is Node3D:
@@ -391,6 +395,9 @@ func _nearest_target(max_distance: float) -> Node3D:
 			var distance: float = offset.length()
 			if distance > range_limit:
 				continue
+			if not aiming and distance <= close_assist_distance:
+				close_assist_distance = distance
+				close_assist_target = node
 			var flat_offset := Vector3(offset.x, 0.0, offset.z)
 			var alignment := 1.0
 			if flat_offset.length_squared() > 0.001:
@@ -406,6 +413,8 @@ func _nearest_target(max_distance: float) -> Node3D:
 				continue
 			nearest = node
 			nearest_score = score
+	if nearest == null and not aiming:
+		nearest = close_assist_target
 	return nearest
 
 func _knockback(target: Node3D, strength: float) -> Vector3:

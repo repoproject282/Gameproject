@@ -99,14 +99,13 @@ func _build_enhancements() -> void:
 
 	# 2) Shoulder caps, forearm shields, shin guards and boot spurs follow existing procedural limb animation.
 	for side in [-1.0, 1.0]:
-		var suffix := str(side)
-		var shoulder := _visual_root.get_node_or_null("HeroShoulder_" + suffix) as MeshInstance3D
+		var shoulder := _find_bilateral_part("HeroShoulder", side)
 		if shoulder != null:
 			var cap := SphereMesh.new()
 			cap.radius = 0.255
 			cap.height = 0.30
 			_add_piece(shoulder, "HeroShoulderGuard_" + suffix, cap, Vector3(0.0, 0.0, -0.06), Vector3(0.0, 0.0, side * -8.0), armour, Vector3(1.0, 0.82, 0.72))
-		var forearm := _visual_root.get_node_or_null("HeroForearm_" + suffix) as MeshInstance3D
+		var forearm := _find_bilateral_part("HeroForearm", side)
 		if forearm != null:
 			var bracer := BoxMesh.new()
 			bracer.size = Vector3(0.265, 0.34, 0.12)
@@ -114,12 +113,12 @@ func _build_enhancements() -> void:
 			var strip := BoxMesh.new()
 			strip.size = Vector3(0.055, 0.24, 0.025)
 			_add_piece(forearm, "HeroForearmEnergy_" + suffix, strip, Vector3(0.0, 0.0, -0.205), Vector3.ZERO, energy)
-		var shin := _visual_root.get_node_or_null("HeroShin_" + suffix) as MeshInstance3D
+		var shin := _find_bilateral_part("HeroShin", side)
 		if shin != null:
 			var greave := BoxMesh.new()
 			greave.size = Vector3(0.25, 0.38, 0.105)
 			_add_piece(shin, "HeroShinGuard_" + suffix, greave, Vector3(0.0, 0.02, -0.13), Vector3.ZERO, armour)
-		var boot := _visual_root.get_node_or_null("HeroBoot_" + suffix) as MeshInstance3D
+		var boot := _find_bilateral_part("HeroBoot", side)
 		if boot != null:
 			var toe := BoxMesh.new()
 			toe.size = Vector3(0.29, 0.09, 0.16)
@@ -155,6 +154,17 @@ func _build_enhancements() -> void:
 	if not passed:
 		push_error("Hero detail armour failed its paired toon-surface/outline checks.")
 
+func _find_bilateral_part(prefix: String, side: float) -> MeshInstance3D:
+	# HeroController creates left then right parts as direct HeroVisualRoot children.
+	# Filter by the gameplay-part group so their paired ink shells are never selected.
+	var matches: Array[MeshInstance3D] = []
+	for child in _visual_root.get_children():
+		if child is MeshInstance3D and child.is_in_group("hero_visual_parts") and str(child.name).begins_with(prefix + "_"):
+			matches.append(child as MeshInstance3D)
+	if matches.size() < 2:
+		return null
+	return matches[0] if side < 0.0 else matches[1]
+
 func _process(delta: float) -> void:
 	if _fin_root == null or not is_instance_valid(_fin_root) or _hero == null:
 		return
@@ -172,16 +182,6 @@ func _process(delta: float) -> void:
 	_fin_root.rotation_degrees.x = sin(_elapsed * 4.0) * spread * 2.2
 
 func _build_boost_trails(energy: Color) -> void:
-	var trail_material := ParticleProcessMaterial.new()
-	trail_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
-	trail_material.direction = Vector3(0.0, 0.0, 1.0)
-	trail_material.spread = 11.0
-	trail_material.initial_velocity_min = 5.0
-	trail_material.initial_velocity_max = 9.0
-	trail_material.gravity = Vector3.ZERO
-	trail_material.scale_min = 0.035
-	trail_material.scale_max = 0.085
-	trail_material.color = energy
 	var particle_mesh := SphereMesh.new()
 	particle_mesh.radius = 0.045
 	particle_mesh.height = 0.09
@@ -190,6 +190,7 @@ func _build_boost_trails(energy: Color) -> void:
 	var particle_material := StandardMaterial3D.new()
 	particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	particle_material.vertex_color_use_as_albedo = true
 	particle_material.albedo_color = Color(energy.r, energy.g, energy.b, 0.82)
 	particle_material.emission_enabled = true
 	particle_material.emission = energy
@@ -199,7 +200,7 @@ func _build_boost_trails(energy: Color) -> void:
 	if _fin_root != null:
 		trail_parents.append(_fin_root)
 	for side in [-1.0, 1.0]:
-		var forearm := _visual_root.get_node_or_null("HeroForearm_" + str(side)) as Node3D
+		var forearm := _find_bilateral_part("HeroForearm", side)
 		if forearm != null:
 			trail_parents.append(forearm)
 	for index in range(trail_parents.size()):
@@ -212,9 +213,18 @@ func _build_boost_trails(energy: Color) -> void:
 		particles.explosiveness = 0.0
 		particles.randomness = 0.16
 		particles.position = Vector3(0.0, 0.0, 0.18) if index == 0 else Vector3(0.0, 0.0, 0.22)
-		particles.process_material = trail_material.duplicate() as ParticleProcessMaterial
-		particles.draw_pass_1 = particle_mesh
+		# CPUParticles3D exposes simulation parameters directly; ParticleProcessMaterial belongs to GPUParticles3D.
+		particles.direction = Vector3(0.0, 0.0, 1.0)
+		particles.spread = 11.0
+		particles.initial_velocity_min = 5.0
+		particles.initial_velocity_max = 9.0
+		particles.gravity = Vector3.ZERO
+		particles.scale_amount_min = 0.035
+		particles.scale_amount_max = 0.085
+		particles.color = energy
+		particles.mesh = particle_mesh
 		particles.material_override = particle_material
+		particles.visibility_aabb = AABB(Vector3(-0.6, -0.6, -0.6), Vector3(1.2, 1.2, 4.2))
 		trail_parents[index].add_child(particles)
 		_boost_trails.append(particles)
 	print("HERO_BOOST_TRAILS_READY=%d|PARTICLES_PER_STREAM=16" % _boost_trails.size())
