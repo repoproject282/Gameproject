@@ -84,6 +84,13 @@ func start_encounter(force_for_qa: bool = false) -> bool:
 	boss.set("health", boss_max_health * resume_health_ratio)
 	boss.name = "CampaignFinalBoss"
 	add_child(boss)
+	# TorusMesh warnings are authored in local XY; rotate both into the arena floor XZ plane.
+	var inner_attack_warning := boss.get("telegraph_ring") as MeshInstance3D
+	var outer_attack_warning := boss.get("boss_telegraph_outer") as MeshInstance3D
+	if inner_attack_warning != null:
+		inner_attack_warning.rotation_degrees.x = 90.0
+	if outer_attack_warning != null:
+		outer_attack_warning.rotation_degrees.x = 90.0
 	boss.global_position = _hero.global_position + Vector3(0.0, 0.0, -10.0)
 	if boss.has_signal("boss_phase_changed"):
 		boss.connect("boss_phase_changed", Callable(self, "_on_boss_phase_changed"))

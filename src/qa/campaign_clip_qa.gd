@@ -10,7 +10,7 @@ static func build_phase_two_handoff(manager: Node, _scene_root: Node) -> Diction
 	var core_count := _count_phase_cores(manager, 2)
 	var core_visual_valid := _phase_core_visual_valid(manager, 2)
 	var boss := manager.call("get_boss") as CharacterBody3D if manager.has_method("get_boss") else null
-	var phase_two_attack_profile_valid := boss != null and is_equal_approx(float(boss.get("boss_lunge_speed")), 8.8) and is_equal_approx(float(boss.get("boss_lunge_duration")), 0.21)
+	var phase_two_attack_profile_valid := boss != null and is_equal_approx(float(boss.get("boss_lunge_speed")), 8.8) and is_equal_approx(float(boss.get("boss_lunge_duration")), 0.21) and _boss_telegraph_planes_valid(boss)
 	var passed := phase == 2 and transition_count == 1 and burst_count == 1 and core_count == 1 and core_visual_valid and phase_two_attack_profile_valid
 	return {
 		"topic": "campaign_boss_phase_transition",
@@ -37,7 +37,7 @@ static func build_phase_three_handoff(manager: Node, campaign: Node, hero: Node3
 	var boss := manager.call("get_boss") as CharacterBody3D if manager.has_method("get_boss") else null
 	var boss_position_ok := boss != null and boss.global_position.is_equal_approx(hero.global_position + Vector3(-8.0, 0.0, -9.0))
 	var title_ok := manager.has_method("get_phase_title") and str(manager.call("get_phase_title")) == "FINAL DESPERATION"
-	var phase_three_attack_profile_valid := boss != null and is_equal_approx(float(boss.get("boss_lunge_speed")), 10.4) and is_equal_approx(float(boss.get("boss_lunge_duration")), 0.24)
+	var phase_three_attack_profile_valid := boss != null and is_equal_approx(float(boss.get("boss_lunge_speed")), 10.4) and is_equal_approx(float(boss.get("boss_lunge_duration")), 0.24) and _boss_telegraph_planes_valid(boss)
 	var frames: Array[Dictionary] = [
 		{"id": "CAMPAIGN_P3_01_CHECKPOINT", "passed": phase == 3 and checkpoint_ok},
 		{"id": "CAMPAIGN_P3_02_SHOCK_RING", "passed": burst_count == 1},
@@ -88,3 +88,13 @@ static func _phase_core_visual_valid(manager: Node, phase: int) -> bool:
 			continue
 		return true
 	return false
+
+
+static func _boss_telegraph_planes_valid(boss: CharacterBody3D) -> bool:
+	if boss == null or not is_instance_valid(boss):
+		return false
+	var inner_warning := boss.get("telegraph_ring") as MeshInstance3D
+	var outer_warning := boss.get("boss_telegraph_outer") as MeshInstance3D
+	return inner_warning != null and outer_warning != null \
+		and is_equal_approx(inner_warning.rotation_degrees.x, 90.0) \
+		and is_equal_approx(outer_warning.rotation_degrees.x, 90.0)
