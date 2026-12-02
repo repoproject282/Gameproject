@@ -10,7 +10,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 99987952bb5347fbb2f813024171f856d3dbb134 (first parent of the next coordinated development commit).
+- Memory checkpoint base SHA: 5dd9a86c22a7ccc3ce60e566d6359249cfda2c42 (first parent of the next coordinated development commit).
 - Exact development HEAD at task start: 1ef19d3347ad54a0b14e91f85932d552c83df466. Godot workflow 46779896681: import/headless job PASS, 154/154 gameplay self-tests, memory audit PASS, rendered capture job FAIL at the flight district-radius gate. Android workflow 46779896722: ARM64 debug APK export/upload PASS.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Android debug APK artifact: 34,876,607 bytes; ARM64 export passed; package ID `com.originalstudio.superherogame`. Export success is not physical-device performance evidence.
@@ -408,3 +408,9 @@
 - Added assets/animations/quaternius_universal_animation_library_cc0.glb, a 2,714,756-byte curated derivative of Quaternius Universal Animation Library Standard (no root motion), from public source repo Seyamalam/blood-league-kickoff commit aa02a4e6d8337a0604d2da131bcbbeb1f01badf0, Git blob 4fccf561b9b2ef73f611efe21981ef8739080065. The upstream ASSET_CREDITS identifies the official Quaternius pack and CC0 1.0 licence, with included `LICENSE-ANIMATIONS.txt` preserved in assets/animations.
 - Upstream credits record source archive SHA-256 cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724 and curated output SHA-256 4c748767741a3e495d89667b9a218b690ba9810b9517a12e960780e3ca72c4e9; verify the exact committed file against this before final sign-off.
 - Animation GLB remains a QA candidate and is not loaded in gameplay. Compare its skeleton bone names/parent hierarchy/rest transforms to the Quaternius superhero mesh, inspect clip inventory and test actual pose playback before assigning it to the hero. This is the deliberately lighter UAL1 candidate; larger UAL2 not imported.
+
+
+## Quaternius character/animation compatibility gate — parent 5dd9a86c22a7ccc3ce60e566d6359249cfda2c42
+- Added a no-gameplay-import compatibility probe that loads the CC0 superhero mesh and curated UAL1 Standard animation GLB separately, locates their first non-empty Skeleton3D and AnimationPlayer, then compares all candidate bone names, parent-bone names and local rest transforms.
+- The probe records the animation clip list and how many tracks target the candidate character's bone names. Direct binding is marked proven only if every character bone has a match, every parent and rest transform match, animation clips exist and at least one bone track resolves. Otherwise it explicitly reports retarget/rest-pose reconciliation required.
+- The probe is part of the character runtime asset handoff, but it does not assign any animation to the live player. Exact-HEAD Godot import/parse and clip playback remain pending.

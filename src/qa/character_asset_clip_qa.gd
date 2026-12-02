@@ -2,6 +2,7 @@ extends RefCounted
 
 const ASSET_ROOT := "res://assets"
 const PRIMARY_CHARACTER_ASSET := "res://assets/characters/quaternius_superhero_male_cc0.glb"
+const ANIMATION_LIBRARY_ASSET := "res://assets/animations/quaternius_universal_animation_library_cc0.glb"
 const PREVIOUS_UNVERIFIED_CHARACTER_ASSET := "res://assets/characters/man-base-character-light.glb"
 const QUATERNIUS_EXPECTED_BONE_FLOOR := 60
 const COMIC_TOON_SHADER: Shader = preload("res://materials/comic_toon.gdshader")
@@ -362,6 +363,133 @@ static func run_runtime_audit() -> Dictionary:
 		print("CHARACTER_MODEL_CLIP_FRAME_PENDING=" + frame_id)
 	if not bool(report.get("suit_integration_ready", false)):
 		push_warning("Character model is not yet cleared for suit integration; inspect the runtime handoff metrics before replacing the procedural hero.")
+	return report
+
+static func _find_first_skeleton(root: Node) -> Skeleton3D:
+	if root == null:
+		return null
+	for node_value in root.find_children("*", "Skeleton3D", true, false):
+		var skeleton := node_value as Skeleton3D
+		if skeleton != null and skeleton.get_bone_count() > 0:
+			return skeleton
+	return null
+
+static func inspect_animation_candidate_compatibility() -> Dictionary:
+	var report := {
+		"animation_asset": ANIMATION_LIBRARY_ASSET,
+		"character_asset": PRIMARY_CHARACTER_ASSET,
+		"loaded": false,
+		"character_bones": 0,
+		"animation_bones": 0,
+		"shared_bones": 0,
+		"missing_character_bones": [],
+		"parent_matches": 0,
+		"rest_transform_matches": 0,
+		"animation_player_count": 0,
+		"animation_clip_count": 0,
+		"animation_clip_names": [],
+		"bone_track_count": 0,
+		"resolved_bone_track_count": 0,
+		"fully_compatible": false
+	}
+	if not ResourceLoader.exists(PRIMARY_CHARACTER_ASSET) or not ResourceLoader.exists(ANIMATION_LIBRARY_ASSET):
+		report["status"] = "WAITING_FOR_CHARACTER_OR_ANIMATION_IMPORT"
+		return report
+	var character_scene := ResourceLoader.load(PRIMARY_CHARACTER_ASSET) as PackedScene
+	var animation_scene := ResourceLoader.load(ANIMATION_LIBRARY_ASSET) as PackedScene
+	if character_scene == null or animation_scene == null:
+		report["status"] = "ANIMATION_OR_CHARACTER_IMPORT_FAILED"
+		return report
+	var character_root := character_scene.instantiate()
+	var animation_root := animation_scene.instantiate()
+	if character_root == null or animation_root == null:
+		if character_root != null:
+			character_root.free()
+		if animation_root != null:
+			animation_root.free()
+		report["status"] = "ANIMATION_OR_CHARACTER_INSTANTIATE_FAILED"
+		return report
+	var character_skeleton := _find_first_skeleton(character_root)
+	var animation_skeleton := _find_first_skeleton(animation_root)
+	var animation_players := animation_root.find_children("*", "AnimationPlayer", true, false)
+	report["animation_player_count"] = animation_players.size()
+	if character_skeleton == null or animation_skeleton == null or animation_players.is_empty():
+		character_root.free()
+		animation_root.free()
+		report["status"] = "SKELETON_OR_ANIMATION_PLAYER_MISSING"
+		return report
+
+	report["loaded"] = true
+	report["character_bones"] = character_skeleton.get_bone_count()
+	report["animation_bones"] = animation_skeleton.get_bone_count()
+	var missing: Array[String] = []
+	var shared := 0
+	var parent_matches := 0
+	var rest_matches := 0
+	for character_bone_index in range(character_skeleton.get_bone_count()):
+		var bone_name := str(character_skeleton.get_bone_name(character_bone_index))
+		var animation_bone_index := animation_skeleton.find_bone(bone_name)
+		if animation_bone_index < 0:
+			missing.append(bone_name)
+			continue
+		shared += 1
+		var character_parent_index := character_skeleton.get_bone_parent(character_bone_index)
+		var animation_parent_index := animation_skeleton.get_bone_parent(animation_bone_index)
+		var character_parent_name := str(character_skeleton.get_bone_name(character_parent_index)) if character_parent_index >= 0 else ""
+		var animation_parent_name := str(animation_skeleton.get_bone_name(animation_parent_index)) if animation_parent_index >= 0 else ""
+		if character_parent_name == animation_parent_name:
+			parent_matches += 1
+		var character_rest := character_skeleton.get_bone_rest(character_bone_index)
+		var animation_rest := animation_skeleton.get_bone_rest(animation_bone_index)
+		var rest_origin_matches := character_rest.origin.distance_to(animation_rest.origin) <= 0.002
+		var rest_basis_matches := character_rest.basis.x.distance_to(animation_rest.basis.x) <= 0.002
+		rest_basis_matches = rest_basis_matches and character_rest.basis.y.distance_to(animation_rest.basis.y) <= 0.002
+		rest_basis_matches = rest_basis_matches and character_rest.basis.z.distance_to(animation_rest.basis.z) <= 0.002
+		if rest_origin_matches and rest_basis_matches:
+			rest_matches += 1
+
+	var clip_names: Array[String] = []
+	var bone_track_count := 0
+	var resolved_bone_track_count := 0
+	for player_value in animation_players:
+		var animation_player := player_value as AnimationPlayer
+		if animation_player == null:
+			continue
+		for animation_name in animation_player.get_animation_list():
+			var clip_name := str(animation_name)
+			clip_names.append(clip_name)
+			var animation := animation_player.get_animation(animation_name)
+			if animation == null:
+				continue
+			for track_index in range(animation.get_track_count()):
+				var track_path := animation.track_get_path(track_index)
+				var targets_skeleton := str(track_path).to_lower().contains("skeleton") or track_path.get_subname_count() > 0
+				if not targets_skeleton:
+					continue
+				bone_track_count += 1
+				var resolved := false
+				for subname_index in range(track_path.get_subname_count()):
+					if character_skeleton.find_bone(str(track_path.get_subname(subname_index))) >= 0:
+						resolved = true
+						break
+				if resolved:
+					resolved_bone_track_count += 1
+	report["shared_bones"] = shared
+	report["missing_character_bones"] = missing
+	report["parent_matches"] = parent_matches
+	report["rest_transform_matches"] = rest_matches
+	report["animation_clip_count"] = clip_names.size()
+	report["animation_clip_names"] = clip_names
+	report["bone_track_count"] = bone_track_count
+	report["resolved_bone_track_count"] = resolved_bone_track_count
+	var complete_bone_match := shared == character_skeleton.get_bone_count() and missing.is_empty()
+	var hierarchy_match := complete_bone_match and parent_matches == character_skeleton.get_bone_count()
+	var rest_match := complete_bone_match and rest_matches == character_skeleton.get_bone_count()
+	var tracks_resolve := bone_track_count > 0 and resolved_bone_track_count > 0
+	report["fully_compatible"] = hierarchy_match and rest_match and tracks_resolve and not clip_names.is_empty()
+	report["status"] = "DIRECT_RIG_COMPATIBILITY_PROVEN" if bool(report["fully_compatible"]) else "REQUIRES_RETARGET_OR_REST_POSE_RECONCILIATION"
+	character_root.free()
+	animation_root.free()
 	return report
 
 static func _collect_character_assets(directory_path: String, candidates: Array[String]) -> void:
