@@ -11,6 +11,7 @@ var _fin_root: Node3D
 var _elapsed := 0.0
 var _detail_count := 0
 var _outline_count := 0
+var _boost_trails: Array[CPUParticles3D] = []
 
 func configure(owner: CharacterBody3D) -> void:
 	_hero = owner
@@ -139,6 +140,7 @@ func _build_enhancements() -> void:
 			fin_edge.size = Vector3(0.055, 0.52, 0.035)
 			_add_piece(_fin_root, "HeroFlightFinEdge_" + str(side), fin_edge, Vector3(side * 0.42, 0.02, -0.07), Vector3(0.0, 0.0, side * -18.0), gold)
 
+	_build_boost_trails(energy)
 	var hero_surface_count := 0
 	var hero_outline_count := 0
 	for surface_value in get_tree().get_nodes_in_group("comic_toon_surfaces"):
@@ -160,7 +162,59 @@ func _process(delta: float) -> void:
 	var speed := Vector2(_hero.velocity.x, _hero.velocity.z).length()
 	var flight_ratio := clampf(speed / maxf(float(_hero.get("flight_speed")), 1.0), 0.0, 1.0)
 	var flying := bool(_hero.get("flying"))
+	var boosting := flying and bool(_hero.get("boost_active")) and speed >= float(_hero.get("flight_speed")) * 0.65
+	for trail in _boost_trails:
+		if trail != null and is_instance_valid(trail):
+			trail.emitting = boosting
 	var spread := 0.04 + (0.16 if flying else 0.0) + flight_ratio * 0.12
 	# Tuned: a restrained oscillation keeps the fins alive without stealing attention from the hero silhouette.
 	_fin_root.rotation_degrees.z = sin(_elapsed * (7.0 if flying else 2.2)) * spread * 5.0
 	_fin_root.rotation_degrees.x = sin(_elapsed * 4.0) * spread * 2.2
+
+func _build_boost_trails(energy: Color) -> void:
+	var trail_material := ParticleProcessMaterial.new()
+	trail_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_POINT
+	trail_material.direction = Vector3(0.0, 0.0, 1.0)
+	trail_material.spread = 11.0
+	trail_material.initial_velocity_min = 5.0
+	trail_material.initial_velocity_max = 9.0
+	trail_material.gravity = Vector3.ZERO
+	trail_material.scale_min = 0.035
+	trail_material.scale_max = 0.085
+	trail_material.color = energy
+	var particle_mesh := SphereMesh.new()
+	particle_mesh.radius = 0.045
+	particle_mesh.height = 0.09
+	particle_mesh.radial_segments = 6
+	particle_mesh.rings = 4
+	var particle_material := StandardMaterial3D.new()
+	particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	particle_material.albedo_color = Color(energy.r, energy.g, energy.b, 0.82)
+	particle_material.emission_enabled = true
+	particle_material.emission = energy
+	particle_material.emission_energy_multiplier = 1.25
+
+	var trail_parents: Array[Node3D] = []
+	if _fin_root != null:
+		trail_parents.append(_fin_root)
+	for side in [-1.0, 1.0]:
+		var forearm := _visual_root.get_node_or_null("HeroForearm_" + str(side)) as Node3D
+		if forearm != null:
+			trail_parents.append(forearm)
+	for index in range(trail_parents.size()):
+		var particles := CPUParticles3D.new()
+		particles.name = "HeroBoostExhaust_%02d" % index
+		particles.amount = 16
+		particles.lifetime = 0.30
+		particles.emitting = false
+		particles.local_coords = false
+		particles.explosiveness = 0.0
+		particles.randomness = 0.16
+		particles.position = Vector3(0.0, 0.0, 0.18) if index == 0 else Vector3(0.0, 0.0, 0.22)
+		particles.process_material = trail_material.duplicate() as ParticleProcessMaterial
+		particles.draw_pass_1 = particle_mesh
+		particles.material_override = particle_material
+		trail_parents[index].add_child(particles)
+		_boost_trails.append(particles)
+	print("HERO_BOOST_TRAILS_READY=%d|PARTICLES_PER_STREAM=16" % _boost_trails.size())
