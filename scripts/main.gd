@@ -162,7 +162,7 @@ func _ready() -> void:
 			if clip_director != null:
 				clip_director.name = "CaptureClipDirector"
 				add_child(clip_director)
-				var finish_managed_capture := user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip")
+				var finish_managed_capture := user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip")
 				if finish_managed_capture:
 					_capture_completion_director = clip_director
 					_capture_completion_watchdog_enabled = true
