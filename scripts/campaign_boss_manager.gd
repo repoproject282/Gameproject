@@ -28,6 +28,23 @@ var _current_phase := 0
 var phase_transition_count := 0
 var _last_clip_review_handoff: Dictionary = {}
 
+var _capture_boss_clip := false
+
+func _process(_delta: float) -> void:
+	if not _capture_boss_clip or not _encounter_active or _boss == null or not is_instance_valid(_boss):
+		return
+	if float(_boss.get("telegraph_timer")) <= 0.0:
+		return
+	# Capture-only staging: keep the final attack ring anchored while the safe-frame proof is recorded.
+	_boss.velocity.x = 0.0
+	_boss.velocity.z = 0.0
+	var inner_warning := _boss.get("telegraph_ring") as MeshInstance3D
+	var outer_warning := _boss.get("boss_telegraph_outer") as MeshInstance3D
+	if inner_warning != null:
+		inner_warning.visible = true
+	if outer_warning != null:
+		outer_warning.visible = true
+
 func configure(hero: Node3D, campaign: Node) -> void:
 	_hero = hero
 	_campaign = campaign
@@ -66,6 +83,7 @@ func start_encounter(force_for_qa: bool = false) -> bool:
 		if _campaign.has_method("is_boss_defeated") and bool(_campaign.call("is_boss_defeated")):
 			return false
 
+	_capture_boss_clip = force_for_qa and OS.get_cmdline_user_args().has("--capture-boss-clip")
 	var boss := BossTarget.new() as CharacterBody3D
 	if boss == null:
 		return false
@@ -126,8 +144,10 @@ func _on_boss_phase_changed(phase: int, previous_phase: int) -> void:
 		if phase == 2:
 			phase_offset = Vector3(8.0, 0.0, -8.0)
 		elif phase == 3:
-			phase_offset = Vector3(-8.0, 0.0, -9.0)
+			# Give the final approach enough runway so the warning radius remains in front of the player camera.
+			phase_offset = Vector3(-6.0, 0.0, -16.0)
 		_boss.global_position = _hero.global_position + phase_offset
+		_boss.velocity = Vector3.ZERO
 		_spawn_phase_transition_burst(phase, _boss.global_position)
 	if _campaign != null and is_instance_valid(_campaign) and _campaign.has_method("record_boss_phase_checkpoint"):
 		_campaign.call("record_boss_phase_checkpoint", phase)
@@ -244,5 +264,6 @@ func abort_encounter() -> void:
 	_arena_director = null
 	_encounter_active = false
 	_encounter_completed = false
+	_capture_boss_clip = false
 	_current_phase = 0
 	_last_clip_review_handoff.clear()

@@ -35,7 +35,7 @@ static func build_phase_three_handoff(manager: Node, campaign: Node, hero: Node3
 	var core_count := _count_phase_cores(manager, 3)
 	var core_visual_valid := _phase_core_visual_valid(manager, 3)
 	var boss := manager.call("get_boss") as CharacterBody3D if manager.has_method("get_boss") else null
-	var boss_position_ok := boss != null and boss.global_position.is_equal_approx(hero.global_position + Vector3(-8.0, 0.0, -9.0))
+	var boss_position_ok := boss != null and boss.global_position.is_equal_approx(hero.global_position + Vector3(-6.0, 0.0, -16.0))
 	var title_ok := manager.has_method("get_phase_title") and str(manager.call("get_phase_title")) == "FINAL DESPERATION"
 	var phase_three_attack_profile_valid := boss != null and is_equal_approx(float(boss.get("boss_lunge_speed")), 10.4) and is_equal_approx(float(boss.get("boss_lunge_duration")), 0.24) and _boss_telegraph_planes_valid(boss)
 	var frames: Array[Dictionary] = [
