@@ -1,12 +1,9 @@
+
 extends Node3D
 const Hero = preload("res://scripts/hero_controller.gd")
-const HeroVisualEnhancer = preload("res://scripts/hero_visual_enhancer.gd")
 const Target = preload("res://scripts/training_target.gd")
 const HUD = preload("res://scripts/touch_hud.gd")
 const CityWorld = preload("res://scripts/city_world.gd")
-const CityVisualUpgrade = preload("res://scripts/city_visual_upgrade.gd")
-const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
-const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
 const GlobalTravel = preload("res://scripts/global_travel_system.gd")
 const CombatEffectPool = preload("res://scripts/combat_effect_pool.gd")
 const SideMissionSpawner = preload("res://scripts/side_mission_spawner.gd")
@@ -14,6 +11,11 @@ const CampaignDirector = preload("res://scripts/campaign_director.gd")
 const CampaignBossManager = preload("res://scripts/campaign_boss_manager.gd")
 const ComicToonShader = preload("res://materials/comic_toon.gdshader")
 const CharacterAssetQA = preload("res://src/qa/character_asset_clip_qa.gd")
+const HeroVisualEnhancer = preload("res://scripts/hero_visual_enhancer.gd")
+const CityVisualUpgrade = preload("res://scripts/city_visual_upgrade.gd")
+const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
+const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
+const SaveIntegrityQA = preload("res://src/qa/save_integrity_qa.gd")
 
 var _capture_completion_director: Node
 var _capture_completion_watchdog_enabled := false
@@ -158,6 +160,9 @@ func _ready() -> void:
 			push_error("Capture presentation QA failed to load.")
 	if user_args.has("--self-test") or user_args.has("--boot-preview"):
 		CharacterAssetQA.run_runtime_audit()
+		var save_integrity_qa := SaveIntegrityQA.new()
+		save_integrity_qa.name = "SaveIntegrityQA"
+		add_child(save_integrity_qa)
 		var device_review_script := load("res://src/qa/device_compatibility_review.gd") as Script
 		if device_review_script != null:
 			add_child(device_review_script.new())
