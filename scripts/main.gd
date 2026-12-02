@@ -21,6 +21,11 @@ const ControllerHapticsQA = preload("res://src/qa/controller_haptics_qa.gd")
 var _capture_completion_director: Node
 var _capture_completion_watchdog_enabled := false
 var _capture_completion_reported := false
+const VISUALS_CAPTURE_HOLD_FRAMES := 210
+var _capture_visuals_hold_active := false
+var _capture_visuals_hold_frames := 0
+var _capture_visuals_camera_pivot: Node3D
+var _capture_visuals_camera_initial_yaw := 0.0
 
 func _ready() -> void:
 	var ui_clip_qa := preload("res://src/qa/ui_clip_qa.gd").new()
@@ -194,7 +199,7 @@ func _ready() -> void:
 			if clip_director != null:
 				clip_director.name = "CaptureClipDirector"
 				add_child(clip_director)
-				var finish_managed_capture := user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip")
+				var finish_managed_capture := user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip")
 				if finish_managed_capture:
 					_capture_completion_director = clip_director
 					_capture_completion_watchdog_enabled = true
@@ -215,8 +220,26 @@ func _process(_delta: float) -> void:
 		return
 	if not bool(_capture_completion_director.get("finished")):
 		return
-	_capture_completion_reported = true
 	var mode := str(_capture_completion_director.get("capture_mode"))
+	if mode == "visuals":
+		if not _capture_visuals_hold_active:
+			var hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
+			_capture_visuals_camera_pivot = hero.get_node_or_null("CameraPivot") as Node3D if hero != null else null
+			if _capture_visuals_camera_pivot != null:
+				_capture_visuals_camera_initial_yaw = _capture_visuals_camera_pivot.rotation.y
+			_capture_visuals_hold_active = true
+			_capture_visuals_hold_frames = 0
+			print("VISUALS_CAPTURE_PRESENTATION_HOLD=START|FRAMES=%d" % VISUALS_CAPTURE_HOLD_FRAMES)
+		_capture_visuals_hold_frames += 1
+		var orbit_progress := clampf(float(_capture_visuals_hold_frames) / float(VISUALS_CAPTURE_HOLD_FRAMES), 0.0, 1.0)
+		if _capture_visuals_camera_pivot != null and is_instance_valid(_capture_visuals_camera_pivot):
+			_capture_visuals_camera_pivot.rotation.y = _capture_visuals_camera_initial_yaw + sin(orbit_progress * TAU) * 0.14
+		if _capture_visuals_hold_frames < VISUALS_CAPTURE_HOLD_FRAMES:
+			return
+		if _capture_visuals_camera_pivot != null and is_instance_valid(_capture_visuals_camera_pivot):
+			_capture_visuals_camera_pivot.rotation.y = _capture_visuals_camera_initial_yaw
+		print("VISUALS_CAPTURE_PRESENTATION_HOLD=PASS|FRAMES=%d|CAMERA_ORBIT=RESTORED" % _capture_visuals_hold_frames)
+	_capture_completion_reported = true
 	print("CAPTURE_COMPLETION_WATCHDOG=FINISHED|MODE=%s" % mode)
 	get_tree().quit(0)
 
