@@ -140,9 +140,13 @@ func _build_boss_humanoid_silhouette() -> void:
 	head.radius = 0.34
 	head.height = 0.68
 	_add_boss_visual_piece("BossHead", head, Vector3(0.0, 0.98, 0.0))
+	var armour_material := StandardMaterial3D.new()
+	armour_material.albedo_color = Color(0.055, 0.085, 0.15)
+	armour_material.metallic = 0.76
+	armour_material.roughness = 0.31
 	var chest := BoxMesh.new()
 	chest.size = Vector3(0.88, 1.02, 0.26)
-	_add_boss_visual_piece("BossChestArmour", chest, Vector3(0.0, 0.12, -0.49))
+	_add_boss_visual_piece("BossChestArmour", chest, Vector3(0.0, 0.12, -0.49), Vector3.ZERO, armour_material)
 
 	# Tuned: high-contrast face and chest landmarks keep the original boss readable at mobile view distances.
 	var visor_material := StandardMaterial3D.new()
@@ -158,7 +162,7 @@ func _build_boss_humanoid_silhouette() -> void:
 
 	var crest := PrismMesh.new()
 	crest.size = Vector3(0.22, 0.34, 0.18)
-	_add_boss_visual_piece("BossHelmetCrest", crest, Vector3(0.0, 1.38, -0.02))
+	_add_boss_visual_piece("BossHelmetCrest", crest, Vector3(0.0, 1.38, -0.02), Vector3.ZERO, armour_material)
 
 	var emblem_material := StandardMaterial3D.new()
 	emblem_material.albedo_color = Color(0.98, 0.58, 0.16)
@@ -173,30 +177,30 @@ func _build_boss_humanoid_silhouette() -> void:
 
 	var belt := BoxMesh.new()
 	belt.size = Vector3(0.72, 0.18, 0.32)
-	_add_boss_visual_piece("BossWaistArmour", belt, Vector3(0.0, -0.50, -0.12))
+	_add_boss_visual_piece("BossWaistArmour", belt, Vector3(0.0, -0.50, -0.12), Vector3.ZERO, armour_material)
 	var shoulder := SphereMesh.new()
 	shoulder.radius = 0.29
 	shoulder.height = 0.58
-	_add_boss_visual_piece("BossLeftShoulder", shoulder, Vector3(-0.66, 0.38, 0.0))
-	_add_boss_visual_piece("BossRightShoulder", shoulder, Vector3(0.66, 0.38, 0.0))
+	_add_boss_visual_piece("BossLeftShoulder", shoulder, Vector3(-0.66, 0.38, 0.0), Vector3.ZERO, armour_material)
+	_add_boss_visual_piece("BossRightShoulder", shoulder, Vector3(0.66, 0.38, 0.0), Vector3.ZERO, armour_material)
 	var arm := CapsuleMesh.new()
 	arm.radius = 0.19
 	arm.height = 0.96
-	_add_boss_visual_piece("BossLeftArm", arm, Vector3(-0.72, -0.20, 0.0), Vector3(0.0, 0.0, -16.0))
-	_add_boss_visual_piece("BossRightArm", arm, Vector3(0.72, -0.20, 0.0), Vector3(0.0, 0.0, 16.0))
+	_add_boss_visual_piece("BossLeftArm", arm, Vector3(-0.72, -0.20, 0.0), Vector3(0.0, 0.0, -16.0), armour_material)
+	_add_boss_visual_piece("BossRightArm", arm, Vector3(0.72, -0.20, 0.0), Vector3(0.0, 0.0, 16.0), armour_material)
 	var gauntlet := BoxMesh.new()
 	gauntlet.size = Vector3(0.34, 0.46, 0.23)
-	_add_boss_visual_piece("BossLeftGauntlet", gauntlet, Vector3(-0.76, -0.40, -0.12))
-	_add_boss_visual_piece("BossRightGauntlet", gauntlet, Vector3(0.76, -0.40, -0.12))
+	_add_boss_visual_piece("BossLeftGauntlet", gauntlet, Vector3(-0.76, -0.40, -0.12), Vector3.ZERO, armour_material)
+	_add_boss_visual_piece("BossRightGauntlet", gauntlet, Vector3(0.76, -0.40, -0.12), Vector3.ZERO, armour_material)
 	var leg := CapsuleMesh.new()
 	leg.radius = 0.22
 	leg.height = 1.02
-	_add_boss_visual_piece("BossLeftLeg", leg, Vector3(-0.28, -1.03, 0.0))
-	_add_boss_visual_piece("BossRightLeg", leg, Vector3(0.28, -1.03, 0.0))
+	_add_boss_visual_piece("BossLeftLeg", leg, Vector3(-0.28, -1.03, 0.0), Vector3.ZERO, armour_material)
+	_add_boss_visual_piece("BossRightLeg", leg, Vector3(0.28, -1.03, 0.0), Vector3.ZERO, armour_material)
 	var greave := BoxMesh.new()
 	greave.size = Vector3(0.36, 0.56, 0.25)
-	_add_boss_visual_piece("BossLeftGreave", greave, Vector3(-0.28, -1.12, -0.17))
-	_add_boss_visual_piece("BossRightGreave", greave, Vector3(0.28, -1.12, -0.17))
+	_add_boss_visual_piece("BossLeftGreave", greave, Vector3(-0.28, -1.12, -0.17), Vector3.ZERO, armour_material)
+	_add_boss_visual_piece("BossRightGreave", greave, Vector3(0.28, -1.12, -0.17), Vector3.ZERO, armour_material)
 
 func _add_boss_visual_piece(piece_name: String, piece_mesh: Mesh, piece_position: Vector3, piece_rotation: Vector3 = Vector3.ZERO, piece_material: Material = null) -> void:
 	var piece := MeshInstance3D.new()
@@ -266,8 +270,9 @@ func _ready() -> void:
 	_apply_archetype_visuals()
 	if name == "CombatClipTrainingTarget":
 		configure_archetype("bruiser")
-		# Offset only the visible mesh; the target root and melee hit range remain authoritative.
+		# Capture-only scale improves opponent readability without changing collision or hit range.
 		target_mesh.position.x = 1.25
+		target_mesh.scale *= 1.30
 	_base_mesh_scale = target_mesh.scale
 	_base_mesh_rotation = target_mesh.rotation
 	if archetype != "boss":
