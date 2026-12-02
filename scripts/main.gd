@@ -21,7 +21,9 @@ const ControllerHapticsQA = preload("res://src/qa/controller_haptics_qa.gd")
 var _capture_completion_director: Node
 var _capture_completion_watchdog_enabled := false
 var _capture_completion_reported := false
+var _capture_world_finalize_hold_frames := 0
 const VISUALS_CAPTURE_HOLD_FRAMES := 210
+const WORLD_CAPTURE_FINALIZE_HOLD_FRAMES := 210
 const COMBAT_CAPTURE_ORBIT_FRAMES := 240
 const COMBAT_CAPTURE_ORBIT_YAW := 0.50
 var _capture_combat_camera_pivot: Node3D
@@ -259,6 +261,11 @@ func _process(_delta: float) -> void:
 		if mode == "combat":
 			_advance_combat_capture_camera()
 		return
+	if mode == "world":
+		_capture_world_finalize_hold_frames += 1
+		if _capture_world_finalize_hold_frames < WORLD_CAPTURE_FINALIZE_HOLD_FRAMES:
+			return
+		print("WORLD_CAPTURE_FINALIZE_HOLD=PASS|FRAMES=%d" % _capture_world_finalize_hold_frames)
 	if mode == "visuals":
 		if not _capture_visuals_hold_active:
 			var hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
