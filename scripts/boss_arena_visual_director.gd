@@ -142,13 +142,21 @@ func _build_arena() -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(label)
 
-	var passed := get_node_or_null("BossArena_OuterEnergyRing") != null
-	passed = passed and get_node_or_null("BossArena_PylonFleet") != null
-	passed = passed and get_node_or_null("BossArena_BeaconFleet") != null
-	passed = passed and get_node_or_null("BossArena_RadialMarkers") != null
-	passed = passed and get_children().size() >= 12
-	print("BOSS_ARENA_DRESSING=%s|PYLONS=%d|BEACONS=%d|RADIAL_MARKERS=32|LIGHTS=4" % [
-		"PASS" if passed else "FAIL", PYLON_COUNT, PYLON_COUNT
+	var pylons := get_node_or_null("BossArena_PylonFleet") as MultiMeshInstance3D
+	var beacons := get_node_or_null("BossArena_BeaconFleet") as MultiMeshInstance3D
+	var radial_markers := get_node_or_null("BossArena_RadialMarkers") as MultiMeshInstance3D
+	var phase_light_count := 0
+	for child in get_children():
+		if child is OmniLight3D:
+			phase_light_count += 1
+	var pylon_count := pylons.multimesh.instance_count if pylons != null and pylons.multimesh != null else 0
+	var beacon_count := beacons.multimesh.instance_count if beacons != null and beacons.multimesh != null else 0
+	var marker_count := radial_markers.multimesh.instance_count if radial_markers != null and radial_markers.multimesh != null else 0
+	var passed := _outer_ring != null and _inner_ring != null and get_node_or_null("BossArena_EncounterTitle") is Label3D
+	passed = passed and pylon_count == PYLON_COUNT and beacon_count == PYLON_COUNT
+	passed = passed and marker_count == 32 and phase_light_count == 4
+	print("BOSS_ARENA_DRESSING=%s|PYLONS=%d|BEACONS=%d|RADIAL_MARKERS=%d|LIGHTS=%d" % [
+		"PASS" if passed else "FAIL", pylon_count, beacon_count, marker_count, phase_light_count
 	])
 	if not passed:
 		push_error("Finale boss arena visual inventory validation failed.")

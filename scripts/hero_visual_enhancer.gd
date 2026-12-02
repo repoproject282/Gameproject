@@ -99,6 +99,7 @@ func _build_enhancements() -> void:
 
 	# 2) Shoulder caps, forearm shields, shin guards and boot spurs follow existing procedural limb animation.
 	for side in [-1.0, 1.0]:
+		var suffix := str(side)
 		var shoulder := _find_bilateral_part("HeroShoulder", side)
 		if shoulder != null:
 			var cap := SphereMesh.new()
