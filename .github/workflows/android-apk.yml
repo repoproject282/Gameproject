@@ -134,21 +134,18 @@ jobs:
         if: steps.project.outputs.present == 'true'
         run: '"${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'
 
-      - name: Export Android ARM64 debug APK
+      - name: Build APK and assemble rebuildable folder
         if: steps.project.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p build/android
-          "${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --export-debug "Android ARM64" "build/android/Invincible-android-arm64-debug.apk"
-          test -s build/android/Invincible-android-arm64-debug.apk
-          unzip -Z1 build/android/Invincible-android-arm64-debug.apk | grep -q '^lib/arm64-v8a/'
+          bash tools/rebuild_android_debug.sh
 
-      - name: Upload APK artifact
+      - name: Upload APK and complete rebuild bundle
         if: steps.project.outputs.present == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: Invincible-Android-ARM64-Debug-APK
-          path: build/android/Invincible-android-arm64-debug.apk
+          name: Invincible-Android-ARM64-Debug-Rebuild-Bundle
+          path: build/android/Invincible-Android-ARM64-Debug-Bundle/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
