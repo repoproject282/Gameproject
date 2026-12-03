@@ -1,6 +1,7 @@
 extends Node3D
 
 const WorldClipQA = preload("res://src/qa/world_clip_qa.gd")
+const RegionalMapUIExtension = preload("res://scripts/regional_map_ui_extension.gd")
 const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
 const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
 signal destination_arrived(destination: Dictionary)
@@ -53,6 +54,9 @@ var _region_state_by_destination: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("global_travel_system")
+	var map_ui_extension := RegionalMapUIExtension.new()
+	map_ui_extension.name = "RegionalMapUIExtension"
+	add_child(map_ui_extension)
 	if OS.get_cmdline_user_args().has("--capture-world-navigation-qa"):
 		call_deferred("_run_world_navigation_clip")
 
@@ -86,6 +90,16 @@ func get_region_map_points() -> Array[Dictionary]:
 		{"id": "regional_landmark", "name": landmark_name, "position": origin + Vector3(0.0, 0.5, -34.0), "description": str(destination.get("operation", destination.get("summary", "Regional landmark.")))},
 		{"id": "boulevard_crossing", "name": "Boulevard Crossing", "position": origin + Vector3(0.0, 0.5, 5.0), "description": "Central road junction and navigation reference."}
 	]
+	for point in points:
+		point["discovered"] = _discovered_region_points.has(str(point.get("id", "")))
+	return points
+
+func get_region_exploration_points() -> Array[Dictionary]:
+	var destination := _find_destination(_active_destination_id)
+	var points := get_region_map_points()
+	if destination.is_empty() or _active_destination_id == "meridian":
+		return points
+	var origin: Vector3 = destination.get("origin", Vector3.ZERO)
 	var regional_points: Variant = REGION_POINT_CATALOG.get(_active_destination_id, [])
 	if regional_points is Array:
 		for point_value in regional_points:
@@ -94,9 +108,8 @@ func get_region_map_points() -> Array[Dictionary]:
 			var point: Dictionary = point_value.duplicate(true)
 			var offset: Vector3 = point.get("offset", Vector3.ZERO)
 			point["position"] = origin + offset
+			point["discovered"] = _discovered_region_points.has(str(point.get("id", "")))
 			points.append(point)
-	for point in points:
-		point["discovered"] = _discovered_region_points.has(str(point.get("id", "")))
 	return points
 
 func set_waypoint(label: String, position: Vector3) -> void:
@@ -123,7 +136,7 @@ func pulse_scan() -> int:
 	var nearest_position := Vector3.ZERO
 	var nearest_distance := INF
 	var discovered_count := 0
-	for point in get_region_map_points():
+	for point in get_region_exploration_points():
 		var point_name := str(point.get("name", ""))
 		var point_position: Vector3 = point.get("position", Vector3.ZERO)
 		var distance := hero.global_position.distance_to(point_position)

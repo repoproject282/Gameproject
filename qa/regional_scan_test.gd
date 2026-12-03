@@ -41,7 +41,7 @@ func _check_missing_hero_does_not_start_scan(travel: Variant) -> int:
 	return _expect(passed, "A missing hero must not leave a false active-scan indicator.")
 
 func _check_scan_discovers_nearby_points(travel: Variant) -> int:
-	var points_before: Array[Dictionary] = travel.get_region_map_points()
+	var points_before: Array[Dictionary] = travel.get_region_exploration_points()
 	var unique_ids: Dictionary = {}
 	for point in points_before:
 		var point_id := str(point.get("id", ""))
