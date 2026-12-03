@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: d0c736215fbc78ed946e4c0c2a97cf26d450b472 (first parent of the compact city emergency HUD layout correction).
+- Memory checkpoint base SHA: c7fd9a57165fef234a0036700dabefb6a8d5ce95 (first parent of the fixed-size city emergency HUD layout correction).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -599,3 +599,12 @@
 - The event director and campaign persistence implementation are unchanged. The fix touches only the new overlay and this memory record. Exact-new-HEAD Godot import, UI capture/video, other domain captures and Android ARM64 rebuild bundle are pending.
 - Flight and boss captures on d0c736215fbc78ed946e4c0c2a97cf26d450b472 both passed their gameplay markers and video-content QA; the boss now emits its final PASS marker and no longer times out. Visuals still show a blockout district and some small distant characters; automated capture PASS is not final art approval.
 - Physical Fold 8 sustained FPS, frame pacing, thermal and memory measurements remain UNVERIFIED. Keep GL Compatibility and the ARM64 preset unchanged.
+
+
+## Fixed-size city emergency HUD layout — parent c7fd9a57165fef234a0036700dabefb6a8d5ce95
+- Exact source HEAD c7fd9a57165fef234a0036700dabefb6a8d5ce95: Godot workflow 47105283103 passed all 10/10 jobs, including import/headless QA, memory audit, all eight rendered suites and video checks. Android workflow 47105283009 passed ARM64 export/rebuild-bundle assembly.
+- The first anchor/shrink correction was not visually effective. The exact-SHA UI contact sheet and full-resolution frame still showed the emergency PanelContainer background extending the full viewport height and darkening the hero. The UI assertion and video validator passed, so visual inspection caught a presentation defect the structural test did not.
+- Second correction replaces PanelContainer/VBox auto-layout with a fixed-size Panel and directly positioned Button/Label children. It explicitly sets control anchors and positions, clamps panel height to 92px, preserves responsive width and controller focus, and emits a `CITY_EMERGENCY_HUD_LAYOUT=PASS` measured-size contract. Exact-new-HEAD UI screenshot/clip review is pending; do not mark visual layout verified until the new artifact is inspected.
+- The city emergency gameplay, three event definitions, civilian proximity triggers, three hostile waves and CampaignDirector save integration are unchanged. This commit only changes the small dedicated HUD script and memory.
+- The prior corrected-head CI passed flight, combat, boss/campaign, world, character, UI, save and controller capture suites. The visual quality of the underlying blockout district is still preliminary; screenshots do not indicate production-art approval.
+- Physical Fold 8 sustained frame pacing, FPS, memory, thermals and battery remain UNVERIFIED. Preserve GL Compatibility and the Android ARM64 preset.
