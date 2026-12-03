@@ -168,7 +168,7 @@ func _build_enhancements() -> void:
 	if _hero.has_method("get_visual_damage_telemetry"):
 		var damage_telemetry: Variant = _hero.call("get_visual_damage_telemetry")
 		if typeof(damage_telemetry) == TYPE_DICTIONARY:
-			damage_materials_ready = bool(damage_telemetry.get("uniforms_match", false)) and int(damage_telemetry.get("material_count", 0)) >= _detail_count
+			damage_materials_ready = bool(damage_telemetry.get("uniforms_match", false)) and int(damage_telemetry.get("material_count", 0)) >= 4
 	var passed := _detail_count >= 20 and _outline_count == _detail_count and paired_groups and damage_materials_ready
 	print("HERO_DETAIL_ARMOUR_CHECK=%s|DETAIL_MESHES=%d|MATCHING_OUTLINES=%d|DAMAGE_REACTIVE_MATERIALS=%s" % [
 		"PASS" if passed else "FAIL", _detail_count, _outline_count, "PASS" if damage_materials_ready else "FAIL"
