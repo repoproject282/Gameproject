@@ -159,14 +159,20 @@ static func _build_tower(index: int, width: float, height: float, depth: float, 
 				_append_box(metal, Vector3(pergola_x, height + 1.25, 0.0), Vector3(0.12, 1.7, depth * 0.68))
 			_append_box(accent, Vector3(0.0, height + 2.08, 0.0), Vector3(width * 0.84, 0.14, depth * 0.74))
 	var assembled := ArrayMesh.new()
-	var triangle_count := 0
 	for key in SURFACE_KEYS:
 		var tool := tools[key] as SurfaceTool
-		triangle_count += int(tool.get_vertex_count() / 3)
-		if tool.get_vertex_count() > 0:
-			tool.generate_normals()
-			tool.index()
-			tool.commit(assembled)
+		tool.generate_normals()
+		tool.index()
+		tool.commit(assembled)
+	var triangle_count := 0
+	for surface_index in range(assembled.get_surface_count()):
+		var surface_arrays: Array = assembled.surface_get_arrays(surface_index)
+		var surface_indices: PackedInt32Array = surface_arrays[Mesh.ARRAY_INDEX]
+		if surface_indices.size() > 0:
+			triangle_count += int(surface_indices.size() / 3)
+		else:
+			var surface_vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
+			triangle_count += int(surface_vertices.size() / 3)
 	var surface := MeshInstance3D.new()
 	surface.name = "Architecture_Surface"
 	surface.mesh = assembled
