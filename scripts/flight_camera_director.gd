@@ -24,8 +24,19 @@ var base_pitch := deg_to_rad(FLIGHT_PITCH_BASE)
 var base_roll := 0.0
 var base_fov := 75.0
 var installed := false
+# Tuned: keep combat recoil as a bounded spring layered over the normal camera chase.
+const IMPACT_SPRING := 64.0
+const IMPACT_DAMPING := 16.0
+const IMPACT_MAX_STEP := 0.033
+var _impact_offset := Vector3.ZERO
+var _impact_velocity := Vector3.ZERO
+var _impact_roll_offset := 0.0
+var _impact_roll_velocity := 0.0
+var _last_applied_impact_offset := Vector3.ZERO
+var _last_applied_impact_roll := 0.0
 
 func _ready() -> void:
+	add_to_group("flight_camera_director")
 	_run_contract_checks()
 	call_deferred("_bind_camera")
 
@@ -50,6 +61,42 @@ static func calculate_target_pitch(default_pitch: float, flight_ratio: float, ve
 	var ratio := clampf(flight_ratio, 0.0, 1.0)
 	var speed_pitch := lerpf(default_pitch, deg_to_rad(FLIGHT_PITCH_HIGH_SPEED), ratio)
 	return speed_pitch - clampf(vertical_speed * 0.0015, -MAX_VERTICAL_PITCH_OFFSET, MAX_VERTICAL_PITCH_OFFSET)
+
+static func calculate_impact_kick(local_direction: Vector3, strength: float) -> Vector3:
+	var direction := local_direction.normalized()
+	var weight := clampf(strength, 0.0, 1.0)
+	return Vector3(-direction.x * 0.18, -direction.y * 0.10, -direction.z * 0.24) * weight
+
+static func calculate_impact_roll_velocity(local_direction: Vector3, strength: float) -> float:
+	var weight := clampf(strength, 0.0, 1.0)
+	return clampf(-clampf(local_direction.x, -1.0, 1.0) * weight * 0.38, -0.8, 0.8)
+
+func receive_combat_impact(world_impulse: Vector3, damage: float) -> void:
+	if not installed or camera == null or not is_instance_valid(camera):
+		return
+	if not is_finite(damage) or damage <= 0.0 or world_impulse.length_squared() <= 0.0001:
+		return
+	var local_direction := camera.global_basis.inverse() * world_impulse.normalized()
+	var strength := clampf(damage / 70.0, 0.0, 1.0)
+	_impact_velocity = (_impact_velocity + calculate_impact_kick(local_direction, strength) * 8.5).limit_length(2.4)
+	_impact_roll_velocity = clampf(
+		_impact_roll_velocity + calculate_impact_roll_velocity(local_direction, strength),
+		-0.8,
+		0.8
+	)
+
+func _step_impact_spring(delta: float) -> void:
+	var safe_delta := clampf(delta, 0.0, IMPACT_MAX_STEP)
+	_impact_velocity += (-_impact_offset * IMPACT_SPRING - _impact_velocity * IMPACT_DAMPING) * safe_delta
+	_impact_offset += _impact_velocity * safe_delta
+	_impact_roll_velocity += (-_impact_roll_offset * IMPACT_SPRING - _impact_roll_velocity * IMPACT_DAMPING) * safe_delta
+	_impact_roll_offset += _impact_roll_velocity * safe_delta
+	if _impact_offset.length_squared() < 0.000001 and _impact_velocity.length_squared() < 0.0001:
+		_impact_offset = Vector3.ZERO
+		_impact_velocity = Vector3.ZERO
+	if absf(_impact_roll_offset) < 0.0001 and absf(_impact_roll_velocity) < 0.001:
+		_impact_roll_offset = 0.0
+		_impact_roll_velocity = 0.0
 
 func _bind_camera() -> void:
 	for frame_index in range(20):
@@ -78,7 +125,6 @@ func _process(delta: float) -> void:
 	var target_position := base_position
 	var target_pitch := base_pitch
 	var target_roll := base_roll
-	var target_fov := base_fov
 	if flying:
 		var flight_ratio := calculate_flight_ratio(speed, base_speed)
 		var lateral_speed := hero.global_basis.x.dot(horizontal_velocity)
@@ -92,14 +138,18 @@ func _process(delta: float) -> void:
 		# 5-7: stable pitch, vertical velocity anticipation and capped bank.
 		target_pitch = calculate_target_pitch(base_pitch, flight_ratio, hero.velocity.y)
 		target_roll = clampf(-lateral_ratio * MAX_BANK_ROLL * flight_ratio, -MAX_BANK_ROLL, MAX_BANK_ROLL)
-		# 8-9: FOV communicates speed/boost and eases back to the captured base FOV on landing.
-		target_fov = calculate_target_fov(base_fov, flight_ratio, boosting)
+		# HeroController owns live FOV, including aim/boost blending; this director owns framing only.
 	# 10: exponential response is consistent across frame rates; delta clamp avoids resume jumps.
+	_step_impact_spring(delta)
 	var blend := frame_rate_independent_blend(delta, RESPONSE)
-	camera.position = camera.position.lerp(target_position, blend)
+	var unshaken_position := camera.position - _last_applied_impact_offset
+	unshaken_position = unshaken_position.lerp(target_position, blend)
+	camera.position = unshaken_position + _impact_offset
+	_last_applied_impact_offset = _impact_offset
 	camera.rotation.x = lerpf(camera.rotation.x, target_pitch, blend)
-	camera.rotation.z = lerpf(camera.rotation.z, target_roll, blend)
-	camera.fov = lerpf(camera.fov, target_fov, blend)
+	var unshaken_roll := camera.rotation.z - _last_applied_impact_roll
+	camera.rotation.z = lerp_angle(unshaken_roll, target_roll, blend) + _impact_roll_offset
+	_last_applied_impact_roll = _impact_roll_offset
 
 func _run_contract_checks() -> void:
 	var checks := [
@@ -115,7 +165,12 @@ func _run_contract_checks() -> void:
 		frame_rate_independent_blend(0.0, RESPONSE) == 0.0,
 		frame_rate_independent_blend(1.0, RESPONSE) < 1.0,
 		frame_rate_independent_blend(1.0 / 60.0, RESPONSE) > 0.0,
-		calculate_target_pitch(0.0, 0.0, 100.0) <= MAX_VERTICAL_PITCH_OFFSET
+		calculate_target_pitch(0.0, 0.0, 100.0) <= MAX_VERTICAL_PITCH_OFFSET,
+		calculate_impact_kick(Vector3.ZERO, 1.0).length_squared() == 0.0,
+		calculate_impact_kick(Vector3(0.0, 0.0, -1.0), 1.0).distance_to(Vector3(0.0, 0.0, 0.24)) < 0.0001,
+		calculate_impact_roll_velocity(Vector3.RIGHT, 1.0) < 0.0,
+		calculate_impact_roll_velocity(Vector3.LEFT, 1.0) > 0.0,
+		calculate_impact_roll_velocity(Vector3.RIGHT, 4.0) >= -0.8
 	]
 	var passed := true
 	for check in checks:

@@ -471,6 +471,10 @@ func _damage_target(target: Node3D, amount: float, impulse: Vector3) -> void:
 	var safe_damage := clampf(amount, 0.0, MAX_DAMAGE_PER_HIT)
 	var safe_impulse := impulse.limit_length(MAX_KNOCKBACK_PER_HIT)
 	target.call("take_damage", safe_damage, safe_impulse)
+	# Keep impact feel attached to confirmed hits, not attack button presses or whiffs.
+	var camera_director := get_tree().get_first_node_in_group("flight_camera_director")
+	if camera_director != null and camera_director.has_method("receive_combat_impact"):
+		camera_director.call("receive_combat_impact", safe_impulse, safe_damage)
 	var effect_pool := get_tree().get_first_node_in_group("combat_effect_pool")
 	if effect_pool != null:
 		effect_pool.call("spawn_impact", target.global_position + Vector3.UP * 0.12, clampf(safe_damage / 72.0, 0.5, 1.5))
