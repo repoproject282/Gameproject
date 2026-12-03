@@ -51,8 +51,10 @@ func _ready() -> void:
 	_status.text = "RESCUE CIVILIANS  //  CLEAR THREE WAVES"
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_status.add_theme_font_size_override("font_size", 12)
+	_status.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_status.clip_text = true
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_status.add_theme_font_size_override("font_size", 10)
 	_status.add_theme_color_override("font_color", Color(0.72, 0.91, 1.0))
 	_status.custom_minimum_size = Vector2(0.0, 32.0)
 	_panel.add_child(_status)
@@ -109,6 +111,8 @@ func _refresh_director_state() -> void:
 	_button.text = str(director.call("get_action_label"))
 	_button.disabled = not bool(director.call("can_accept"))
 	_status.text = str(director.call("get_status_text"))
+	# Keep the text line inside the fixed panel after content changes.
+	_status.size = Vector2(maxf(0.0, _panel.size.x - 16.0), 32.0)
 
 func _on_response_pressed() -> void:
 	var director := get_tree().get_first_node_in_group("city_emergency_director")

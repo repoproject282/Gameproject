@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: c7fd9a57165fef234a0036700dabefb6a8d5ce95 (first parent of the fixed-size city emergency HUD layout correction).
+- Memory checkpoint base SHA: 25250805dadcef8f99bd6d6abf79fe2d3b3fd4f3 (first parent of the one-line city emergency HUD status correction).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -608,3 +608,11 @@
 - The city emergency gameplay, three event definitions, civilian proximity triggers, three hostile waves and CampaignDirector save integration are unchanged. This commit only changes the small dedicated HUD script and memory.
 - The prior corrected-head CI passed flight, combat, boss/campaign, world, character, UI, save and controller capture suites. The visual quality of the underlying blockout district is still preliminary; screenshots do not indicate production-art approval.
 - Physical Fold 8 sustained frame pacing, FPS, memory, thermals and battery remain UNVERIFIED. Preserve GL Compatibility and the Android ARM64 preset.
+
+
+## City emergency HUD one-line status sizing — parent 25250805dadcef8f99bd6d6abf79fe2d3b3fd4f3
+- Exact source HEAD 25250805dadcef8f99bd6d6abf79fe2d3b3fd4f3: the fixed-Panel correction removed the full-height background; manual inspection of the new 1280x720 UI capture confirmed the hero and street remained unobscured and the panel was compact (92px high).
+- The measured layout contract still reported `CITY_EMERGENCY_HUD_LAYOUT=FAIL` because the Label status control expanded to 657px vertically after word wrapping. The button and panel dimensions were correct; the remaining issue was the status text rect.
+- Correction: disable Label autowrap, enable clipping with ellipsis, reduce the status font to 10px and reapply the status rect after text refresh. The label remains within a 32px line inside the 92px fixed panel. Exact-new-HEAD UI marker and frame review are required before visual approval.
+- This is a targeted touch HUD polish repair. No gameplay, combat, city emergency logic, save data, rendering method, Android preset or workflow configuration changed.
+- Physical Fold 8 frame pacing, sustained FPS, thermals, memory and battery remain UNVERIFIED.
