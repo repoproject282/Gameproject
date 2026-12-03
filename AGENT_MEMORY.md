@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 5e7eda42d79f5574483b1a1c04e15db7f5b3c343 (first parent of the city emergency lifecycle test damage and report-gating correction).
+- Memory checkpoint base SHA: 9158633a6a4dad863883bdde9b2c81192cef48bb (first parent of the city emergency lifecycle test damage and report-gating correction).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -649,3 +649,9 @@
 
 ## Recent Turn Log (Rolling Last 10 Turns)
 - [High-detail Meridian architecture kit] scripts/city_architecture_upgrade.gd, scripts/main.gd, src/qa/world_clip_qa.gd, AGENT_MEMORY.md | Replaced repeated tapered-cylinder towers and close-range box placeholders with 16 four-variant multi-surface PBR architectural meshes, dense facade window modules, framed glazing, structural fins, selected balconies, roof details and clustered foliage; resized existing tower collisions; added exact rendered-capture geometry and legacy-blockout inventory gate | Inspect exact-HEAD world and flight clips before visual approval and extend the authored asset kit to street-level props.
+
+
+## Architecture capture compile correction — parent 9158633a6a4dad863883bdde9b2c81192cef48bb
+- The first exact-HEAD rendered workflow exposed a static GDScript inference error in the new facade vertical-fin transform. The renderer could not infer the Vector3 type because the loop offset originated from a Variant array. The dependent main script consequently failed to load and capture QA jobs reported secondary HUD/camera/hero binding errors.
+- Corrected the offset to an explicit float and the derived fin centre to an explicit Vector3. Also removed a Dictionary cast from the world visual QA inventory and now obtains the typed Dictionary value directly.
+- Exact-head import, self-tests, world/flight captures and Android build must be re-run before any visual or build claims. The initial Android workflow had succeeded on its own source SHA, but this correction requires a fresh rebuild before distribution.

@@ -117,7 +117,8 @@ static func run(tree: SceneTree) -> Dictionary:
 				architecture_metrics["surface_batches"] = int(architecture_metrics["surface_batches"]) + architecture_surface.mesh.get_surface_count()
 		elif child_name.begins_with("District_TaperedTower_"):
 			visible_blockout_towers += 1
-	var variant_count := (architecture_metrics["variants"] as Dictionary).size()
+	var variant_map: Dictionary = architecture_metrics["variants"]
+	var variant_count := variant_map.size()
 	var architecture_quality_ok := int(architecture_metrics["buildings"]) == 16
 	architecture_quality_ok = architecture_quality_ok and variant_count == 4
 	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["windows"]) >= 1400

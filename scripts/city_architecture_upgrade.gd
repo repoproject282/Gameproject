@@ -120,7 +120,8 @@ static func _build_tower(index: int, width: float, height: float, depth: float, 
 				if variant in [1, 3] and side == 0 and floor_index % 3 == 1 and column % 2 == 0:
 					_append_balcony(metal, center, window_width, yaw, normal)
 		for fin_index in [-1.0, 1.0]:
-			var fin_center := face_center + axis_x * (fin_index * span * 0.445) + Vector3(0.0, height * 0.5, 0.0) + normal * 0.13
+			var fin_offset: float = float(fin_index)
+			var fin_center: Vector3 = face_center + axis_x * (fin_offset * span * 0.445) + Vector3(0.0, height * 0.5, 0.0) + normal * 0.13
 			_append_box(metal, fin_center, Vector3(0.20, height * 0.96, 0.28), yaw)
 		var lobby_center := face_center + Vector3(0.0, 1.95, 0.0) + normal * 0.12
 		_append_window(glass, metal, accent, lobby_center, span * 0.52, 2.15, yaw, normal)
