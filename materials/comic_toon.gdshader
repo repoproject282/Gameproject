@@ -27,9 +27,13 @@ uniform sampler2D normal_texture : hint_normal, repeat_enable;
 uniform sampler2D roughness_texture : repeat_enable;
 uniform sampler2D metallic_texture : repeat_enable;
 uniform vec2 texture_scale = vec2(1.0, 1.0);
+uniform vec2 detail_fade_distance = vec2(24.0, 112.0);
 
 void fragment() {
 	vec2 tiled_uv = UV * texture_scale;
+	float fade_end = max(detail_fade_distance.y, detail_fade_distance.x + 1.0);
+	float detail_fade = 1.0 - smoothstep(detail_fade_distance.x, fade_end, length(VERTEX));
+	float distance_detail_weight = mix(0.30, 1.0, detail_fade);
 	vec3 sampled_texel = use_albedo_texture ? texture(albedo_texture, tiled_uv).rgb : vec3(1.0);
 	vec3 texel = mix(vec3(1.0), sampled_texel, texture_strength);
 	vec3 material_tint = base_color.rgb * texel;
@@ -46,7 +50,7 @@ void fragment() {
 	float dot_distance = length(dot_cell);
 	float dot_edge = max(fwidth(dot_distance), 0.008);
 	float dot_mask = 1.0 - smoothstep(0.22 - dot_edge, 0.22 + dot_edge, dot_distance);
-	float dot_tone = 1.0 - dot_mask * comic_dot_strength * shadow_tone;
+	float dot_tone = 1.0 - dot_mask * comic_dot_strength * shadow_tone * detail_fade;
 
 	vec2 hatch_uv = tiled_uv * comic_hatch_scale;
 	float hatch_edge = max(fwidth(hatch_uv.x), 0.006);
@@ -55,10 +59,10 @@ void fragment() {
 	float hatch_line_a = 1.0 - smoothstep(0.025, 0.025 + hatch_edge, hatch_phase_a);
 	float hatch_line_b = 1.0 - smoothstep(0.025, 0.025 + hatch_edge, hatch_phase_b);
 	float hatch_mask = max(hatch_line_a, hatch_line_b);
-	float hatch_tone = 1.0 - hatch_mask * comic_hatch_strength * shadow_tone;
+	float hatch_tone = 1.0 - hatch_mask * comic_hatch_strength * shadow_tone * detail_fade;
 
 	float grain_hash = fract(sin(dot(floor(tiled_uv * 96.0), vec2(12.9898, 78.233))) * 43758.5453);
-	float grain_value = (grain_hash - 0.5) * comic_grain_strength;
+	float grain_value = (grain_hash - 0.5) * comic_grain_strength * distance_detail_weight;
 	vec3 suit_color = clamp(material_tint * dot_tone * hatch_tone + vec3(grain_value), vec3(0.0), vec3(1.0));
 
 	float damage = clamp(damage_blend, 0.0, 1.0);
@@ -68,7 +72,7 @@ void fragment() {
 
 	if (use_normal_texture) {
 		NORMAL_MAP = texture(normal_texture, tiled_uv).rgb;
-		NORMAL_MAP_DEPTH = 0.42;
+		NORMAL_MAP_DEPTH = 0.42 * mix(0.55, 1.0, detail_fade);
 	}
 	float pbr_roughness = use_roughness_texture ? texture(roughness_texture, tiled_uv).r : material_roughness;
 	float pbr_metallic = use_metallic_texture ? texture(metallic_texture, tiled_uv).r : material_metallic;
