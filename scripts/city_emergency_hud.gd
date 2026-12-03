@@ -16,15 +16,28 @@ func _ready() -> void:
 	add_child(root)
 	_panel = PanelContainer.new()
 	_panel.name = "CityEmergencyPanel"
+	# A CanvasLayer child defaults can otherwise inherit a full-viewport anchor rectangle.
+	# Pin the panel to the top-left origin before applying its measured compact layout.
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	_panel.anchor_left = 0.0
+	_panel.anchor_top = 0.0
+	_panel.anchor_right = 0.0
+	_panel.anchor_bottom = 0.0
+	_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_panel.add_theme_stylebox_override("panel", _panel_style())
 	root.add_child(_panel)
 	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	column.add_theme_constant_override("separation", 4)
 	_panel.add_child(column)
 	_button = Button.new()
 	_button.name = "StartCityResponse"
 	_button.text = "START CITY RESPONSE"
 	_button.custom_minimum_size = Vector2(0.0, 46.0)
+	_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_button.add_theme_font_size_override("font_size", 15)
 	_button.tooltip_text = "Rescue civilians and clear three hostile waves"
 	_button.focus_mode = Control.FOCUS_ALL
@@ -38,6 +51,8 @@ func _ready() -> void:
 	_status.add_theme_font_size_override("font_size", 12)
 	_status.add_theme_color_override("font_color", Color(0.72, 0.91, 1.0))
 	_status.custom_minimum_size = Vector2(0.0, 28.0)
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	column.add_child(_status)
 	var viewport := get_viewport()
 	if viewport != null and not viewport.size_changed.is_connected(_refresh_layout):
@@ -58,9 +73,10 @@ func _refresh_layout() -> void:
 	if viewport_size == _last_layout_size:
 		return
 	_last_layout_size = viewport_size
-	var panel_width := minf(324.0, maxf(230.0, viewport_size.x - 20.0))
+	var panel_width := minf(324.0, maxf(180.0, viewport_size.x - 20.0))
 	_panel.position = Vector2((viewport_size.x - panel_width) * 0.5, 12.0)
-	_panel.size = Vector2(panel_width, 86.0)
+	_panel.size = Vector2(panel_width, 92.0)
+	_panel.custom_minimum_size = Vector2(panel_width, 92.0)
 
 func _refresh_director_state() -> void:
 	if _button == null or _status == null:
