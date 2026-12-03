@@ -9,7 +9,12 @@ const REGIONAL_DESTINATION_IDS: Array[String] = [
 const DISCOVERED_LANDMARK_IDS: Array[String] = [
 	"civic_spire", "helix_plaza", "foundry_row", "skyline_exchange", "central_station"
 ]
-const SIDE_CONTRACT_IDS: Array[String] = ["foundry_relay", "helix_courier", "station_rescue"]
+const SIDE_CONTRACT_IDS: Array[String] = [
+	"foundry_relay", "helix_courier", "station_rescue",
+	"civic_evacuation", "plaza_containment", "metro_tunnel_sweep",
+	"skyline_intercept", "west_overlook_rescue", "eastline_relay",
+	"foundry_blackout", "helix_containment", "transit_lockdown", "district_standoff"
+]
 const CITY_MISSION_TITLES: Array[String] = ["CIVIC DISTRESS", "ROOFTOP RESPONSE", "INDUSTRIAL RESCUE"]
 const CAMPAIGN_PERSISTENCE_QA_SLOT := "qa_campaign_persistence"
 
