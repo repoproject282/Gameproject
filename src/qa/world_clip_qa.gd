@@ -100,7 +100,7 @@ static func run(tree: SceneTree) -> Dictionary:
 	checks.append({"name": "world_clip_environment_landmark_street_scale", "passed": environment_readability_ok, "counts": environment_counts})
 	_emit_keyframe(keyframe_sequence, 3, "DISTRICT_SKYLINE_AND_STREET_LEVEL_ESTABLISHING_SHOT")
 	print("WORLD_CLIP_ENVIRONMENT_COUNTS=%s" % str(environment_counts))
-	var architecture_metrics := {"buildings": 0, "windows": 0, "triangles": 0, "surface_batches": 0, "variants": {}}
+	var architecture_metrics := {"buildings": 0, "windows": 0, "triangles": 0, "surface_batches": 0, "collision_bodies": 0, "collision_shapes": 0, "variants": {}}
 	var visible_blockout_towers := 0
 	for child in hub.get_children():
 		var child_name := str(child.name)
@@ -117,23 +117,51 @@ static func run(tree: SceneTree) -> Dictionary:
 				architecture_metrics["surface_batches"] = int(architecture_metrics["surface_batches"]) + architecture_surface.mesh.get_surface_count()
 		elif child_name.begins_with("District_TaperedTower_"):
 			visible_blockout_towers += 1
+	var tower_collision_bodies := 0
+	var tower_collision_shapes := 0
+	var tower_collision_geometry_ok := true
+	for tower_index in range(16):
+		var tower_body := hub.get_node_or_null("District_Tower_%02d_Collision" % tower_index) as StaticBody3D
+		if tower_body == null:
+			tower_collision_geometry_ok = false
+			continue
+		tower_collision_bodies += 1
+		var tower_shape: CollisionShape3D
+		for candidate in tower_body.get_children():
+			if candidate is CollisionShape3D:
+				tower_shape = candidate as CollisionShape3D
+				break
+		if tower_shape == null or tower_shape.disabled:
+			tower_collision_geometry_ok = false
+			continue
+		tower_collision_shapes += 1
+		var tower_box := tower_shape.shape as BoxShape3D
+		tower_collision_geometry_ok = tower_collision_geometry_ok and tower_box != null
+		if tower_box != null:
+			tower_collision_geometry_ok = tower_collision_geometry_ok and tower_box.size.x > 0.0 and tower_box.size.y > 0.0 and tower_box.size.z > 0.0
+	architecture_metrics["collision_bodies"] = tower_collision_bodies
+	architecture_metrics["collision_shapes"] = tower_collision_shapes
+	var tower_collision_coverage_ok := tower_collision_bodies == 16 and tower_collision_shapes == 16 and tower_collision_geometry_ok
 	var variant_map: Dictionary = architecture_metrics["variants"]
 	var variant_count := variant_map.size()
 	var architecture_quality_ok := int(architecture_metrics["buildings"]) == 16
+	architecture_quality_ok = architecture_quality_ok and tower_collision_coverage_ok
 	architecture_quality_ok = architecture_quality_ok and variant_count == 4
 	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["windows"]) >= 1400
 	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["triangles"]) >= 120000
 	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["surface_batches"]) >= 64
 	architecture_quality_ok = architecture_quality_ok and visible_blockout_towers == 0
 	checks.append({"name": "world_clip_detailed_city_architecture_replaces_blockout", "passed": architecture_quality_ok, "metrics": architecture_metrics, "legacy_blockout_towers": visible_blockout_towers})
-	print("CITY_ARCHITECTURE_REVIEW=%s|BUILDINGS=%d|VARIANTS=%d|FACADE_WINDOWS=%d|TRIANGLES=%d|SURFACE_BATCHES=%d|BLOCKOUT_TOWERS=%d" % [
+	print("CITY_ARCHITECTURE_REVIEW=%s|BUILDINGS=%d|VARIANTS=%d|FACADE_WINDOWS=%d|TRIANGLES=%d|SURFACE_BATCHES=%d|BLOCKOUT_TOWERS=%d|TOWER_COLLIDERS=%d|TOWER_SHAPES=%d" % [
 		"PASS" if architecture_quality_ok else "FAIL",
 		int(architecture_metrics["buildings"]),
 		variant_count,
 		int(architecture_metrics["windows"]),
 		int(architecture_metrics["triangles"]),
 		int(architecture_metrics["surface_batches"]),
-		visible_blockout_towers
+		visible_blockout_towers,
+		tower_collision_bodies,
+		tower_collision_shapes
 	])
 	if not map_was_visible:
 		hub.call("toggle_map")

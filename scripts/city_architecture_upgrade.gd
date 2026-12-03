@@ -13,6 +13,7 @@ static func apply(city: Node3D) -> Dictionary:
 	_remove_old_tower_visuals(city)
 	var total_windows := 0
 	var total_triangles := 0
+	var collision_count := 0
 	var variants: Dictionary = {}
 	for index in range(16):
 		var x := GRID[int(index / 4)]
@@ -27,21 +28,23 @@ static func apply(city: Node3D) -> Dictionary:
 		total_windows += int(building.get_meta("window_count", 0))
 		total_triangles += int(building.get_meta("triangle_count", 0))
 		variants[VARIANT_NAMES[variant]] = true
-		_update_tower_collision(city, index, x, z, width, depth, height)
+		if _update_tower_collision(city, index, x, z, width, depth, height):
+			collision_count += 1
 		_add_rooftop_beacon(city, index, x, z, height)
 	var tree_metrics := _upgrade_trees(city)
-	var passed := total_windows >= 1400 and total_triangles >= 120000
+	var passed := total_windows >= 1400 and total_triangles >= 120000 and collision_count == 16
 	passed = passed and variants.size() == 4 and int(tree_metrics["anchors"]) == 6
 	passed = passed and city.get_node_or_null("MeridianArchitecture_Building_00") != null
-	print("CITY_ARCHITECTURE_UPGRADE=%s|BUILDINGS=16|VARIANTS=%d|FACADE_WINDOWS=%d|TRIANGLES=%d|BATCHES=%d|TREE_CLUSTERS=%d" % [
+	print("CITY_ARCHITECTURE_UPGRADE=%s|BUILDINGS=16|VARIANTS=%d|FACADE_WINDOWS=%d|TRIANGLES=%d|BATCHES=%d|TREE_CLUSTERS=%d|COLLISION_BODIES=%d" % [
 		"PASS" if passed else "FAIL", variants.size(), total_windows, total_triangles,
-		16 * SURFACE_KEYS.size(), int(tree_metrics["clusters"])
+		16 * SURFACE_KEYS.size(), int(tree_metrics["clusters"]), collision_count
 	])
 	if not passed:
 		push_error("Meridian architecture inventory did not meet its geometry or foliage target.")
 	return {"passed": passed, "buildings": 16, "variants": variants.size(),
 		"windows": total_windows, "triangles": total_triangles,
-		"batches": 16 * SURFACE_KEYS.size(), "tree_clusters": tree_metrics["clusters"]}
+		"batches": 16 * SURFACE_KEYS.size(), "tree_clusters": tree_metrics["clusters"],
+		"collision_bodies": collision_count}
 
 static func _remove_old_tower_visuals(city: Node3D) -> void:
 	var legacy_prefixes: Array[String] = [
@@ -262,22 +265,34 @@ static func _make_material(color: Color, texture_kind: String, metallic_value: f
 		material.emission_energy_multiplier = 0.10
 	return material
 
-static func _update_tower_collision(city: Node3D, index: int, x: float, z: float, width: float, depth: float, height: float) -> void:
+static func _update_tower_collision(city: Node3D, index: int, x: float, z: float, width: float, depth: float, height: float) -> bool:
 	var body := city.get_node_or_null("District_Tower_%02d_Collision" % index) as StaticBody3D
 	if body == null:
 		push_error("Missing tower collision body for architecture index %d." % index)
-		return
-	var collision := body.get_node_or_null("CollisionShape3D") as CollisionShape3D
-	if collision == null:
-		push_error("Missing tower collision shape for architecture index %d." % index)
-		return
-	var cylinder := collision.shape as CylinderShape3D
-	if cylinder == null:
-		push_error("Unexpected tower collision type for architecture index %d." % index)
-		return
-	cylinder.radius = maxf(width, depth) * 0.54
-	cylinder.height = height + 2.5
+		return false
+
+	# Resolve by node type rather than relying on the default child name in legacy generated bodies.
+	var collision_shape: CollisionShape3D
+	for child in body.get_children():
+		if child is CollisionShape3D:
+			collision_shape = child as CollisionShape3D
+			break
+	if collision_shape == null:
+		collision_shape = CollisionShape3D.new()
+		collision_shape.name = "CollisionShape3D"
+		body.add_child(collision_shape)
+
+	# The authored towers are chamfered rectangular shells, so a box collider is a closer
+	# approximation than the old cylinder and includes a small margin around the facade.
+	var box := collision_shape.shape as BoxShape3D
+	if box == null:
+		box = BoxShape3D.new()
+		collision_shape.shape = box
+	box.size = Vector3(width + 0.65, height + 2.5, depth + 0.65)
+	collision_shape.disabled = false
 	body.position = Vector3(x, height * 0.5, z)
+	return collision_shape.get_parent() == body and not collision_shape.disabled \
+		and box.size.x > 0.0 and box.size.y > 0.0 and box.size.z > 0.0
 
 static func _add_rooftop_beacon(city: Node3D, index: int, x: float, z: float, height: float) -> void:
 	var root := Node3D.new()
