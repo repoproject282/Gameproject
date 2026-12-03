@@ -41,14 +41,20 @@ func _check_missing_hero_does_not_start_scan(travel: Variant) -> int:
 	return _expect(passed, "A missing hero must not leave a false active-scan indicator.")
 
 func _check_scan_discovers_nearby_points(travel: Variant) -> int:
+	var points_before: Array[Dictionary] = travel.get_region_map_points()
+	var unique_ids: Dictionary = {}
+	for point in points_before:
+		var point_id := str(point.get("id", ""))
+		unique_ids[point_id] = true
 	var discovered: int = travel.pulse_scan()
 	var points: Array[Dictionary] = travel.get_region_map_points()
 	var marked := 0
 	for point in points:
 		if bool(point.get("discovered", false)):
 			marked += 1
-	var passed: bool = discovered == 3 and marked == 3 and travel.is_scan_active()
-	return _expect(passed, "A valid scan should reveal nearby regional map points and start its timer.")
+	var passed: bool = points_before.size() == 5 and unique_ids.size() == points_before.size()
+	passed = passed and discovered == 5 and marked == 5 and travel.is_scan_active()
+	return _expect(passed, "A valid scan should reveal all five unique regional discoveries and start its timer.")
 
 func _check_repeat_scan_does_not_rediscover(travel: Variant) -> int:
 	var discovered: int = travel.pulse_scan()

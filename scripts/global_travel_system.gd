@@ -15,6 +15,29 @@ const DESTINATIONS: Array[Dictionary] = [
 	{"id": "sydney", "name": "Harbour Sector", "country": "Sydney, Australia", "summary": "Coastal skyline and the Harbour Needle lookout.", "origin": Vector3(16000.0, 0.0, 16000.0), "ground_color": Color(0.20, 0.27, 0.29), "building_color": Color(0.10, 0.20, 0.25), "accent_color": Color(0.18, 0.78, 0.70), "landmark": "HARBOUR NEEDLE", "operation": "Secure the harbour approach against raiders.", "landmark_height": 42.0}
 ]
 
+const REGION_POINT_CATALOG: Dictionary = {
+	"new_york": [
+		{"id":"liberty_pier","name":"Liberty Pier","offset":Vector3(-48.0, 0.5, -18.0),"description":"Waterfront rescue access and the Liberty Beacon overlook."},
+		{"id":"exchange_arcade","name":"Exchange Arcade","offset":Vector3(46.0, 0.5, 32.0),"description":"Financial district service lane beneath the Atlantic Exchange towers."}
+	],
+	"london": [
+		{"id":"thames_walk","name":"Thames Walk","offset":Vector3(-46.0, 0.5, -25.0),"description":"River-facing promenade and a clear route to the Thames Crown."},
+		{"id":"borough_relay","name":"Borough Relay","offset":Vector3(48.0, 0.5, 31.0),"description":"South-bank emergency relay beside the civic blocks."}
+	],
+	"tokyo": [
+		{"id":"neon_crossing","name":"Neon Crossing","offset":Vector3(-52.0, 0.5, -24.0),"description":"High-traffic crossing at the edge of the Neon Ward."},
+		{"id":"sky_garden","name":"Sky Garden","offset":Vector3(49.0, 0.5, 38.0),"description":"Elevated green space with a view across the Neon Pinnacle."}
+	],
+	"paris": [
+		{"id":"aster_gardens","name":"Aster Gardens","offset":Vector3(-47.0, 0.5, 25.0),"description":"Landscaped civic gardens beside the Aster Spire approach."},
+		{"id":"grand_avenue","name":"Grand Avenue","offset":Vector3(48.0, 0.5, -30.0),"description":"Stone avenue crossing and central route through the Apex Quarter."}
+	],
+	"sydney": [
+		{"id":"harbourfront","name":"Harbourfront","offset":Vector3(-50.0, 0.5, -28.0),"description":"Coastal lookout and harbour response access."},
+		{"id":"coastal_relay","name":"Coastal Relay","offset":Vector3(48.0, 0.5, 30.0),"description":"Emergency communications point above the Harbour Sector."}
+	]
+}
+
 const REGION_CACHE_LIMIT := 2 # Tuned: retain the active and previous hub without pinning all five regions in mobile memory.
 
 var _home_hub: Node3D
@@ -63,6 +86,15 @@ func get_region_map_points() -> Array[Dictionary]:
 		{"id": "regional_landmark", "name": landmark_name, "position": origin + Vector3(0.0, 0.5, -34.0), "description": str(destination.get("operation", destination.get("summary", "Regional landmark.")))},
 		{"id": "boulevard_crossing", "name": "Boulevard Crossing", "position": origin + Vector3(0.0, 0.5, 5.0), "description": "Central road junction and navigation reference."}
 	]
+	var regional_points: Variant = REGION_POINT_CATALOG.get(_active_destination_id, [])
+	if regional_points is Array:
+		for point_value in regional_points:
+			if typeof(point_value) != TYPE_DICTIONARY:
+				continue
+			var point: Dictionary = point_value.duplicate(true)
+			var offset: Vector3 = point.get("offset", Vector3.ZERO)
+			point["position"] = origin + offset
+			points.append(point)
 	for point in points:
 		point["discovered"] = _discovered_region_points.has(str(point.get("id", "")))
 	return points
