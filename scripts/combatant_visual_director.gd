@@ -28,6 +28,14 @@ static func archetype_accent(archetype: String) -> Color:
 static func calculate_stride(speed: float, phase: float) -> float:
 	return sin(phase) * clampf(maxf(speed, 0.0) / 6.0, 0.0, 1.0) * 0.48
 
+static func _resolve_live_node3d(value: Variant) -> Node3D:
+	# Check instance lifetime before any type test or cast; defeated targets may already be freed.
+	if not is_instance_valid(value):
+		return null
+	if not value is Node3D:
+		return null
+	return value as Node3D
+
 func _ready() -> void:
 	add_to_group("combatant_visual_director")
 	_run_contract_checks()
@@ -43,35 +51,44 @@ func _process(delta: float) -> void:
 	_animate_targets()
 
 func _run_contract_checks() -> void:
+	var live_reference_probe := Node3D.new()
+	var stale_reference_probe := Node3D.new()
+	stale_reference_probe.free()
 	var checks := [
 		archetype_accent("striker") != archetype_accent("bruiser"),
 		archetype_accent("aerial") != archetype_accent("striker"),
 		calculate_stride(0.0, 1.2) == 0.0,
 		absf(calculate_stride(100.0, PI * 0.5)) <= 0.48,
-		absf(calculate_stride(3.0, PI * 0.5)) > 0.1
+		absf(calculate_stride(3.0, PI * 0.5)) > 0.1,
+		_resolve_live_node3d(live_reference_probe) == live_reference_probe,
+		_resolve_live_node3d(stale_reference_probe) == null
 	]
+	live_reference_probe.free()
 	var passed := true
 	for check in checks:
 		passed = passed and bool(check)
 	print("COMBATANT_VISUAL_CONTRACT=%s|CHECKS=%d" % ["PASS" if passed else "FAIL", checks.size()])
 	if not passed:
-		push_error("Combatant visual silhouette contract failed.")
+		push_error("Combatant visual silhouette/lifecycle contract failed.")
 
 func _scan_targets() -> void:
 	if not is_inside_tree():
 		return
 	for enemy_value in get_tree().get_nodes_in_group("training_targets"):
-		if not enemy_value is CharacterBody3D or not is_instance_valid(enemy_value):
+		var enemy_node := _resolve_live_node3d(enemy_value)
+		if enemy_node == null or not enemy_node is CharacterBody3D:
 			continue
-		var enemy := enemy_value as CharacterBody3D
+		var enemy := enemy_node as CharacterBody3D
 		if enemy.is_queued_for_deletion():
 			continue
 		var archetype := str(enemy.get("archetype"))
 		if archetype == "boss":
 			continue
-		var mesh_value: Variant = enemy.get("target_mesh")
-		var target_mesh := mesh_value as MeshInstance3D
-		if target_mesh == null or not is_instance_valid(target_mesh):
+		var target_mesh_node := _resolve_live_node3d(enemy.get("target_mesh"))
+		if target_mesh_node == null or not target_mesh_node is MeshInstance3D:
+			continue
+		var target_mesh := target_mesh_node as MeshInstance3D
+		if target_mesh.is_queued_for_deletion():
 			continue
 		if target_mesh.get_node_or_null("CombatantHumanoidRig") != null:
 			continue
@@ -234,18 +251,21 @@ func _build_humanoid_rig(enemy: CharacterBody3D, target_mesh: MeshInstance3D, ar
 
 func _animate_targets() -> void:
 	for record in _records:
-		var enemy := record.get("enemy") as CharacterBody3D
-		var rig := record.get("root") as Node3D
-		var left_arm := record.get("left_arm") as Node3D
-		var right_arm := record.get("right_arm") as Node3D
-		if enemy == null or not is_instance_valid(enemy) or rig == null or not is_instance_valid(rig):
+		var enemy_node := _resolve_live_node3d(record.get("enemy"))
+		var rig := _resolve_live_node3d(record.get("root"))
+		if enemy_node == null or not enemy_node is CharacterBody3D or rig == null:
 			continue
+		var enemy := enemy_node as CharacterBody3D
+		if enemy.is_queued_for_deletion() or rig.is_queued_for_deletion():
+			continue
+		var left_arm := _resolve_live_node3d(record.get("left_arm"))
+		var right_arm := _resolve_live_node3d(record.get("right_arm"))
 		var speed := Vector2(enemy.velocity.x, enemy.velocity.z).length()
 		var phase := _elapsed * 7.5 + float(record.get("phase", 0.0))
 		var swing := calculate_stride(speed, phase)
-		if left_arm != null and is_instance_valid(left_arm):
+		if left_arm != null and not left_arm.is_queued_for_deletion():
 			left_arm.rotation.z = deg_to_rad(-12.0) + swing
-		if right_arm != null and is_instance_valid(right_arm):
+		if right_arm != null and not right_arm.is_queued_for_deletion():
 			right_arm.rotation.z = deg_to_rad(12.0) - swing
 		var stagger := float(enemy.get("stagger_timer"))
 		var recoil := clampf(stagger / 1.25, 0.0, 1.0)
@@ -255,8 +275,12 @@ func _animate_targets() -> void:
 func _prune_records() -> void:
 	var valid_records: Array[Dictionary] = []
 	for record in _records:
-		var enemy := record.get("enemy") as CharacterBody3D
-		if enemy != null and is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
+		var enemy_node := _resolve_live_node3d(record.get("enemy"))
+		var rig := _resolve_live_node3d(record.get("root"))
+		if enemy_node == null or not enemy_node is CharacterBody3D or rig == null:
+			continue
+		var enemy := enemy_node as CharacterBody3D
+		if not enemy.is_queued_for_deletion() and not rig.is_queued_for_deletion():
 			valid_records.append(record)
 	_records = valid_records
 
