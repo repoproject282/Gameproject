@@ -236,6 +236,7 @@ func _ready() -> void:
 			push_error("Self-test script failed to load.")
 			return
 		var test_runner = self_test_script.new()
+		test_runner.name = "InGameSelfTest"
 		test_runner.exit_when_done = true
 		add_child(test_runner)
 	elif user_args.has("--capture-clip-a") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip") or user_args.has("--capture-save-clip") or user_args.has("--capture-flight-clip") or user_args.has("--capture-controller-clip"):

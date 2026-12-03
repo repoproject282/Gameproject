@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 11de93963266787c3942b36c82070da5cff1de1a (first parent of the city emergency end-to-end lifecycle QA addition).
+- Memory checkpoint base SHA: 5fad10cd9501d058a5d601226481746d894bcf16 (first parent of the city emergency lifecycle test damage and report-gating correction).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -625,3 +625,12 @@
 - Expected new named checks: event acceptance, civilian signal route/stage transition, two live production enemies, three-wave production damage progression, and completion reward/progression. Exact-new-HEAD Godot/Android CI and the lifecycle result marker are pending.
 - This closes the previous verification gap between catalog/save serialization and actual event progression. The test exercises the real signal callback and production enemy damage/death method, but does not yet measure a human-controlled Fold 8 playthrough or certify the look/feel of the encounter.
 - Preserve the original procedural hero and GL Compatibility renderer. Physical Fold 8 FPS, frame pacing, memory, thermals and battery remain UNVERIFIED.
+
+
+## City emergency lifecycle test damage and report-gating correction — parent 5fad10cd9501d058a5d601226481746d894bcf16
+- Exact source HEAD 5fad10cd9501d058a5d601226481746d894bcf16: first lifecycle QA attempt emitted two civilian rescue PASS checks and wave-one spawn PASS, but failed the full three-wave/reward checks. The diagnostic damage was `health + 1`; production standard enemies can apply a 0.72 super-armour damage multiplier, so this did not guarantee defeat. This was a QA-driver calibration failure and did not alter normal game combat.
+- Corrected test-only damage to `health * 2 + 1`, safely above the 0.72 applied-damage factor. Production enemy `take_damage()`, death removal, three-wave advance and final reward/completed-mission update remain the system under test.
+- The director now registers its lifecycle result directly with the standard `InGameSelfTest._check()` before the JSON report is serialized. The test-runner node is given the stable `InGameSelfTest` name; a failed lifecycle assertion therefore increments failed_checks and returns a failing process exit code rather than appearing only as an uncollected log error.
+- Explicit result metadata is set on success, failure, missing city, or a blocked/active-operation skip. A skipped lifecycle test is reported as a failed QA assertion rather than silently passing.
+- The diagnostic is scheduled only with `--self-test`; ordinary play and boot-preview do not run it. Exact-new-HEAD import, JSON result, rendered suite and Android ARM64 export are pending.
+- Memory stays below 200 KB and the audit-enforced 300 KiB ceiling. Keep GL Compatibility and all physical Fold 8 performance claims UNVERIFIED.

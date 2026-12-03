@@ -531,10 +531,15 @@ func _run_contract_checks() -> void:
 func _run_lifecycle_contract_self_test() -> void:
 	# This diagnostic runs only under --self-test and restores all live state before returning.
 	if _city == null or not is_instance_valid(_city):
+		set_meta("city_emergency_lifecycle_complete", true)
+		set_meta("city_emergency_lifecycle_passed", false)
+		_register_lifecycle_result(false, "City reference unavailable")
 		push_error("City emergency lifecycle QA has no city reference.")
-		assert(false, "City emergency lifecycle QA requires a valid city.")
 		return
 	if not can_accept():
+		set_meta("city_emergency_lifecycle_complete", true)
+		set_meta("city_emergency_lifecycle_passed", false)
+		_register_lifecycle_result(false, "Skipped because another operation is active or Meridian is hidden")
 		print("CITY_EMERGENCY_LIFECYCLE_RESULT=SKIPPED_ACTIVE_OPERATION")
 		return
 
@@ -592,7 +597,8 @@ func _run_lifecycle_contract_self_test() -> void:
 			if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not enemy.has_method("take_damage"):
 				all_waves_advanced = false
 				continue
-			var defeat_damage := float(enemy.get("health")) + 1.0
+			# Exceed worst-case standard-enemy super-armour reduction (72% applied damage).
+			var defeat_damage := maxf(1.0, float(enemy.get("health")) * 2.0 + 1.0)
 			enemy.call("take_damage", defeat_damage, Vector3.ZERO)
 		if _remaining_enemies() != 0:
 			all_waves_advanced = false
@@ -631,7 +637,19 @@ func _run_lifecycle_contract_self_test() -> void:
 	print("CITY_EMERGENCY_LIFECYCLE_RESULT=%s|CHECKS=%d" % [
 		"PASS" if passed else "FAIL", checks.size()
 	])
-	assert(passed, "City emergency event lifecycle QA failed.")
+	set_meta("city_emergency_lifecycle_passed", passed)
+	set_meta("city_emergency_lifecycle_complete", true)
+	_register_lifecycle_result(passed, "%d event lifecycle assertions completed" % checks.size())
+	if not passed:
+		push_error("City emergency event lifecycle QA failed.")
+
+func _register_lifecycle_result(passed: bool, detail: String) -> void:
+	var scene_root := get_tree().current_scene
+	var test_runner := scene_root.get_node_or_null("InGameSelfTest") if scene_root != null else null
+	if test_runner != null and test_runner.has_method("_check"):
+		test_runner.call("_check", "city_emergency_event_lifecycle", passed, detail)
+	else:
+		push_error("City emergency lifecycle result could not be registered in the standard self-test report.")
 
 func _make_emissive_material(color: Color, strength: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
