@@ -17,6 +17,7 @@ const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_directo
 const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
 const SaveIntegrityQA = preload("res://src/qa/save_integrity_qa.gd")
 const ControllerHapticsQA = preload("res://src/qa/controller_haptics_qa.gd")
+const RuntimeBudgetMonitor = preload("res://scripts/runtime_budget_monitor.gd")
 
 var _capture_completion_director: Node
 var _capture_completion_watchdog_enabled := false
@@ -163,6 +164,11 @@ func _ready() -> void:
 	var touch_hud := HUD.new()
 	touch_hud.name = "TouchHUD"
 	add_child(touch_hud)
+	# Debug APKs collect real device frame pacing and memory observations without changing quality.
+	if OS.is_debug_build():
+		var runtime_budget_monitor := RuntimeBudgetMonitor.new()
+		runtime_budget_monitor.name = "RuntimeBudgetMonitor"
+		add_child(runtime_budget_monitor)
 	call_deferred("_verify_android_boot_view")
 	var user_args := OS.get_cmdline_user_args()
 	if user_args.has("--capture-combat-clip"):
