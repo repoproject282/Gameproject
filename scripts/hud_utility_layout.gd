@@ -165,7 +165,7 @@ func _install_utility_menu() -> void:
 	_haptics_slider.focus_mode = Control.FOCUS_ALL
 	_haptics_slider.custom_minimum_size = Vector2(_menu_width - 30.0, 38.0)
 	_haptics_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_haptics_slider.disabled = _haptics_feedback == null
+	_haptics_slider.editable = _haptics_feedback != null
 	_haptics_slider.value_changed.connect(_on_haptics_intensity_changed)
 	action_list.add_child(_haptics_slider)
 	menu_toggle = Button.new()

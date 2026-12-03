@@ -189,10 +189,29 @@ static func load_profile(path: String, supported_version: int, expected_slot: St
 	}
 
 static func _checksum_payload(payload: Dictionary) -> String:
+	var normalized: Variant = JSON.parse_string(JSON.stringify(payload))
+	var canonical := _canonical_json(normalized)
 	var context := HashingContext.new()
 	var start_error := context.start(HashingContext.HASH_SHA256)
 	if start_error != OK:
 		push_error("Unable to initialize save integrity hashing: " + error_string(start_error))
 		return ""
-	context.update(JSON.stringify(payload).to_utf8_buffer())
+	context.update(canonical.to_utf8_buffer())
 	return context.finish().hex_encode()
+
+static func _canonical_json(value: Variant) -> String:
+	if typeof(value) == TYPE_DICTIONARY:
+		var source: Dictionary = value
+		var keys: Array = source.keys()
+		keys.sort()
+		var fields: Array[String] = []
+		for key in keys:
+			var key_text := str(key)
+			fields.append(JSON.stringify(key_text) + ":" + _canonical_json(source[key]))
+		return "{" + ",".join(fields) + "}"
+	if typeof(value) == TYPE_ARRAY:
+		var entries: Array[String] = []
+		for item in value:
+			entries.append(_canonical_json(item))
+		return "[" + ",".join(entries) + "]"
+	return JSON.stringify(value)
