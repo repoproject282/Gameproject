@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 5fad10cd9501d058a5d601226481746d894bcf16 (first parent of the city emergency lifecycle test damage and report-gating correction).
+- Memory checkpoint base SHA: 5e7eda42d79f5574483b1a1c04e15db7f5b3c343 (first parent of the city emergency lifecycle test damage and report-gating correction).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -634,3 +634,18 @@
 - Explicit result metadata is set on success, failure, missing city, or a blocked/active-operation skip. A skipped lifecycle test is reported as a failed QA assertion rather than silently passing.
 - The diagnostic is scheduled only with `--self-test`; ordinary play and boot-preview do not run it. Exact-new-HEAD import, JSON result, rendered suite and Android ARM64 export are pending.
 - Memory stays below 200 KB and the audit-enforced 300 KiB ceiling. Keep GL Compatibility and all physical Fold 8 performance claims UNVERIFIED.
+
+
+## High-detail Meridian architecture asset pass — parent 5e7eda42d79f5574483b1a1c04e15db7f5b3c343
+- User set a clear visual bar: no more blockout buildings in the next in-game footage; target the environmental density, architectural finish and hero-scale presentation associated with Spider-Man 2 while preserving Invincible's own visual identity and original assets.
+- Added an original runtime city-architecture kit with four distinct architectural languages: civic art-deco, glass exchange, foundry loft and Meridian residential. The kit builds chamfered tower shells, multi-floor glazed window bays with metal frames and sills, structural fins, selected balconies, horizontal floor bands, detailed parapets, roof service equipment and distinct crown treatments.
+- The 16 existing Meridian high-rise positions remain stable. Their visual silhouettes now target 34–62 m rather than the old repeated 22–46 m tapered cylinders; their existing collision volumes are resized and repositioned to match the new geometry.
+- The replacement buildings use four batched PBR surface materials per building, reusing EnvironmentArtDirection's textured material pipeline. The generated model inventory is checked for at least 1,400 facade windows, 120,000 triangles, 64 material surfaces and four architectural variants.
+- Replaced six single-sphere tree crowns with 24×16 foliage cluster meshes grouped in one MultiMesh, retained six top-level StreetTree_Crown anchors for the existing capture contract, and grouped trunks into a shared MultiMesh.
+- Removed the eight close-range box-mesh skyline placeholders from main.gd. The world capture now has a dedicated assertion requiring all 16 detailed building assets and zero legacy tapered-tower meshes.
+- This is original generated geometry, not copied Spider-Man models or assets. The mesh inventory is not proof of Spider-Man 2 parity or final art approval; exact-HEAD video still needs manual visual review for facade legibility, lighting, density, pop-in and mobile cost.
+- Street-level vehicles, civilians, signage, landmark interiors and wider-world architectural sets remain next art targets. The renderer and Android preset are unchanged.
+- Fold 8 sustained frame pacing, thermals, memory and battery remain UNVERIFIED.
+
+## Recent Turn Log (Rolling Last 10 Turns)
+- [High-detail Meridian architecture kit] scripts/city_architecture_upgrade.gd, scripts/main.gd, src/qa/world_clip_qa.gd, AGENT_MEMORY.md | Replaced repeated tapered-cylinder towers and close-range box placeholders with 16 four-variant multi-surface PBR architectural meshes, dense facade window modules, framed glazing, structural fins, selected balconies, roof details and clustered foliage; resized existing tower collisions; added exact rendered-capture geometry and legacy-blockout inventory gate | Inspect exact-HEAD world and flight clips before visual approval and extend the authored asset kit to street-level props.

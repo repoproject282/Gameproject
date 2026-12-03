@@ -14,6 +14,7 @@ const CharacterAssetQA = preload("res://src/qa/character_asset_clip_qa.gd")
 const HeroVisualEnhancer = preload("res://scripts/hero_visual_enhancer.gd")
 const CombatantVisualDirector = preload("res://scripts/combatant_visual_director.gd")
 const CityVisualUpgrade = preload("res://scripts/city_visual_upgrade.gd")
+const CityArchitectureUpgrade = preload("res://scripts/city_architecture_upgrade.gd")
 const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
 const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
 const CityEmergencyDirector = preload("res://scripts/city_emergency_director.gd")
@@ -111,6 +112,7 @@ func _ready() -> void:
 	var city := CityWorld.new()
 	city.name = "MeridianDistrict"
 	add_child(city)
+	CityArchitectureUpgrade.apply(city)
 	var city_visual_upgrade := CityVisualUpgrade.new()
 	city_visual_upgrade.name = "CityVisualUpgrade"
 	city.add_child(city_visual_upgrade)
@@ -135,16 +137,7 @@ func _ready() -> void:
 	var effect_pool = CombatEffectPool.new()
 	effect_pool.name = "CombatEffectPool"
 	add_child(effect_pool)
-	for i in range(8):
-		var building := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(5.0 + float(i % 3), 5.0 + float(i % 4) * 2.0, 5.0)
-		var palette := [Color(0.12, 0.18, 0.30), Color(0.18, 0.22, 0.36), Color(0.24, 0.18, 0.31), Color(0.16, 0.25, 0.34)]
-		building.mesh = mesh
-		building.material_override = _make_comic_material(palette[i % palette.size()], Color(0.18, 0.38, 0.62))
-		building.add_to_group("comic_toon_surfaces")
-		building.position = Vector3(-18 + i * 5.2, mesh.size.y * 0.5, -18 - (i % 2) * 8)
-		add_child(building)
+	# MeridianDistrict supplies the production skyline; no foreground box placeholders.
 	var hero = Hero.new()
 	hero.position = Vector3(0, 0.05, 4)
 	add_child(hero)
