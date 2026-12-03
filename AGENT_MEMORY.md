@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 4a44d926a71c2fec5a68732c4e17dc966a9f7a5c (first parent of the city emergency lifecycle test damage and report-gating correction).
+- Memory checkpoint base SHA: b7bdd63fd900c7abd3757e5d6fb7a21fe128bd93 (first parent of the city emergency lifecycle test damage and report-gating correction).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -24,10 +24,10 @@
 - Linux llvmpipe capture performance is software rendering only, never Fold 8 evidence.
 - Save JSON temp/backup recovery and controller feedback logic have automated checks; physical interruption recovery and DualSense hardware/haptics remain outstanding.
 - Every development commit updates this file with its exact first-parent SHA. Preserve progress; no force push, history rewrite, destructive reset or branch deletion; use compare-and-swap and verify post-commit HEAD.
-- User granted standing permission for AGENT_MEMORY.md updates without repeated approval and explicitly raised its full-file replacement ceiling to 300 KB on 2026-12-02. This file is exempt from the former 30 KB full-replacement restriction; retain the 300 KiB ceiling.
+- User grants AGENT_MEMORY.md updates without repeated approval. The current operating prompt sets a 200 KB ceiling; keep this file below 200,000 bytes. The former 8 KB restriction is obsolete. This file remains exempt from the 30 KB source-code read/replace caution.
 
 ## Locked Tuning & Architecture Decisions (Permanent - Max 15 Lines)
-- Persistent memory allowance: AGENT_MEMORY.md may grow to 300 KiB (307,200 bytes); the former 8 KB and 200 KB ceilings are obsolete and must not trigger compression.
+- Persistent memory allowance: keep AGENT_MEMORY.md below 200 KB (200,000 bytes) as specified by the current operating prompt; the former 8 KB restriction is obsolete.
 - Godot 4.7.2 Stable; Android target Samsung Fold 8, Snapdragon 8 Elite Gen 5 / Adreno.
 - Keep gl_compatibility until renderer/performance parity is established; physical Fold 8 launch/run is user-confirmed, while 60 FPS remains an unverified target.
 - Preserve bootstrap progress screen, non-black viewport boot check and boot_preview.png capture.
@@ -670,3 +670,9 @@
 - The same incomplete captures recorded llvmpipe software-render observations around 1–2 FPS, roughly 1,671–3,372 draw calls and up to 5.38 million primitives. These are CI software-renderer observations only, not Fold 8/Adreno measurements. The three AVI files were incomplete at timeout and are not visual sign-off.
 - Protected workflow configuration was inspected read-only. Its capture step uses a 180-second shell timeout; no protected workflow, export preset, renderer setting or Android configuration was changed. If capture jobs still time out after the collision fix, a longer protected workflow timeout will require explicit user approval.
 - Exact-new-HEAD import, world/collision QA, rendered capture reruns and Android export are pending. Keep GL Compatibility, the procedural hero and all physical Fold 8 performance statuses unchanged.
+
+## Memory checkpoint and size-policy alignment — parent b7bdd63fd900c7abd3757e5d6fb7a21fe128bd93
+- The first memory audit for commit b7bdd63fd900c7abd3757e5d6fb7a21fe128bd93 passed file readability and size checks (132,835 bytes) but failed its parent-checkpoint comparison because the active checkpoint line still named 4a44d926a71c2fec5a68732c4e17dc966a9f7a5c instead of the commit's first parent b7bdd63fd900c7abd3757e5d6fb7a21fe128bd93.
+- Aligned the active checkpoint to the exact first parent for this correction commit. The repository memory limit is also aligned with the current operating prompt at 200 KB; the live file remains below that limit.
+- This follow-up changes continuity metadata only; no gameplay code, QA assertions, workflow configuration, renderer, export preset or device setting was changed.
+- Exact-new-HEAD memory audit and CI reruns remain pending. Preserve the 200 KB ceiling.
