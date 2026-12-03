@@ -12,6 +12,7 @@ const CampaignBossManager = preload("res://scripts/campaign_boss_manager.gd")
 const ComicToonShader = preload("res://materials/comic_toon.gdshader")
 const CharacterAssetQA = preload("res://src/qa/character_asset_clip_qa.gd")
 const HeroVisualEnhancer = preload("res://scripts/hero_visual_enhancer.gd")
+const CombatantVisualDirector = preload("res://scripts/combatant_visual_director.gd")
 const CityVisualUpgrade = preload("res://scripts/city_visual_upgrade.gd")
 const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
 const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
@@ -148,6 +149,9 @@ func _ready() -> void:
 	var target = Target.new()
 	target.position = Vector3(0, 0.05, -8)
 	add_child(target)
+	var combatant_visual_director := CombatantVisualDirector.new()
+	combatant_visual_director.name = "CombatantVisualDirector"
+	add_child(combatant_visual_director)
 	var side_missions := SideMissionSpawner.new()
 	side_missions.name = "SideMissionSpawner"
 	side_missions.configure(city)
