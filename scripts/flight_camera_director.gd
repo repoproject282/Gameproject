@@ -1,26 +1,55 @@
 extends Node
-## Flight camera framing: smoothly increases chase distance/height as velocity rises.
-## Does not replace camera input, renderer, or physical movement.
+## Flight camera framing with frame-rate independent chase, velocity lead and speed FOV.
+## Does not alter hero physics, camera input, renderer or collision geometry.
 
 const BASE_CAMERA_POSITION := Vector3(0.0, 2.0, 7.5)
 const MAX_PULLBACK := 4.2
 const MAX_RAISE := 1.45
 const BOOST_PULLBACK := 1.15
+const MAX_VELOCITY_LEAD := 0.72
 const RESPONSE := 3.8
 const MAX_BANK_ROLL := deg_to_rad(7.0)
 const MAX_LATERAL_CAMERA_OFFSET := 0.38
 const FLIGHT_PITCH_BASE := -12.0
 const FLIGHT_PITCH_HIGH_SPEED := -7.5
+const MAX_FLIGHT_FOV_INCREASE := 7.0
+const BOOST_FOV_INCREASE := 3.0
+const MAX_VERTICAL_PITCH_OFFSET := deg_to_rad(2.5)
+const MAX_CAMERA_DELTA := 0.10
 
 var hero: CharacterBody3D
 var camera: Camera3D
 var base_position := BASE_CAMERA_POSITION
 var base_pitch := deg_to_rad(FLIGHT_PITCH_BASE)
 var base_roll := 0.0
+var base_fov := 75.0
 var installed := false
 
 func _ready() -> void:
+	_run_contract_checks()
 	call_deferred("_bind_camera")
+
+static func frame_rate_independent_blend(delta: float, response: float) -> float:
+	var safe_delta := clampf(delta, 0.0, MAX_CAMERA_DELTA)
+	return 1.0 - exp(-maxf(response, 0.0) * safe_delta)
+
+static func calculate_flight_ratio(horizontal_speed: float, base_speed: float) -> float:
+	return clampf(maxf(horizontal_speed, 0.0) / maxf(base_speed * 1.25, 1.0), 0.0, 1.0)
+
+static func calculate_lateral_ratio(side_speed: float, horizontal_speed: float) -> float:
+	return clampf(side_speed / maxf(horizontal_speed, 1.0), -1.0, 1.0)
+
+static func calculate_target_fov(default_fov: float, flight_ratio: float, boosting: bool) -> float:
+	var ratio := clampf(flight_ratio, 0.0, 1.0)
+	var target := default_fov + MAX_FLIGHT_FOV_INCREASE * ratio
+	if boosting:
+		target += BOOST_FOV_INCREASE * ratio
+	return clampf(target, 35.0, 110.0)
+
+static func calculate_target_pitch(default_pitch: float, flight_ratio: float, vertical_speed: float) -> float:
+	var ratio := clampf(flight_ratio, 0.0, 1.0)
+	var speed_pitch := lerpf(default_pitch, deg_to_rad(FLIGHT_PITCH_HIGH_SPEED), ratio)
+	return speed_pitch - clampf(vertical_speed * 0.0015, -MAX_VERTICAL_PITCH_OFFSET, MAX_VERTICAL_PITCH_OFFSET)
 
 func _bind_camera() -> void:
 	for frame_index in range(20):
@@ -32,33 +61,65 @@ func _bind_camera() -> void:
 				base_position = camera.position
 				base_pitch = camera.rotation.x
 				base_roll = camera.rotation.z
+				base_fov = camera.fov
 				installed = true
-				print("FLIGHT_CAMERA_DIRECTOR=READY|CAMERA=BOUND|BASE_POS=", base_position)
+				print("FLIGHT_CAMERA_DIRECTOR=READY|CAMERA=BOUND|BASE_POS=", base_position, "|BASE_FOV=", base_fov)
 				return
 	push_error("FlightCameraDirector could not bind the hero camera.")
 
 func _process(delta: float) -> void:
 	if not installed or hero == null or camera == null or not is_instance_valid(hero) or not is_instance_valid(camera):
 		return
-	var speed := Vector2(hero.velocity.x, hero.velocity.z).length()
+	var horizontal_velocity := Vector3(hero.velocity.x, 0.0, hero.velocity.z)
+	var speed := horizontal_velocity.length()
 	var base_speed := maxf(float(hero.get("flight_speed")), 1.0)
 	var flying := bool(hero.get("flying"))
-	var boost := bool(hero.get("boost_active"))
+	var boosting := flying and bool(hero.get("boost_active"))
 	var target_position := base_position
 	var target_pitch := base_pitch
 	var target_roll := base_roll
+	var target_fov := base_fov
 	if flying:
-		var flight_ratio := clampf(speed / (base_speed * 1.25), 0.0, 1.0)
-		var horizontal_velocity := Vector3(hero.velocity.x, 0.0, hero.velocity.z)
-		var lateral_ratio := clampf(hero.global_basis.x.dot(horizontal_velocity) / maxf(speed, 1.0), -1.0, 1.0)
-		# Tuned: the camera rolls and offsets gently into lateral acceleration, so turns read as banking rather than sideways sliding.
-		target_position.z += MAX_PULLBACK * flight_ratio + (BOOST_PULLBACK if boost else 0.0)
+		var flight_ratio := calculate_flight_ratio(speed, base_speed)
+		var lateral_speed := hero.global_basis.x.dot(horizontal_velocity)
+		var lateral_ratio := calculate_lateral_ratio(lateral_speed, speed)
+		# 1-4: speed/boost pullback, altitude, small velocity lead and side-slip framing.
+		target_position.z += MAX_PULLBACK * flight_ratio
+		target_position.z += BOOST_PULLBACK * flight_ratio if boosting else 0.0
+		target_position.z += MAX_VELOCITY_LEAD * flight_ratio
 		target_position.y += MAX_RAISE * flight_ratio
 		target_position.x += lateral_ratio * MAX_LATERAL_CAMERA_OFFSET * flight_ratio
-		target_pitch = lerpf(base_pitch, deg_to_rad(FLIGHT_PITCH_HIGH_SPEED), flight_ratio)
-		target_pitch -= clampf(hero.velocity.y * 0.0015, -0.045, 0.045)
-		target_roll = -lateral_ratio * MAX_BANK_ROLL * flight_ratio
-	var blend := clampf(delta * RESPONSE, 0.0, 1.0)
+		# 5-7: stable pitch, vertical velocity anticipation and capped bank.
+		target_pitch = calculate_target_pitch(base_pitch, flight_ratio, hero.velocity.y)
+		target_roll = clampf(-lateral_ratio * MAX_BANK_ROLL * flight_ratio, -MAX_BANK_ROLL, MAX_BANK_ROLL)
+		# 8-9: FOV communicates speed/boost and eases back to the captured base FOV on landing.
+		target_fov = calculate_target_fov(base_fov, flight_ratio, boosting)
+	# 10: exponential response is consistent across frame rates; delta clamp avoids resume jumps.
+	var blend := frame_rate_independent_blend(delta, RESPONSE)
 	camera.position = camera.position.lerp(target_position, blend)
 	camera.rotation.x = lerpf(camera.rotation.x, target_pitch, blend)
 	camera.rotation.z = lerpf(camera.rotation.z, target_roll, blend)
+	camera.fov = lerpf(camera.fov, target_fov, blend)
+
+func _run_contract_checks() -> void:
+	var checks := [
+		calculate_flight_ratio(0.0, 26.0) == 0.0,
+		calculate_flight_ratio(100.0, 26.0) == 1.0,
+		calculate_flight_ratio(-5.0, 26.0) == 0.0,
+		calculate_lateral_ratio(20.0, 10.0) == 1.0,
+		calculate_lateral_ratio(-20.0, 10.0) == -1.0,
+		calculate_target_fov(75.0, 0.0, true) == 75.0,
+		is_equal_approx(calculate_target_fov(75.0, 1.0, false), 82.0),
+		is_equal_approx(calculate_target_fov(75.0, 1.0, true), 85.0),
+		calculate_target_fov(179.0, 1.0, true) == 110.0,
+		frame_rate_independent_blend(0.0, RESPONSE) == 0.0,
+		frame_rate_independent_blend(1.0, RESPONSE) < 1.0,
+		frame_rate_independent_blend(1.0 / 60.0, RESPONSE) > 0.0,
+		calculate_target_pitch(0.0, 0.0, 100.0) <= MAX_VERTICAL_PITCH_OFFSET
+	]
+	var passed := true
+	for check in checks:
+		passed = passed and bool(check)
+	print("FLIGHT_CAMERA_CONTRACT=%s|CHECKS=%d" % ["PASS" if passed else "FAIL", checks.size()])
+	if not passed:
+		push_error("Flight camera response/FOV contract checks failed.")
