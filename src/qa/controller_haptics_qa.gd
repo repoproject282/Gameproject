@@ -5,6 +5,11 @@ const Feedback = preload("res://scripts/controller_feedback.gd")
 
 func _ready() -> void:
 	var checks: Array[Dictionary] = [
+		{"name":"intensity_zero_mutes", "passed":is_equal_approx(Feedback.scale_vibration_magnitude(0.9, 0.0), 0.0)},
+		{"name":"intensity_half_scales", "passed":is_equal_approx(Feedback.scale_vibration_magnitude(0.8, 0.5), 0.4)},
+		{"name":"intensity_full_preserves", "passed":is_equal_approx(Feedback.scale_vibration_magnitude(0.8, 1.0), 0.8)},
+		{"name":"intensity_clamps_over_one", "passed":is_equal_approx(Feedback.scale_vibration_magnitude(0.8, 2.0), 0.8)},
+		{"name":"intensity_clamps_negative", "passed":is_equal_approx(Feedback.scale_vibration_magnitude(0.8, -1.0), 0.0)},
 		{"name":"priority_weak_boundary", "passed":Feedback.priority_for_strength(0.29) == 0},
 		{"name":"priority_light_boundary", "passed":Feedback.priority_for_strength(0.30) == 1},
 		{"name":"priority_medium_boundary", "passed":Feedback.priority_for_strength(0.62) == 2},

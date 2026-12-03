@@ -8,6 +8,7 @@ var _strong_magnitude := 0.0
 var _pulse_active := false
 var _pulse_priority := 0
 var _enabled := true
+var _intensity_scale := 1.0
 
 func _enter_tree() -> void:
 	if not Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
@@ -65,6 +66,21 @@ func has_controller() -> bool:
 	_refresh_device()
 	return last_device_id >= 0
 
+static func scale_vibration_magnitude(magnitude: float, intensity: float) -> float:
+	return clampf(magnitude, 0.0, 1.0) * clampf(intensity, 0.0, 1.0)
+
+func set_haptics_intensity(intensity: float) -> void:
+	var next_intensity := clampf(intensity, 0.0, 1.0)
+	if is_equal_approx(next_intensity, _intensity_scale):
+		return
+	_intensity_scale = next_intensity
+	# Stop the previous waveform rather than letting its old strength outlive the preference change.
+	_stop_active_pulse()
+	_clear_pulse_state()
+
+func get_haptics_intensity() -> float:
+	return _intensity_scale
+
 static func priority_for_strength(strength: float) -> int:
 	if strength >= 0.90:
 		return 3
@@ -91,6 +107,7 @@ func is_haptics_enabled() -> bool:
 func get_haptics_state() -> Dictionary:
 	return {
 		"enabled": _enabled,
+		"intensity": _intensity_scale,
 		"connected": last_device_id >= 0,
 		"device_id": last_device_id,
 		"pulse_active": _pulse_active,
@@ -102,9 +119,11 @@ func pulse(weak_magnitude: float, strong_magnitude: float, duration: float, prio
 	_refresh_device()
 	if not _enabled or last_device_id < 0:
 		return false
-	var requested_weak := clampf(weak_magnitude, 0.0, 1.0)
-	var requested_strong := clampf(strong_magnitude, 0.0, 1.0)
+	var requested_weak := scale_vibration_magnitude(weak_magnitude, _intensity_scale)
+	var requested_strong := scale_vibration_magnitude(strong_magnitude, _intensity_scale)
 	var requested_strength := maxf(requested_weak, requested_strong)
+	if requested_strength <= 0.0:
+		return false
 	var requested_priority := priority_for_strength(requested_strength) if priority < 0 else clampi(priority, 0, 3)
 	var requested_duration := clampf(duration, 0.02, 1.0)
 	if _pulse_active and not should_replace_active_pulse(_pulse_priority, maxf(_weak_magnitude, _strong_magnitude), requested_priority, requested_strength):
