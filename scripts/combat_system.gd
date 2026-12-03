@@ -10,6 +10,11 @@ const AIR_COMBO_WINDOW := 2.4
 const AIR_DASH_COOLDOWN := 0.72
 const LIGHT_INPUT_BUFFER_SECONDS := 0.18
 const TARGET_FRONT_DOT_MIN := -0.18
+const TARGET_LOCK_HOLD_SECONDS := 0.34
+const TARGET_LOCK_SCORE_MULTIPLIER := 0.90
+const MAX_TARGETS_SCANNED := 64
+const MAX_DAMAGE_PER_HIT := 120.0
+const MAX_KNOCKBACK_PER_HIT := 42.0
 const ABILITY_NAMES := ["SHOCKWAVE", "GUARD BREAK", "KINETIC SURGE"]
 var hero: CharacterBody3D
 var combo_stage := 0
@@ -31,6 +36,8 @@ var air_dash_cooldown := 0.0
 var heavy_charge_active := false
 var heavy_charge_time := 0.0
 var _light_buffer_remaining := 0.0
+var _last_target_instance_id := 0
+var _target_lock_remaining := 0.0
 const HEAVY_CHARGE_MAX_TIME := 1.25
 
 func configure(owner: CharacterBody3D) -> void:
@@ -47,6 +54,9 @@ static func next_light_combo_stage(current_stage: int, remaining_window: float) 
 func _process(delta: float) -> void:
 	light_cooldown = maxf(0.0, light_cooldown - delta)
 	_light_buffer_remaining = maxf(0.0, _light_buffer_remaining - delta)
+	_target_lock_remaining = maxf(0.0, _target_lock_remaining - delta)
+	if _target_lock_remaining <= 0.0:
+		_last_target_instance_id = 0
 	heavy_cooldown = maxf(0.0, heavy_cooldown - delta)
 	dodge_cooldown = maxf(0.0, dodge_cooldown - delta)
 	dodge_timer = maxf(0.0, dodge_timer - delta)
@@ -375,6 +385,8 @@ func rage_finisher() -> bool:
 	return true
 
 func _nearest_target(max_distance: float) -> Node3D:
+	if hero == null or max_distance <= 0.0:
+		return null
 	var nearest: Node3D
 	var aim_strength := Input.get_action_strength("aim")
 	var precision_strength := Input.get_action_strength("precision_aim")
@@ -384,38 +396,67 @@ func _nearest_target(max_distance: float) -> Node3D:
 	var aim_forward: Vector3 = -camera_node.global_basis.z if camera_node != null else -hero.global_basis.z
 	var minimum_aim_dot := 0.78 if precision_strength >= 0.7 else 0.35
 	var nearest_score := range_limit
-	# Tuned: retain a very short proximity assist for melee when the player has just turned past an enemy.
-	# Front-arc targets still take priority; explicit aim/precision-aim never uses this fallback.
 	var close_assist_distance := minf(range_limit, max_distance * 0.58)
 	var close_assist_target: Node3D
 	var flat_forward := Vector3(aim_forward.x, 0.0, aim_forward.z).normalized()
+	var scanned := 0
 	for node in get_tree().get_nodes_in_group("training_targets"):
-		if node is Node3D:
-			var offset: Vector3 = node.global_position - hero.global_position
-			var distance: float = offset.length()
-			if distance > range_limit:
-				continue
-			if not aiming and distance <= close_assist_distance:
-				close_assist_distance = distance
-				close_assist_target = node
-			var flat_offset := Vector3(offset.x, 0.0, offset.z)
-			var alignment := 1.0
-			if flat_offset.length_squared() > 0.001:
-				alignment = flat_forward.dot(flat_offset.normalized())
-			if aiming and alignment < minimum_aim_dot:
-				continue
-			if not aiming and alignment < TARGET_FRONT_DOT_MIN:
-				continue
-			# Tuned: soft preference for centred targets prevents attacks snapping to a closer enemy behind the hero.
-			var alignment_penalty := 1.0 - maxf(alignment, 0.0) * (0.18 if not aiming else 0.08)
-			var score := distance * alignment_penalty
-			if score >= nearest_score:
-				continue
-			nearest = node
-			nearest_score = score
+		scanned += 1
+		if scanned > MAX_TARGETS_SCANNED:
+			break
+		if not node is Node3D or not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		var target := node as Node3D
+		var offset: Vector3 = target.global_position - hero.global_position
+		var distance: float = offset.length()
+		if distance > range_limit or not _has_target_line_of_sight(target):
+			continue
+		if not aiming and distance <= close_assist_distance:
+			close_assist_distance = distance
+			close_assist_target = target
+		var flat_offset := Vector3(offset.x, 0.0, offset.z)
+		var alignment := 1.0
+		if flat_offset.length_squared() > 0.001:
+			alignment = flat_forward.dot(flat_offset.normalized())
+		if aiming and alignment < minimum_aim_dot:
+			continue
+		if not aiming and alignment < TARGET_FRONT_DOT_MIN:
+			continue
+		var alignment_penalty := 1.0 - maxf(alignment, 0.0) * (0.18 if not aiming else 0.08)
+		var is_locked_target := not aiming and _target_lock_remaining > 0.0 and target.get_instance_id() == _last_target_instance_id
+		var score := distance * alignment_penalty * (TARGET_LOCK_SCORE_MULTIPLIER if is_locked_target else 1.0)
+		if score >= nearest_score:
+			continue
+		nearest = target
+		nearest_score = score
 	if nearest == null and not aiming:
 		nearest = close_assist_target
+	if nearest != null:
+		_last_target_instance_id = nearest.get_instance_id()
+		_target_lock_remaining = TARGET_LOCK_HOLD_SECONDS
 	return nearest
+
+func _has_target_line_of_sight(target: Node3D) -> bool:
+	if hero == null or target == null or not is_instance_valid(target):
+		return false
+	var world := hero.get_world_3d()
+	if world == null or hero.collision_mask == 0:
+		return true
+	var ray_origin := hero.global_position + Vector3.UP * 1.15
+	var ray_target := target.global_position + Vector3.UP * 0.9
+	if ray_origin.distance_squared_to(ray_target) <= 0.04:
+		return true
+	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_target, hero.collision_mask, [hero.get_rid()])
+	query.collide_with_areas = true
+	var hit := world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	var collider_value: Variant = hit.get("collider", null)
+	if collider_value == target:
+		return true
+	if collider_value is Node and target.is_ancestor_of(collider_value as Node):
+		return true
+	return false
 
 func _knockback(target: Node3D, strength: float) -> Vector3:
 	var direction := target.global_position - hero.global_position
@@ -425,14 +466,19 @@ func _knockback(target: Node3D, strength: float) -> Vector3:
 	return direction.normalized() * strength
 
 func _damage_target(target: Node3D, amount: float, impulse: Vector3) -> void:
-	if target.has_method("take_damage"):
-		target.call("take_damage", amount, impulse)
+	if target == null or not is_instance_valid(target) or target.is_queued_for_deletion() or not target.has_method("take_damage"):
+		return
+	var safe_damage := clampf(amount, 0.0, MAX_DAMAGE_PER_HIT)
+	var safe_impulse := impulse.limit_length(MAX_KNOCKBACK_PER_HIT)
+	target.call("take_damage", safe_damage, safe_impulse)
 		var effect_pool := get_tree().get_first_node_in_group("combat_effect_pool")
 		if effect_pool != null:
 			effect_pool.call("spawn_impact", target.global_position + Vector3.UP * 0.12, clampf(amount / 72.0, 0.5, 1.5))
 
 func _add_rage(amount: float) -> void:
-	rage = clampf(rage + amount, 0.0, 100.0)
+	if not is_finite(amount):
+		return
+	rage = clampf(rage + clampf(amount, 0.0, 100.0), 0.0, 100.0)
 
 func _feedback(weak: float, strong: float, duration: float) -> void:
 	var feedback := get_node_or_null("/root/ControllerFeedback")
