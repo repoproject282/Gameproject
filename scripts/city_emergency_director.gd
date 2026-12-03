@@ -66,6 +66,8 @@ func _ready() -> void:
 	print("CITY_EMERGENCY_NETWORK=READY|EVENTS=%d|CIVILIANS_PER_EVENT=%d|WAVES_PER_EVENT=3" % [
 		EVENTS.size(), CIVILIAN_COUNT
 	])
+	if OS.get_cmdline_user_args().has("--self-test"):
+		call_deferred("_run_lifecycle_contract_self_test")
 
 func _process(_delta: float) -> void:
 	if _city == null or not is_instance_valid(_city):
@@ -525,6 +527,111 @@ func _run_contract_checks() -> void:
 	if not passed:
 		push_error("City emergency event catalog or save lifecycle contract failed.")
 	assert(passed, "City emergency event contract failed.")
+
+func _run_lifecycle_contract_self_test() -> void:
+	# This diagnostic runs only under --self-test and restores all live state before returning.
+	if _city == null or not is_instance_valid(_city):
+		push_error("City emergency lifecycle QA has no city reference.")
+		assert(false, "City emergency lifecycle QA requires a valid city.")
+		return
+	if not can_accept():
+		print("CITY_EMERGENCY_LIFECYCLE_RESULT=SKIPPED_ACTIVE_OPERATION")
+		return
+
+	var original_event_state := get_save_data()
+	var original_credits := int(_city.get("credits"))
+	var original_completed_missions := int(_city.get("completed_missions"))
+	var original_waypoint_name := str(_city.get("waypoint_name"))
+	var original_waypoint_position_value: Variant = _city.get("waypoint_position")
+	var original_waypoint_position: Vector3 = original_waypoint_position_value if original_waypoint_position_value is Vector3 else Vector3.ZERO
+	var campaign := get_tree().get_first_node_in_group("campaign_director")
+	var campaign_persistence_was_enabled := true
+	if campaign != null and campaign.has_method("is_save_persistence_enabled"):
+		campaign_persistence_was_enabled = bool(campaign.call("is_save_persistence_enabled"))
+	if campaign != null and campaign.has_method("set_save_persistence_enabled"):
+		campaign.call("set_save_persistence_enabled", false)
+
+	var expected_event_position := posmod(_event_index, EVENTS.size())
+	var expected_reward := int(EVENTS[expected_event_position].get("reward", 0))
+	var expected_completed := completed_count + 1
+	var expected_city_missions := original_completed_missions + 1
+	var checks: Array[Dictionary] = []
+
+	var rescuer_probe := Node3D.new()
+	rescuer_probe.name = "CityEmergencyLifecycleRescuerProbe"
+	rescuer_probe.add_to_group("player")
+	get_tree().root.add_child(rescuer_probe)
+
+	var accepted := accept_next_event()
+	checks.append({"name": "event_acceptance_spawns_rescue_stage", "passed": accepted and _stage == "rescue" and _civilians.size() == CIVILIAN_COUNT})
+
+	var signal_routes_valid := accepted
+	if accepted:
+		var civilian_snapshot: Array[Node3D] = []
+		for civilian in _civilians:
+			civilian_snapshot.append(civilian)
+		for civilian in civilian_snapshot:
+			if not is_instance_valid(civilian):
+				signal_routes_valid = false
+				continue
+			var rescue_area := civilian.get_node_or_null("RescueArea") as Area3D
+			if rescue_area == null or not rescue_area.body_entered.is_connected(Callable(self, "_on_civilian_body_entered").bind(civilian)):
+				signal_routes_valid = false
+				continue
+			# Emit the same signal and bound callback used by the live Area3D physics trigger.
+			rescue_area.body_entered.emit(rescuer_probe)
+	checks.append({"name": "civilian_rescue_area_signals_advance_to_wave_one", "passed": signal_routes_valid and _rescued_civilians == CIVILIAN_COUNT and _civilians.is_empty() and _stage == "waves" and _wave_index == 0})
+	checks.append({"name": "wave_one_spawns_two_live_production_enemies", "passed": _stage == "waves" and _wave_index == 0 and _remaining_enemies() == 2})
+
+	var all_waves_advanced := accepted and _stage == "waves" and _wave_index == 0
+	for wave_index in range(3):
+		var enemy_snapshot: Array[CharacterBody3D] = []
+		for enemy in _enemies:
+			enemy_snapshot.append(enemy)
+		for enemy in enemy_snapshot:
+			if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not enemy.has_method("take_damage"):
+				all_waves_advanced = false
+				continue
+			var defeat_damage := float(enemy.get("health")) + 1.0
+			enemy.call("take_damage", defeat_damage, Vector3.ZERO)
+		if _remaining_enemies() != 0:
+			all_waves_advanced = false
+			break
+		_advance_wave_or_complete()
+		if wave_index < 2:
+			if _stage != "waves" or _wave_index != wave_index + 1 or _remaining_enemies() != 2:
+				all_waves_advanced = false
+		else:
+			if not _active_event.is_empty() or _stage != "idle":
+				all_waves_advanced = false
+	checks.append({"name": "production_damage_defeats_all_three_escalating_waves", "passed": all_waves_advanced})
+
+	checks.append({"name": "event_completion_awards_credits_and_mission_progress", "passed": int(_city.get("credits")) == original_credits + expected_reward and int(_city.get("completed_missions")) == expected_city_missions and completed_count == expected_completed})
+
+	# Remove every temporary actor and restore the pre-test event, city and campaign state.
+	_clear_civilians()
+	_clear_enemies()
+	if is_instance_valid(rescuer_probe) and not rescuer_probe.is_queued_for_deletion():
+		rescuer_probe.queue_free()
+	load_save_data(original_event_state)
+	_city.set("credits", original_credits)
+	_city.set("completed_missions", original_completed_missions)
+	if _city.has_method("set_waypoint"):
+		_city.call("set_waypoint", original_waypoint_name, original_waypoint_position)
+	if campaign != null and is_instance_valid(campaign) and campaign.has_method("set_save_persistence_enabled"):
+		campaign.call("set_save_persistence_enabled", campaign_persistence_was_enabled)
+
+	var passed := true
+	for check in checks:
+		var check_passed := bool(check.get("passed", false))
+		passed = passed and check_passed
+		print("CITY_EMERGENCY_LIFECYCLE_CHECK=%s|%s" % [
+			str(check.get("name", "UNKNOWN")), "PASS" if check_passed else "FAIL"
+		])
+	print("CITY_EMERGENCY_LIFECYCLE_RESULT=%s|CHECKS=%d" % [
+		"PASS" if passed else "FAIL", checks.size()
+	])
+	assert(passed, "City emergency event lifecycle QA failed.")
 
 func _make_emissive_material(color: Color, strength: float) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()

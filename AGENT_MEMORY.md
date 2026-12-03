@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 25250805dadcef8f99bd6d6abf79fe2d3b3fd4f3 (first parent of the one-line city emergency HUD status correction).
+- Memory checkpoint base SHA: 11de93963266787c3942b36c82070da5cff1de1a (first parent of the city emergency end-to-end lifecycle QA addition).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -616,3 +616,12 @@
 - Correction: disable Label autowrap, enable clipping with ellipsis, reduce the status font to 10px and reapply the status rect after text refresh. The label remains within a 32px line inside the 92px fixed panel. Exact-new-HEAD UI marker and frame review are required before visual approval.
 - This is a targeted touch HUD polish repair. No gameplay, combat, city emergency logic, save data, rendering method, Android preset or workflow configuration changed.
 - Physical Fold 8 frame pacing, sustained FPS, thermals, memory and battery remain UNVERIFIED.
+
+
+## City emergency end-to-end lifecycle QA — parent 11de93963266787c3942b36c82070da5cff1de1a
+- Exact source HEAD 11de93963266787c3942b36c82070da5cff1de1a: Godot workflow 47106931916 passed all 10/10 jobs (154/154 live-scene checks, memory audit and all eight rendered domains); Android workflow 47106931959 passed ARM64 export/rebuild bundle. The measured emergency HUD layout is PASS (324x92 panel, 308x42 button, 308x32 status), and its frame was visually inspected with the player unobscured.
+- Added a `--self-test`-only end-to-end CityEmergencyDirector lifecycle regression. It starts the first event, emits each civilian Area3D's real bound `body_entered` signal with a temporary player-group probe, confirms the rescue-stage handoff, defeats all spawned enemies through the existing production `take_damage()` path, advances all three waves and verifies the reward and completed-mission counter.
+- The test temporarily disables CampaignDirector persistence, snapshots its existing settings and the city/event/waypoint values, removes the temporary rescuer/enemies/civilians, restores the original event and city state, and restores the campaign persistence flag. It does not run during normal gameplay.
+- Expected new named checks: event acceptance, civilian signal route/stage transition, two live production enemies, three-wave production damage progression, and completion reward/progression. Exact-new-HEAD Godot/Android CI and the lifecycle result marker are pending.
+- This closes the previous verification gap between catalog/save serialization and actual event progression. The test exercises the real signal callback and production enemy damage/death method, but does not yet measure a human-controlled Fold 8 playthrough or certify the look/feel of the encounter.
+- Preserve the original procedural hero and GL Compatibility renderer. Physical Fold 8 FPS, frame pacing, memory, thermals and battery remain UNVERIFIED.
