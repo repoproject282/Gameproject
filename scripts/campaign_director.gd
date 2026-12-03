@@ -6,6 +6,12 @@ const CAMPAIGN_SAVE_SLOT := "campaign"
 const REGIONAL_DESTINATION_IDS: Array[String] = [
 	"new_york", "london", "tokyo", "paris", "sydney"
 ]
+const DISCOVERED_LANDMARK_IDS: Array[String] = [
+	"civic_spire", "helix_plaza", "foundry_row", "skyline_exchange", "central_station"
+]
+const SIDE_CONTRACT_IDS: Array[String] = ["foundry_relay", "helix_courier", "station_rescue"]
+const CITY_MISSION_TITLES: Array[String] = ["CIVIC DISTRESS", "ROOFTOP RESPONSE", "INDUSTRIAL RESCUE"]
+const CAMPAIGN_PERSISTENCE_QA_SLOT := "qa_campaign_persistence"
 
 signal cutscene_started(cutscene: Dictionary)
 signal finale_unlocked
@@ -71,6 +77,7 @@ var _finale_unlocked_emitted := false
 var _boss_phase_checkpoint := 0
 var _boss_defeated := false
 var _save_persistence_enabled := true
+var _last_persisted_activity_signature: Dictionary = {}
 
 func configure(city: Node, side_missions: Node) -> void:
 	_city = city
@@ -104,9 +111,13 @@ func _ready() -> void:
 		_last_progress = _get_total_progress()
 		_queue_cutscene(_chapter_index)
 		_persist_campaign()
+	_last_persisted_activity_signature = _get_activity_signature()
+	if OS.get_cmdline_user_args().has("--self-test"):
+		_run_persistence_contract_self_test()
 
 func _process(_delta: float) -> void:
 	var previous_chapter_index := _chapter_index
+	var previous_progress := _last_progress
 	var progress := _get_total_progress()
 	while _chapter_index + 1 < CHAPTERS.size():
 		var next_chapter: Dictionary = CHAPTERS[_chapter_index + 1]
@@ -117,8 +128,11 @@ func _process(_delta: float) -> void:
 	if _chapter_index >= CHAPTERS.size() - 1 and not _finale_unlocked_emitted and not _boss_defeated:
 		_finale_unlocked_emitted = true
 		finale_unlocked.emit()
+	var progress_changed := progress != previous_progress
 	_last_progress = progress
-	if _chapter_index != previous_chapter_index:
+	var activity_signature := _get_activity_signature()
+	var activity_changed := activity_signature != _last_persisted_activity_signature
+	if _chapter_index != previous_chapter_index or progress_changed or activity_changed:
 		_persist_campaign()
 
 func _get_total_progress() -> int:
@@ -258,17 +272,21 @@ func get_campaign_status_text() -> String:
 
 func set_save_persistence_enabled(enabled: bool) -> void:
 	_save_persistence_enabled = enabled
+	if enabled:
+		_last_persisted_activity_signature.clear()
 
 func is_save_persistence_enabled() -> bool:
 	return _save_persistence_enabled
 
 func _persist_campaign() -> bool:
 	if not _save_persistence_enabled:
+		_last_persisted_activity_signature = _get_activity_signature()
 		return true
 	var result: Dictionary = SaveManager.save_slot(CAMPAIGN_SAVE_SLOT, {"campaign": get_save_data()})
 	if not bool(result.get("success", false)):
 		push_warning("Campaign checkpoint could not be saved: " + str(result.get("error", "unknown error")))
 		return false
+	_last_persisted_activity_signature = _get_activity_signature()
 	return true
 
 func get_save_data() -> Dictionary:
@@ -281,7 +299,9 @@ func get_save_data() -> Dictionary:
 		"boss_phase_checkpoint": _boss_phase_checkpoint,
 		"boss_defeated": _boss_defeated,
 		"pending_cutscene": _pending_cutscene.duplicate(true),
-		"queued_cutscenes": _queued_cutscenes.duplicate(true)
+		"queued_cutscenes": _queued_cutscenes.duplicate(true),
+		"city_progress": _capture_city_progress(),
+		"side_mission_progress": _capture_side_mission_progress()
 	}
 
 func load_save_data(data: Dictionary) -> void:
@@ -302,3 +322,225 @@ func load_save_data(data: Dictionary) -> void:
 		for value in saved_queue:
 			if typeof(value) == TYPE_DICTIONARY and not value.is_empty():
 				_queued_cutscenes.append(value.duplicate(true))
+	var saved_city_progress: Variant = data.get("city_progress", {})
+	if typeof(saved_city_progress) == TYPE_DICTIONARY and not (saved_city_progress as Dictionary).is_empty():
+		_restore_city_progress(saved_city_progress)
+	var saved_side_progress: Variant = data.get("side_mission_progress", {})
+	if typeof(saved_side_progress) == TYPE_DICTIONARY and not (saved_side_progress as Dictionary).is_empty():
+		_restore_side_mission_progress(saved_side_progress)
+	_last_progress = _get_total_progress()
+	_last_persisted_activity_signature = _get_activity_signature()
+
+func _capture_city_progress() -> Dictionary:
+	if _city == null or not is_instance_valid(_city):
+		return {}
+	var waypoint_value: Variant = _city.get("waypoint_position")
+	var waypoint_position: Vector3 = waypoint_value if waypoint_value is Vector3 else Vector3.ZERO
+	return {
+		"credits": maxi(0, int(_city.get("credits"))),
+		"completed_missions": maxi(0, int(_city.get("completed_missions"))),
+		"mission_index": maxi(0, int(_city.get("mission_index"))),
+		"discovered_landmarks": sanitize_discovered_landmarks(_city.get("discovered")),
+		"active_mission": _serialize_active_city_mission(_city.get("active_mission")),
+		"mission_phase": str(_city.get("mission_phase")),
+		"waypoint_name": str(_city.get("waypoint_name")).left(80),
+		"waypoint_position": [waypoint_position.x, waypoint_position.y, waypoint_position.z]
+	}
+
+func _capture_side_mission_progress() -> Dictionary:
+	if _side_missions == null or not is_instance_valid(_side_missions) or not _side_missions.has_method("get_save_data"):
+		return {}
+	var saved: Variant = _side_missions.call("get_save_data")
+	return saved.duplicate(true) if typeof(saved) == TYPE_DICTIONARY else {}
+
+func _get_activity_signature() -> Dictionary:
+	return {
+		"city": _capture_city_progress(),
+		"side_missions": _capture_side_mission_progress()
+	}
+
+static func sanitize_discovered_landmarks(value: Variant) -> Dictionary:
+	var sanitized: Dictionary = {}
+	for landmark_id in DISCOVERED_LANDMARK_IDS:
+		sanitized[landmark_id] = bool(value.get(landmark_id, false)) if typeof(value) == TYPE_DICTIONARY else false
+	return sanitized
+
+func _serialize_active_city_mission(value: Variant) -> Dictionary:
+	if typeof(value) != TYPE_DICTIONARY or (value as Dictionary).is_empty():
+		return {}
+	var mission: Dictionary = value
+	var title := str(mission.get("title", ""))
+	var destination_value: Variant = mission.get("destination", null)
+	if not CITY_MISSION_TITLES.has(title) or not destination_value is Vector3:
+		return {}
+	var destination: Vector3 = destination_value
+	return {
+		"title": title,
+		"brief": str(mission.get("brief", "")).left(240),
+		"reward": clampi(int(mission.get("reward", 0)), 0, 1000000),
+		"destination": [destination.x, destination.y, destination.z]
+	}
+
+func _decode_saved_vector3(value: Variant) -> Variant:
+	if typeof(value) != TYPE_ARRAY:
+		return null
+	var components: Array = value
+	if components.size() != 3:
+		return null
+	var numbers: Array[float] = []
+	for component in components:
+		if typeof(component) != TYPE_FLOAT and typeof(component) != TYPE_INT:
+			return null
+		var number := float(component)
+		if not is_finite(number) or absf(number) > 1000.0:
+			return null
+		numbers.append(number)
+	return Vector3(numbers[0], numbers[1], numbers[2])
+
+func _deserialize_active_city_mission(value: Variant) -> Dictionary:
+	if typeof(value) != TYPE_DICTIONARY:
+		return {}
+	var saved: Dictionary = value
+	var title := str(saved.get("title", ""))
+	if not CITY_MISSION_TITLES.has(title):
+		return {}
+	var decoded_position: Variant = _decode_saved_vector3(saved.get("destination", []))
+	if not decoded_position is Vector3:
+		return {}
+	return {
+		"title": title,
+		"brief": str(saved.get("brief", "")).left(240),
+		"reward": clampi(int(saved.get("reward", 0)), 0, 1000000),
+		"destination": decoded_position
+	}
+
+func _restore_city_progress(value: Variant) -> void:
+	if _city == null or not is_instance_valid(_city) or typeof(value) != TYPE_DICTIONARY:
+		return
+	var saved: Dictionary = value
+	_city.set("credits", clampi(int(saved.get("credits", 0)), 0, 1000000000))
+	_city.set("completed_missions", clampi(int(saved.get("completed_missions", 0)), 0, 1000000))
+	_city.set("mission_index", clampi(int(saved.get("mission_index", 0)), 0, 1000000))
+	_city.set("discovered", sanitize_discovered_landmarks(saved.get("discovered_landmarks", {})))
+	var active_mission := _deserialize_active_city_mission(saved.get("active_mission", {}))
+	_city.set("active_mission", active_mission)
+	var mission_phase := str(saved.get("mission_phase", "idle"))
+	if not ["approach", "clear"].has(mission_phase) or active_mission.is_empty():
+		mission_phase = "idle"
+	_city.set("mission_phase", mission_phase)
+	var hostiles_value: Variant = _city.get("mission_hostiles")
+	if hostiles_value is Array:
+		for hostile in hostiles_value:
+			if hostile is Node and is_instance_valid(hostile) and not hostile.is_queued_for_deletion():
+				hostile.queue_free()
+		hostiles_value.clear()
+	var waypoint_value: Variant = _decode_saved_vector3(saved.get("waypoint_position", []))
+	var waypoint_position: Vector3 = waypoint_value if waypoint_value is Vector3 else Vector3.ZERO
+	var waypoint_name := str(saved.get("waypoint_name", "")).left(80)
+	if not active_mission.is_empty():
+		var mission_title := str(active_mission.get("title", ""))
+		if mission_phase == "clear":
+			if _city.has_method("_spawn_mission_hostiles"):
+				_city.call("_spawn_mission_hostiles", active_mission.get("destination", Vector3.ZERO))
+				waypoint_name = "ELIMINATE: " + mission_title
+				waypoint_position = active_mission.get("destination", Vector3.ZERO)
+		else:
+			waypoint_name = "FACILITY: " + mission_title
+			waypoint_position = active_mission.get("destination", Vector3.ZERO)
+	if _city.has_method("set_waypoint"):
+		_city.call("set_waypoint", waypoint_name, waypoint_position)
+
+func _restore_side_mission_progress(value: Variant) -> void:
+	if _side_missions == null or not is_instance_valid(_side_missions) or not _side_missions.has_method("load_save_data") or typeof(value) != TYPE_DICTIONARY:
+		return
+	var saved: Dictionary = value
+	var active_id := str(saved.get("active_contract_id", ""))
+	if not SIDE_CONTRACT_IDS.has(active_id):
+		active_id = ""
+	var safe_state := {
+		"contract_index": clampi(int(saved.get("contract_index", 0)), 0, 1000000),
+		"completed_count": clampi(int(saved.get("completed_count", 0)), 0, 1000000),
+		"active_contract_id": active_id,
+		"encounter_active": bool(saved.get("encounter_active", false)) and not active_id.is_empty(),
+		"wave_index": clampi(int(saved.get("wave_index", 0)), 0, 2)
+	}
+	_side_missions.call("load_save_data", safe_state)
+
+func _run_persistence_contract_self_test() -> void:
+	if _city == null or not is_instance_valid(_city) or _side_missions == null or not is_instance_valid(_side_missions):
+		push_error("Campaign persistence QA could not resolve city and side-mission systems.")
+		assert(false, "Campaign persistence QA dependencies are unavailable.")
+		return
+	var original_side: Dictionary = _capture_side_mission_progress()
+	var original_city_mission: Dictionary = _serialize_active_city_mission(_city.get("active_mission"))
+	if not original_city_mission.is_empty() or not str(original_side.get("active_contract_id", "")).is_empty():
+		print("CAMPAIGN_PERSISTENCE_RESULT=SKIPPED_ACTIVE_OPERATION")
+		return
+	SaveManager.delete_slot(CAMPAIGN_PERSISTENCE_QA_SLOT)
+	var original_state := get_save_data()
+	var original_credits := int(_city.get("credits"))
+	var original_completed := int(_city.get("completed_missions"))
+	var original_index := int(_city.get("mission_index"))
+	var original_discovered: Dictionary = sanitize_discovered_landmarks(_city.get("discovered"))
+	var test_discovered := original_discovered.duplicate(true)
+	test_discovered["civic_spire"] = not bool(test_discovered.get("civic_spire", false))
+	_city.set("credits", original_credits + 137)
+	_city.set("completed_missions", original_completed + 1)
+	_city.set("mission_index", original_index + 1)
+	_city.set("discovered", test_discovered)
+	_city.set("active_mission", {
+		"title": "CIVIC DISTRESS",
+		"brief": "Campaign persistence QA recovery objective.",
+		"reward": 250,
+		"destination": Vector3(0.0, 0.0, -82.0)
+	})
+	_city.set("mission_phase", "approach")
+	_side_missions.call("load_save_data", {
+		"contract_index": int(original_side.get("contract_index", 0)) + 1,
+		"completed_count": int(original_side.get("completed_count", 0)) + 1,
+		"active_contract_id": "foundry_relay",
+		"encounter_active": false,
+		"wave_index": 1
+	})
+	var expected := get_save_data()
+	var signature_changed := _get_activity_signature() != _last_persisted_activity_signature
+	var write_result: Dictionary = SaveManager.save_slot(CAMPAIGN_PERSISTENCE_QA_SLOT, {"campaign": expected})
+	var stored_profile: Dictionary = SaveManager.load_slot(CAMPAIGN_PERSISTENCE_QA_SLOT)
+	var stored_payload: Variant = stored_profile.get("payload", {})
+	var stored_campaign: Variant = stored_payload.get("campaign", {}) if typeof(stored_payload) == TYPE_DICTIONARY else {}
+	var stored_city: Variant = stored_campaign.get("city_progress", {}) if typeof(stored_campaign) == TYPE_DICTIONARY else {}
+	var stored_side: Variant = stored_campaign.get("side_mission_progress", {}) if typeof(stored_campaign) == TYPE_DICTIONARY else {}
+	var snapshot_valid := bool(write_result.get("success", false)) and stored_campaign is Dictionary
+	snapshot_valid = snapshot_valid and int(stored_city.get("credits", -1)) == original_credits + 137
+	snapshot_valid = snapshot_valid and str(stored_city.get("mission_phase", "")) == "approach"
+	snapshot_valid = snapshot_valid and bool(stored_city.get("discovered_landmarks", {}).get("civic_spire", false)) == bool(test_discovered["civic_spire"])
+	snapshot_valid = snapshot_valid and str(stored_side.get("active_contract_id", "")) == "foundry_relay" and int(stored_side.get("wave_index", -1)) == 1
+	var restored_valid := false
+	if snapshot_valid:
+		load_save_data(stored_campaign)
+		var restored_city: Dictionary = _serialize_active_city_mission(_city.get("active_mission"))
+		var restored_side_state: Dictionary = _capture_side_mission_progress()
+		restored_valid = int(_city.get("credits")) == original_credits + 137
+		restored_valid = restored_valid and int(_city.get("completed_missions")) == original_completed + 1
+		restored_valid = restored_valid and int(_city.get("mission_index")) == original_index + 1
+		restored_valid = restored_valid and str(_city.get("mission_phase")) == "approach"
+		restored_valid = restored_valid and str(restored_city.get("title", "")) == "CIVIC DISTRESS"
+		restored_valid = restored_valid and bool((_city.get("discovered") as Dictionary).get("civic_spire", false)) == bool(test_discovered["civic_spire"])
+		restored_valid = restored_valid and str(restored_side_state.get("active_contract_id", "")) == "foundry_relay"
+		restored_valid = restored_valid and int(restored_side_state.get("wave_index", -1)) == 1
+	load_save_data(original_state)
+	_last_progress = _get_total_progress()
+	_last_persisted_activity_signature = _get_activity_signature()
+	SaveManager.delete_slot(CAMPAIGN_PERSISTENCE_QA_SLOT)
+	var checks := [
+		{"name": "activity_signature_tracks_world_and_contract_changes", "passed": signature_changed},
+		{"name": "campaign_snapshot_serializes_city_and_side_contracts", "passed": snapshot_valid},
+		{"name": "campaign_snapshot_restores_mission_rewards_discovery_and_active_ops", "passed": restored_valid}
+	]
+	var passed := true
+	for check in checks:
+		var check_passed := bool(check.get("passed", false))
+		passed = passed and check_passed
+		print("CAMPAIGN_PERSISTENCE_CHECK=%s|%s" % [str(check.get("name", "UNKNOWN")), "PASS" if check_passed else "FAIL"])
+	print("CAMPAIGN_PERSISTENCE_RESULT=%s|CHECKS=%d" % ["PASS" if passed else "FAIL", checks.size()])
+	assert(passed, "Campaign progression persistence QA failed.")
