@@ -157,6 +157,6 @@ func _check_skin_profile_tampering_uses_backup() -> bool:
 
 func _cleanup_skin_profile_test() -> void:
 	for suffix in ["", ".bak", ".tmp"]:
-		var path := SKIN_TEST_PATH + suffix
-		if FileAccess.file_exists(path):
-			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		var test_path: String = SKIN_TEST_PATH + str(suffix)
+		if FileAccess.file_exists(test_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
