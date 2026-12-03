@@ -30,6 +30,10 @@ var _safe_left := 0.0
 var _safe_top := 0.0
 var _safe_right := 0.0
 var _safe_bottom := 0.0
+var _haptics_feedback: Node
+var _haptics_toggle: Button
+var _haptics_slider: HSlider
+var _haptics_value_label: Label
 
 func _ready() -> void:
 	call_deferred("_install_utility_menu")
@@ -126,6 +130,44 @@ func _install_utility_menu() -> void:
 		button.pressed.connect(_close_menu)
 		moved_count += 1
 
+	_haptics_feedback = get_node_or_null("/root/ControllerFeedback")
+	var haptics_heading := Label.new()
+	haptics_heading.name = "UtilityHapticsHeading"
+	haptics_heading.text = "CONTROLLER FEEDBACK"
+	haptics_heading.focus_mode = Control.FOCUS_NONE
+	action_list.add_child(haptics_heading)
+	_haptics_toggle = Button.new()
+	_haptics_toggle.name = "UtilityHapticsToggle"
+	var haptics_enabled := _haptics_feedback != null and _haptics_feedback.has_method("is_haptics_enabled") and bool(_haptics_feedback.call("is_haptics_enabled"))
+	_haptics_toggle.text = "HAPTICS: ON" if haptics_enabled else "HAPTICS: MUTED"
+	_haptics_toggle.tooltip_text = "Enable or mute controller vibration"
+	_haptics_toggle.focus_mode = Control.FOCUS_ALL
+	_haptics_toggle.custom_minimum_size = Vector2(_menu_width - 30.0, 44.0)
+	_haptics_toggle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_haptics_toggle.disabled = _haptics_feedback == null
+	_haptics_toggle.pressed.connect(_toggle_haptics)
+	action_list.add_child(_haptics_toggle)
+	_haptics_value_label = Label.new()
+	_haptics_value_label.name = "UtilityHapticsStrengthLabel"
+	var initial_haptics_intensity := 1.0
+	if _haptics_feedback != null and _haptics_feedback.has_method("get_haptics_intensity"):
+		initial_haptics_intensity = clampf(float(_haptics_feedback.call("get_haptics_intensity")), 0.0, 1.0)
+	_haptics_value_label.text = "VIBRATION STRENGTH  %d%%" % roundi(initial_haptics_intensity * 100.0)
+	_haptics_value_label.focus_mode = Control.FOCUS_NONE
+	action_list.add_child(_haptics_value_label)
+	_haptics_slider = HSlider.new()
+	_haptics_slider.name = "UtilityHapticsStrengthSlider"
+	_haptics_slider.min_value = 0.0
+	_haptics_slider.max_value = 1.0
+	_haptics_slider.step = 0.05
+	_haptics_slider.value = initial_haptics_intensity
+	_haptics_slider.tooltip_text = "Set controller vibration intensity"
+	_haptics_slider.focus_mode = Control.FOCUS_ALL
+	_haptics_slider.custom_minimum_size = Vector2(_menu_width - 30.0, 38.0)
+	_haptics_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_haptics_slider.disabled = _haptics_feedback == null
+	_haptics_slider.value_changed.connect(_on_haptics_intensity_changed)
+	action_list.add_child(_haptics_slider)
 	menu_toggle = Button.new()
 	menu_toggle.name = "GameplayUtilityMenuToggle"
 	menu_toggle.text = "MENU"
@@ -143,13 +185,14 @@ func _install_utility_menu() -> void:
 	hud.call("_configure_touch_feedback", menu_toggle)
 	menu_toggle.pressed.connect(_toggle_menu)
 
-	var menu_focus_ready := menu_toggle.focus_mode == Control.FOCUS_ALL and action_list.get_child_count() == REQUIRED_UTILITY_ACTIONS.size()
+	var haptics_controls_ready := _haptics_feedback != null and _haptics_toggle != null and _haptics_toggle.focus_mode == Control.FOCUS_ALL and _haptics_slider != null and _haptics_slider.focus_mode == Control.FOCUS_ALL
+	var menu_focus_ready := menu_toggle.focus_mode == Control.FOCUS_ALL and action_list.get_child_count() == REQUIRED_UTILITY_ACTIONS.size() + 4
 	if menu_focus_ready and action_list.get_child_count() > 0:
 		var first_action := action_list.get_child(0) as Control
 		menu_focus_ready = first_action != null and first_action.focus_mode == Control.FOCUS_ALL
 	var upgrades_focus_ready := upgrades_pinned and upgrades_button.is_inside_tree() and upgrades_button.is_visible_in_tree() and upgrades_button.focus_mode == Control.FOCUS_ALL
 	var passed := missing_actions.is_empty() and moved_count == REQUIRED_UTILITY_ACTIONS.size()
-	passed = passed and upgrades_focus_ready and menu_focus_ready and menu_panel != null and not menu_panel.visible and menu_toggle.is_inside_tree()
+	passed = passed and haptics_controls_ready and upgrades_focus_ready and menu_focus_ready and menu_panel != null and not menu_panel.visible and menu_toggle.is_inside_tree()
 	print("HUD_UTILITY_MENU_LAYOUT=%s|MOVED=%d|EXPECTED=%d|UPGRADES_PINNED=%s|MISSING=%s|DEFAULT_HIDDEN=%s" % [
 		"PASS" if passed else "FAIL",
 		moved_count,
@@ -192,8 +235,8 @@ func _relayout_controls() -> void:
 	var action_list := scroll.get_node_or_null("UtilityMenuActions") as VBoxContainer if scroll != null else null
 	if action_list != null:
 		for child in action_list.get_children():
-			if child is Button:
-				(child as Button).custom_minimum_size.x = _menu_width - 30.0
+			if child is Button or child is HSlider:
+				(child as Control).custom_minimum_size.x = _menu_width - 30.0
 	menu_toggle.position = Vector2(-_toggle_width - _safe_right - 14.0, _safe_top + 12.0)
 	menu_toggle.custom_minimum_size = Vector2(_toggle_width, 46.0)
 	menu_toggle.size = Vector2(_toggle_width, 46.0)
@@ -262,3 +305,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if key_event.pressed and not key_event.echo and key_event.keycode == KEY_ESCAPE:
 		_close_menu()
 		get_viewport().set_input_as_handled()
+
+func _toggle_haptics() -> void:
+	if _haptics_feedback == null or not is_instance_valid(_haptics_feedback) or _haptics_toggle == null:
+		return
+	var currently_enabled := bool(_haptics_feedback.call("is_haptics_enabled"))
+	_haptics_feedback.call("set_haptics_enabled", not currently_enabled)
+	_haptics_toggle.text = "HAPTICS: MUTED" if currently_enabled else "HAPTICS: ON"
+
+func _on_haptics_intensity_changed(value: float) -> void:
+	if _haptics_feedback == null or not is_instance_valid(_haptics_feedback):
+		return
+	var intensity := clampf(value, 0.0, 1.0)
+	_haptics_feedback.call("set_haptics_intensity", intensity)
+	if _haptics_value_label != null and is_instance_valid(_haptics_value_label):
+		_haptics_value_label.text = "VIBRATION STRENGTH  %d%%" % roundi(intensity * 100.0)

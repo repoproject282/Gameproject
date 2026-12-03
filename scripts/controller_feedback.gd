@@ -1,6 +1,8 @@
 extends Node
 signal controller_state_changed(connected: bool, device_id: int)
 ## Small, optional gamepad haptics service with priority-aware pulse arbitration.
+const SETTINGS_PATH := "user://controller_haptics.cfg"
+
 var last_device_id := -1
 var _pulse_remaining := 0.0
 var _weak_magnitude := 0.0
@@ -11,6 +13,7 @@ var _enabled := true
 var _intensity_scale := 1.0
 
 func _enter_tree() -> void:
+	_load_preference_settings()
 	if not Input.joy_connection_changed.is_connected(_on_joy_connection_changed):
 		Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_refresh_device()
@@ -77,6 +80,7 @@ func set_haptics_intensity(intensity: float) -> void:
 	# Stop the previous waveform rather than letting its old strength outlive the preference change.
 	_stop_active_pulse()
 	_clear_pulse_state()
+	_save_preference_settings()
 
 func get_haptics_intensity() -> float:
 	return _intensity_scale
@@ -100,6 +104,7 @@ func set_haptics_enabled(enabled: bool) -> void:
 	if not _enabled:
 		_stop_active_pulse()
 		_clear_pulse_state()
+	_save_preference_settings()
 
 func is_haptics_enabled() -> bool:
 	return _enabled
@@ -142,3 +147,21 @@ func stop() -> void:
 	_refresh_device()
 	_stop_active_pulse()
 	_clear_pulse_state()
+
+func _load_preference_settings() -> void:
+	var config := ConfigFile.new()
+	var load_error := config.load(SETTINGS_PATH)
+	if load_error != OK:
+		if load_error != ERR_FILE_NOT_FOUND:
+			push_warning("Controller haptics settings could not be loaded: " + error_string(load_error))
+		return
+	_enabled = bool(config.get_value("feedback", "enabled", true))
+	_intensity_scale = clampf(float(config.get_value("feedback", "intensity", 1.0)), 0.0, 1.0)
+
+func _save_preference_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("feedback", "enabled", _enabled)
+	config.set_value("feedback", "intensity", _intensity_scale)
+	var save_error := config.save(SETTINGS_PATH)
+	if save_error != OK:
+		push_warning("Controller haptics settings could not be saved: " + error_string(save_error))
