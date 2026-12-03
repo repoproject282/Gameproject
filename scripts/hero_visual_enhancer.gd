@@ -11,6 +11,8 @@ var _fin_root: Node3D
 var _elapsed := 0.0
 var _detail_count := 0
 var _outline_count := 0
+var _energy_material: ShaderMaterial
+var _smoothed_bank := 0.0
 var _boost_trails: Array[CPUParticles3D] = []
 
 func configure(owner: CharacterBody3D) -> void:
@@ -35,6 +37,9 @@ func _toon_material(base: Color, rim: Color, roughness: float, metallic: float, 
 	material.set_shader_parameter("comic_hatch_strength", 0.055)
 	material.set_shader_parameter("material_roughness", roughness)
 	material.set_shader_parameter("material_metallic", metallic)
+	# Enhancement armour must share the hero's existing hit-flash response, not remain visually inert.
+	if _hero != null and _hero.has_method("_register_damage_visual_material"):
+		_hero.call("_register_damage_visual_material", material)
 	return material
 
 func _add_piece(parent: Node3D, name: String, mesh: Mesh, local_position: Vector3, local_rotation: Vector3, material: Material, scale_value: Vector3 = Vector3.ONE) -> MeshInstance3D:
@@ -80,6 +85,7 @@ func _build_enhancements() -> void:
 	var armour := _toon_material(Color(0.44, 0.035, 0.075), Color(1.0, 0.18, 0.24), 0.34, 0.58)
 	var dark_metal := _toon_material(Color(0.022, 0.055, 0.105), Color(0.12, 0.58, 0.92), 0.28, 0.82)
 	var energy := _toon_material(Color(0.035, 0.50, 0.76), Color(0.22, 0.95, 1.0), 0.24, 0.38, 0.7)
+	_energy_material = energy
 	var gold := _toon_material(Color(0.92, 0.48, 0.08), Color(1.0, 0.85, 0.28), 0.32, 0.62, 0.2)
 	var created_root := Node3D.new()
 	created_root.name = "HeroDetailArmour"
@@ -158,8 +164,15 @@ func _build_enhancements() -> void:
 		if outline_value is Node and _visual_root.is_ancestor_of(outline_value):
 			hero_outline_count += 1
 	var paired_groups := hero_surface_count == hero_outline_count
-	var passed := _detail_count >= 20 and _outline_count == _detail_count and paired_groups
-	print("HERO_DETAIL_ARMOUR_CHECK=%s|DETAIL_MESHES=%d|MATCHING_OUTLINES=%d" % ["PASS" if passed else "FAIL", _detail_count, _outline_count])
+	var damage_materials_ready := false
+	if _hero.has_method("get_visual_damage_telemetry"):
+		var damage_telemetry: Variant = _hero.call("get_visual_damage_telemetry")
+		if typeof(damage_telemetry) == TYPE_DICTIONARY:
+			damage_materials_ready = bool(damage_telemetry.get("uniforms_match", false)) and int(damage_telemetry.get("material_count", 0)) >= _detail_count
+	var passed := _detail_count >= 20 and _outline_count == _detail_count and paired_groups and damage_materials_ready
+	print("HERO_DETAIL_ARMOUR_CHECK=%s|DETAIL_MESHES=%d|MATCHING_OUTLINES=%d|DAMAGE_REACTIVE_MATERIALS=%s" % [
+		"PASS" if passed else "FAIL", _detail_count, _outline_count, "PASS" if damage_materials_ready else "FAIL"
+	])
 	if not passed:
 		push_error("Hero detail armour failed its paired toon-surface/outline checks.")
 
@@ -175,20 +188,37 @@ func _find_bilateral_part(prefix: String, side: float) -> MeshInstance3D:
 	return matches[0] if side < 0.0 else matches[1]
 
 func _process(delta: float) -> void:
-	if _fin_root == null or not is_instance_valid(_fin_root) or _hero == null:
+	if _fin_root == null or not is_instance_valid(_fin_root) or _hero == null or not is_instance_valid(_hero):
 		return
-	_elapsed += delta
+	if not _hero.is_visible_in_tree():
+		return
+	var safe_delta := clampf(delta, 0.0, 0.10)
+	_elapsed += safe_delta
 	var speed := Vector2(_hero.velocity.x, _hero.velocity.z).length()
-	var flight_ratio := clampf(speed / maxf(float(_hero.get("flight_speed")), 1.0), 0.0, 1.0)
+	var base_speed := maxf(float(_hero.get("flight_speed")), 1.0)
+	var flight_ratio := clampf(speed / base_speed, 0.0, 1.0)
 	var flying := bool(_hero.get("flying"))
-	var boosting := flying and bool(_hero.get("boost_active")) and speed >= float(_hero.get("flight_speed")) * 0.65
+	var boosting := flying and bool(_hero.get("boost_active")) and speed >= base_speed * 0.65
 	for trail in _boost_trails:
-		if trail != null and is_instance_valid(trail):
+		if trail != null and is_instance_valid(trail) and trail.emitting != boosting:
 			trail.emitting = boosting
+	var damage_strength := 0.0
+	if _hero.has_method("get_visual_damage_telemetry"):
+		var telemetry: Variant = _hero.call("get_visual_damage_telemetry")
+		if typeof(telemetry) == TYPE_DICTIONARY:
+			damage_strength = clampf(float(telemetry.get("flash_strength", 0.0)), 0.0, 1.0)
 	var spread := 0.04 + (0.16 if flying else 0.0) + flight_ratio * 0.12
-	# Tuned: a restrained oscillation keeps the fins alive without stealing attention from the hero silhouette.
-	_fin_root.rotation_degrees.z = sin(_elapsed * (7.0 if flying else 2.2)) * spread * 5.0
-	_fin_root.rotation_degrees.x = sin(_elapsed * 4.0) * spread * 2.2
+	var bank_value := float(_hero.get("flight_bank_angle")) if flying else 0.0
+	_smoothed_bank = lerpf(_smoothed_bank, clampf(bank_value, -0.48, 0.48), 1.0 - exp(-8.0 * safe_delta))
+	var vertical_velocity := clampf(float(_hero.velocity.y) / 24.0, -1.0, 1.0) if flying else 0.0
+	var idle_flex := sin(_elapsed * (7.0 if flying else 2.2)) * spread * 5.0
+	# Stabilisers react to real bank, climb/dive and hit feedback; the pose remains deliberately subtle.
+	var target_roll := idle_flex + rad_to_deg(_smoothed_bank) * 0.28 + damage_strength * 2.5
+	var target_pitch := sin(_elapsed * 4.0) * spread * 2.2 - vertical_velocity * 3.2
+	_fin_root.rotation_degrees.z = lerpf(_fin_root.rotation_degrees.z, target_roll, 1.0 - exp(-10.0 * safe_delta))
+	_fin_root.rotation_degrees.x = lerpf(_fin_root.rotation_degrees.x, target_pitch, 1.0 - exp(-8.0 * safe_delta))
+	if _energy_material != null:
+		_energy_material.set_shader_parameter("rim_strength", 0.38 + damage_strength * 0.42 + (0.16 if boosting else 0.0))
 
 func _build_boost_trails(energy: Color) -> void:
 	var particle_mesh := SphereMesh.new()
