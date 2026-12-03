@@ -471,9 +471,9 @@ func _damage_target(target: Node3D, amount: float, impulse: Vector3) -> void:
 	var safe_damage := clampf(amount, 0.0, MAX_DAMAGE_PER_HIT)
 	var safe_impulse := impulse.limit_length(MAX_KNOCKBACK_PER_HIT)
 	target.call("take_damage", safe_damage, safe_impulse)
-		var effect_pool := get_tree().get_first_node_in_group("combat_effect_pool")
-		if effect_pool != null:
-			effect_pool.call("spawn_impact", target.global_position + Vector3.UP * 0.12, clampf(amount / 72.0, 0.5, 1.5))
+	var effect_pool := get_tree().get_first_node_in_group("combat_effect_pool")
+	if effect_pool != null:
+		effect_pool.call("spawn_impact", target.global_position + Vector3.UP * 0.12, clampf(safe_damage / 72.0, 0.5, 1.5))
 
 func _add_rage(amount: float) -> void:
 	if not is_finite(amount):
