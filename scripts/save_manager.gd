@@ -22,7 +22,8 @@ static func save_slot(slot: String, payload: Dictionary) -> Dictionary:
 		"version": SAVE_VERSION,
 		"slot": slot.strip_edges().to_lower(),
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
-		"payload": payload.duplicate(true)
+		"payload": payload.duplicate(true),
+		"integrity_sha256": _checksum_payload(payload)
 	}
 	return save_profile(path, envelope)
 
@@ -40,6 +41,7 @@ static func load_slot(slot: String) -> Dictionary:
 	if typeof(payload_value) != TYPE_DICTIONARY:
 		return {"data": {}, "payload": {}, "used_backup": false, "error": "Save slot payload is invalid."}
 	loaded["payload"] = payload_value.duplicate(true)
+	loaded["integrity_verified"] = bool(loaded.get("integrity_verified", false))
 	loaded["recovery_source"] = "backup" if bool(loaded.get("used_backup", false)) else "primary"
 	loaded["recovery_notice"] = "Primary save was unreadable; previous backup restored." if bool(loaded.get("used_backup", false)) else ""
 	return loaded
@@ -163,9 +165,21 @@ static func load_profile(path: String, supported_version: int, expected_slot: St
 			continue
 		if not expected_slot.is_empty() and typeof(data.get("payload", {})) != TYPE_DICTIONARY:
 			continue
+		var integrity_value: Variant = data.get("integrity_sha256", null)
+		var integrity_verified := false
+		if integrity_value != null:
+			var integrity_payload: Variant = data.get("payload", null)
+			if typeof(integrity_payload) != TYPE_DICTIONARY:
+				continue
+			var expected_digest := str(integrity_value).to_lower()
+			if expected_digest.length() != 64 or expected_digest != _checksum_payload(integrity_payload):
+				push_warning("Save integrity mismatch; trying the next recovery candidate: " + candidate_path)
+				continue
+			integrity_verified = true
 		return {
 			"data": data.duplicate(true),
 			"used_backup": candidate_path != path,
+			"integrity_verified": integrity_verified,
 			"error": ""
 		}
 	return {
@@ -173,3 +187,12 @@ static func load_profile(path: String, supported_version: int, expected_slot: St
 		"used_backup": false,
 		"error": "No readable save or compatible recovery backup was found."
 	}
+
+static func _checksum_payload(payload: Dictionary) -> String:
+	var context := HashingContext.new()
+	var start_error := context.start(HashingContext.HASH_SHA256)
+	if start_error != OK:
+		push_error("Unable to initialize save integrity hashing: " + error_string(start_error))
+		return ""
+	context.update(JSON.stringify(payload).to_utf8_buffer())
+	return context.finish().hex_encode()

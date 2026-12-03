@@ -4,6 +4,7 @@ extends Node
 const SaveManager = preload("res://scripts/save_manager.gd")
 const TEST_SLOT := "qa_integrity"
 const OVERSIZE_SLOT := "qa_large"
+const CHECKSUM_SLOT := "qa_integrity_checksum"
 
 func _ready() -> void:
 	_run_integrity_checks()
@@ -11,6 +12,7 @@ func _ready() -> void:
 func _run_integrity_checks() -> void:
 	SaveManager.delete_slot(TEST_SLOT)
 	SaveManager.delete_slot(OVERSIZE_SLOT)
+	SaveManager.delete_slot(CHECKSUM_SLOT)
 	var checks: Array[Dictionary] = []
 	var first := SaveManager.save_slot(TEST_SLOT, {"marker": 41, "profile": "first"})
 	checks.append({"name":"first_atomic_write", "passed":bool(first.get("success", false))})
@@ -43,6 +45,7 @@ func _run_integrity_checks() -> void:
 	var diagnostics_valid := bool(diagnostics.get("valid_slot", false))
 	diagnostics_valid = diagnostics_valid and bool(diagnostics.get("primary_exists", false)) and bool(diagnostics.get("backup_exists", false))
 	checks.append({"name":"primary_and_backup_diagnostics", "passed":diagnostics_valid})
+	checks.append({"name":"valid_json_payload_tampering_uses_backup", "passed":_check_checksum_rejects_tampering()})
 
 	var passed := true
 	for check in checks:
