@@ -125,6 +125,7 @@ func _save_profile() -> void:
 		"combat": combat_actions,
 		"flight_distance": flight_distance
 	}
+	payload["integrity_sha256"] = _checksum_payload(payload)
 	var temporary_path := _save_path + ".tmp"
 	var backup_path := _save_path + ".bak"
 	var file := FileAccess.open(temporary_path, FileAccess.WRITE)
@@ -181,7 +182,16 @@ func _read_profile_file(path: String) -> Dictionary:
 		return {}
 	if int(parsed.get("version", 0)) != 1:
 		return {}
+	var integrity_value: Variant = parsed.get("integrity_sha256", null)
+	if integrity_value != null:
+		var integrity_payload: Dictionary = parsed.duplicate(true)
+		integrity_payload.erase("integrity_sha256")
+		var expected_digest := str(integrity_value).to_lower()
+		if expected_digest.length() != 64 or expected_digest != _checksum_payload(integrity_payload):
+			push_warning("Skin profile integrity mismatch; attempting its backup.")
+			return {}
 	return parsed
+
 
 func _load_profile() -> void:
 	var backup_path := _save_path + ".bak"
@@ -221,3 +231,12 @@ func _load_profile() -> void:
 	_last_saved_flight_distance = flight_distance
 	var requested := str(payload.get("equipped", "founder"))
 	equipped_id = requested if unlocked.has(requested) else "founder"
+
+static func _checksum_payload(payload: Dictionary) -> String:
+	var context := HashingContext.new()
+	var start_error := context.start(HashingContext.HASH_SHA256)
+	if start_error != OK:
+		push_error("Unable to initialize skin profile integrity hashing: " + error_string(start_error))
+		return ""
+	context.update(JSON.stringify(payload).to_utf8_buffer())
+	return context.finish().hex_encode()
