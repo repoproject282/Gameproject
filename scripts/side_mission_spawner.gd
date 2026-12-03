@@ -34,6 +34,8 @@ var _encounter_enemies: Array[CharacterBody3D] = []
 var _encounter_active := false
 var _contract_index := 0
 var _active_wave_index := 0
+var _last_home_visibility := false
+var _visibility_transition_count := 0
 var completed_count := 0
 
 
@@ -92,26 +94,36 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var home_visible := _city != null and is_instance_valid(_city) and _city.visible
-	visible = home_visible
-	for marker in _markers:
-		marker.monitoring = home_visible and marker == _active_marker and not _encounter_active
-		marker.visible = home_visible and marker == _active_marker and not _encounter_active
+	if home_visible != _last_home_visibility:
+		_apply_home_visibility(home_visible)
+		_last_home_visibility = home_visible
+		_visibility_transition_count += 1
 	if not home_visible:
-		for enemy in _encounter_enemies:
-			if is_instance_valid(enemy):
-				enemy.set_process(false)
-				enemy.set_physics_process(false)
 		return
 	var remaining := 0
 	for enemy in _encounter_enemies:
-		if not is_instance_valid(enemy):
+		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 			continue
-		enemy.set_process(true)
-		enemy.set_physics_process(true)
-		if not enemy.is_queued_for_deletion():
-			remaining += 1
+		remaining += 1
 	if _encounter_active and remaining == 0:
 		_advance_contract_wave_or_finish()
+
+func _apply_home_visibility(home_visible: bool) -> void:
+	visible = home_visible
+	for marker in _markers:
+		if not is_instance_valid(marker):
+			continue
+		var marker_active := home_visible and marker == _active_marker and not _encounter_active
+		marker.monitoring = marker_active
+		marker.visible = marker_active
+	for enemy in _encounter_enemies:
+		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+			continue
+		enemy.set_process(home_visible)
+		enemy.set_physics_process(home_visible)
+	print("SIDE_MISSION_REGION_VISIBILITY=UPDATED|VISIBLE=%s|TRANSITIONS=%d|MARKERS=%d|ENEMIES=%d" % [
+		str(home_visible), _visibility_transition_count, _markers.size(), _encounter_enemies.size()
+	])
 
 func _build_marker_pool() -> void:
 	for index in range(CONTRACTS.size()):
@@ -278,6 +290,9 @@ func get_save_data() -> Dictionary:
 
 func load_save_data(data: Dictionary) -> void:
 	_clear_encounter_enemies()
+	if _active_marker != null and is_instance_valid(_active_marker):
+		_active_marker.monitoring = false
+		_active_marker.visible = false
 	_contract_index = maxi(0, int(data.get("contract_index", _contract_index)))
 	completed_count = maxi(0, int(data.get("completed_count", completed_count)))
 	_active_contract.clear()
@@ -297,6 +312,9 @@ func load_save_data(data: Dictionary) -> void:
 		var home_visible := _city != null and is_instance_valid(_city) and _city.visible
 		_active_marker.visible = home_visible and not _encounter_active
 		_active_marker.monitoring = home_visible and not _encounter_active
+		if home_visible != _last_home_visibility:
+			_apply_home_visibility(home_visible)
+			_last_home_visibility = home_visible
 		if _encounter_active:
 			_spawn_contract_encounter()
 			if _city != null and is_instance_valid(_city):
