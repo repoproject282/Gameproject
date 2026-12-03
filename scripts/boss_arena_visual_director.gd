@@ -3,14 +3,26 @@ extends Node3D
 
 const PYLON_COUNT := 8
 const ARENA_RADIUS := 14.0
+const PHASE_LABELS: Array[String] = ["", "OPENING ASSAULT", "ESCALATION", "FINAL DESPERATION"]
+const PHASE_COLORS: Array[Color] = [
+	Color(0.0, 0.0, 0.0),
+	Color(0.12, 0.72, 1.0),
+	Color(1.0, 0.48, 0.12),
+	Color(1.0, 0.12, 0.045)
+]
+const PHASE_BLEND_RESPONSE := 4.6
+const VICTORY_FADE_SECONDS := 0.9
 
 var _outer_ring: MeshInstance3D
 var _inner_ring: MeshInstance3D
 var _pylon_material: StandardMaterial3D
 var _beacon_material: StandardMaterial3D
 var _ring_material: StandardMaterial3D
+var _encounter_title: Label3D
 var _elapsed := 0.0
 var _phase := 1
+var _target_phase_color := PHASE_COLORS[1]
+var _victory_clear_remaining := 0.0
 var _built := false
 
 func configure(centre: Vector3) -> void:
@@ -131,16 +143,16 @@ func _build_arena() -> void:
 		area_light.shadow_enabled = false
 		add_child(area_light)
 
-	var label := Label3D.new()
-	label.name = "BossArena_EncounterTitle"
-	label.text = "THE LAST BEACON  //  ENGAGEMENT ZONE"
-	label.position = Vector3(0.0, 8.0, 0.0)
-	label.font_size = 36
-	label.pixel_size = 0.012
-	label.modulate = Color(0.35, 0.86, 1.0)
-	label.outline_size = 8
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(label)
+	_encounter_title = Label3D.new()
+	_encounter_title.name = "BossArena_EncounterTitle"
+	_encounter_title.text = "THE LAST BEACON  //  OPENING ASSAULT"
+	_encounter_title.position = Vector3(0.0, 8.0, 0.0)
+	_encounter_title.font_size = 36
+	_encounter_title.pixel_size = 0.012
+	_encounter_title.modulate = Color(0.35, 0.86, 1.0)
+	_encounter_title.outline_size = 8
+	_encounter_title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(_encounter_title)
 
 	var pylons := get_node_or_null("BossArena_PylonFleet") as MultiMeshInstance3D
 	var beacons := get_node_or_null("BossArena_BeaconFleet") as MultiMeshInstance3D
@@ -163,32 +175,56 @@ func _build_arena() -> void:
 
 func set_phase(phase: int) -> void:
 	_phase = clampi(phase, 1, 3)
-	var phase_color := Color(0.12, 0.72, 1.0)
-	if _phase == 2:
-		phase_color = Color(1.0, 0.48, 0.12)
-	elif _phase == 3:
-		phase_color = Color(1.0, 0.12, 0.045)
-	_ring_material.albedo_color = phase_color
-	_ring_material.emission = phase_color
-	_beacon_material.albedo_color = phase_color.lightened(0.12)
-	_beacon_material.emission = phase_color
-	_pylon_material.albedo_color = Color(0.025, 0.045, 0.08).lerp(phase_color.darkened(0.72), 0.25)
-	for child in get_children():
-		if child is OmniLight3D:
-			(child as OmniLight3D).light_color = phase_color
-			(child as OmniLight3D).light_energy = 0.72 + float(_phase) * 0.14
-	print("BOSS_ARENA_PHASE_PROFILE=%d|COLOR=%s" % [_phase, str(phase_color)])
+	_target_phase_color = PHASE_COLORS[_phase]
+	if _encounter_title != null:
+		_encounter_title.text = "THE LAST BEACON  //  " + PHASE_LABELS[_phase]
+	print("BOSS_ARENA_PHASE_PROFILE=%d|TITLE=%s|TARGET_COLOR=%s" % [_phase, PHASE_LABELS[_phase], str(_target_phase_color)])
 
 func play_victory_clear() -> void:
-	set_phase(1)
-	if _ring_material != null:
-		var tween := create_tween()
-		tween.tween_property(_ring_material, "emission_energy_multiplier", 0.0, 0.9)
-		tween.tween_callback(Callable(self, "queue_free"))
+	_victory_clear_remaining = VICTORY_FADE_SECONDS
 
 func _process(delta: float) -> void:
-	_elapsed += delta
+	if not _built or not is_visible_in_tree():
+		return
+	var safe_delta := clampf(delta, 0.0, 0.10)
+	_elapsed += safe_delta
+	var blend := 1.0 - exp(-PHASE_BLEND_RESPONSE * safe_delta)
+	# Smoothly transition the arena instead of abruptly recolouring every phase.
+	if _ring_material != null:
+		_ring_material.albedo_color = _ring_material.albedo_color.lerp(_target_phase_color, blend)
+		_ring_material.emission = _ring_material.emission.lerp(_target_phase_color, blend)
+	if _beacon_material != null:
+		_beacon_material.albedo_color = _beacon_material.albedo_color.lerp(_target_phase_color.lightened(0.12), blend)
+		_beacon_material.emission = _beacon_material.emission.lerp(_target_phase_color, blend)
+	if _pylon_material != null:
+		var target_pylon := Color(0.025, 0.045, 0.08).lerp(_target_phase_color.darkened(0.72), 0.25)
+		_pylon_material.albedo_color = _pylon_material.albedo_color.lerp(target_pylon, blend)
+	var phase_rate := 1.6 + float(_phase) * 0.38
+	var pulse := 1.0 + sin(_elapsed * phase_rate) * (0.06 + float(_phase) * 0.018)
 	if _outer_ring != null:
-		_outer_ring.rotation.y += delta * (0.10 + float(_phase) * 0.06)
+		_outer_ring.rotation.y += safe_delta * (0.10 + float(_phase) * 0.06)
+		_outer_ring.scale = Vector3.ONE * (1.0 + (pulse - 1.0) * 0.025)
 	if _inner_ring != null:
-		_inner_ring.rotation.y -= delta * 0.065
+		_inner_ring.rotation.y -= safe_delta * (0.065 + float(_phase) * 0.012)
+		_inner_ring.scale = Vector3.ONE * (1.0 - (pulse - 1.0) * 0.018)
+	if _ring_material != null:
+		_ring_material.emission_energy_multiplier = 1.35 * pulse
+	if _beacon_material != null:
+		_beacon_material.emission_energy_multiplier = 1.7 * (0.95 + (pulse - 1.0) * 1.4)
+	for child in get_children():
+		if child is OmniLight3D:
+			var phase_light := child as OmniLight3D
+			phase_light.light_color = phase_light.light_color.lerp(_target_phase_color, blend)
+			phase_light.light_energy = (0.72 + float(_phase) * 0.14) * pulse
+	if _victory_clear_remaining > 0.0:
+		_victory_clear_remaining = maxf(0.0, _victory_clear_remaining - safe_delta)
+		var fade := _victory_clear_remaining / VICTORY_FADE_SECONDS
+		if _ring_material != null:
+			_ring_material.emission_energy_multiplier = 1.35 * fade
+		if _beacon_material != null:
+			_beacon_material.emission_energy_multiplier = 1.7 * fade
+		for child in get_children():
+			if child is OmniLight3D:
+				(child as OmniLight3D).light_energy = (0.72 + float(_phase) * 0.14) * fade
+		if _victory_clear_remaining <= 0.0:
+			queue_free()
