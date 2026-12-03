@@ -16,6 +16,8 @@ const CombatantVisualDirector = preload("res://scripts/combatant_visual_director
 const CityVisualUpgrade = preload("res://scripts/city_visual_upgrade.gd")
 const AmbientCityLifeDirector = preload("res://scripts/ambient_city_life_director.gd")
 const CityStreetStoryDirector = preload("res://scripts/city_street_story_director.gd")
+const CityEmergencyDirector = preload("res://scripts/city_emergency_director.gd")
+const CityEmergencyHUD = preload("res://scripts/city_emergency_hud.gd")
 const SaveIntegrityQA = preload("res://src/qa/save_integrity_qa.gd")
 const ControllerHapticsQA = preload("res://src/qa/controller_haptics_qa.gd")
 const RuntimeBudgetMonitor = preload("res://scripts/runtime_budget_monitor.gd")
@@ -118,6 +120,10 @@ func _ready() -> void:
 	var street_story := CityStreetStoryDirector.new()
 	street_story.name = "CityStreetStoryDirector"
 	city.add_child(street_story)
+	var city_emergency_director := CityEmergencyDirector.new()
+	city_emergency_director.name = "CityEmergencyDirector"
+	city_emergency_director.configure(city)
+	city.add_child(city_emergency_director)
 	# Mark and present completion of the synchronous city build before remaining systems.
 	if OS.has_feature("android"):
 		_set_android_boot_probe_text(android_boot_probe, "ANDROID STARTUP CHECK\nCITY READY - SYSTEMS INITIALIZING")
@@ -158,7 +164,7 @@ func _ready() -> void:
 	add_child(side_missions)
 	var campaign := CampaignDirector.new()
 	campaign.name = "CampaignDirector"
-	campaign.configure(city, side_missions)
+	campaign.configure(city, side_missions, city_emergency_director)
 	add_child(campaign)
 	var campaign_boss_manager := CampaignBossManager.new()
 	campaign_boss_manager.name = "CampaignBossManager"
@@ -168,6 +174,9 @@ func _ready() -> void:
 	var touch_hud := HUD.new()
 	touch_hud.name = "TouchHUD"
 	add_child(touch_hud)
+	var city_emergency_hud := CityEmergencyHUD.new()
+	city_emergency_hud.name = "CityEmergencyHUD"
+	add_child(city_emergency_hud)
 	# Debug APKs collect real device frame pacing and memory observations without changing quality.
 	if OS.is_debug_build():
 		var runtime_budget_monitor := RuntimeBudgetMonitor.new()

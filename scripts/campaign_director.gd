@@ -2,6 +2,7 @@ extends Node
 ## Progression director for the original Meridian campaign and regional story briefings.
 
 const SaveManager = preload("res://scripts/save_manager.gd")
+const CityEmergencyDirector = preload("res://scripts/city_emergency_director.gd")
 const CAMPAIGN_SAVE_SLOT := "campaign"
 const REGIONAL_DESTINATION_IDS: Array[String] = [
 	"new_york", "london", "tokyo", "paris", "sydney"
@@ -72,6 +73,7 @@ const CHAPTERS: Array[Dictionary] = [
 
 var _city: Node
 var _side_missions: Node
+var _city_events: Node
 var _chapter_index := -1
 var _last_progress := 0
 var _pending_cutscene: Dictionary = {}
@@ -84,9 +86,10 @@ var _boss_defeated := false
 var _save_persistence_enabled := true
 var _last_persisted_activity_signature: Dictionary = {}
 
-func configure(city: Node, side_missions: Node) -> void:
+func configure(city: Node, side_missions: Node, city_events: Node = null) -> void:
 	_city = city
 	_side_missions = side_missions
+	_city_events = city_events
 
 static func sanitize_visited_destination_ids(values: Variant) -> Array[String]:
 	var sanitized: Array[String] = []
@@ -306,7 +309,8 @@ func get_save_data() -> Dictionary:
 		"pending_cutscene": _pending_cutscene.duplicate(true),
 		"queued_cutscenes": _queued_cutscenes.duplicate(true),
 		"city_progress": _capture_city_progress(),
-		"side_mission_progress": _capture_side_mission_progress()
+		"side_mission_progress": _capture_side_mission_progress(),
+		"city_event_progress": _capture_city_event_progress()
 	}
 
 func load_save_data(data: Dictionary) -> void:
@@ -333,6 +337,9 @@ func load_save_data(data: Dictionary) -> void:
 	var saved_side_progress: Variant = data.get("side_mission_progress", {})
 	if typeof(saved_side_progress) == TYPE_DICTIONARY and not (saved_side_progress as Dictionary).is_empty():
 		_restore_side_mission_progress(saved_side_progress)
+	var saved_city_event_progress: Variant = data.get("city_event_progress", {})
+	if _city_events != null and is_instance_valid(_city_events) and _city_events.has_method("load_save_data"):
+		_city_events.call("load_save_data", saved_city_event_progress)
 	_last_progress = _get_total_progress()
 	_last_persisted_activity_signature = _get_activity_signature()
 
@@ -358,10 +365,22 @@ func _capture_side_mission_progress() -> Dictionary:
 	var saved: Variant = _side_missions.call("get_save_data")
 	return saved.duplicate(true) if typeof(saved) == TYPE_DICTIONARY else {}
 
+func _capture_city_event_progress() -> Dictionary:
+	if _city_events == null or not is_instance_valid(_city_events) or not _city_events.has_method("get_save_data"):
+		return {}
+	var saved: Variant = _city_events.call("get_save_data")
+	return saved.duplicate(true) if typeof(saved) == TYPE_DICTIONARY else {}
+
+func notify_activity_changed() -> void:
+	# Event transitions call this when a checkpoint must be written immediately.
+	if not _persist_campaign():
+		push_warning("City emergency event progress is not yet checkpointed.")
+
 func _get_activity_signature() -> Dictionary:
 	return {
 		"city": _capture_city_progress(),
-		"side_missions": _capture_side_mission_progress()
+		"side_missions": _capture_side_mission_progress(),
+		"city_events": _capture_city_event_progress()
 	}
 
 static func sanitize_discovered_landmarks(value: Variant) -> Dictionary:
@@ -477,8 +496,9 @@ func _run_persistence_contract_self_test() -> void:
 		assert(false, "Campaign persistence QA dependencies are unavailable.")
 		return
 	var original_side: Dictionary = _capture_side_mission_progress()
+	var original_city_event: Dictionary = _capture_city_event_progress()
 	var original_city_mission: Dictionary = _serialize_active_city_mission(_city.get("active_mission"))
-	if not original_city_mission.is_empty() or not str(original_side.get("active_contract_id", "")).is_empty():
+	if not original_city_mission.is_empty() or not str(original_side.get("active_contract_id", "")).is_empty() or not str(original_city_event.get("active_event_id", "")).is_empty():
 		print("CAMPAIGN_PERSISTENCE_RESULT=SKIPPED_ACTIVE_OPERATION")
 		return
 	SaveManager.delete_slot(CAMPAIGN_PERSISTENCE_QA_SLOT)
@@ -507,6 +527,16 @@ func _run_persistence_contract_self_test() -> void:
 		"encounter_active": false,
 		"wave_index": 1
 	})
+	var test_event_state := CityEmergencyDirector.sanitize_save_data({
+		"event_index": 2,
+		"completed_count": int(original_city_event.get("completed_count", 0)) + 1,
+		"active_event_id": "civic_crossing_rescue",
+		"stage": "rescue",
+		"rescued_civilians": 1,
+		"wave_index": -1
+	})
+	if _city_events != null and is_instance_valid(_city_events) and _city_events.has_method("load_save_data"):
+		_city_events.call("load_save_data", test_event_state)
 	var expected := get_save_data()
 	var signature_changed := _get_activity_signature() != _last_persisted_activity_signature
 	var write_result: Dictionary = SaveManager.save_slot(CAMPAIGN_PERSISTENCE_QA_SLOT, {"campaign": expected})
@@ -515,11 +545,15 @@ func _run_persistence_contract_self_test() -> void:
 	var stored_campaign: Variant = stored_payload.get("campaign", {}) if typeof(stored_payload) == TYPE_DICTIONARY else {}
 	var stored_city: Variant = stored_campaign.get("city_progress", {}) if typeof(stored_campaign) == TYPE_DICTIONARY else {}
 	var stored_side: Variant = stored_campaign.get("side_mission_progress", {}) if typeof(stored_campaign) == TYPE_DICTIONARY else {}
+	var stored_city_event: Variant = stored_campaign.get("city_event_progress", {}) if typeof(stored_campaign) == TYPE_DICTIONARY else {}
 	var snapshot_valid := bool(write_result.get("success", false)) and stored_campaign is Dictionary
 	snapshot_valid = snapshot_valid and int(stored_city.get("credits", -1)) == original_credits + 137
 	snapshot_valid = snapshot_valid and str(stored_city.get("mission_phase", "")) == "approach"
 	snapshot_valid = snapshot_valid and bool(stored_city.get("discovered_landmarks", {}).get("civic_spire", false)) == bool(test_discovered["civic_spire"])
 	snapshot_valid = snapshot_valid and str(stored_side.get("active_contract_id", "")) == "foundry_relay" and int(stored_side.get("wave_index", -1)) == 1
+	snapshot_valid = snapshot_valid and str(stored_city_event.get("active_event_id", "")) == "civic_crossing_rescue"
+	snapshot_valid = snapshot_valid and str(stored_city_event.get("stage", "")) == "rescue"
+	snapshot_valid = snapshot_valid and int(stored_city_event.get("rescued_civilians", -1)) == 1
 	var restored_valid := false
 	if snapshot_valid:
 		load_save_data(stored_campaign)
@@ -533,6 +567,10 @@ func _run_persistence_contract_self_test() -> void:
 		restored_valid = restored_valid and bool((_city.get("discovered") as Dictionary).get("civic_spire", false)) == bool(test_discovered["civic_spire"])
 		restored_valid = restored_valid and str(restored_side_state.get("active_contract_id", "")) == "foundry_relay"
 		restored_valid = restored_valid and int(restored_side_state.get("wave_index", -1)) == 1
+		var restored_city_event: Dictionary = _capture_city_event_progress()
+		restored_valid = restored_valid and str(restored_city_event.get("active_event_id", "")) == "civic_crossing_rescue"
+		restored_valid = restored_valid and str(restored_city_event.get("stage", "")) == "rescue"
+		restored_valid = restored_valid and int(restored_city_event.get("rescued_civilians", -1)) == 1
 	load_save_data(original_state)
 	_last_progress = _get_total_progress()
 	_last_persisted_activity_signature = _get_activity_signature()
@@ -540,7 +578,8 @@ func _run_persistence_contract_self_test() -> void:
 	var checks := [
 		{"name": "activity_signature_tracks_world_and_contract_changes", "passed": signature_changed},
 		{"name": "campaign_snapshot_serializes_city_and_side_contracts", "passed": snapshot_valid},
-		{"name": "campaign_snapshot_restores_mission_rewards_discovery_and_active_ops", "passed": restored_valid}
+		{"name": "campaign_snapshot_restores_mission_rewards_discovery_and_active_ops", "passed": restored_valid},
+		{"name": "city_event_snapshot_serializes_and_restores_rescue_stage", "passed": snapshot_valid and restored_valid}
 	]
 	var passed := true
 	for check in checks:
