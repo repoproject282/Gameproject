@@ -26,6 +26,10 @@ var _upgrades_button: Button
 var _viewport: Viewport
 var menu_panel: PanelContainer
 var menu_toggle: Button
+var _safe_left := 0.0
+var _safe_top := 0.0
+var _safe_right := 0.0
+var _safe_bottom := 0.0
 
 func _ready() -> void:
 	call_deferred("_install_utility_menu")
@@ -70,21 +74,21 @@ func _install_utility_menu() -> void:
 		upgrades_button.anchor_right = 1.0
 		upgrades_button.anchor_top = 0.0
 		upgrades_button.anchor_bottom = 0.0
-		upgrades_button.position = Vector2(-_toggle_width * 2.0 - 22.0, 12.0)
+		upgrades_button.position = Vector2(-_toggle_width * 2.0 - _safe_right - 22.0, _safe_top + 12.0)
 		upgrades_button.size = Vector2(_toggle_width, 46.0)
 		upgrades_button.custom_minimum_size = Vector2(_toggle_width, 46.0)
 		upgrades_button.z_index = 21
 		upgrades_button.focus_mode = Control.FOCUS_ALL
 
 	var viewport_size := hud_root.get_viewport_rect().size
-	var menu_height := clampf(viewport_size.y - 76.0, 160.0, 520.0)
+	var menu_height := _calculate_menu_height(viewport_size)
 	menu_panel = PanelContainer.new()
 	menu_panel.name = "GameplayUtilityMenuPanel"
 	menu_panel.anchor_left = 1.0
 	menu_panel.anchor_right = 1.0
 	menu_panel.anchor_top = 0.0
 	menu_panel.anchor_bottom = 0.0
-	menu_panel.position = Vector2(-_menu_width - 10.0, 62.0)
+	menu_panel.position = Vector2(-_menu_width - _safe_right - 10.0, _safe_top + 62.0)
 	menu_panel.custom_minimum_size = Vector2(_menu_width, menu_height)
 	menu_panel.visible = false
 	menu_panel.z_index = 20
@@ -131,7 +135,7 @@ func _install_utility_menu() -> void:
 	menu_toggle.anchor_right = 1.0
 	menu_toggle.anchor_top = 0.0
 	menu_toggle.anchor_bottom = 0.0
-	menu_toggle.position = Vector2(-_toggle_width - 14.0, 12.0)
+	menu_toggle.position = Vector2(-_toggle_width - _safe_right - 14.0, _safe_top + 12.0)
 	menu_toggle.z_index = 21
 	menu_toggle.focus_mode = Control.FOCUS_ALL
 	menu_toggle.tooltip_text = "Open world, save, progression and capture actions"
@@ -164,8 +168,10 @@ func _recalculate_dimensions() -> void:
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
 	# Keep utility controls thumb-sized on Fold cover display while reclaiming space on the unfolded screen.
-	_toggle_width = clampf(viewport_size.x * 0.27, 88.0, MENU_TOGGLE_WIDTH)
-	_menu_width = clampf(viewport_size.x * 0.50, MIN_MENU_WIDTH, MENU_WIDTH)
+	_refresh_safe_insets(viewport_size)
+	var usable_width := maxf(140.0, viewport_size.x - _safe_left - _safe_right)
+	_toggle_width = minf(clampf(usable_width * 0.27, 88.0, MENU_TOGGLE_WIDTH), maxf(88.0, usable_width * 0.42))
+	_menu_width = minf(clampf(usable_width * 0.50, MIN_MENU_WIDTH, MENU_WIDTH), maxf(140.0, usable_width - 18.0))
 	if _viewport != null and _viewport.size_changed.is_connected(_on_viewport_size_changed):
 		_relayout_controls()
 
@@ -176,8 +182,9 @@ func _relayout_controls() -> void:
 	if menu_panel == null or not is_instance_valid(menu_panel) or menu_toggle == null or not is_instance_valid(menu_toggle):
 		return
 	var viewport_size := _hud_root.get_viewport_rect().size
-	var menu_height := clampf(viewport_size.y - 76.0, 160.0, 520.0)
-	menu_panel.position = Vector2(-_menu_width - 10.0, 62.0)
+	_refresh_safe_insets(viewport_size)
+	var menu_height := _calculate_menu_height(viewport_size)
+	menu_panel.position = Vector2(-_menu_width - _safe_right - 10.0, _safe_top + 62.0)
 	menu_panel.custom_minimum_size = Vector2(_menu_width, menu_height)
 	var scroll := menu_panel.get_node_or_null("UtilityMenuScroll") as ScrollContainer
 	if scroll != null:
@@ -187,24 +194,71 @@ func _relayout_controls() -> void:
 		for child in action_list.get_children():
 			if child is Button:
 				(child as Button).custom_minimum_size.x = _menu_width - 30.0
-	menu_toggle.position = Vector2(-_toggle_width - 14.0, 12.0)
+	menu_toggle.position = Vector2(-_toggle_width - _safe_right - 14.0, _safe_top + 12.0)
 	menu_toggle.custom_minimum_size = Vector2(_toggle_width, 46.0)
 	menu_toggle.size = Vector2(_toggle_width, 46.0)
 	var upgrades_button := _upgrades_button
 	if upgrades_button != null:
-		upgrades_button.position = Vector2(-_toggle_width * 2.0 - 22.0, 12.0)
+		upgrades_button.position = Vector2(-_toggle_width * 2.0 - _safe_right - 22.0, _safe_top + 12.0)
 		upgrades_button.custom_minimum_size = Vector2(_toggle_width, 46.0)
 		upgrades_button.size = Vector2(_toggle_width, 46.0)
 	print("HUD_UTILITY_MENU_REFLOW=PASS|VIEWPORT=%s|MENU_WIDTH=%.1f|TOGGLE_WIDTH=%.1f" % [str(viewport_size), _menu_width, _toggle_width])
+
+func _refresh_safe_insets(viewport_size: Vector2) -> void:
+	_safe_left = 0.0
+	_safe_top = 0.0
+	_safe_right = 0.0
+	_safe_bottom = 0.0
+	var window_size := DisplayServer.window_get_size()
+	if window_size.x <= 0 or window_size.y <= 0:
+		return
+	var safe_area := DisplayServer.get_display_safe_area()
+	if safe_area.size.x <= 0 or safe_area.size.y <= 0:
+		return
+	var window_position := DisplayServer.window_get_position()
+	var relative_position := safe_area.position - window_position
+	var left_px := clampf(float(relative_position.x), 0.0, float(window_size.x))
+	var top_px := clampf(float(relative_position.y), 0.0, float(window_size.y))
+	var right_px := clampf(float(window_size.x - (relative_position.x + safe_area.size.x)), 0.0, float(window_size.x))
+	var bottom_px := clampf(float(window_size.y - (relative_position.y + safe_area.size.y)), 0.0, float(window_size.y))
+	var scale_x := viewport_size.x / float(window_size.x)
+	var scale_y := viewport_size.y / float(window_size.y)
+	_safe_left = left_px * scale_x
+	_safe_top = top_px * scale_y
+	_safe_right = right_px * scale_x
+	_safe_bottom = bottom_px * scale_y
+
+func _calculate_menu_height(viewport_size: Vector2) -> float:
+	var available_height := maxf(120.0, viewport_size.y - _safe_top - _safe_bottom - 76.0)
+	return clampf(available_height, 120.0, 520.0)
 
 func _toggle_menu() -> void:
 	if menu_panel == null or menu_toggle == null:
 		return
 	menu_panel.visible = not menu_panel.visible
 	menu_toggle.text = "CLOSE" if menu_panel.visible else "MENU"
+	if menu_panel.visible:
+		var scroll := menu_panel.get_node_or_null("UtilityMenuScroll") as ScrollContainer
+		var action_list := scroll.get_node_or_null("UtilityMenuActions") as VBoxContainer if scroll != null else null
+		if action_list != null and action_list.get_child_count() > 0:
+			var first_action := action_list.get_child(0) as Control
+			if first_action != null:
+				first_action.grab_focus()
+	else:
+		menu_toggle.grab_focus()
 
 func _close_menu() -> void:
 	if menu_panel != null:
 		menu_panel.visible = false
 	if menu_toggle != null:
 		menu_toggle.text = "MENU"
+		if menu_toggle.is_inside_tree() and menu_toggle.is_visible_in_tree():
+			menu_toggle.grab_focus()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if menu_panel == null or not menu_panel.visible or not event is InputEventKey:
+		return
+	var key_event := event as InputEventKey
+	if key_event.pressed and not key_event.echo and key_event.keycode == KEY_ESCAPE:
+		_close_menu()
+		get_viewport().set_input_as_handled()
