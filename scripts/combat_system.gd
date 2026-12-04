@@ -38,6 +38,8 @@ var heavy_charge_time := 0.0
 var _light_buffer_remaining := 0.0
 var _last_target_instance_id := 0
 var _target_lock_remaining := 0.0
+var _last_target_scan_count := 0
+var _last_target_line_of_sight_queries := 0
 const HEAVY_CHARGE_MAX_TIME := 1.25
 
 func configure(owner: CharacterBody3D) -> void:
@@ -385,6 +387,8 @@ func rage_finisher() -> bool:
 	return true
 
 func _nearest_target(max_distance: float) -> Node3D:
+	_last_target_scan_count = 0
+	_last_target_line_of_sight_queries = 0
 	if hero == null or max_distance <= 0.0:
 		return null
 	var nearest: Node3D
@@ -399,21 +403,29 @@ func _nearest_target(max_distance: float) -> Node3D:
 	var close_assist_distance := minf(range_limit, max_distance * 0.58)
 	var close_assist_target: Node3D
 	var flat_forward := Vector3(aim_forward.x, 0.0, aim_forward.z).normalized()
-	var scanned := 0
 	for node in get_tree().get_nodes_in_group("training_targets"):
-		scanned += 1
-		if scanned > MAX_TARGETS_SCANNED:
+		if _last_target_scan_count >= MAX_TARGETS_SCANNED:
 			break
+		_last_target_scan_count += 1
 		if not node is Node3D or not is_instance_valid(node) or node.is_queued_for_deletion():
 			continue
 		var target := node as Node3D
 		var offset: Vector3 = target.global_position - hero.global_position
 		var distance: float = offset.length()
-		if distance > range_limit or not _has_target_line_of_sight(target):
+		if distance > range_limit:
 			continue
+
+		# Preserve close-range assist for nearby targets, but defer visibility rays
+		# until a candidate could actually be selected or become the fallback.
+		var visibility_checked := false
+		var visible := false
 		if not aiming and distance <= close_assist_distance:
-			close_assist_distance = distance
-			close_assist_target = target
+			visibility_checked = true
+			visible = _has_target_line_of_sight(target)
+			if visible:
+				close_assist_distance = distance
+				close_assist_target = target
+
 		var flat_offset := Vector3(offset.x, 0.0, offset.z)
 		var alignment := 1.0
 		if flat_offset.length_squared() > 0.001:
@@ -427,6 +439,10 @@ func _nearest_target(max_distance: float) -> Node3D:
 		var score := distance * alignment_penalty * (TARGET_LOCK_SCORE_MULTIPLIER if is_locked_target else 1.0)
 		if score >= nearest_score:
 			continue
+		if not visibility_checked:
+			visible = _has_target_line_of_sight(target)
+		if not visible:
+			continue
 		nearest = target
 		nearest_score = score
 	if nearest == null and not aiming:
@@ -435,6 +451,13 @@ func _nearest_target(max_distance: float) -> Node3D:
 		_last_target_instance_id = nearest.get_instance_id()
 		_target_lock_remaining = TARGET_LOCK_HOLD_SECONDS
 	return nearest
+
+func get_targeting_diagnostics() -> Dictionary:
+	return {
+		"targets_scanned": _last_target_scan_count,
+		"line_of_sight_rays": _last_target_line_of_sight_queries,
+		"target_scan_limit": MAX_TARGETS_SCANNED
+	}
 
 func _has_target_line_of_sight(target: Node3D) -> bool:
 	if hero == null or target == null or not is_instance_valid(target):
@@ -448,6 +471,7 @@ func _has_target_line_of_sight(target: Node3D) -> bool:
 		return true
 	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_target, hero.collision_mask, [hero.get_rid()])
 	query.collide_with_areas = true
+	_last_target_line_of_sight_queries += 1
 	var hit := world.direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return true

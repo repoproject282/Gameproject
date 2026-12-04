@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 234d2b807853547701a792a3861bb33397ec4022 (first parent of the traffic mesh type and winding hardening checkpoint).
+- Memory checkpoint base SHA: 240783c100e8131b6c4244cf260b347124476496 (first parent of the coordinated combat targeting and impact-feedback pass).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -732,3 +732,12 @@
 - The sculpted Meridian traffic upgrade is in commit da2121987b563d48a07909edc659308a93112fd9; follow-up static typing and front/rear cap winding hardening is in 234d2b807853547701a792a3861. Both are on development only.
 - Geometry is shared across four traffic vehicles using 13 total city-life MultiMesh batches with the two patrol drones. Runtime inventory requires >=900 triangles across shared vehicle meshes and checks expected instance counts.
 - The new traffic source has not yet been confirmed by an exact-HEAD Godot/Android workflow or rendered footage review. Keep the traffic visual quality and Android performance status unverified until evidence is collected.
+
+
+## Combat targeting and impact-feedback pass — parent 240783c100e8131b6c4244cf260b347124476496
+- Reordered Hero combat target selection so distance, view alignment, aim cone and current best score reject unsuitable candidates before the expensive physics visibility ray. Close-range assist still validates its nearest eligible fallback, and visibility is cached locally per candidate to avoid duplicate rays.
+- Added per-query diagnostics for target nodes scanned and actual LOS raycasts; the existing 64-target upper scan budget, target lock, precision aim, aim range and close-assist rules remain intact.
+- Upgraded the fixed-capacity impact pool from two rings to three visual layers by adding a pre-created emissive core flash for each of the 12 slots. Each confirmed hit now reuses the core flash, rings and materials; no per-hit node/material/mesh allocation was added. Flash hue/energy responds to hit strength, and alpha/scale animate within the existing 0.34-second lifetime.
+- These are implementation changes, not visual/performance sign-off. Exact-new-HEAD Godot/Android CI, combat clip review and physical Fold 8 traversal/combat telemetry are pending. Existing movement, campaign, HUD, save and controller behavior remains unchanged.
+
+- [Combat target-ray and impact pass] scripts/combat_system.gd, scripts/combat_effect_pool.gd, AGENT_MEMORY.md | Visibility rays now run only for closest close-assist or score-improving targets; targeting diagnostics added; fixed-capacity impact pool gains an emissive core flash for three-layer hits without per-hit allocation | Inspect combat capture, verify target-selection parity and profile sustained combat on Fold 8.
