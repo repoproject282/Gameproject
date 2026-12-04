@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: 8fe4a7e90711a11a939dbe4cdbe0e773a748a035
+- Memory checkpoint base SHA: 36c4fefeb2911a121fdf40353a6fde9b0ecf0401
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -9,6 +9,15 @@
 - Android, Device & Performance: **Partially verified** — exact-head ARM64 debug export passed and bundle integrity/native arm64 library verified. Physical Fold 8 sustained FPS, frame pacing, memory and thermals remain UNVERIFIED.
 - Save, Controller & Haptics: **Partially verified** — save recovery and controller diagnostics passed; physical interruption recovery and USB/Bluetooth haptics remain UNVERIFIED.
 - Build, Boot & QA: **Partially verified** — Godot workflow 47337959465 passed 10/10 jobs and live-scene QA 160/160; Android workflow 47337959474 passed on exact SHA 9d0f800. No jobs skipped.
+
+## Active State & Known Blockers
+- Current development HEAD at this checkpoint: 36c4fefeb2911a121fdf40353a6fde9b0ecf0401; camera-clearance implementation is in preceding commit 8fe4a7e90711a11a939dbe4cdbe0e773a748a035 and is awaiting exact-head Godot/Android verification.
+- Prior exact-head baseline 9d0f800 passed all 10 Godot jobs and Android ARM64 export. The new camera change has not yet passed import, camera contracts or rendered flight review.
+- Memory audit on 36c4fef confirms repository, branch, file readability, 149,872-byte size, first-parent checkpoint, historical references and credential safety, but failed because this required Active State section had been removed during coverage-board refresh. This section restores the required structure; the next exact-head audit must confirm it.
+- Physical Fold 8 sustained FPS, frame pacing, memory and thermals remain unverified; basic device launch is user-confirmed only.
+- Keep GL Compatibility; preserve two-region LRU world cache; keep the unapproved man-base-character-light.glb out of the active player slot.
+- Current camera repair uses a persistent ray query excluding the hero collider, a 0.42m wall margin, 1.15m minimum camera clearance and fast retract/slow restore. Rendered flight footage must be inspected for actual facade clearance.
+- Outstanding visual targets: opponent silhouette and hit reactions, hero six-frame review and scale, repeated procedural city facades, boss-to-telegraph scale, HUD panel density.
 
 ## Locked Tuning & Architecture Decisions (Permanent - Max 15 Lines)
 - Persistent memory allowance: keep AGENT_MEMORY.md below 200 KB (200,000 bytes) as specified by the current operating prompt; the former 300 KB and 8 KB limits are superseded.
