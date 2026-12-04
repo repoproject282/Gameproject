@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: 36c4fefeb2911a121fdf40353a6fde9b0ecf0401
+- Memory checkpoint base SHA: e7e1ead7437c783686a43a3f003af179466ad9e5
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -775,3 +775,11 @@
 ## Memory checkpoint audit repair — 2026-12-04
 - The 8fe4a7e camera-clearance commit passed its safe development ref update, but its exact-head memory audit exposed that the coverage-board refresh had inadvertently removed the required first-parent checkpoint metadata line. The auditor correctly failed with checkpoint=None and expected parent 9d0f800601531ea4ad56cbd89fb98770f0af1517.
 - Restored the explicit checkpoint line to the exact first parent of this memory repair commit (8fe4a7e90711a11a939dbe4cdbe0e773a748a035). No gameplay code or camera behavior changed in this repair. Exact-new-head memory audit is required before considering continuity clean.
+
+
+## High-quality character motion pass — parent e7e1ead7437c783686a43a3f003af179466ad9e5
+- Added an additive CharacterMotionDirector autoload for the live weighted Quaternius skeleton. It waits for the imported rig, then applies velocity-driven gait cadence, pelvis weight shift/bob, acceleration and braking counterbalance, spine/neck/head follow-through, foot articulation, streamlined boost posture, combat recoil and blended landing recovery.
+- The director runs after the rig's existing state pose and layers small offsets onto the current skeleton pose; it does not replace bind/rest transforms or enable the incompatible 43-clip library. QA markers assert binding and required pelvis/spine/neck/head/foot bone coverage.
+- Exact source evidence before this pass: the rigged hero activated with 65 bones and 8,483 weighted vertices; base body = 14,318 triangles, outline = 12,566, armour plus armour ink = 130,048, total rendered hero = 156,932. The current character capture's automated content validator passed, but manual review shows the hero remains too small in the wide gameplay composition. Current geometry is not a 70k-triangle sculpted body; the next asset milestone is a genuinely detailed ~70k-triangle skinned body with validated skin weights, mobile LODs and retargeted animation clips.
+- The separate 43-clip CC0 animation library remains disabled because only 5/65 rest transforms match. No unsafe direct playback or unverified GLB replacement was introduced.
+- Exact-new-HEAD Godot import, live character assertions, dedicated close-up/pose capture, Android ARM64 export and visual inspection are required. No Fold 8 performance or 70k-body completion is claimed.
