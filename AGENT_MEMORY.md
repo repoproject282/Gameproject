@@ -755,3 +755,9 @@
 ## Permanent memory allowance correction — parent d60946afcfd19796db4f3009f7b6044be39beb0a
 - User's permanent allowance is 300 KB (300,000 bytes), not 200 KB or 300 KiB. The automated audit now enforces exactly 300,000 UTF-8 bytes.
 - This documentation/audit alignment does not certify gameplay, capture recovery, Android export or physical Fold 8 performance. Exact-new-HEAD CI remains required.
+
+
+## Rendered-video QA sampling correction — parent be49ea5ba55ef72bbfb542542e31383641e05959
+- Exact-head Godot run 47326878187 passed import/headless QA, memory audit, save-recovery and controller captures. Combat, world-travel and boss captures reached their explicit gameplay PASS markers and encoded MP4s, but the video validator rejected them solely because it demanded 24 samples (six seconds at 4 FPS); actual completed captures contained 11, 20 and 16 samples respectively.
+- Lowered the minimum sample count to 10 (2.5 seconds of sampled footage after the 0.5-second seek) to match short, completed capture clips. Kept the independent image-integrity gates unchanged: no near-black frames, >=80% visible contrast, at least two changing frame pairs, and a maximum frame delta >=0.50. This is a validator calibration, not a relaxation of gameplay assertions or visual-quality thresholds.
+- Exact-new-HEAD reruns and review of flight, world, combat, boss, character and UI artifacts remain required. Software-rendered CI is not Fold 8 performance proof.

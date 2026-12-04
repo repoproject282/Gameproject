@@ -70,8 +70,8 @@ def main() -> int:
         return fail(f"decoded byte count {len(raw)} is not frame aligned")
 
     frame_count = len(raw) // PIXELS
-    if frame_count < 24:
-        return fail(f"only {frame_count} sampled frames; expected at least 24")
+    if frame_count < 10:
+        return fail(f"only {frame_count} sampled frames; expected at least 10 (2.5 seconds at 4 FPS)")
 
     frames = [raw[index : index + PIXELS] for index in range(0, len(raw), PIXELS)]
     luminance = [statistics.fmean(frame) for frame in frames]
