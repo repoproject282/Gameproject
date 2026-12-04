@@ -30,6 +30,8 @@ var base_fov := 75.0
 var installed := false
 var _camera_collision_query: PhysicsRayQueryParameters3D
 var _camera_collision_distance := 7.5
+var _collision_adjusted_camera_position := BASE_CAMERA_POSITION
+var _collision_target_valid := false
 # Tuned: keep combat recoil as a bounded spring layered over the normal camera chase.
 const IMPACT_SPRING := 64.0
 const IMPACT_DAMPING := 16.0
@@ -120,8 +122,10 @@ func _bind_camera() -> void:
 				_camera_collision_query.exclude = [hero.get_rid()]
 				_camera_collision_query.hit_from_inside = false
 				_camera_collision_distance = base_position.length()
+				_collision_adjusted_camera_position = base_position
+				_collision_target_valid = false
 				installed = true
-				print("FLIGHT_CAMERA_DIRECTOR=READY|CAMERA=BOUND|BASE_POS=", base_position, "|BASE_FOV=", base_fov)
+				print("FLIGHT_CAMERA_DIRECTOR=READY|CAMERA=BOUND|BASE_POS=", base_position, "|BASE_FOV=", base_fov, "|COLLISION_QUERY=PHYSICS")
 				return
 	push_error("FlightCameraDirector could not bind the hero camera.")
 
@@ -141,7 +145,10 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 	var desired_world := pivot.global_transform * target_position
 	_camera_collision_query.from = ray_origin
 	_camera_collision_query.to = desired_world
-	var hit := get_world_3d().direct_space_state.intersect_ray(_camera_collision_query)
+	var world: World3D = hero.get_world_3d()
+	if world == null:
+		return target_position
+	var hit: Dictionary = world.direct_space_state.intersect_ray(_camera_collision_query)
 	var desired_distance := ray_origin.distance_to(desired_world)
 	var target_distance := desired_distance
 	if not hit.is_empty():
@@ -152,6 +159,29 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 	var direction := (desired_world - ray_origin).normalized()
 	return pivot.to_local(ray_origin + direction * _camera_collision_distance)
 
+func _calculate_target_position() -> Vector3:
+	var horizontal_velocity := Vector3(hero.velocity.x, 0.0, hero.velocity.z)
+	var speed := horizontal_velocity.length()
+	var base_speed := maxf(float(hero.get("flight_speed")), 1.0)
+	var target_position := base_position
+	if bool(hero.get("flying")):
+		var flight_ratio := calculate_flight_ratio(speed, base_speed)
+		var lateral_speed := hero.global_basis.x.dot(horizontal_velocity)
+		var lateral_ratio := calculate_lateral_ratio(lateral_speed, speed)
+		target_position.z += MAX_PULLBACK * flight_ratio
+		target_position.z += BOOST_PULLBACK * flight_ratio if bool(hero.get("boost_active")) else 0.0
+		target_position.z += MAX_VELOCITY_LEAD * flight_ratio
+		target_position.y += MAX_RAISE * flight_ratio
+		target_position.x += lateral_ratio * MAX_LATERAL_CAMERA_OFFSET * flight_ratio
+	return target_position
+
+func _physics_process(delta: float) -> void:
+	if not installed or hero == null or camera == null or not is_instance_valid(hero) or not is_instance_valid(camera):
+		return
+	# PhysicsDirectSpaceState3D is queried only on the physics thread; render interpolation stays in _process.
+	_collision_adjusted_camera_position = _resolve_camera_collision(_calculate_target_position(), delta)
+	_collision_target_valid = true
+
 func _process(delta: float) -> void:
 	if not installed or hero == null or camera == null or not is_instance_valid(hero) or not is_instance_valid(camera):
 		return
@@ -159,28 +189,19 @@ func _process(delta: float) -> void:
 	var speed := horizontal_velocity.length()
 	var base_speed := maxf(float(hero.get("flight_speed")), 1.0)
 	var flying := bool(hero.get("flying"))
-	var boosting := flying and bool(hero.get("boost_active"))
-	var target_position := base_position
 	var target_pitch := base_pitch
 	var target_roll := base_roll
 	if flying:
 		var flight_ratio := calculate_flight_ratio(speed, base_speed)
 		var lateral_speed := hero.global_basis.x.dot(horizontal_velocity)
 		var lateral_ratio := calculate_lateral_ratio(lateral_speed, speed)
-		# 1-4: speed/boost pullback, altitude, small velocity lead and side-slip framing.
-		target_position.z += MAX_PULLBACK * flight_ratio
-		target_position.z += BOOST_PULLBACK * flight_ratio if boosting else 0.0
-		target_position.z += MAX_VELOCITY_LEAD * flight_ratio
-		target_position.y += MAX_RAISE * flight_ratio
-		target_position.x += lateral_ratio * MAX_LATERAL_CAMERA_OFFSET * flight_ratio
-		# 5-7: stable pitch, vertical velocity anticipation and capped bank.
+		# HeroController owns live FOV, including aim/boost blending; this director owns framing only.
 		target_pitch = calculate_target_pitch(base_pitch, flight_ratio, hero.velocity.y)
 		target_roll = clampf(-lateral_ratio * MAX_BANK_ROLL * flight_ratio, -MAX_BANK_ROLL, MAX_BANK_ROLL)
-		# HeroController owns live FOV, including aim/boost blending; this director owns framing only.
 	# 10: exponential response is consistent across frame rates; delta clamp avoids resume jumps.
 	_step_impact_spring(delta)
 	var blend := frame_rate_independent_blend(delta, RESPONSE)
-	var collision_target := _resolve_camera_collision(target_position, delta)
+	var collision_target := _collision_adjusted_camera_position if _collision_target_valid else base_position
 	var unshaken_position := camera.position - _last_applied_impact_offset
 	unshaken_position = unshaken_position.lerp(collision_target, blend)
 	camera.position = unshaken_position + _impact_offset
