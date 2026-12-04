@@ -16,6 +16,10 @@ const MAX_FLIGHT_FOV_INCREASE := 7.0
 const BOOST_FOV_INCREASE := 3.0
 const MAX_VERTICAL_PITCH_OFFSET := deg_to_rad(2.5)
 const MAX_CAMERA_DELTA := 0.10
+const CAMERA_COLLISION_MARGIN := 0.42
+const CAMERA_MIN_CLEARANCE := 1.15
+const CAMERA_OBSTRUCTION_RESPONSE := 20.0
+const CAMERA_RESTORE_RESPONSE := 5.0
 
 var hero: CharacterBody3D
 var camera: Camera3D
@@ -24,6 +28,8 @@ var base_pitch := deg_to_rad(FLIGHT_PITCH_BASE)
 var base_roll := 0.0
 var base_fov := 75.0
 var installed := false
+var _camera_collision_query: PhysicsRayQueryParameters3D
+var _camera_collision_distance := 7.5
 # Tuned: keep combat recoil as a bounded spring layered over the normal camera chase.
 const IMPACT_SPRING := 64.0
 const IMPACT_DAMPING := 16.0
@@ -109,10 +115,42 @@ func _bind_camera() -> void:
 				base_pitch = camera.rotation.x
 				base_roll = camera.rotation.z
 				base_fov = camera.fov
+				_camera_collision_query = PhysicsRayQueryParameters3D.create(hero.global_position + Vector3.UP * 1.55, camera.global_position)
+				_camera_collision_query.collision_mask = 1
+				_camera_collision_query.exclude = [hero.get_rid()]
+				_camera_collision_query.hit_from_inside = false
+				_camera_collision_distance = base_position.length()
 				installed = true
 				print("FLIGHT_CAMERA_DIRECTOR=READY|CAMERA=BOUND|BASE_POS=", base_position, "|BASE_FOV=", base_fov)
 				return
 	push_error("FlightCameraDirector could not bind the hero camera.")
+
+static func calculate_collision_safe_distance(hit_distance: float, desired_distance: float, margin: float) -> float:
+	var safe_desired := maxf(desired_distance, CAMERA_MIN_CLEARANCE)
+	if hit_distance < 0.0:
+		return safe_desired
+	return clampf(hit_distance - maxf(margin, 0.0), CAMERA_MIN_CLEARANCE, safe_desired)
+
+func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector3:
+	if _camera_collision_query == null or hero == null or camera == null:
+		return target_position
+	var pivot := camera.get_parent() as Node3D
+	if pivot == null:
+		return target_position
+	var ray_origin := pivot.global_position
+	var desired_world := pivot.global_transform * target_position
+	_camera_collision_query.from = ray_origin
+	_camera_collision_query.to = desired_world
+	var hit := get_world_3d().direct_space_state.intersect_ray(_camera_collision_query)
+	var desired_distance := ray_origin.distance_to(desired_world)
+	var target_distance := desired_distance
+	if not hit.is_empty():
+		target_distance = calculate_collision_safe_distance(ray_origin.distance_to(hit.position), desired_distance, CAMERA_COLLISION_MARGIN)
+	var response := CAMERA_OBSTRUCTION_RESPONSE if target_distance < _camera_collision_distance else CAMERA_RESTORE_RESPONSE
+	var blend := frame_rate_independent_blend(delta, response)
+	_camera_collision_distance = lerpf(_camera_collision_distance, target_distance, blend)
+	var direction := (desired_world - ray_origin).normalized()
+	return pivot.to_local(ray_origin + direction * _camera_collision_distance)
 
 func _process(delta: float) -> void:
 	if not installed or hero == null or camera == null or not is_instance_valid(hero) or not is_instance_valid(camera):
@@ -142,8 +180,9 @@ func _process(delta: float) -> void:
 	# 10: exponential response is consistent across frame rates; delta clamp avoids resume jumps.
 	_step_impact_spring(delta)
 	var blend := frame_rate_independent_blend(delta, RESPONSE)
+	var collision_target := _resolve_camera_collision(target_position, delta)
 	var unshaken_position := camera.position - _last_applied_impact_offset
-	unshaken_position = unshaken_position.lerp(target_position, blend)
+	unshaken_position = unshaken_position.lerp(collision_target, blend)
 	camera.position = unshaken_position + _impact_offset
 	_last_applied_impact_offset = _impact_offset
 	camera.rotation.x = lerpf(camera.rotation.x, target_pitch, blend)
@@ -170,7 +209,10 @@ func _run_contract_checks() -> void:
 		calculate_impact_kick(Vector3(0.0, 0.0, -1.0), 1.0).distance_to(Vector3(0.0, 0.0, 0.24)) < 0.0001,
 		calculate_impact_roll_velocity(Vector3.RIGHT, 1.0) < 0.0,
 		calculate_impact_roll_velocity(Vector3.LEFT, 1.0) > 0.0,
-		calculate_impact_roll_velocity(Vector3.RIGHT, 4.0) >= -0.8
+		calculate_impact_roll_velocity(Vector3.RIGHT, 4.0) >= -0.8,
+		is_equal_approx(calculate_collision_safe_distance(2.0, 8.0, 0.42), 1.58),
+		is_equal_approx(calculate_collision_safe_distance(-1.0, 8.0, 0.42), 8.0),
+		calculate_collision_safe_distance(0.5, 8.0, 0.42) >= CAMERA_MIN_CLEARANCE
 	]
 	var passed := true
 	for check in checks:
