@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 036a774d465bf64225304c0edf229c230d8c859e (first parent of the city emergency lifecycle test damage and report-gating correction).
+- Memory checkpoint base SHA: da2121987b563d48a07909edc659308a93112fd9 (first parent of the city emergency lifecycle test damage and report-gating correction).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -718,3 +718,11 @@
 - Preserved movement routes, speeds, collision model, GL Compatibility renderer, Android export preset and all campaign/save/controller logic. Fold 8 sustained performance and thermals remain UNVERIFIED.
 
 - [Sculpted Meridian traffic] scripts/ambient_city_life_director.gd, AGENT_MEMORY.md | Replaced box-based cars with shared lofted body/cabin meshes, custom windshields/side glazing, torus tyres, alloy hubs, rounded lamps, bumpers and mirrors; kept four moving vehicles and batched updates; added geometry inventory QA | Review exact-HEAD world/flight video and Fold 8 performance before art/performance sign-off.
+
+
+## Traffic mesh static-type and cap-winding hardening — parent da2121987b563d48a07909edc659308a93112fd9
+- Follow-up review removed the nested typed-array staging from the shared vehicle loft builder in favour of explicitly typed previous/next Vector3 rings. This avoids Variant narrowing ambiguity under strict Godot 4.7.2 parsing.
+- Explicitly typed the glazing-side loop sign as float and corrected front/rear mesh cap triangle winding so both tapered ends face outward. The body/cabin profiles, materials, wheel detail, batching and route motion are otherwise unchanged.
+- Exact-new-HEAD import, startup geometry marker, rendered capture review and Android export remain required; do not mark the traffic art pass verified before those checks.
+
+- [Traffic geometry type/winding hardening] scripts/ambient_city_life_director.gd, AGENT_MEMORY.md | Used explicit typed Vector3 ring transitions, typed side values and corrected both loft end-cap windings | Recheck exact-HEAD Godot and Android workflows plus rendered car silhouette before sign-off.

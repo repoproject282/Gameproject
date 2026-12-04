@@ -156,24 +156,24 @@ func _build_vehicle_loft(is_cabin: bool) -> ArrayMesh:
 		roof_scales = [0.60, 0.78, 0.92, 1.0, 1.0, 1.0, 0.98, 0.90, 0.76, 0.58]
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rings: Array[Array] = []
-	for station in range(z_positions.size()):
-		rings.append(_vehicle_loft_ring(z_positions[station], widths[station], roof_scales[station], is_cabin))
-	for station in range(rings.size() - 1):
-		var ring_a: Array = rings[station]
-		var ring_b: Array = rings[station + 1]
-		for edge in range(ring_a.size()):
-			var next_edge := (edge + 1) % ring_a.size()
-			_append_vehicle_quad(tool, ring_a[next_edge], ring_b[next_edge], ring_b[edge], ring_a[edge])
-	var first_ring: Array = rings[0]
-	var last_ring: Array = rings[rings.size() - 1]
-	var cap_y := 0.0 if is_cabin else -0.04
+	var first_ring: Array[Vector3] = _vehicle_loft_ring(z_positions[0], widths[0], roof_scales[0], is_cabin)
+	var previous_ring: Array[Vector3] = first_ring
+	var last_ring: Array[Vector3] = first_ring
+	for station in range(1, z_positions.size()):
+		var next_ring: Array[Vector3] = _vehicle_loft_ring(z_positions[station], widths[station], roof_scales[station], is_cabin)
+		for edge in range(previous_ring.size()):
+			var next_edge: int = (edge + 1) % previous_ring.size()
+			_append_vehicle_quad(tool, previous_ring[next_edge], next_ring[next_edge], next_ring[edge], previous_ring[edge])
+		previous_ring = next_ring
+		last_ring = next_ring
+	var cap_y: float = 0.0 if is_cabin else -0.04
 	var first_center := Vector3(0.0, cap_y, z_positions[0])
 	var last_center := Vector3(0.0, cap_y, z_positions[z_positions.size() - 1])
 	for edge in range(first_ring.size()):
-		var next_edge := (edge + 1) % first_ring.size()
-		_append_vehicle_triangle(tool, first_center, first_ring[edge], first_ring[next_edge])
-		_append_vehicle_triangle(tool, last_center, last_ring[next_edge], last_ring[edge])
+		var next_edge: int = (edge + 1) % first_ring.size()
+		# Keep end-cap winding facing outward at both tapered ends.
+		_append_vehicle_triangle(tool, first_center, first_ring[next_edge], first_ring[edge])
+		_append_vehicle_triangle(tool, last_center, last_ring[edge], last_ring[next_edge])
 	tool.generate_normals()
 	tool.index()
 	var mesh := ArrayMesh.new()
@@ -227,8 +227,9 @@ func _build_vehicle_glazing() -> ArrayMesh:
 		Vector3(0.43, 0.47, -0.55), Vector3(-0.43, 0.47, -0.55))
 	_append_vehicle_quad(tool, Vector3(0.53, 0.10, 0.82), Vector3(-0.53, 0.10, 0.82),
 		Vector3(-0.43, 0.43, 0.57), Vector3(0.43, 0.43, 0.57))
-	for side in [-1.0, 1.0]:
-		var lower_x := side * 0.635
+	for side_index in range(2):
+		var side: float = -1.0 if side_index == 0 else 1.0
+		var lower_x: float = side * 0.635
 		var upper_x := side * 0.565
 		_append_vehicle_quad(tool, Vector3(lower_x, 0.12, -0.58), Vector3(lower_x, 0.12, -0.06),
 			Vector3(upper_x, 0.43, -0.08), Vector3(upper_x, 0.43, -0.50))
