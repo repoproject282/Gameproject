@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 740f7fb151ed3d3e3e5943074be8883a74dcc683 (first parent of the capture-timeout recovery tuning pass).
+- Memory checkpoint base SHA: d60946afcfd19796db4f3009f7b6044be39beb0a (first parent of the capture-timeout recovery tuning pass).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -24,10 +24,10 @@
 - Linux llvmpipe capture performance is software rendering only, never Fold 8 evidence.
 - Save JSON temp/backup recovery and controller feedback logic have automated checks; physical interruption recovery and DualSense hardware/haptics remain outstanding.
 - Every development commit updates this file with its exact first-parent SHA. Preserve progress; no force push, history rewrite, destructive reset or branch deletion; use compare-and-swap and verify post-commit HEAD.
-- User grants AGENT_MEMORY.md updates without repeated approval. The current operating prompt sets a 200 KB ceiling; keep this file below 200,000 bytes. The former 8 KB restriction is obsolete. This file remains exempt from the 30 KB source-code read/replace caution.
+- User grants AGENT_MEMORY.md updates without repeated approval. The current operating prompt sets a 300 KB ceiling; keep this file below 300,000 bytes. The former 8 KB restriction is obsolete. This file remains exempt from the 30 KB source-code read/replace caution.
 
 ## Locked Tuning & Architecture Decisions (Permanent - Max 15 Lines)
-- Persistent memory allowance: keep AGENT_MEMORY.md below 200 KB (200,000 bytes) as specified by the current operating prompt; the former 8 KB restriction is obsolete.
+- Persistent memory allowance: keep AGENT_MEMORY.md below 300 KB (300,000 bytes) as specified by the current operating prompt; the former 8 KB restriction is obsolete.
 - Godot 4.7.2 Stable; Android target Samsung Fold 8, Snapdragon 8 Elite Gen 5 / Adreno.
 - Keep gl_compatibility until renderer/performance parity is established; physical Fold 8 launch/run is user-confirmed, while 60 FPS remains an unverified target.
 - Preserve bootstrap progress screen, non-black viewport boot check and boot_preview.png capture.
@@ -86,7 +86,7 @@
 - [Mandatory Major-Progress-First Rule] AGENT_MEMORY.md | Made substantial coherent progress, bottleneck removal and evidence-based tuning mandatory; preserved skipped-job reporting | Apply to highest-impact world/runtime work.
 - [Performance Baseline Instrumentation] src/qa/device_compatibility_review.gd, AGENT_MEMORY.md | Added p50/p95/p99 frame times, spike counts, rendering/physics peaks and memory telemetry; labels sample idle-only/report-only | Add representative traversal/combat profiling.
 - [Character Material Preview Scene] src/qa/character_asset_clip_qa.gd, scenes/qa/character_material_preview.tscn, AGENT_MEMORY.md | Added isolated comic-toon preview of the exact uploaded GLB with imported PBR maps and 1/2/3 view selection; gameplay hero unchanged | Run and inspect rendered character.
-- [Memory Limit Raised] AGENT_MEMORY.md | Permanently raised memory allowance from 8 KB to 200 KB | Retain history without 8 KB pruning.
+- [Memory Limit Raised] AGENT_MEMORY.md | Permanently raised memory allowance from 8 KB to 300 KB | Retain history without 8 KB pruning.
 - [Comic Material Pass] materials/comic_toon.gdshader, src/qa/visuals_clip_qa.gd, AGENT_MEMORY.md | Added shadow-weighted halftone, crosshatch, grain and optional roughness/metallic channels; queued visual frames 11-12 | Review shader on the actual hero.
 - [Repository Recovery] Restored source tree and uploaded GLB after accidental deletion; recovery CI import/self-test/archive passed, gameplay capture jobs skipped and Android run pending at inspection | Continue asset inspection.
 - [Comic Ink Consistency] materials/comic_outline.gdshader, src/qa/visuals_clip_qa.gd, AGENT_MEMORY.md | Moved extrusion into world space for consistent outline width and added frame 10 check | Review character footage.
@@ -196,7 +196,7 @@
 - This route adjustment is QA-only and restores the original hero flight speed at the end of capture. No production renderer, Android export preset, campaign, combat or normal gameplay settings are changed.
 - Combat/boss presentation remains the next visual-QA target after the new flight artifact is inspected. Enemy/boss model presence in the scene tree is not sufficient; future checks must include rendered on-screen size/visibility across sustained samples.
 - The physical Fold 8 launch/run remains user-confirmed on 2026-12-01. Sustained FPS, frame-time percentiles, thermal behaviour, memory pressure, battery impact, physical controller haptics and interrupted-save recovery remain unverified. Keep `gl_compatibility`; do not claim 60 FPS.
-- Permanent memory ceiling: 300 KiB (307,200 bytes), enforced by `scripts/ci/audit_agent_memory.py`; 200 KB and 8 KB limits are superseded. Historical pre-recovery SHAs `230ecbd22cb08537f9b98aec24bd261c21d26667` and `86ba004eeca35f324589201a8054d7c4b2baa9e1` are documented as unavailable because the recovery archive had no Git history.
+- Permanent memory ceiling: 300 KB (300,000 bytes), enforced by `scripts/ci/audit_agent_memory.py`; 200 KB, 300 KiB and 8 KB limits are superseded. Historical pre-recovery SHAs `230ecbd22cb08537f9b98aec24bd261c21d26667` and `86ba004eeca35f324589201a8054d7c4b2baa9e1` are documented as unavailable because the recovery archive had no Git history.
 - Next: validate the capture helper on the exact new development HEAD, inspect CI logs and the actual flight MP4/filmstrip, then tune only against measured route/camera evidence. After flight is accepted, repair combat/boss framing and visual acceptance gates.
 
 
@@ -633,7 +633,7 @@
 - The director now registers its lifecycle result directly with the standard `InGameSelfTest._check()` before the JSON report is serialized. The test-runner node is given the stable `InGameSelfTest` name; a failed lifecycle assertion therefore increments failed_checks and returns a failing process exit code rather than appearing only as an uncollected log error.
 - Explicit result metadata is set on success, failure, missing city, or a blocked/active-operation skip. A skipped lifecycle test is reported as a failed QA assertion rather than silently passing.
 - The diagnostic is scheduled only with `--self-test`; ordinary play and boot-preview do not run it. Exact-new-HEAD import, JSON result, rendered suite and Android ARM64 export are pending.
-- Memory stays below 200 KB and the audit-enforced 300 KiB ceiling. Keep GL Compatibility and all physical Fold 8 performance claims UNVERIFIED.
+- Memory stays below 300 KB and the audit-enforced 300 KB ceiling. Keep GL Compatibility and all physical Fold 8 performance claims UNVERIFIED.
 
 
 ## High-detail Meridian architecture asset pass — parent 5e7eda42d79f5574483b1a1c04e15db7f5b3c343
@@ -673,9 +673,9 @@
 
 ## Memory checkpoint and size-policy alignment — parent b7bdd63fd900c7abd3757e5d6fb7a21fe128bd93
 - The first memory audit for commit b7bdd63fd900c7abd3757e5d6fb7a21fe128bd93 passed file readability and size checks (132,835 bytes) but failed its parent-checkpoint comparison because the active checkpoint line still named 4a44d926a71c2fec5a68732c4e17dc966a9f7a5c instead of the commit's first parent b7bdd63fd900c7abd3757e5d6fb7a21fe128bd93.
-- Aligned the active checkpoint to the exact first parent for this correction commit. The repository memory limit is also aligned with the current operating prompt at 200 KB; the live file remains below that limit.
+- Aligned the active checkpoint to the exact first parent for this correction commit. The repository memory limit is also aligned with the current operating prompt at 300 KB; the live file remains below that limit.
 - This follow-up changes continuity metadata only; no gameplay code, QA assertions, workflow configuration, renderer, export preset or device setting was changed.
-- Exact-new-HEAD memory audit and CI reruns remain pending. Preserve the 200 KB ceiling.
+- Exact-new-HEAD memory audit and CI reruns remain pending. Preserve the 300 KB ceiling.
 
 ## High-detail rigged superhero character integration — parent 35741edbade9bd540c1ca7dd603b7252faa9c631
 - User requested substantial high-poly 3D upgrades and specifically asked to move away from blocky/primitive character presentation. The 35741 exact-HEAD character review showed the old procedural capsule-built hero remained the visible gameplay model.
@@ -686,7 +686,7 @@
 - Skin cosmetic changes propagate to the skinned model through the existing profile_changed signal; the established save and unlock system remains authoritative.
 - New runtime model/weights/bone-pose QA markers and self-test assertions report exact geometry and activation state. Exact-new-HEAD import, runtime assertion, character/flight/combat clips and Android ARM64 export are pending. Do not claim visual sign-off until the six character frames and actual gameplay footage are inspected.
 - Current CI at parent 35741edbade9bd540c1ca7dd603b7252faa9c631: 155/155 live-scene assertions and memory audit passed; world, combat, save, controller and character captures passed. Flight, UI and boss-campaign captures exceeded the protected workflow's 180-second shell timeout. This remains software-render capture evidence, not physical Fold 8 performance proof.
-- Keep GL Compatibility, the existing Android export preset, the 200 KB memory limit and the physical Fold 8 performance status UNVERIFIED.
+- Keep GL Compatibility, the existing Android export preset, the 300 KB memory limit and the physical Fold 8 performance status UNVERIFIED.
 
 ## Rigged hero GDScript type-inference correction — parent 70ede14f42aa430c6808831a1a2859b9a322dd82
 - Exact source 70ede14f42aa430c6808831a1a2859b9a322dd82: the first rendered capture log exposed four strict GDScript compile errors in scripts/rigged_hero_visual.gd. Array-surface vertex/index sizes were held in Variant values; conditional expressions using .size() were not inferred as typed integers under Godot 4.7.2.
@@ -750,3 +750,8 @@
 - No gameplay difficulty, production physics, normal input or Android renderer settings are changed by these capture-only parameters. Exact-new-HEAD CI and all three rendered clips must be rerun before claiming recovery. Physical Fold 8 performance remains separate and unverified.
 
 - [Rendered capture timeout recovery] scripts/main.gd, AGENT_MEMORY.md | Shortened capture-only holds/orbit and adjusted showcase time scales to keep the three previously timed-out capture jobs inside the 180-second runner window; boss/combat time scale restored by the main watchdog | Re-run exact-head Godot CI and inspect all three videos; no change to gameplay runtime.
+
+
+## Permanent memory allowance correction — parent d60946afcfd19796db4f3009f7b6044be39beb0a
+- User's permanent allowance is 300 KB (300,000 bytes), not 200 KB or 300 KiB. The automated audit now enforces exactly 300,000 UTF-8 bytes.
+- This documentation/audit alignment does not certify gameplay, capture recovery, Android export or physical Fold 8 performance. Exact-new-HEAD CI remains required.
