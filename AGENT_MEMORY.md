@@ -11,7 +11,7 @@
 
 ## Active State & Known Blockers
 - Repo: `repoproject282/Gameproject`, development branch only; main remains protected and unchanged.
-- Memory checkpoint base SHA: 70ede14f42aa430c6808831a1a2859b9a322dd82 (first parent of the city emergency lifecycle test damage and report-gating correction).
+- Memory checkpoint base SHA: b0487a0dd503b912e8e07a9d13dc837e7d04a2aa (first parent of the city emergency lifecycle test damage and report-gating correction).
 - Exact development HEAD at the start of the combatant lifecycle repair: 86262d80f55916f350976da275816e0e1115b104. Godot run 47027424390 completed all ten jobs successfully (live-scene QA, all eight rendered domains and memory audit); Android run 47027424423 completed the ARM64 APK/rebuild-bundle workflow. Manual inspection of the combat artifact log found a freed-object cast error in CombatantVisualDirector despite the green job result; this lifecycle repair addresses it and requires exact-new-HEAD reruns.
 - Exact flight telemetry on c538ddd: FLIGHT=1, BOOST=1, DIVE=1, STEER=1, MAX_SPEED=27.12m/s, BOOST_SPEED=27.12m/s, ALTITUDE_GAIN=29.08m, DISPLACEMENT=79.83m, PATH_DISTANCE=186.64m, HEADING_CHANGE=5.51rad, MAX_CITY_RADIUS=92.29m (>88m cap), CAMERA_FOV=90.00. Do not weaken the district boundary gate.
 - Latest Android debug APK/rebuild-bundle artifact: exact source SHA 9102459957a1b06eb9c66cf0fd2416d4551d30da; ARM64 bundle artifact 15678181516, 40,881,751 bytes (archive SHA-256 800a363f70c59d0c7db73663e0ea439e40151e931015530db0d95d296bb50e5f). ZIP integrity and all seven internal SHA-256 entries verified; APK 36,728,789 bytes; package ID com.originalstudio.superherogame, ABI arm64-v8a, Godot 4.7.2. Export proof is not device-performance evidence.
@@ -702,3 +702,9 @@
 - Runtime geometry telemetry now reports the armour piece count; self-test adds a real assertion requiring at least 30 pieces, 40,000 armour-plus-ink triangles and a combined body/outline/armour total under the existing 180,000-triangle ceiling.
 - This is an original CC0-base character detail pass, not a claim of Spider-Man 2 PS5 parity. Exact-new-HEAD import, self-test, character frame capture, gameplay deformation and Android export must pass before visual approval. The imported 43-clip library remains disabled pending retargeting.
 - GL Compatibility remains locked. No protected workflow, export preset, renderer setting or device claim changed.
+
+
+## Memory audit checkpoint alignment — parent b0487a0dd503b912e8e07a9d13dc837e7d04a2aa
+- Exact source HEAD b0487a0dd503b912e8e07a9d13dc837e7d04a2aa: Android ARM64 debug APK workflow 47236697505 succeeded; rebuild bundle artifact 15789317016 is 40,998,292 bytes. ZIP integrity passed and all seven SHA-256 manifest entries matched. Bundle includes APK, source archive, BUILD-INFO, rebuild instructions, export preset, project.godot and rebuild script.
+- Godot headless job 144717685483 passed import/parse/live self-tests. The memory continuity audit failed only because the active checkpoint still pointed to 70ede14f42aa430c6808831a1a2859b9a322dd82 while this commit's actual first parent is d76966b4ffec827d0d42fd37a4d040c7ae649182. Corrected the active checkpoint for this follow-up commit to its exact first parent b0487a0dd503b912e8e07a9d13dc837e7d04a2aa.
+- Rendered flight/world/boss/combat/character/UI captures were still running at inspection time; controller and save-recovery captures had completed successfully. Do not mark the overall rendered suite green until the run finishes. No Fold 8 performance claim.
