@@ -21,7 +21,7 @@ const MAX_DISTRICT_RADIUS := 72.0
 const MIN_CAPTURE_ALTITUDE_GAIN := 18.0
 const MAX_CAPTURE_ALTITUDE_GAIN := 40.0
 const CAPTURE_CAMERA_PITCH_DEGREES := -24.0
-const CAPTURE_CAMERA_MAX_DISTANCE := 8.8
+const CAPTURE_CAMERA_MAX_DISTANCE := 7.4
 
 var hero: CharacterBody3D
 var hero_camera: Camera3D
@@ -38,6 +38,7 @@ var maximum_altitude := 0.0
 var maximum_horizontal_speed := 0.0
 var maximum_boost_speed := 0.0
 var maximum_camera_fov := 0.0
+var maximum_camera_distance := 0.0
 var flight_seen := false
 var boost_seen := false
 var dive_seen := false
@@ -119,6 +120,7 @@ func _process(delta: float) -> void:
 	if hero_camera != null and is_instance_valid(hero_camera):
 		hero_camera.rotation.x = deg_to_rad(CAPTURE_CAMERA_PITCH_DEGREES)
 		hero_camera.position.z = minf(hero_camera.position.z, CAPTURE_CAMERA_MAX_DISTANCE)
+		maximum_camera_distance = maxf(maximum_camera_distance, absf(hero_camera.position.z))
 	var current_position := hero.global_position
 	var horizontal_step := Vector2(
 		current_position.x - previous_position.x,
@@ -175,10 +177,11 @@ func _finish_review() -> void:
 		and altitude_gain <= MAX_CAPTURE_ALTITUDE_GAIN \
 		and horizontal_displacement >= 20.0 \
 		and maximum_camera_fov >= 85.0 \
+		and maximum_camera_distance <= CAPTURE_CAMERA_MAX_DISTANCE + 0.01 \
 		and cumulative_route_distance >= MIN_ROUTE_DISTANCE \
 		and cumulative_heading_change >= MIN_HEADING_CHANGE \
 		and maximum_city_radius <= MAX_DISTRICT_RADIUS
-	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f" % [
+	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f|CAMERA_DISTANCE=%.2f" % [
 		"PASS" if route_passed else "FAIL",
 		int(flight_seen),
 		int(boost_seen),
@@ -191,7 +194,8 @@ func _finish_review() -> void:
 		cumulative_route_distance,
 		cumulative_heading_change,
 		maximum_city_radius,
-		maximum_camera_fov
+		maximum_camera_fov,
+		maximum_camera_distance
 	])
 	if not route_passed:
 		push_error("Traversal capture failed take-off, boost, dive, steering, route-distance, district-boundary, bounded altitude or camera evidence.")

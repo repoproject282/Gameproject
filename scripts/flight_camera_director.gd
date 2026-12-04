@@ -3,10 +3,10 @@ extends Node
 ## Does not alter hero physics, camera input, renderer or collision geometry.
 
 const BASE_CAMERA_POSITION := Vector3(0.0, 2.0, 7.5)
-const MAX_PULLBACK := 4.2
+const MAX_PULLBACK := 3.0
 const MAX_RAISE := 1.45
-const BOOST_PULLBACK := 1.15
-const MAX_VELOCITY_LEAD := 0.72
+const BOOST_PULLBACK := 0.80
+const MAX_VELOCITY_LEAD := 0.45
 const RESPONSE := 3.8
 const MAX_BANK_ROLL := deg_to_rad(7.0)
 const MAX_LATERAL_CAMERA_OFFSET := 0.38
