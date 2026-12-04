@@ -28,7 +28,8 @@ var _capture_completion_director: Node
 var _capture_completion_watchdog_enabled := false
 var _capture_completion_reported := false
 var _capture_world_finalize_hold_frames := 0
-const VISUALS_CAPTURE_HOLD_FRAMES := 210
+# Four seconds at the fixed 30 FPS capture rate gives 16 samples after the validator's 0.5s seek; shorter than the former 210-frame hold to avoid llvmpipe timeout.
+const VISUALS_CAPTURE_HOLD_FRAMES := 120
 const WORLD_CAPTURE_FINALIZE_HOLD_FRAMES := 90
 const COMBAT_CAPTURE_ORBIT_FRAMES := 150
 const COMBAT_CAPTURE_ORBIT_YAW := 0.50

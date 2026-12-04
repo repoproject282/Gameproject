@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-MEMORY_LIMIT_BYTES = 300_000  # Permanent 300 KB (300,000-byte) project-memory ceiling.
+MEMORY_LIMIT_BYTES = 200_000  # Current operating-prompt ceiling: 200 KB (200,000 UTF-8 bytes).
 
 def git(*args):
     return subprocess.run(["git", *args], check=True, text=True, capture_output=True).stdout.strip()
@@ -38,7 +38,7 @@ def main():
     add("repository", args.repository == "repoproject282/Gameproject", args.repository)
     add("branch", branch == args.branch == "development", f"Expected development; checked out {branch}.")
     add("memory_file", bool(memory), "AGENT_MEMORY.md is readable." if memory else "Missing or empty.")
-    add("memory_size", 0 < size <= MEMORY_LIMIT_BYTES, f"{size} bytes; maximum {MEMORY_LIMIT_BYTES} (300 KB).")
+    add("memory_size", 0 < size <= MEMORY_LIMIT_BYTES, f"{size} bytes; maximum {MEMORY_LIMIT_BYTES} (200 KB).")
     required = [
         "## Coverage Board",
         "## Active State & Known Blockers",
@@ -135,7 +135,7 @@ def main():
         f"Audited HEAD: {head}",
         f"First parent: {parent}",
         f"Memory checkpoint: {checkpoint or 'missing'}",
-        f"Memory size: {size} / {MEMORY_LIMIT_BYTES} bytes (300 KB maximum)",
+        f"Memory size: {size} / {MEMORY_LIMIT_BYTES} bytes (200 KB maximum)",
         "",
         "## Checks",
     ]
