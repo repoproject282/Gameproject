@@ -173,10 +173,10 @@ func _inspect_meshes_and_skin_weights() -> int:
 			if arrays.size() <= Mesh.ARRAY_VERTEX:
 				continue
 			var vertex_value: Variant = arrays[Mesh.ARRAY_VERTEX]
-			var vertex_total := vertex_value.size() if vertex_value is PackedVector3Array else 0
+			var vertex_total: int = vertex_value.size() if vertex_value is PackedVector3Array else 0
 			_vertex_count += vertex_total
 			var index_value: Variant = arrays[Mesh.ARRAY_INDEX]
-			var index_total := index_value.size() if index_value is PackedInt32Array else 0
+			var index_total: int = index_value.size() if index_value is PackedInt32Array else 0
 			_triangle_count += int(index_total / 3) if index_total > 0 else int(vertex_total / 3)
 			var bone_value: Variant = arrays[Mesh.ARRAY_BONES] if arrays.size() > Mesh.ARRAY_BONES else null
 			var weight_value: Variant = arrays[Mesh.ARRAY_WEIGHTS] if arrays.size() > Mesh.ARRAY_WEIGHTS else null
@@ -400,8 +400,8 @@ func _mesh_triangle_count(mesh: Mesh) -> int:
 			continue
 		var index_value: Variant = arrays[Mesh.ARRAY_INDEX]
 		var vertex_value: Variant = arrays[Mesh.ARRAY_VERTEX]
-		var index_count := index_value.size() if index_value is PackedInt32Array else 0
-		var vertex_count := vertex_value.size() if vertex_value is PackedVector3Array else 0
+		var index_count: int = index_value.size() if index_value is PackedInt32Array else 0
+		var vertex_count: int = vertex_value.size() if vertex_value is PackedVector3Array else 0
 		total += int(index_count / 3) if index_count > 0 else int(vertex_count / 3)
 	return total
 
