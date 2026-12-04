@@ -12,6 +12,7 @@ const CampaignBossManager = preload("res://scripts/campaign_boss_manager.gd")
 const ComicToonShader = preload("res://materials/comic_toon.gdshader")
 const CharacterAssetQA = preload("res://src/qa/character_asset_clip_qa.gd")
 const HeroVisualEnhancer = preload("res://scripts/hero_visual_enhancer.gd")
+const RiggedHeroVisual = preload("res://scripts/rigged_hero_visual.gd")
 const CombatantVisualDirector = preload("res://scripts/combatant_visual_director.gd")
 const CityVisualUpgrade = preload("res://scripts/city_visual_upgrade.gd")
 const CityArchitectureUpgrade = preload("res://scripts/city_architecture_upgrade.gd")
@@ -141,6 +142,15 @@ func _ready() -> void:
 	var hero = Hero.new()
 	hero.position = Vector3(0, 0.05, 4)
 	add_child(hero)
+	# Prefer the verified weighted GLB when its runtime skin/pose contract succeeds; keep the procedural rig as a safe fallback.
+	var rigged_hero_visual := RiggedHeroVisual.new()
+	rigged_hero_visual.name = "RiggedHeroVisual"
+	var hero_visual_root := hero.get_node_or_null("HeroVisualRoot") as Node3D
+	var rigged_hero_ready := false
+	if hero_visual_root != null:
+		hero_visual_root.add_child(rigged_hero_visual)
+		rigged_hero_ready = rigged_hero_visual.configure(hero)
+	print("RIGGED_HERO_MAIN_SCENE_HANDOFF=%s" % ("ACTIVE" if rigged_hero_ready else "PROCEDURAL_FALLBACK"))
 	var hero_visual_enhancer := HeroVisualEnhancer.new()
 	hero_visual_enhancer.name = "HeroVisualEnhancer"
 	hero.add_child(hero_visual_enhancer)
