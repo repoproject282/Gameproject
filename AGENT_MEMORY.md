@@ -695,3 +695,10 @@
 - Exact-new-HEAD import, live-scene assertions, rendered character/flight/combat captures and Android ARM64 export are pending for this correction. Preserve the automatic procedural fallback and do not claim high-poly model activation until the rig markers and six character frames are inspected.
 - The Android ARM64 export on parent 70ede14f42aa430c6808831a1a2859b9a322dd82 passed and its 40,993,268-byte rebuild bundle was checked: ZIP integrity and all seven SHA-256 entries passed. This proves export only, not the skinned model's runtime activation or physical Fold 8 performance.
 - The parent CI rendered jobs for controller/combat/save/world/flight timed out at 180 seconds on llvmpipe; visible assertion markers were reached in some jobs before timeout. Treat these as incomplete software-render evidence, not full visual passes.
+
+## High-detail rigged hero armour pass — parent d76966b4ffec827d0d42fd37a4d040c7ae649182
+- Added a second authored geometry layer to the already-validated skinned Quaternius hero: chest energy inset, three abdominal plates, paired clavicle caps, articulated shoulder rims and bicep shells, wrist seals, thigh shells, knee caps, shin rails, boot-toe plates and temple shells.
+- Detail meshes use smooth segmented SphereMesh/TorusMesh geometry, bone attachments and paired comic ink shells. Existing 65-bone skin, skin profile application, damage material registration, procedural fallback and animation state control are retained.
+- Runtime geometry telemetry now reports the armour piece count; self-test adds a real assertion requiring at least 30 pieces, 40,000 armour-plus-ink triangles and a combined body/outline/armour total under the existing 180,000-triangle ceiling.
+- This is an original CC0-base character detail pass, not a claim of Spider-Man 2 PS5 parity. Exact-new-HEAD import, self-test, character frame capture, gameplay deformation and Android export must pass before visual approval. The imported 43-clip library remains disabled pending retargeting.
+- GL Compatibility remains locked. No protected workflow, export preset, renderer setting or device claim changed.

@@ -29,6 +29,7 @@ var _vertex_count := 0
 var _triangle_count := 0
 var _body_outline_triangles := 0
 var _armour_triangle_count := 0
+var _armour_piece_count := 0
 var _weighted_vertex_count := 0
 var _weighted_surface_count := 0
 var _bone_indices: Dictionary = {}
@@ -114,9 +115,9 @@ func configure(hero: CharacterBody3D) -> bool:
 		if not equipped_skin.is_empty():
 			apply_skin(equipped_skin)
 
-	print("RIGGED_HERO_MODEL_CHECK=PASS|MESHES=%d|VERTICES=%d|BODY_TRIANGLES=%d|BODY_OUTLINE_TRIANGLES=%d|ARMOUR_AND_INK_TRIANGLES=%d|RENDERED_TRIANGLES=%d|BONES=%d|WEIGHTED_VERTICES=%d|WEIGHTED_SURFACES=%d" % [
+	print("RIGGED_HERO_MODEL_CHECK=PASS|MESHES=%d|VERTICES=%d|BODY_TRIANGLES=%d|BODY_OUTLINE_TRIANGLES=%d|ARMOUR_PIECES=%d|ARMOUR_AND_INK_TRIANGLES=%d|RENDERED_TRIANGLES=%d|BONES=%d|WEIGHTED_VERTICES=%d|WEIGHTED_SURFACES=%d" % [
 		_mesh_count, _vertex_count, _triangle_count, _body_outline_triangles,
-		_armour_triangle_count, _triangle_count + _body_outline_triangles + _armour_triangle_count,
+		_armour_piece_count, _armour_triangle_count, _triangle_count + _body_outline_triangles + _armour_triangle_count,
 		_skeleton.get_bone_count(), _weighted_vertex_count, _weighted_surface_count
 	])
 	print("RIGGED_HERO_POSE_BINDING_CHECK=PASS|BONE=upperarm_l|REVERSIBLE=YES")
@@ -349,6 +350,67 @@ func _build_high_detail_armour() -> void:
 	flight_fin_mesh.rings = 16
 	_add_armour_piece("spine_03", "HeroRigged_FlightFin_L", flight_fin_mesh, Vector3(-0.21, 0.07, 0.17), Vector3(0.0, 0.0, -18.0), Vector3(0.72, 1.18, 0.50), "energy")
 	_add_armour_piece("spine_03", "HeroRigged_FlightFin_R", flight_fin_mesh, Vector3(0.21, 0.07, 0.17), Vector3(0.0, 0.0, 18.0), Vector3(0.72, 1.18, 0.50), "energy")
+	_build_surface_microdetail()
+
+func _build_surface_microdetail() -> void:
+	# Layered hard-surface panels use smooth, shared meshes and follow the real humanoid bones.
+	# Their duplicated ink shells are included in the same strict mobile triangle budget.
+	var chest_inset := _make_sphere_mesh(0.105, 0.19, 48, 24)
+	_add_armour_piece("spine_03", "HeroRigged_CoreInset", chest_inset, Vector3(0.0, 0.015, -0.246), Vector3.ZERO, Vector3(1.0, 1.0, 0.30), "energy")
+
+	var abdominal_panel := _make_sphere_mesh(0.145, 0.105, 36, 18)
+	for index in range(3):
+		var panel_y := -0.105 - float(index) * 0.115
+		var panel_scale := Vector3(1.18 - float(index) * 0.12, 0.70, 0.25)
+		_add_armour_piece("spine_03", "HeroRigged_AbdominalSegment_%02d" % index, abdominal_panel,
+			Vector3(0.0, panel_y, -0.178), Vector3.ZERO, panel_scale, "dark")
+
+	var clavicle_mesh := _make_sphere_mesh(0.17, 0.095, 40, 20)
+	_add_armour_piece("spine_03", "HeroRigged_ClavicleCap_L", clavicle_mesh, Vector3(-0.205, 0.205, -0.105), Vector3(0.0, 0.0, -18.0), Vector3(1.25, 0.72, 0.36), "accent")
+	_add_armour_piece("spine_03", "HeroRigged_ClavicleCap_R", clavicle_mesh, Vector3(0.205, 0.205, -0.105), Vector3(0.0, 0.0, 18.0), Vector3(1.25, 0.72, 0.36), "accent")
+
+	var shoulder_rim := TorusMesh.new()
+	shoulder_rim.inner_radius = 0.145
+	shoulder_rim.outer_radius = 0.178
+	shoulder_rim.rings = 48
+	shoulder_rim.ring_segments = 12
+	_add_armour_piece("upperarm_l", "HeroRigged_ShoulderRim_L", shoulder_rim, Vector3(0.0, 0.025, -0.035), Vector3(90.0, 0.0, 0.0), Vector3(1.0, 0.92, 0.66), "accent")
+	_add_armour_piece("upperarm_r", "HeroRigged_ShoulderRim_R", shoulder_rim, Vector3(0.0, 0.025, -0.035), Vector3(90.0, 0.0, 0.0), Vector3(1.0, 0.92, 0.66), "accent")
+
+	var upper_arm_plate := _make_sphere_mesh(0.115, 0.24, 40, 20)
+	_add_armour_piece("upperarm_l", "HeroRigged_BicepShell_L", upper_arm_plate, Vector3(0.0, -0.11, -0.065), Vector3.ZERO, Vector3(1.05, 1.0, 0.52), "primary")
+	_add_armour_piece("upperarm_r", "HeroRigged_BicepShell_R", upper_arm_plate, Vector3(0.0, -0.11, -0.065), Vector3.ZERO, Vector3(1.05, 1.0, 0.52), "primary")
+
+	var wrist_ring := TorusMesh.new()
+	wrist_ring.inner_radius = 0.105
+	wrist_ring.outer_radius = 0.132
+	wrist_ring.rings = 48
+	wrist_ring.ring_segments = 12
+	for side in [-1.0, 1.0]:
+		var suffix := "L" if side < 0.0 else "R"
+		_add_armour_piece("lowerarm_l" if side < 0.0 else "lowerarm_r", "HeroRigged_WristSeal_" + suffix,
+			wrist_ring, Vector3(0.0, -0.205, -0.035), Vector3(90.0, 0.0, 0.0), Vector3(0.94, 0.88, 0.70), "energy")
+
+	var thigh_panel := _make_sphere_mesh(0.14, 0.29, 36, 18)
+	_add_armour_piece("thigh_l", "HeroRigged_ThighShell_L", thigh_panel, Vector3(0.0, -0.035, -0.105), Vector3.ZERO, Vector3(1.0, 0.90, 0.42), "primary")
+	_add_armour_piece("thigh_r", "HeroRigged_ThighShell_R", thigh_panel, Vector3(0.0, -0.035, -0.105), Vector3.ZERO, Vector3(1.0, 0.90, 0.42), "primary")
+
+	var knee_mesh := _make_sphere_mesh(0.135, 0.17, 48, 24)
+	_add_armour_piece("calf_l", "HeroRigged_KneeCap_L", knee_mesh, Vector3(0.0, 0.115, -0.105), Vector3.ZERO, Vector3(1.12, 0.92, 0.46), "accent")
+	_add_armour_piece("calf_r", "HeroRigged_KneeCap_R", knee_mesh, Vector3(0.0, 0.115, -0.105), Vector3.ZERO, Vector3(1.12, 0.92, 0.46), "accent")
+
+	var shin_rail := _make_sphere_mesh(0.045, 0.31, 32, 16)
+	_add_armour_piece("calf_l", "HeroRigged_ShinRail_L", shin_rail, Vector3(-0.085, -0.06, -0.095), Vector3(0.0, 0.0, -8.0), Vector3(0.82, 1.0, 0.42), "energy")
+	_add_armour_piece("calf_r", "HeroRigged_ShinRail_R", shin_rail, Vector3(0.085, -0.06, -0.095), Vector3(0.0, 0.0, 8.0), Vector3(0.82, 1.0, 0.42), "energy")
+
+	var boot_plate := _make_sphere_mesh(0.13, 0.105, 40, 20)
+	_add_armour_piece("foot_l", "HeroRigged_BootToe_L", boot_plate, Vector3(0.0, 0.025, -0.11), Vector3.ZERO, Vector3(1.3, 0.68, 1.1), "secondary")
+	_add_armour_piece("foot_r", "HeroRigged_BootToe_R", boot_plate, Vector3(0.0, 0.025, -0.11), Vector3.ZERO, Vector3(1.3, 0.68, 1.1), "secondary")
+
+	# Recessed helmet/temple shells add a defined head silhouette without hiding the face.
+	var temple_mesh := _make_sphere_mesh(0.075, 0.18, 40, 20)
+	_add_armour_piece("Head", "HeroRigged_TempleShell_L", temple_mesh, Vector3(-0.105, 0.015, 0.015), Vector3(0.0, 0.0, -12.0), Vector3(0.88, 1.0, 0.72), "dark")
+	_add_armour_piece("Head", "HeroRigged_TempleShell_R", temple_mesh, Vector3(0.105, 0.015, 0.015), Vector3(0.0, 0.0, 12.0), Vector3(0.88, 1.0, 0.72), "dark")
 
 func _make_sphere_mesh(radius: float, height: float, radial_segments: int, rings: int) -> SphereMesh:
 	var mesh := SphereMesh.new()
@@ -379,6 +441,7 @@ func _add_armour_piece(bone_name: String, piece_name: String, mesh: Mesh, piece_
 	attachment.add_child(outline)
 
 	_armour_triangle_count += _mesh_triangle_count(mesh) * 2
+	_armour_piece_count += 1
 	var piece := MeshInstance3D.new()
 	piece.name = piece_name
 	piece.mesh = mesh
@@ -479,6 +542,7 @@ func _register_self_test() -> void:
 	test_runner.call("_check", "rigged_hero_skin_weights", _weighted_surface_count >= 3 and _weighted_vertex_count >= MIN_WEIGHTED_VERTICES, "%d weighted vertices across %d skinned surfaces" % [_weighted_vertex_count, _weighted_surface_count])
 	test_runner.call("_check", "rigged_hero_skeleton_pose_control", _pose_probe_passed, "Skeleton3D accepts and restores an upper-arm pose without changing its bind rest")
 	test_runner.call("_check", "rigged_hero_procedural_fallback_hidden", _active and _model_root != null and _model_root.visible and _procedural_fallback_hidden, "Skinned model is visible and the procedural blockout is hidden")
+	test_runner.call("_check", "rigged_hero_high_detail_armour_budget", _armour_piece_count >= 30 and _armour_triangle_count >= 40000 and _triangle_count + _body_outline_triangles + _armour_triangle_count <= MAX_MOBILE_TRIANGLES, "%d armour pieces, %d armour/ink triangles within %d mobile triangle budget" % [_armour_piece_count, _armour_triangle_count, MAX_MOBILE_TRIANGLES])
 
 func _process(delta: float) -> void:
 	if not _active or _skeleton == null or _hero == null or not is_instance_valid(_hero):
