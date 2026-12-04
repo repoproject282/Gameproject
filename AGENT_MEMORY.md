@@ -1,3 +1,4 @@
+- Memory checkpoint base SHA: 8fe4a7e90711a11a939dbe4cdbe0e773a748a035
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -761,3 +762,7 @@
 - Added pure collision-distance contract checks for hit clearance, unobstructed restoration and minimum camera clearance. Exact-HEAD Godot import/camera contract and rendered flight filmstrip must validate the implementation; inspect the actual next filmstrip before claiming facade clearance visually verified.
 - Current baseline: 9d0f800601531ea4ad56cbd89fb98770f0af1517; Godot run 47337959465 passed 10/10 jobs; Android ARM64 run 47337959474 passed. These do not validate this new change. Fold 8 sustained performance remains unverified.
 - Memory policy: retain the current prompt's 200,000-byte UTF-8 limit; the older 300 KB policy is superseded.
+
+## Memory checkpoint audit repair — 2026-12-04
+- The 8fe4a7e camera-clearance commit passed its safe development ref update, but its exact-head memory audit exposed that the coverage-board refresh had inadvertently removed the required first-parent checkpoint metadata line. The auditor correctly failed with checkpoint=None and expected parent 9d0f800601531ea4ad56cbd89fb98770f0af1517.
+- Restored the explicit checkpoint line to the exact first parent of this memory repair commit (8fe4a7e90711a11a939dbe4cdbe0e773a748a035). No gameplay code or camera behavior changed in this repair. Exact-new-head memory audit is required before considering continuity clean.
