@@ -29,8 +29,8 @@ var _capture_completion_watchdog_enabled := false
 var _capture_completion_reported := false
 var _capture_world_finalize_hold_frames := 0
 const VISUALS_CAPTURE_HOLD_FRAMES := 210
-const WORLD_CAPTURE_FINALIZE_HOLD_FRAMES := 210
-const COMBAT_CAPTURE_ORBIT_FRAMES := 240
+const WORLD_CAPTURE_FINALIZE_HOLD_FRAMES := 90
+const COMBAT_CAPTURE_ORBIT_FRAMES := 150
 const COMBAT_CAPTURE_ORBIT_YAW := 0.50
 var _capture_combat_camera_pivot: Node3D
 var _capture_combat_camera: Camera3D
@@ -188,7 +188,7 @@ func _ready() -> void:
 	call_deferred("_verify_android_boot_view")
 	var user_args := OS.get_cmdline_user_args()
 	if user_args.has("--capture-combat-clip"):
-		Engine.time_scale = 0.10
+		Engine.time_scale = 0.25
 		var combat_capture_hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
 		_capture_combat_camera_pivot = combat_capture_hero.get_node_or_null("CameraPivot") as Node3D if combat_capture_hero != null else null
 		if _capture_combat_camera_pivot != null:
@@ -197,13 +197,17 @@ func _ready() -> void:
 			if _capture_combat_camera != null:
 				_capture_combat_camera_initial_position = _capture_combat_camera.position
 				_capture_combat_camera_initial_fov = _capture_combat_camera.fov
-		print("COMBAT_CAPTURE_TIME_SCALE=0.10|MODE=CAPTURE_ONLY")
+		print("COMBAT_CAPTURE_TIME_SCALE=0.25|MODE=CAPTURE_ONLY")
 		print("COMBAT_CAPTURE_CAMERA_READY=%s" % ["YES" if _capture_combat_camera_pivot != null and _capture_combat_camera != null else "NO"])
+	if user_args.has("--capture-boss-clip"):
+		# Keep the three-phase CI showcase inside the runner capture window; this is never active in gameplay.
+		Engine.time_scale = 2.0
+		print("BOSS_CAPTURE_TIME_SCALE=2.0|MODE=CAPTURE_ONLY")
 	var capture_combat_slow_motion := user_args.has("--capture-combat-clip")
 	if capture_combat_slow_motion:
 		# Preserve each combat action's simulation duration while producing enough high-motion frames for review.
-		Engine.time_scale = 0.10
-		print("COMBAT_CAPTURE_TIME_SCALE=0.10|MODE=CAPTURE_ONLY")
+		Engine.time_scale = 0.25
+		print("COMBAT_CAPTURE_TIME_SCALE=0.25|MODE=CAPTURE_ONLY")
 	if user_args.has("--capture-visuals-clip"):
 		var capture_hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
 		var capture_enhancer: Node = capture_hero.get_node_or_null("HeroVisualEnhancer") if capture_hero != null else null
@@ -307,6 +311,9 @@ func _process(_delta: float) -> void:
 		if _capture_visuals_camera_pivot != null and is_instance_valid(_capture_visuals_camera_pivot):
 			_capture_visuals_camera_pivot.rotation.y = _capture_visuals_camera_initial_yaw
 		print("VISUALS_CAPTURE_PRESENTATION_HOLD=PASS|FRAMES=%d|CAMERA_ORBIT=RESTORED" % _capture_visuals_hold_frames)
+	if mode == "boss":
+		Engine.time_scale = 1.0
+		print("BOSS_CAPTURE_TIME_SCALE=RESTORED|VALUE=1.0")
 	if mode == "combat":
 		if _capture_combat_camera_pivot != null and is_instance_valid(_capture_combat_camera_pivot):
 			_capture_combat_camera_pivot.rotation = _capture_combat_camera_initial_rotation
