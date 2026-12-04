@@ -797,6 +797,7 @@
 
 
 ## Hero framing and flight camera readability pass — parent 4364a3c67dc99d5fe0edc9a3ab0a6cc9a3efdf44 (2026-12-04)
+- Memory checkpoint base SHA: 4364a3c67dc99d5fe0edc9a3ab0a6cc9a3efdf44. This must match the next commit's first parent.
 - Exact parent verified on development before write; main baseline observed as 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322 and was not modified.
 - Downloaded and inspected the exact-parent flight, combat and character-visuals videos (1280x720). Flight clip: 286 frames / 9.53s; automated video report PASS, but hero occupies too little of the image and the route/camera repeatedly passes very close to tower façades. Character clip: 137 frames / 4.57s; visual assertions and video report PASS, but the full-city framing still makes the hero small. Combat clip: 98 frames / 3.27s; all 13 combat assertions and automated video report PASS, but the short clip shows a very basic target interaction and is not production combat-art approval.
 - The current camera uses up to 4.2m speed pullback + 1.15m boost pullback + 0.72m velocity lead. The deterministic flight capture additionally caps camera Z at 8.8m. Reduce production flight pullback to 3.0m, boost pullback to 0.80m and velocity lead to 0.45m; tighten capture-only camera-distance cap to 7.4m so the playable hero reads larger in actual rendered flight footage. Preserve base camera, FOV speed response, flight physics, route gates and collision clearance.
