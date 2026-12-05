@@ -14,6 +14,7 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
 [autoload]
+QATelemetryOverlay="*res://src/qa/qa_telemetry_overlay.gd"
 ControllerFeedback="*res://scripts/controller_feedback.gd"
 CharacterMotionDirector="*res://scripts/character_motion_director.gd"
 
