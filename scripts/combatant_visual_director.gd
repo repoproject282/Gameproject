@@ -158,8 +158,8 @@ func _build_humanoid_rig(enemy: CharacterBody3D, target_mesh: MeshInstance3D, ar
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.225
 	head_mesh.height = 0.45
-	head_mesh.radial_segments = 12
-	head_mesh.rings = 7
+	head_mesh.radial_segments = 32
+	head_mesh.rings = 20
 	_add_piece(rig, "CombatantHead", head_mesh, Vector3(0.0, 0.86, 0.0), Vector3.ZERO,
 		Vector3(0.92, 1.0, 0.82), primary, ink)
 
@@ -168,8 +168,11 @@ func _build_humanoid_rig(enemy: CharacterBody3D, target_mesh: MeshInstance3D, ar
 	_add_piece(rig, "CombatantVisor", visor_mesh, Vector3(0.0, 0.88, -0.185), Vector3.ZERO,
 		Vector3.ONE, bright, ink, false)
 
-	var chest_mesh := BoxMesh.new()
-	chest_mesh.size = Vector3(0.60, 0.56, 0.25)
+	var chest_mesh := SphereMesh.new()
+	chest_mesh.radius = 0.36
+	chest_mesh.height = 0.62
+	chest_mesh.radial_segments = 32
+	chest_mesh.rings = 20
 	_add_piece(rig, "CombatantChestArmour", chest_mesh, Vector3(0.0, 0.22, -0.035),
 		Vector3.ZERO, Vector3.ONE, primary, ink)
 
@@ -192,8 +195,8 @@ func _build_humanoid_rig(enemy: CharacterBody3D, target_mesh: MeshInstance3D, ar
 	var arm_mesh := CapsuleMesh.new()
 	arm_mesh.radius = 0.115
 	arm_mesh.height = 0.58
-	arm_mesh.radial_segments = 10
-	arm_mesh.rings = 5
+	arm_mesh.radial_segments = 24
+	arm_mesh.rings = 12
 	var left_arm := _add_piece(rig, "CombatantArm_L", arm_mesh,
 		Vector3(-0.44, 0.02, 0.0), Vector3(0.0, 0.0, deg_to_rad(-12.0)),
 		Vector3.ONE, dark, ink)
@@ -201,31 +204,40 @@ func _build_humanoid_rig(enemy: CharacterBody3D, target_mesh: MeshInstance3D, ar
 		Vector3(0.44, 0.02, 0.0), Vector3(0.0, 0.0, deg_to_rad(12.0)),
 		Vector3.ONE, dark, ink)
 
-	var gauntlet_mesh := BoxMesh.new()
-	gauntlet_mesh.size = Vector3(0.22, 0.24, 0.23)
+	var gauntlet_mesh := SphereMesh.new()
+	gauntlet_mesh.radius = 0.145
+	gauntlet_mesh.height = 0.27
+	gauntlet_mesh.radial_segments = 24
+	gauntlet_mesh.rings = 16
 	for side in [-1.0, 1.0]:
 		var suffix := "L" if side < 0.0 else "R"
 		_add_piece(rig, "CombatantGauntlet_" + suffix, gauntlet_mesh,
 			Vector3(side * 0.45, -0.29, -0.035), Vector3.ZERO, Vector3.ONE, bright, ink, false)
 
-	var waist_mesh := BoxMesh.new()
-	waist_mesh.size = Vector3(0.43, 0.19, 0.28)
+	var waist_mesh := SphereMesh.new()
+	waist_mesh.radius = 0.235
+	waist_mesh.height = 0.25
+	waist_mesh.radial_segments = 28
+	waist_mesh.rings = 18
 	_add_piece(rig, "CombatantWaistArmour", waist_mesh, Vector3(0.0, -0.34, 0.0),
 		Vector3.ZERO, Vector3.ONE, dark, ink, false)
 
 	var leg_mesh := CapsuleMesh.new()
 	leg_mesh.radius = 0.145
 	leg_mesh.height = 0.64
-	leg_mesh.radial_segments = 10
-	leg_mesh.rings = 5
+	leg_mesh.radial_segments = 24
+	leg_mesh.rings = 12
 	for side in [-1.0, 1.0]:
 		var suffix := "L" if side < 0.0 else "R"
 		_add_piece(rig, "CombatantLeg_" + suffix, leg_mesh,
 			Vector3(side * 0.16, -0.69, 0.0), Vector3(0.0, 0.0, side * deg_to_rad(4.0)),
 			Vector3.ONE, primary, ink)
 
-	var boot_mesh := BoxMesh.new()
-	boot_mesh.size = Vector3(0.29, 0.17, 0.38)
+	var boot_mesh := SphereMesh.new()
+	boot_mesh.radius = 0.19
+	boot_mesh.height = 0.23
+	boot_mesh.radial_segments = 24
+	boot_mesh.rings = 16
 	for side in [-1.0, 1.0]:
 		var suffix := "L" if side < 0.0 else "R"
 		_add_piece(rig, "CombatantBoot_" + suffix, boot_mesh,
