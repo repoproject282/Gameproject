@@ -144,7 +144,10 @@ func _add_piece(parent: Node3D, piece_name: String, mesh: Mesh, local_position: 
 func _build_humanoid_rig(enemy: CharacterBody3D, target_mesh: MeshInstance3D, archetype: String) -> void:
 	var rig := Node3D.new()
 	rig.name = "CombatantHumanoidRig"
-	target_mesh.add_child(rig)
+	# Keep the visual rig separate from the proxy mesh so hiding the proxy does not hide its children.
+	enemy.add_child(rig)
+	rig.transform = target_mesh.transform
+	target_mesh.visible = false
 
 	var accent := archetype_accent(archetype)
 	var primary := _toon_material(accent.darkened(0.30), accent.lightened(0.22), 0.42)
@@ -239,6 +242,7 @@ func _build_humanoid_rig(enemy: CharacterBody3D, target_mesh: MeshInstance3D, ar
 
 	_records.append({
 		"enemy": enemy,
+		"target_mesh": target_mesh,
 		"root": rig,
 		"left_arm": left_arm,
 		"right_arm": right_arm,
@@ -258,6 +262,11 @@ func _animate_targets() -> void:
 		var enemy := enemy_node as CharacterBody3D
 		if enemy.is_queued_for_deletion() or rig.is_queued_for_deletion():
 			continue
+		var proxy := _resolve_live_node3d(record.get("target_mesh")) as MeshInstance3D
+		if proxy == null or proxy.is_queued_for_deletion():
+			continue
+		# Mirror the hidden proxy transform so archetype offsets and hit reactions remain authoritative.
+		rig.transform = proxy.transform
 		var left_arm := _resolve_live_node3d(record.get("left_arm"))
 		var right_arm := _resolve_live_node3d(record.get("right_arm"))
 		var speed := Vector2(enemy.velocity.x, enemy.velocity.z).length()
@@ -269,8 +278,10 @@ func _animate_targets() -> void:
 			right_arm.rotation.z = deg_to_rad(12.0) - swing
 		var stagger := float(enemy.get("stagger_timer"))
 		var recoil := clampf(stagger / 1.25, 0.0, 1.0)
-		rig.position.y = sin(phase * 0.5) * 0.018 * (1.0 - recoil)
-		rig.rotation.x = -0.12 * recoil
+		rig.position.y = proxy.position.y + sin(phase * 0.5) * 0.018 * (1.0 - recoil)
+		rig.rotation = proxy.rotation
+		rig.rotation.x -= 0.12 * recoil
+		rig.scale = proxy.scale
 
 func _prune_records() -> void:
 	var valid_records: Array[Dictionary] = []
