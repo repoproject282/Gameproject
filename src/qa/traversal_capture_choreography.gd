@@ -175,6 +175,17 @@ func _finish_review() -> void:
 		hero.global_position.z - start_position.z
 	).length()
 	var altitude_gain := maximum_altitude - start_position.y
+	var camera_telemetry: Dictionary = camera_director.call("get_collision_telemetry") if camera_director != null and is_instance_valid(camera_director) and camera_director.has_method("get_collision_telemetry") else {}
+	var camera_order_passed := bool(camera_telemetry.get("priority_order_valid", false))
+	var camera_query_count := int(camera_telemetry.get("query_count", 0))
+	var camera_hit_count := int(camera_telemetry.get("hit_count", 0))
+	var camera_minimum_distance := float(camera_telemetry.get("minimum_resolved_distance", 0.0))
+	var camera_last_blocker := str(camera_telemetry.get("last_blocker", "none"))
+	var camera_queries_passed := camera_query_count >= 100
+	print("FLIGHT_CAMERA_COLLISION_TELEMETRY=%s|ORDER=%d|QUERIES=%d|HITS=%d|MIN_SAFE_DISTANCE=%.2f|LAST_BLOCKER=%s" % [
+		"PASS" if camera_order_passed and camera_queries_passed else "FAIL",
+		int(camera_order_passed), camera_query_count, camera_hit_count, camera_minimum_distance, camera_last_blocker
+	])
 	var route_passed := flight_seen and boost_seen and dive_seen \
 		and steering_input_sent and steering_input_released \
 		and maximum_horizontal_speed >= 20.0 \
@@ -186,8 +197,9 @@ func _finish_review() -> void:
 		and maximum_camera_distance <= CAPTURE_CAMERA_MAX_DISTANCE + 0.01 \
 		and cumulative_route_distance >= MIN_ROUTE_DISTANCE \
 		and cumulative_heading_change >= MIN_HEADING_CHANGE \
-		and maximum_city_radius <= MAX_DISTRICT_RADIUS
-	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f|CAMERA_DISTANCE=%.2f" % [
+		and maximum_city_radius <= MAX_DISTRICT_RADIUS \
+		and camera_order_passed and camera_queries_passed
+	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f|CAMERA_DISTANCE=%.2f|CAMERA_ORDER=%d|CAMERA_QUERIES=%d|CAMERA_HITS=%d" % [
 		"PASS" if route_passed else "FAIL",
 		int(flight_seen),
 		int(boost_seen),
@@ -201,7 +213,10 @@ func _finish_review() -> void:
 		cumulative_heading_change,
 		maximum_city_radius,
 		maximum_camera_fov,
-		maximum_camera_distance
+		maximum_camera_distance,
+		int(camera_order_passed),
+		camera_query_count,
+		camera_hit_count
 	])
 	if camera_director != null and is_instance_valid(camera_director):
 		camera_director.call("clear_capture_camera_max_distance")

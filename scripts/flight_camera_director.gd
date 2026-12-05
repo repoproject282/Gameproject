@@ -21,6 +21,7 @@ const CAMERA_COLLISION_MARGIN := 0.42
 const CAMERA_MIN_CLEARANCE := 1.15
 const CAMERA_OBSTRUCTION_RESPONSE := 20.0
 const CAMERA_RESTORE_RESPONSE := 5.0
+const CAMERA_COLLISION_PHYSICS_PRIORITY := 100
 
 var hero: CharacterBody3D
 var camera: Camera3D
@@ -30,6 +31,10 @@ var base_roll := 0.0
 var base_fov := 75.0
 var installed := false
 var _camera_collision_query: PhysicsRayQueryParameters3D
+var _camera_collision_query_count := 0
+var _camera_collision_hit_count := 0
+var _camera_min_resolved_distance := INF
+var _camera_last_blocker := "none"
 var _camera_collision_distance := 7.5
 var _collision_adjusted_camera_position := BASE_CAMERA_POSITION
 var _collision_target_valid := false
@@ -47,6 +52,8 @@ var _last_applied_impact_roll := 0.0
 
 func _ready() -> void:
 	add_to_group("flight_camera_director")
+	# Main instantiates this director before the hero. Run its query after HeroController.move_and_slide().
+	set_physics_process_priority(CAMERA_COLLISION_PHYSICS_PRIORITY)
 	_run_contract_checks()
 	call_deferred("_bind_camera")
 
@@ -132,6 +139,20 @@ func _step_impact_spring(delta: float) -> void:
 		_impact_roll_offset = 0.0
 		_impact_roll_velocity = 0.0
 
+func get_collision_telemetry() -> Dictionary:
+	var hero_priority := hero.get_physics_process_priority() if hero != null and is_instance_valid(hero) else -1
+	var director_priority := get_physics_process_priority()
+	return {
+		"installed": installed,
+		"hero_priority": hero_priority,
+		"director_priority": director_priority,
+		"priority_order_valid": installed and hero_priority >= 0 and director_priority > hero_priority,
+		"query_count": _camera_collision_query_count,
+		"hit_count": _camera_collision_hit_count,
+		"minimum_resolved_distance": _camera_min_resolved_distance if _camera_collision_query_count > 0 else 0.0,
+		"last_blocker": _camera_last_blocker
+	}
+
 func _bind_camera() -> void:
 	for frame_index in range(20):
 		await get_tree().process_frame
@@ -154,6 +175,12 @@ func _bind_camera() -> void:
 				_collision_adjusted_camera_position = base_position
 				_collision_target_valid = false
 				installed = true
+				var hero_priority := hero.get_physics_process_priority()
+				var director_priority := get_physics_process_priority()
+				var order_valid := director_priority > hero_priority
+				print("FLIGHT_CAMERA_PHYSICS_ORDER=%s|HERO_PRIORITY=%d|DIRECTOR_PRIORITY=%d" % ["PASS" if order_valid else "FAIL", hero_priority, director_priority])
+				if not order_valid:
+					push_error("Flight camera obstruction queries must run after hero movement physics.")
 				print("FLIGHT_CAMERA_DIRECTOR=READY|CAMERA=BOUND|BASE_POS=", base_position, "|BASE_FOV=", base_fov, "|COLLISION_QUERY=PHYSICS")
 				return
 	push_error("FlightCameraDirector could not bind the hero camera.")
@@ -178,12 +205,18 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 	if world == null:
 		return target_position
 	var hit: Dictionary = world.direct_space_state.intersect_ray(_camera_collision_query)
+	_camera_collision_query_count += 1
 	var desired_distance := ray_origin.distance_to(desired_world)
 	var target_distance := desired_distance
 	if not hit.is_empty():
+		_camera_collision_hit_count += 1
+		var collider: Variant = hit.get("collider")
+		if is_instance_valid(collider) and collider is Node:
+			_camera_last_blocker = str((collider as Node).name)
 		target_distance = calculate_collision_safe_distance(ray_origin.distance_to(hit.position), desired_distance, CAMERA_COLLISION_MARGIN)
 	# Contract immediately when an obstruction enters the boom; only restore outward smoothly.
 	_camera_collision_distance = calculate_collision_distance(_camera_collision_distance, target_distance, delta)
+	_camera_min_resolved_distance = minf(_camera_min_resolved_distance, _camera_collision_distance)
 	var direction := (desired_world - ray_origin).normalized()
 	return pivot.to_local(ray_origin + direction * _camera_collision_distance)
 
@@ -273,6 +306,7 @@ func _run_contract_checks() -> void:
 		is_equal_approx(calculate_camera_follow_response(5.0, 7.0), RESPONSE),
 		is_equal_approx(calculate_collision_distance(7.0, 5.0, 1.0 / 60.0), 5.0),
 		calculate_collision_distance(5.0, 7.0, 1.0 / 60.0) > 5.0,
+		get_physics_process_priority() == CAMERA_COLLISION_PHYSICS_PRIORITY,
 		is_equal_approx(apply_capture_camera_position_cap(Vector3(0.0, 3.0, 6.48), 6.4).z, 6.4),
 		is_equal_approx(apply_capture_camera_position_cap(Vector3(0.0, 3.0, 5.8), 6.4).z, 5.8)
 	]
