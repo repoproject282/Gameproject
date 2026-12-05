@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: 0ef7d19db391da8ef9790cbf4f6d8b8af1e0f7dd
+- Memory checkpoint base SHA: 63fc9d83e39a233379617af6f2896b25eaf9496d
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
