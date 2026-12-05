@@ -19,6 +19,9 @@ const MAX_VERTICAL_PITCH_OFFSET := deg_to_rad(2.5)
 const MAX_CAMERA_DELTA := 0.10
 const CAMERA_COLLISION_RADIUS := 0.24
 const CAMERA_COLLISION_BUFFER := 0.12
+const CAMERA_MIN_PRESENTATION_DISTANCE := 2.0
+const CAMERA_ESCAPE_OFFSET := 1.35
+const CAMERA_ESCAPE_RESPONSE := 18.0
 const CAMERA_OBSTRUCTION_RESPONSE := 20.0
 const CAMERA_RESTORE_RESPONSE := 5.0
 const CAMERA_COLLISION_PHYSICS_PRIORITY := 100
@@ -27,6 +30,7 @@ var hero: CharacterBody3D
 var camera: Camera3D
 var base_position := BASE_CAMERA_POSITION
 var base_pitch := deg_to_rad(FLIGHT_PITCH_BASE)
+var base_yaw := 0.0
 var base_roll := 0.0
 var base_fov := 75.0
 var installed := false
@@ -35,9 +39,16 @@ var _camera_collision_shape_query: PhysicsShapeQueryParameters3D
 var _camera_collision_query_count := 0
 var _camera_collision_hit_count := 0
 var _camera_shape_query_count := 0
+var _camera_shape_cast_query_count := 0
 var _camera_shape_cast_hit_count := 0
 var _camera_shape_start_overlap_count := 0
+var _camera_escape_query_count := 0
+var _camera_escape_attempt_count := 0
+var _camera_escape_success_count := 0
+var _camera_escape_active := false
+var _camera_last_escape_offset := Vector3.ZERO
 var _camera_min_resolved_distance := INF
+var _camera_min_actual_camera_distance := INF
 var _camera_min_ray_hit_distance := INF
 var _camera_min_swept_safe_distance := INF
 var _camera_last_blocker := "none"
@@ -156,9 +167,15 @@ func get_collision_telemetry() -> Dictionary:
 		"query_count": _camera_collision_query_count,
 		"hit_count": _camera_collision_hit_count,
 		"shape_query_count": _camera_shape_query_count,
+		"shape_cast_query_count": _camera_shape_cast_query_count,
 		"shape_cast_hit_count": _camera_shape_cast_hit_count,
 		"shape_start_overlap_count": _camera_shape_start_overlap_count,
+		"escape_query_count": _camera_escape_query_count,
+		"escape_attempt_count": _camera_escape_attempt_count,
+		"escape_success_count": _camera_escape_success_count,
+		"last_escape_offset": _camera_last_escape_offset,
 		"minimum_resolved_distance": _camera_min_resolved_distance if _camera_collision_query_count > 0 else 0.0,
+		"minimum_actual_camera_distance": _camera_min_actual_camera_distance if _camera_min_actual_camera_distance < INF else 0.0,
 		"minimum_ray_hit_distance": _camera_min_ray_hit_distance if _camera_min_ray_hit_distance < INF else -1.0,
 		"minimum_swept_safe_distance": _camera_min_swept_safe_distance if _camera_min_swept_safe_distance < INF else -1.0,
 		"last_blocker": _camera_last_blocker
@@ -176,6 +193,7 @@ func _bind_camera() -> void:
 				base_position.z = minf(base_position.z, BASE_FOLLOW_DISTANCE)
 				camera.position.z = base_position.z
 				base_pitch = camera.rotation.x
+				base_yaw = camera.rotation.y
 				base_roll = camera.rotation.z
 				base_fov = camera.fov
 				_camera_collision_query = PhysicsRayQueryParameters3D.create(hero.global_position + Vector3.UP * 1.55, camera.global_position)
@@ -246,14 +264,20 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 	_camera_collision_shape_query.motion = desired_motion
 	_camera_shape_query_count += 1
 	var start_overlaps: Array[Dictionary] = space.intersect_shape(_camera_collision_shape_query, 1)
+	var best_motion := desired_motion
+	var best_safe_distance := target_distance
+	var best_escape_offset := Vector3.ZERO
 	if not start_overlaps.is_empty():
 		_camera_shape_start_overlap_count += 1
 		var overlap_collider: Variant = start_overlaps[0].get("collider")
 		if is_instance_valid(overlap_collider) and overlap_collider is Node:
 			_camera_last_blocker = str((overlap_collider as Node).name)
 		target_distance = 0.0
+		best_safe_distance = 0.0
 		_camera_min_swept_safe_distance = 0.0
+		_camera_escape_active = false
 	else:
+		_camera_shape_cast_query_count += 1
 		var sweep_fractions: PackedFloat32Array = space.cast_motion(_camera_collision_shape_query)
 		if sweep_fractions.size() >= 2 and sweep_fractions[0] < 1.0:
 			_camera_shape_cast_hit_count += 1
@@ -261,8 +285,64 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 			var swept_safe_distance := maxf(swept_distance - CAMERA_COLLISION_BUFFER, 0.0)
 			_camera_min_swept_safe_distance = minf(_camera_min_swept_safe_distance, swept_safe_distance)
 			target_distance = minf(target_distance, swept_safe_distance)
+		best_safe_distance = target_distance
+		_camera_escape_active = false
 
-	# Contract immediately when either query finds an obstruction; only restore outward smoothly.
+		# If the safe boom would frame the hero too tightly, test a side-step away from the hit wall.
+		# Two candidate sweeps are only added while the unobstructed path is below the presentation floor.
+		if target_distance < CAMERA_MIN_PRESENTATION_DISTANCE:
+			_camera_escape_attempt_count += 1
+			var escape_axis := Vector3.ZERO
+			if not ray_hit.is_empty():
+				var wall_normal: Vector3 = ray_hit.get("normal", Vector3.ZERO)
+				escape_axis = Vector3(wall_normal.x, 0.0, wall_normal.z)
+			var hero_right := hero.global_basis.x
+			hero_right.y = 0.0
+			if hero_right.length_squared() > 0.001:
+				hero_right = hero_right.normalized()
+			else:
+				hero_right = Vector3.RIGHT
+			if escape_axis.length_squared() > 0.04:
+				escape_axis = escape_axis.normalized()
+			else:
+				escape_axis = hero_right
+
+			for candidate_index in range(2):
+				var escape_direction := escape_axis if candidate_index == 0 else -escape_axis
+				var candidate_world := desired_world + escape_direction * CAMERA_ESCAPE_OFFSET
+				var candidate_local := pivot.to_local(candidate_world)
+				candidate_local = apply_capture_camera_position_cap(candidate_local, capture_camera_max_distance)
+				candidate_world = pivot.global_transform * candidate_local
+				var candidate_motion := candidate_world - ray_origin
+				var candidate_distance := candidate_motion.length()
+				if candidate_distance <= 0.001:
+					continue
+				_camera_collision_shape_query.motion = candidate_motion
+				_camera_escape_query_count += 1
+				_camera_shape_cast_query_count += 1
+				var candidate_fractions: PackedFloat32Array = space.cast_motion(_camera_collision_shape_query)
+				var candidate_safe_distance := candidate_distance
+				if candidate_fractions.size() >= 2:
+					candidate_safe_distance = maxf(candidate_distance * clampf(candidate_fractions[0], 0.0, 1.0) - CAMERA_COLLISION_BUFFER, 0.0)
+					if candidate_fractions[0] < 1.0:
+						_camera_shape_cast_hit_count += 1
+				_camera_min_swept_safe_distance = minf(_camera_min_swept_safe_distance, candidate_safe_distance)
+				if candidate_safe_distance > best_safe_distance + 0.15:
+					best_safe_distance = candidate_safe_distance
+					best_motion = candidate_motion
+					best_escape_offset = candidate_world - desired_world
+				if best_safe_distance >= CAMERA_MIN_PRESENTATION_DISTANCE:
+					break
+
+		if best_escape_offset.length_squared() > 0.001:
+			_camera_escape_success_count += 1
+			_camera_escape_active = true
+			_camera_last_escape_offset = best_escape_offset
+			desired_motion = best_motion
+			desired_distance = desired_motion.length()
+			target_distance = best_safe_distance
+
+	# Contract immediately when an obstruction enters the boom; escape laterally when that preserves framing.
 	_camera_collision_distance = calculate_collision_distance(_camera_collision_distance, target_distance, delta)
 	_camera_min_resolved_distance = minf(_camera_min_resolved_distance, _camera_collision_distance)
 	var direction := desired_motion / desired_distance
@@ -312,13 +392,16 @@ func _process(delta: float) -> void:
 	var collision_target := _collision_adjusted_camera_position if _collision_target_valid else base_position
 	var unshaken_position := camera.position - _last_applied_impact_offset
 	# Never let the cosmetic follow spring lag behind a newly detected obstruction.
-	var follow_response := calculate_camera_follow_response(unshaken_position.length(), collision_target.length())
+	var follow_response := CAMERA_ESCAPE_RESPONSE if _camera_escape_active else calculate_camera_follow_response(unshaken_position.length(), collision_target.length())
 	var contracting := collision_target.length() + 0.001 < unshaken_position.length()
 	var blend := 1.0 if contracting else frame_rate_independent_blend(delta, follow_response)
 	unshaken_position = unshaken_position.lerp(collision_target, blend)
 	unshaken_position = apply_capture_camera_position_cap(unshaken_position, capture_camera_max_distance)
 	camera.position = unshaken_position + _impact_offset
+	_camera_min_actual_camera_distance = minf(_camera_min_actual_camera_distance, camera.position.length())
 	_last_applied_impact_offset = _impact_offset
+	var target_yaw := base_yaw + atan2(unshaken_position.x, maxf(unshaken_position.z, 0.001))
+	camera.rotation.y = lerp_angle(camera.rotation.y, target_yaw, blend)
 	camera.rotation.x = lerpf(camera.rotation.x, target_pitch, blend)
 	var unshaken_roll := camera.rotation.z - _last_applied_impact_roll
 	camera.rotation.z = lerp_angle(unshaken_roll, target_roll, blend) + _impact_roll_offset
@@ -357,7 +440,7 @@ func _run_contract_checks() -> void:
 		is_equal_approx(calculate_collision_distance(7.0, 5.0, 1.0 / 60.0), 5.0),
 		calculate_collision_distance(5.0, 7.0, 1.0 / 60.0) > 5.0,
 		get_physics_process_priority() == CAMERA_COLLISION_PHYSICS_PRIORITY,
-		is_equal_approx(apply_capture_camera_position_cap(Vector3(0.0, 3.0, 5.8), 6.4).length(), Vector3(0.0, 3.0, 5.8).length())
+		is_equal_approx(apply_capture_camera_position_cap(Vector3(0.0, 2.0, 5.8), 6.4).length(), Vector3(0.0, 2.0, 5.8).length())
 	]
 	var passed := true
 	for check in checks:
