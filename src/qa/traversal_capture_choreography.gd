@@ -187,6 +187,7 @@ func _finish_review() -> void:
 	var camera_escape_query_count := int(camera_telemetry.get("escape_query_count", 0))
 	var camera_escape_attempt_count := int(camera_telemetry.get("escape_attempt_count", 0))
 	var camera_escape_success_count := int(camera_telemetry.get("escape_success_count", 0))
+	var camera_escape_offset: Vector3 = camera_telemetry.get("last_escape_offset", Vector3.ZERO)
 	var camera_minimum_distance := float(camera_telemetry.get("minimum_actual_camera_distance", 0.0))
 	var camera_minimum_ray_hit := float(camera_telemetry.get("minimum_ray_hit_distance", -1.0))
 	var camera_minimum_sweep_safe := float(camera_telemetry.get("minimum_swept_safe_distance", -1.0))
@@ -194,11 +195,11 @@ func _finish_review() -> void:
 	var camera_queries_passed := camera_query_count >= 100
 	var camera_shape_queries_passed := camera_shape_query_count >= 100 and camera_shape_query_count == camera_query_count and camera_shape_cast_query_count >= camera_shape_query_count
 	var camera_presentation_distance_passed := camera_minimum_distance >= MIN_CAMERA_PRESENTATION_DISTANCE
-	print("FLIGHT_CAMERA_COLLISION_TELEMETRY=%s|ORDER=%d|RAY_QUERIES=%d|RAY_HITS=%d|SHAPE_QUERIES=%d|SHAPE_CASTS=%d|SHAPE_HITS=%d|START_OVERLAPS=%d|ESCAPE_ATTEMPTS=%d|ESCAPE_SUCCESSES=%d|ESCAPE_SWEEPS=%d|MIN_RAY_HIT=%.2f|MIN_SWEEP_SAFE=%.2f|MIN_ACTUAL_BOOM=%.2f|PRESENTATION=%d|LAST_BLOCKER=%s" % [
+	print("FLIGHT_CAMERA_COLLISION_TELEMETRY=%s|ORDER=%d|RAY_QUERIES=%d|RAY_HITS=%d|SHAPE_QUERIES=%d|SHAPE_CASTS=%d|SHAPE_HITS=%d|START_OVERLAPS=%d|ESCAPE_ATTEMPTS=%d|ESCAPE_SUCCESSES=%d|ESCAPE_SWEEPS=%d|ESCAPE_OFFSET=(%.2f,%.2f,%.2f)|MIN_RAY_HIT=%.2f|MIN_SWEEP_SAFE=%.2f|MIN_ACTUAL_BOOM=%.2f|PRESENTATION=%d|LAST_BLOCKER=%s" % [
 		"PASS" if camera_order_passed and camera_queries_passed and camera_shape_queries_passed and camera_presentation_distance_passed else "FAIL",
 		int(camera_order_passed), camera_query_count, camera_hit_count, camera_shape_query_count,
 		camera_shape_cast_query_count, camera_shape_hit_count, camera_start_overlap_count, camera_escape_attempt_count,
-		camera_escape_success_count, camera_escape_query_count, camera_minimum_ray_hit,
+		camera_escape_success_count, camera_escape_query_count, camera_escape_offset.x, camera_escape_offset.y, camera_escape_offset.z, camera_minimum_ray_hit,
 		camera_minimum_sweep_safe, camera_minimum_distance, int(camera_presentation_distance_passed), camera_last_blocker
 	])
 	var route_passed := flight_seen and boost_seen and dive_seen \
@@ -214,7 +215,7 @@ func _finish_review() -> void:
 		and cumulative_heading_change >= MIN_HEADING_CHANGE \
 		and maximum_city_radius <= MAX_DISTRICT_RADIUS \
 		and camera_order_passed and camera_queries_passed and camera_shape_queries_passed and camera_presentation_distance_passed
-	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f|CAMERA_DISTANCE=%.2f|CAMERA_ORDER=%d|CAMERA_QUERIES=%d|CAMERA_HITS=%d|CAMERA_SHAPE_QUERIES=%d|CAMERA_SHAPE_CASTS=%d|CAMERA_SHAPE_HITS=%d|CAMERA_START_OVERLAPS=%d|CAMERA_ESCAPE_ATTEMPTS=%d|CAMERA_ESCAPE_SUCCESSES=%d|CAMERA_MIN_ACTUAL_BOOM=%.2f" % [
+	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f|CAMERA_DISTANCE=%.2f|CAMERA_ORDER=%d|CAMERA_QUERIES=%d|CAMERA_HITS=%d|CAMERA_SHAPE_QUERIES=%d|CAMERA_SHAPE_CASTS=%d|CAMERA_SHAPE_HITS=%d|CAMERA_START_OVERLAPS=%d|CAMERA_ESCAPE_ATTEMPTS=%d|CAMERA_ESCAPE_SUCCESSES=%d|CAMERA_ESCAPE_OFFSET=(%.2f,%.2f,%.2f)|CAMERA_MIN_ACTUAL_BOOM=%.2f" % [
 		"PASS" if route_passed else "FAIL",
 		int(flight_seen),
 		int(boost_seen),
@@ -238,6 +239,9 @@ func _finish_review() -> void:
 		camera_start_overlap_count,
 		camera_escape_attempt_count,
 		camera_escape_success_count,
+		camera_escape_offset.x,
+		camera_escape_offset.y,
+		camera_escape_offset.z,
 		camera_minimum_distance
 	])
 	if camera_director != null and is_instance_valid(camera_director):

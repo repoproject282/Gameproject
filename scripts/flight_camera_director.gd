@@ -20,7 +20,7 @@ const MAX_CAMERA_DELTA := 0.10
 const CAMERA_COLLISION_RADIUS := 0.24
 const CAMERA_COLLISION_BUFFER := 0.12
 const CAMERA_MIN_PRESENTATION_DISTANCE := 2.0
-const CAMERA_ESCAPE_OFFSET := 1.35
+const CAMERA_ESCAPE_OFFSET := 2.4
 const CAMERA_ESCAPE_RESPONSE := 18.0
 const CAMERA_OBSTRUCTION_RESPONSE := 20.0
 const CAMERA_RESTORE_RESPONSE := 5.0
@@ -267,6 +267,8 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 	var best_motion := desired_motion
 	var best_safe_distance := target_distance
 	var best_escape_offset := Vector3.ZERO
+	var previous_escape_active := _camera_escape_active
+	var previous_escape_offset := _camera_last_escape_offset
 	if not start_overlaps.is_empty():
 		_camera_shape_start_overlap_count += 1
 		var overlap_collider: Variant = start_overlaps[0].get("collider")
@@ -276,6 +278,7 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 		best_safe_distance = 0.0
 		_camera_min_swept_safe_distance = 0.0
 		_camera_escape_active = false
+		_camera_last_escape_offset = Vector3.ZERO
 	else:
 		_camera_shape_cast_query_count += 1
 		var sweep_fractions: PackedFloat32Array = space.cast_motion(_camera_collision_shape_query)
@@ -287,15 +290,18 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 			target_distance = minf(target_distance, swept_safe_distance)
 		best_safe_distance = target_distance
 		_camera_escape_active = false
+		_camera_last_escape_offset = Vector3.ZERO
 
-		# If the safe boom would frame the hero too tightly, test a side-step away from the hit wall.
-		# Two candidate sweeps are only added while the unobstructed path is below the presentation floor.
+		# Slide the camera along the obstruction face, rather than pushing it into or away from the wall.
 		if target_distance < CAMERA_MIN_PRESENTATION_DISTANCE:
 			_camera_escape_attempt_count += 1
 			var escape_axis := Vector3.ZERO
 			if not ray_hit.is_empty():
 				var wall_normal: Vector3 = ray_hit.get("normal", Vector3.ZERO)
-				escape_axis = Vector3(wall_normal.x, 0.0, wall_normal.z)
+				var horizontal_normal := Vector3(wall_normal.x, 0.0, wall_normal.z)
+				if horizontal_normal.length_squared() > 0.04:
+					horizontal_normal = horizontal_normal.normalized()
+					escape_axis = Vector3(-horizontal_normal.z, 0.0, horizontal_normal.x)
 			var hero_right := hero.global_basis.x
 			hero_right.y = 0.0
 			if hero_right.length_squared() > 0.001:
@@ -307,36 +313,63 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 			else:
 				escape_axis = hero_right
 
-			for candidate_index in range(2):
-				var escape_direction := escape_axis if candidate_index == 0 else -escape_axis
-				var candidate_world := desired_world + escape_direction * CAMERA_ESCAPE_OFFSET
-				var candidate_local := pivot.to_local(candidate_world)
-				candidate_local = apply_capture_camera_position_cap(candidate_local, capture_camera_max_distance)
-				candidate_world = pivot.global_transform * candidate_local
-				var candidate_motion := candidate_world - ray_origin
-				var candidate_distance := candidate_motion.length()
-				if candidate_distance <= 0.001:
-					continue
-				_camera_collision_shape_query.motion = candidate_motion
-				_camera_escape_query_count += 1
-				_camera_shape_cast_query_count += 1
-				var candidate_fractions: PackedFloat32Array = space.cast_motion(_camera_collision_shape_query)
-				var candidate_safe_distance := candidate_distance
-				if candidate_fractions.size() >= 2:
-					candidate_safe_distance = maxf(candidate_distance * clampf(candidate_fractions[0], 0.0, 1.0) - CAMERA_COLLISION_BUFFER, 0.0)
+			# First reuse a previously clear offset. This usually costs one extra sweep instead of
+			# searching both sides of the building on every physics tick.
+			if previous_escape_active and previous_escape_offset.length_squared() > 0.1:
+				var cached_world := desired_world + previous_escape_offset
+				var cached_local := apply_capture_camera_position_cap(pivot.to_local(cached_world), capture_camera_max_distance)
+				cached_world = pivot.global_transform * cached_local
+				var cached_motion := cached_world - ray_origin
+				var cached_distance := cached_motion.length()
+				if cached_distance > 0.001:
+					_camera_collision_shape_query.motion = cached_motion
+					_camera_escape_query_count += 1
+					_camera_shape_cast_query_count += 1
+					var cached_fractions: PackedFloat32Array = space.cast_motion(_camera_collision_shape_query)
+					if cached_fractions.size() >= 2:
+						var cached_safe_distance := maxf(cached_distance * clampf(cached_fractions[0], 0.0, 1.0) - CAMERA_COLLISION_BUFFER, 0.0)
+						if cached_fractions[0] < 1.0:
+							_camera_shape_cast_hit_count += 1
+						_camera_min_swept_safe_distance = minf(_camera_min_swept_safe_distance, cached_safe_distance)
+						if cached_safe_distance > best_safe_distance + 0.15:
+							best_safe_distance = cached_safe_distance
+							best_motion = cached_motion
+							best_escape_offset = cached_world - desired_world
+						if best_safe_distance >= CAMERA_MIN_PRESENTATION_DISTANCE:
+							_camera_escape_active = true
+
+			# Search both tangent directions only when no cached position can hold the framing floor.
+			if best_safe_distance < CAMERA_MIN_PRESENTATION_DISTANCE:
+				for candidate_index in range(2):
+					var escape_direction := escape_axis if candidate_index == 0 else -escape_axis
+					var candidate_world := desired_world + escape_direction * CAMERA_ESCAPE_OFFSET
+					var candidate_local := pivot.to_local(candidate_world)
+					candidate_local = apply_capture_camera_position_cap(candidate_local, capture_camera_max_distance)
+					candidate_world = pivot.global_transform * candidate_local
+					var candidate_motion := candidate_world - ray_origin
+					var candidate_distance := candidate_motion.length()
+					if candidate_distance <= 0.001:
+						continue
+					_camera_collision_shape_query.motion = candidate_motion
+					_camera_escape_query_count += 1
+					_camera_shape_cast_query_count += 1
+					var candidate_fractions: PackedFloat32Array = space.cast_motion(_camera_collision_shape_query)
+					if candidate_fractions.size() < 2:
+						continue
+					var candidate_safe_distance := maxf(candidate_distance * clampf(candidate_fractions[0], 0.0, 1.0) - CAMERA_COLLISION_BUFFER, 0.0)
 					if candidate_fractions[0] < 1.0:
 						_camera_shape_cast_hit_count += 1
-				_camera_min_swept_safe_distance = minf(_camera_min_swept_safe_distance, candidate_safe_distance)
-				if candidate_safe_distance > best_safe_distance + 0.15:
-					best_safe_distance = candidate_safe_distance
-					best_motion = candidate_motion
-					best_escape_offset = candidate_world - desired_world
-				if best_safe_distance >= CAMERA_MIN_PRESENTATION_DISTANCE:
-					break
+					_camera_min_swept_safe_distance = minf(_camera_min_swept_safe_distance, candidate_safe_distance)
+					if candidate_safe_distance > best_safe_distance + 0.15:
+						best_safe_distance = candidate_safe_distance
+						best_motion = candidate_motion
+						best_escape_offset = candidate_world - desired_world
+					if best_safe_distance >= CAMERA_MIN_PRESENTATION_DISTANCE:
+						break
 
-		if best_escape_offset.length_squared() > 0.001:
+		if best_escape_offset.length_squared() > 0.001 and best_safe_distance > target_distance + 0.15:
 			_camera_escape_success_count += 1
-			_camera_escape_active = true
+			_camera_escape_active = best_safe_distance >= CAMERA_MIN_PRESENTATION_DISTANCE
 			_camera_last_escape_offset = best_escape_offset
 			desired_motion = best_motion
 			desired_distance = desired_motion.length()
