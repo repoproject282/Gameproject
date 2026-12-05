@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: dd83c9ed9c7d47364a0748c36d45dbeff99ada2f
+- Memory checkpoint base SHA: e1d8f5864c16f5489f26433f59f3d24c669b55b3
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -878,3 +878,14 @@
 - Commit dd83c9ed9c7d47364a0748c36d45dbeff99ada2f is source-only and awaits exact-HEAD import/headless QA, rendered combat capture inspection and Android ARM64 export. Do not mark the combat silhouette repair visually verified until the new clip is inspected.
 - Android artifact on f77506d was downloaded and inspected: outer rebuild ZIP integrity passed; all seven SHA256SUMS entries passed; APK contains arm64-v8a native libraries; package com.originalstudio.superherogame; source archive and rebuild script/instructions are included. This is export/bundle verification, not physical Fold 8 install/performance proof.
 - Flight collision remains unresolved visually despite passing the numerical camera-distance cap; keep camera/facade clearance as an active defect. Character model still reads stylised/placeholder-like in wide gameplay composition; 70k-triangle production-quality target and full retargeted animation library are not yet achieved. Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
+
+
+## Enemy mesh QA-group isolation — source parent e1d8f5864c16f5489f26433f59f3d24c669b55b3 (2026-12-05)
+- Exact parent development HEAD: e1d8f5864c16f5489f26433f59f3d24c669b55b3; main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
+- Exact d806fa33 full validation: memory audit, import/headless, flight, boss campaign, combat, UI, world, controller and save-recovery passed; Android ARM64 export passed. Character visuals failed at VISUALS_CLIP_DECAY_SILHOUETTE_CHECK with 90 global toon surfaces and 83 global outlines instead of the baseline 75/75.
+- Root cause: clip_director.gd samples the global comic_toon_surfaces and comic_outlines groups to measure the player's hero silhouette. The enemy humanoid visual builder was adding every spawned enemy mesh and outline to those same global groups during the capture. Enemy wave spawning therefore polluted the hero-only silhouette counts while the hero itself retained its own 75/75 surfaces/outlines. The initial and damage-pulse checks happened before enough enemies spawned; the decay check ran later and failed.
+- Fixed scripts/combatant_visual_director.gd by removing enemy mesh/outline registration from the player-hero QA groups. Enemy meshes retain their toon and outline materials and render normally; only unrelated global QA membership was removed. This preserves strict hero silhouette count assertions instead of weakening them.
+- Source commit e1d8f5864c16f5489f26433f59f3d24c669b55b3 awaits exact-HEAD character visuals, full Godot and Android validation. Inspect the new character/combat clips to confirm enemy rigs still render correctly.
+- The earlier combatant rig visibility fix remains: humanoid rigs are siblings of hidden target proxy meshes, with proxy transforms mirrored each frame. That fix is now subject to new exact-HEAD rendered evidence.
+- Current character model remains below the requested production high-poly standard (14,318 body triangles; 156,932 total including armour/ink), and animation retargeting remains blocked (5/65 rest transforms match). Do not mark animation realism or production character quality verified. Flight capture camera/facade visual clearance remains unresolved despite the numeric camera gate passing.
+- Fold 8 sustained FPS, memory, thermal and physical-device evidence remain UNVERIFIED.
