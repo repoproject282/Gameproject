@@ -90,7 +90,9 @@ func _scan_targets() -> void:
 		var target_mesh := target_mesh_node as MeshInstance3D
 		if target_mesh.is_queued_for_deletion():
 			continue
-		if target_mesh.get_node_or_null("CombatantHumanoidRig") != null:
+		# The humanoid rig is a sibling of the hidden proxy mesh under the enemy body.
+		# Check the authoritative parent so scans remain idempotent after the rig was reparented.
+		if enemy.get_node_or_null("CombatantHumanoidRig") != null:
 			continue
 		_build_humanoid_rig(enemy, target_mesh, archetype)
 	_prune_records()
