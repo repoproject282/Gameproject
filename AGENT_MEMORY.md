@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: 16fa443426d16e6be3e9b856fa088331eb979b2f
+- Memory checkpoint base SHA: 1cd61aabbb6dcbc2d93af34cc127962f93e39b7a
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -899,3 +899,12 @@
 - Commit 16fa443426d16e6be3e9b856fa088331eb979b2f awaits exact-HEAD import/headless QA, combat and character visual captures, plus Android ARM64 export. Inspect new footage to confirm the proxy is gone, one humanoid is visible per enemy, and the repeated-build log stops.
 - The immediately preceding e1d8f586 group-isolation change also remains part of this branch; its goal is to keep enemy toon meshes out of player-only silhouette QA groups. The d806 visual clip failure was explained by global group pollution, not loss of the player's own outlines.
 - Animation library remains held at 5/65 matching rest transforms; high-poly production character target and flight camera facade clearance remain unresolved. Fold 8 sustained performance/thermal/memory remain UNVERIFIED.
+
+
+## Combatant silhouette refinement — source SHA 1cd61aa (2026-12-05)
+- Rendered QA at parent SHA 2c096453516079d320e0e29ca2c65edc7b9d0d1d: import/main-scene/live-scene self-tests PASS; memory audit PASS; Android ARM64 debug export and bundle upload PASS. Downloaded 41,042,845-byte rebuild bundle; ZIP integrity passed and all 7 SHA-256 entries matched. APK contains AndroidManifest.xml and lib/arm64-v8a native libraries. This is desktop CI export evidence, not physical Fold 8 install/performance proof.
+- Rendered combat and character capture logs show the rig-idempotency fix is effective: one 15-part standard humanoid and one 15-part bruiser humanoid were built, not repeated on every scan. Character model check reports 65 bones, 8,483 weighted vertices, 14,318 body triangles and 156,932 total rendered triangles including outlines/armour. The 43-clip animation library remains held because only 5/65 rest transforms match.
+- Manual frame review: hero and opponent silhouettes remain visibly placeholder-like at gameplay distance; boss capture frames a huge boss prop into the extreme foreground; UI armour vault occupies a large portion of the gameplay view; world still has repeated procedural tower façades. Automated video checks validate visible motion/contrast, not production art quality.
+- Flight-traversal job failed due the 180-second process timeout (exit 124) while Godot was writing the movie; it did not reach the route assertion. Do not classify flight as a gameplay failure or pass from this run. Workflow/job: 47481264743 / 145552532567, exact SHA 2c096453516079d320e0e29ca2c65edc7b9d0d1d.
+- New source commit 1cd61aabbb6dcbc2d93af34cc127962f93e39b7a refines combatant geometry: higher tessellation for head/limbs and rounded chest, gauntlets, waist and boots instead of box primitives. This is a visual refinement, not a claim of AAA/final character quality. Exact-HEAD tests and capture review are pending.
+- main remains unchanged at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Keep GL Compatibility; physical Fold 8 sustained FPS, frame pacing, memory and thermals remain unverified.
