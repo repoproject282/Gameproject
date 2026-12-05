@@ -6,6 +6,10 @@ const EnvironmentArtDirection = preload("res://scripts/environment_art_direction
 const SURFACE_KEYS: Array[String] = ["stone", "glass", "metal", "accent"]
 const VARIANT_NAMES: Array[String] = ["CIVIC_DECO", "GLASS_EXCHANGE", "FOUNDRY_LOFT", "MERIDIAN_RESIDENCE"]
 const GRID: Array[float] = [-48.0, -24.0, 24.0, 48.0]
+const LOD_SWITCH_DISTANCE := 50.0
+const LOD_FADE_DISTANCE := 8.0
+const LOD_MAX_DISTANCE := 220.0
+const LOD_MAX_FADE_DISTANCE := 20.0
 
 static func apply(city: Node3D) -> Dictionary:
 	if city == null:
@@ -13,7 +17,9 @@ static func apply(city: Node3D) -> Dictionary:
 	_remove_old_tower_visuals(city)
 	var total_windows := 0
 	var total_triangles := 0
+	var total_lod_triangles := 0
 	var collision_count := 0
+	var lod_pair_count := 0
 	var variants: Dictionary = {}
 	for index in range(16):
 		var x := GRID[int(index / 4)]
@@ -27,6 +33,8 @@ static func apply(city: Node3D) -> Dictionary:
 		city.add_child(building)
 		total_windows += int(building.get_meta("window_count", 0))
 		total_triangles += int(building.get_meta("triangle_count", 0))
+		total_lod_triangles += int(building.get_meta("lod_triangle_count", 0))
+		lod_pair_count += int(building.get_meta("lod_pair_ready", false))
 		variants[VARIANT_NAMES[variant]] = true
 		if _update_tower_collision(city, index, x, z, width, depth, height):
 			collision_count += 1
@@ -34,16 +42,17 @@ static func apply(city: Node3D) -> Dictionary:
 	var tree_metrics := _upgrade_trees(city)
 	var passed := total_windows >= 1400 and total_triangles >= 120000 and collision_count == 16
 	passed = passed and variants.size() == 4 and int(tree_metrics["anchors"]) == 6
+	passed = passed and lod_pair_count == 16 and total_lod_triangles * 3 < total_triangles
 	passed = passed and city.get_node_or_null("MeridianArchitecture_Building_00") != null
-	print("CITY_ARCHITECTURE_UPGRADE=%s|BUILDINGS=16|VARIANTS=%d|FACADE_WINDOWS=%d|TRIANGLES=%d|BATCHES=%d|TREE_CLUSTERS=%d|COLLISION_BODIES=%d" % [
+	print("CITY_ARCHITECTURE_UPGRADE=%s|BUILDINGS=16|VARIANTS=%d|FACADE_WINDOWS=%d|TRIANGLES=%d|HIGH_BATCHES=%d|LOW_LOD_TRIANGLES=%d|LOD_PAIRS=%d|TREE_CLUSTERS=%d|COLLISION_BODIES=%d" % [
 		"PASS" if passed else "FAIL", variants.size(), total_windows, total_triangles,
-		16 * SURFACE_KEYS.size(), int(tree_metrics["clusters"]), collision_count
+		16 * SURFACE_KEYS.size(), total_lod_triangles, lod_pair_count, int(tree_metrics["clusters"]), collision_count
 	])
 	if not passed:
 		push_error("Meridian architecture inventory did not meet its geometry or foliage target.")
 	return {"passed": passed, "buildings": 16, "variants": variants.size(),
-		"windows": total_windows, "triangles": total_triangles,
-		"batches": 16 * SURFACE_KEYS.size(), "tree_clusters": tree_metrics["clusters"],
+		"windows": total_windows, "triangles": total_triangles, "lod_triangles": total_lod_triangles,
+		"lod_pairs": lod_pair_count, "batches": 16 * SURFACE_KEYS.size(), "tree_clusters": tree_metrics["clusters"],
 		"collision_bodies": collision_count}
 
 static func _remove_old_tower_visuals(city: Node3D) -> void:
@@ -180,11 +189,104 @@ static func _build_tower(index: int, width: float, height: float, depth: float, 
 	surface.name = "Architecture_Surface"
 	surface.mesh = assembled
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	surface.visibility_range_end = LOD_SWITCH_DISTANCE + LOD_FADE_DISTANCE
+	surface.visibility_range_end_margin = LOD_FADE_DISTANCE
+	surface.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	surface.add_to_group("comic_toon_surfaces")
 	root.add_child(surface)
+
+	var low_lod := _build_tower_lod_surface(width, height, depth, variant, materials)
+	root.add_child(low_lod)
+	var low_lod_triangles := int(low_lod.get_meta("triangle_count", 0))
 	root.set_meta("window_count", total_windows)
 	root.set_meta("triangle_count", triangle_count)
+	root.set_meta("lod_triangle_count", low_lod_triangles)
+	root.set_meta("lod_pair_ready", low_lod.mesh != null and low_lod_triangles > 0 \
+		and is_equal_approx(surface.visibility_range_end, LOD_SWITCH_DISTANCE + LOD_FADE_DISTANCE) \
+		and is_equal_approx(low_lod.visibility_range_begin, LOD_SWITCH_DISTANCE) \
+		and low_lod.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	return root
+
+static func _build_tower_lod_surface(width: float, height: float, depth: float, variant: int, materials: Dictionary) -> MeshInstance3D:
+	# Far skyline keeps four material identities and the architectural rhythm, replacing
+	# close-range window frames and balcony rails with larger glazed bays and simpler mullions.
+	var tools: Dictionary = {}
+	for key in SURFACE_KEYS:
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_material(materials[key])
+		tools[key] = tool
+	var stone := tools["stone"] as SurfaceTool
+	var glass := tools["glass"] as SurfaceTool
+	var metal := tools["metal"] as SurfaceTool
+	var accent := tools["accent"] as SurfaceTool
+	var chamfer := 1.05 if variant != 1 else 1.55
+	_append_chamfered_shell(stone, width, depth, 0.0, height, chamfer)
+	_append_box(stone, Vector3(0.0, 0.62, 0.0), Vector3(width + 0.65, 1.24, depth + 0.65))
+	_append_box(metal, Vector3(0.0, 1.38, 0.0), Vector3(width + 0.82, 0.14, depth + 0.82))
+	var floors := clampi(int((height - 4.0) / 6.4), 4, 8)
+	for side in range(4):
+		var span := width if side < 2 else depth
+		var yaw := 0.0 if side < 2 else PI * 0.5
+		var normal := Vector3.BACK if side == 0 else (Vector3.FORWARD if side == 1 else (Vector3.LEFT if side == 2 else Vector3.RIGHT))
+		var axis_x := Basis(Vector3.UP, yaw) * Vector3.RIGHT
+		var face_center := Vector3(0.0, 0.0, -depth * 0.5) if side == 0 else (Vector3(0.0, 0.0, depth * 0.5) if side == 1 else (Vector3(-width * 0.5, 0.0, 0.0) if side == 2 else Vector3(width * 0.5, 0.0, 0.0)) )
+		_append_box(metal, face_center + normal * 0.13 + Vector3(0.0, height * 0.5, 0.0), Vector3(0.16, height * 0.96, 0.22), yaw)
+		for floor_index in range(floors):
+			var y := 4.25 + float(floor_index) * 6.4
+			_append_box(accent, face_center + Vector3(0.0, y - 2.55, 0.0) + normal * 0.10, Vector3(span * 0.87, 0.10, 0.16), yaw)
+			for column in range(3):
+				var fraction := (float(column) + 0.5) / 3.0 - 0.5
+				var center := face_center + Vector3(0.0, y, 0.0) + axis_x * (fraction * span * 0.76)
+				var window_width := minf(2.55, span * 0.70 / 3.0)
+				_append_box(glass, center + normal * 0.045, Vector3(window_width, 1.78, 0.10), yaw)
+				_append_box(metal, center + normal * 0.11, Vector3(0.065, 1.78, 0.15), yaw)
+		var lobby_center := face_center + Vector3(0.0, 1.95, 0.0) + normal * 0.12
+		_append_box(glass, lobby_center, Vector3(span * 0.52, 2.15, 0.12), yaw)
+	_append_box(stone, Vector3(0.0, height - 0.22, 0.0), Vector3(width * 0.96, 0.44, depth * 0.96))
+	_append_box(stone, Vector3(0.0, height + 0.48, -depth * 0.48), Vector3(width, 0.96, 0.34))
+	_append_box(stone, Vector3(0.0, height + 0.48, depth * 0.48), Vector3(width, 0.96, 0.34))
+	_append_box(stone, Vector3(-width * 0.48, height + 0.48, 0.0), Vector3(0.34, 0.96, depth * 0.90))
+	_append_box(stone, Vector3(width * 0.48, height + 0.48, 0.0), Vector3(0.34, 0.96, depth * 0.90))
+	match variant:
+		0:
+			for tier in range(3):
+				var factor := 0.82 - float(tier) * 0.19
+				_append_box(stone, Vector3(0.0, height + 1.05 + float(tier) * 0.78, 0.0), Vector3(width * factor, 0.36, depth * factor))
+		1:
+			_append_box(metal, Vector3(0.0, height + 1.25, 0.0), Vector3(width * 0.82, 0.18, 0.22))
+		2:
+			for pipe_index in range(2):
+				_append_box(metal, Vector3(-width * 0.24 + float(pipe_index) * width * 0.48, height + 0.82, -depth * 0.20), Vector3(0.16, 1.42, 0.16))
+		3:
+			_append_box(accent, Vector3(0.0, height + 1.95, 0.0), Vector3(width * 0.82, 0.14, depth * 0.72))
+	var assembled := ArrayMesh.new()
+	for key in SURFACE_KEYS:
+		var tool := tools[key] as SurfaceTool
+		tool.generate_normals()
+		tool.index()
+		tool.commit(assembled)
+	var triangle_count := 0
+	for surface_index in range(assembled.get_surface_count()):
+		var surface_arrays: Array = assembled.surface_get_arrays(surface_index)
+		var surface_indices: PackedInt32Array = surface_arrays[Mesh.ARRAY_INDEX]
+		if surface_indices.size() > 0:
+			triangle_count += int(surface_indices.size() / 3)
+		else:
+			var surface_vertices: PackedVector3Array = surface_arrays[Mesh.ARRAY_VERTEX]
+			triangle_count += int(surface_vertices.size() / 3)
+	var instance := MeshInstance3D.new()
+	instance.name = "Architecture_LowLOD_Surface"
+	instance.mesh = assembled
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.visibility_range_begin = LOD_SWITCH_DISTANCE
+	instance.visibility_range_begin_margin = LOD_FADE_DISTANCE
+	instance.visibility_range_end = LOD_MAX_DISTANCE
+	instance.visibility_range_end_margin = LOD_MAX_FADE_DISTANCE
+	instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	instance.add_to_group("comic_toon_surfaces")
+	instance.set_meta("triangle_count", triangle_count)
+	return instance
 
 static func _append_window(glass: SurfaceTool, metal: SurfaceTool, accent: SurfaceTool, center: Vector3, width: float, height: float, yaw: float, normal: Vector3) -> void:
 	var axis_x := Basis(Vector3.UP, yaw) * Vector3.RIGHT

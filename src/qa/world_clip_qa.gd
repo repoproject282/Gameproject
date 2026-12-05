@@ -100,7 +100,7 @@ static func run(tree: SceneTree) -> Dictionary:
 	checks.append({"name": "world_clip_environment_landmark_street_scale", "passed": environment_readability_ok, "counts": environment_counts})
 	_emit_keyframe(keyframe_sequence, 3, "DISTRICT_SKYLINE_AND_STREET_LEVEL_ESTABLISHING_SHOT")
 	print("WORLD_CLIP_ENVIRONMENT_COUNTS=%s" % str(environment_counts))
-	var architecture_metrics := {"buildings": 0, "windows": 0, "triangles": 0, "surface_batches": 0, "collision_bodies": 0, "collision_shapes": 0, "variants": {}}
+	var architecture_metrics := {"buildings": 0, "windows": 0, "triangles": 0, "surface_batches": 0, "lod_triangles": 0, "lod_batches": 0, "lod_pairs": 0, "collision_bodies": 0, "collision_shapes": 0, "variants": {}}
 	var visible_blockout_towers := 0
 	for child in hub.get_children():
 		var child_name := str(child.name)
@@ -113,8 +113,24 @@ static func run(tree: SceneTree) -> Dictionary:
 			variants[variant_value] = true
 			architecture_metrics["variants"] = variants
 			var architecture_surface := child.get_node_or_null("Architecture_Surface") as MeshInstance3D
+			var low_lod_surface := child.get_node_or_null("Architecture_LowLOD_Surface") as MeshInstance3D
 			if architecture_surface != null and architecture_surface.mesh != null:
 				architecture_metrics["surface_batches"] = int(architecture_metrics["surface_batches"]) + architecture_surface.mesh.get_surface_count()
+			if architecture_surface != null and low_lod_surface != null and low_lod_surface.mesh != null:
+				architecture_metrics["lod_batches"] = int(architecture_metrics["lod_batches"]) + low_lod_surface.mesh.get_surface_count()
+				architecture_metrics["lod_triangles"] = int(architecture_metrics["lod_triangles"]) + int(child.get_meta("lod_triangle_count", 0))
+				var high_triangles := int(child.get_meta("triangle_count", 0))
+				var low_triangles := int(child.get_meta("lod_triangle_count", 0))
+				var lod_contract_ok := is_equal_approx(architecture_surface.visibility_range_end, 58.0)
+				lod_contract_ok = lod_contract_ok and is_equal_approx(architecture_surface.visibility_range_end_margin, 8.0)
+				lod_contract_ok = lod_contract_ok and is_equal_approx(low_lod_surface.visibility_range_begin, 50.0)
+				lod_contract_ok = lod_contract_ok and is_equal_approx(low_lod_surface.visibility_range_begin_margin, 8.0)
+				lod_contract_ok = lod_contract_ok and architecture_surface.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				lod_contract_ok = lod_contract_ok and low_lod_surface.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				lod_contract_ok = lod_contract_ok and low_lod_surface.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				lod_contract_ok = lod_contract_ok and low_triangles > 0 and low_triangles * 3 < high_triangles
+				if lod_contract_ok:
+					architecture_metrics["lod_pairs"] = int(architecture_metrics["lod_pairs"]) + 1
 		elif child_name.begins_with("District_TaperedTower_"):
 			visible_blockout_towers += 1
 	var tower_collision_bodies := 0
@@ -150,15 +166,21 @@ static func run(tree: SceneTree) -> Dictionary:
 	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["windows"]) >= 1400
 	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["triangles"]) >= 120000
 	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["surface_batches"]) >= 64
+	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["lod_pairs"]) == 16
+	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["lod_batches"]) >= 64
+	architecture_quality_ok = architecture_quality_ok and int(architecture_metrics["lod_triangles"]) * 3 < int(architecture_metrics["triangles"])
 	architecture_quality_ok = architecture_quality_ok and visible_blockout_towers == 0
 	checks.append({"name": "world_clip_detailed_city_architecture_replaces_blockout", "passed": architecture_quality_ok, "metrics": architecture_metrics, "legacy_blockout_towers": visible_blockout_towers})
-	print("CITY_ARCHITECTURE_REVIEW=%s|BUILDINGS=%d|VARIANTS=%d|FACADE_WINDOWS=%d|TRIANGLES=%d|SURFACE_BATCHES=%d|BLOCKOUT_TOWERS=%d|TOWER_COLLIDERS=%d|TOWER_SHAPES=%d" % [
+	print("CITY_ARCHITECTURE_REVIEW=%s|BUILDINGS=%d|VARIANTS=%d|FACADE_WINDOWS=%d|TRIANGLES=%d|SURFACE_BATCHES=%d|LOD_TRIANGLES=%d|LOD_BATCHES=%d|LOD_PAIRS=%d|BLOCKOUT_TOWERS=%d|TOWER_COLLIDERS=%d|TOWER_SHAPES=%d" % [
 		"PASS" if architecture_quality_ok else "FAIL",
 		int(architecture_metrics["buildings"]),
 		variant_count,
 		int(architecture_metrics["windows"]),
 		int(architecture_metrics["triangles"]),
 		int(architecture_metrics["surface_batches"]),
+		int(architecture_metrics["lod_triangles"]),
+		int(architecture_metrics["lod_batches"]),
+		int(architecture_metrics["lod_pairs"]),
 		visible_blockout_towers,
 		tower_collision_bodies,
 		tower_collision_shapes
