@@ -25,6 +25,7 @@ const CAPTURE_CAMERA_MAX_DISTANCE := 6.5
 
 var hero: CharacterBody3D
 var hero_camera: Camera3D
+var camera_director: Node
 var capture_active := false
 var elapsed := 0.0
 var start_position := Vector3.ZERO
@@ -69,6 +70,11 @@ func _bind_capture_hero() -> void:
 		push_error("TraversalCaptureChoreography could not bind the live hero.")
 		return
 	hero_camera = hero.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	camera_director = get_tree().get_first_node_in_group("flight_camera_director") as Node
+	if camera_director == null or not camera_director.has_method("set_capture_camera_max_distance") or not camera_director.has_method("clear_capture_camera_max_distance"):
+		push_error("TraversalCaptureChoreography could not bind the flight camera collision director.")
+		return
+	camera_director.call("set_capture_camera_max_distance", CAPTURE_CAMERA_MAX_DISTANCE)
 	original_flight_speed = float(hero.get("flight_speed"))
 	hero.set("flight_speed", CAPTURE_FLIGHT_SPEED)
 	start_position = hero.global_position
@@ -119,7 +125,7 @@ func _process(delta: float) -> void:
 	# Run after FlightCameraDirector so this diagnostic view stays engaged with the skyline.
 	if hero_camera != null and is_instance_valid(hero_camera):
 		hero_camera.rotation.x = deg_to_rad(CAPTURE_CAMERA_PITCH_DEGREES)
-		hero_camera.position.z = minf(hero_camera.position.z, CAPTURE_CAMERA_MAX_DISTANCE)
+		# Measure the collision-resolved camera; never overwrite its safe position here.
 		maximum_camera_distance = maxf(maximum_camera_distance, absf(hero_camera.position.z))
 	var current_position := hero.global_position
 	var horizontal_step := Vector2(
@@ -197,5 +203,7 @@ func _finish_review() -> void:
 		maximum_camera_fov,
 		maximum_camera_distance
 	])
+	if camera_director != null and is_instance_valid(camera_director):
+		camera_director.call("clear_capture_camera_max_distance")
 	if not route_passed:
 		push_error("Traversal capture failed take-off, boost, dive, steering, route-distance, district-boundary, bounded altitude or camera evidence.")

@@ -33,6 +33,7 @@ var _camera_collision_query: PhysicsRayQueryParameters3D
 var _camera_collision_distance := 7.5
 var _collision_adjusted_camera_position := BASE_CAMERA_POSITION
 var _collision_target_valid := false
+var capture_camera_max_distance := 0.0
 # Tuned: keep combat recoil as a bounded spring layered over the normal camera chase.
 const IMPACT_SPRING := 64.0
 const IMPACT_DAMPING := 16.0
@@ -52,6 +53,17 @@ func _ready() -> void:
 static func frame_rate_independent_blend(delta: float, response: float) -> float:
 	var safe_delta := clampf(delta, 0.0, MAX_CAMERA_DELTA)
 	return 1.0 - exp(-maxf(response, 0.0) * safe_delta)
+
+static func apply_capture_camera_distance_cap(target_position: Vector3, maximum_distance: float) -> Vector3:
+	if maximum_distance <= 0.0:
+		return target_position
+	return Vector3(target_position.x, target_position.y, minf(target_position.z, maximum_distance))
+
+func set_capture_camera_max_distance(maximum_distance: float) -> void:
+	capture_camera_max_distance = maxf(maximum_distance, 0.0)
+
+func clear_capture_camera_max_distance() -> void:
+	capture_camera_max_distance = 0.0
 
 static func calculate_flight_ratio(horizontal_speed: float, base_speed: float) -> float:
 	return clampf(maxf(horizontal_speed, 0.0) / maxf(base_speed * 1.25, 1.0), 0.0, 1.0)
@@ -177,7 +189,7 @@ func _calculate_target_position() -> Vector3:
 		target_position.z += MAX_VELOCITY_LEAD * flight_ratio
 		target_position.y += MAX_RAISE * flight_ratio
 		target_position.x += lateral_ratio * MAX_LATERAL_CAMERA_OFFSET * flight_ratio
-	return target_position
+	return apply_capture_camera_distance_cap(target_position, capture_camera_max_distance)
 
 func _physics_process(delta: float) -> void:
 	if not installed or hero == null or camera == null or not is_instance_valid(hero) or not is_instance_valid(camera):
@@ -237,7 +249,10 @@ func _run_contract_checks() -> void:
 		calculate_impact_roll_velocity(Vector3.RIGHT, 4.0) >= -0.8,
 		is_equal_approx(calculate_collision_safe_distance(2.0, 8.0, 0.42), 1.58),
 		is_equal_approx(calculate_collision_safe_distance(-1.0, 8.0, 0.42), 8.0),
-		calculate_collision_safe_distance(0.5, 8.0, 0.42) >= CAMERA_MIN_CLEARANCE
+		calculate_collision_safe_distance(0.5, 8.0, 0.42) >= CAMERA_MIN_CLEARANCE,
+		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 8.0), 6.5).z, 6.5),
+		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 5.8), 6.5).z, 5.8),
+		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 8.0), 0.0).z, 8.0)
 	]
 	var passed := true
 	for check in checks:
