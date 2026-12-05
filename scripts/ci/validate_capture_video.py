@@ -24,6 +24,82 @@ def fail(message: str) -> int:
     return 1
 
 
+
+def create_annotated_filmstrip(video: Path) -> tuple[Path | None, str]:
+    """Extract evenly spaced frames from the already annotated capture video."""
+    probe_command = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        str(video),
+    ]
+    try:
+        probe = subprocess.run(
+            probe_command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError:
+        return None, "ffprobe was not found on PATH"
+    if probe.returncode != 0:
+        detail = probe.stderr[-800:]
+        return None, f"ffprobe could not read capture duration: {detail}"
+    try:
+        duration = float(probe.stdout.strip())
+    except ValueError:
+        return None, f"invalid capture duration: {probe.stdout!r}"
+    if not math.isfinite(duration) or duration <= 0.0:
+        return None, f"capture duration is not positive and finite: {duration}"
+
+    columns = 4
+    rows = 3
+    frame_count = columns * rows
+    frame_width = 320
+    frame_height = 180
+    sample_rate = frame_count / duration
+    output = video.with_name(f"{video.stem}-filmstrip.png")
+    video_filter = (
+        f"fps={sample_rate:.10f},"
+        f"scale={frame_width}:{frame_height}:force_original_aspect_ratio=decrease,"
+        f"pad={frame_width}:{frame_height}:(ow-iw)/2:(oh-ih)/2:color=black,"
+        f"tile={columns}x{rows}:nb_frames={frame_count}:padding=12:margin=12:color=0x101820"
+    )
+    command = [
+        "ffmpeg",
+        "-y",
+        "-nostdin",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        str(video),
+        "-vf",
+        video_filter,
+        "-frames:v",
+        "1",
+        str(output),
+    ]
+    try:
+        rendered = subprocess.run(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+    except FileNotFoundError:
+        return None, "ffmpeg was not found on PATH while generating filmstrip"
+    if rendered.returncode != 0 or not output.is_file() or output.stat().st_size == 0:
+        detail = rendered.stderr.decode("utf-8", errors="replace")[-800:]
+        return None, f"filmstrip generation failed: {detail}"
+    return output, ""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
@@ -102,11 +178,26 @@ def main() -> int:
             f"{changed_pairs} changing frame pairs, max mean delta {maximum_delta:.3f}"
         )
 
+    filmstrip_path, filmstrip_error = create_annotated_filmstrip(args.video)
+    if filmstrip_path is None:
+        return fail(filmstrip_error)
+    print(
+        "CAPTURE_FILMSTRIP=PASS|"
+        f"PATH={filmstrip_path.name}|FRAMES=12|GRID=4x3|SOURCE=ANNOTATED_VIDEO"
+    )
+
     report = {
         "result": "PASS",
         "sample_fps": SAMPLE_FPS,
         "sample_size": [WIDTH, HEIGHT],
         "seek_seconds": SEEK_SECONDS,
+        "filmstrip": {
+            "path": filmstrip_path.name,
+            "columns": 4,
+            "rows": 3,
+            "sampled_frames": 12,
+            "source": "annotated_capture_video",
+        },
         "sampled_frames": frame_count,
         "mean_luminance_min": round(min(luminance), 3),
         "mean_luminance_max": round(max(luminance), 3),

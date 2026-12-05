@@ -13,6 +13,9 @@ var _mesh: ImmediateMesh
 var _gizmos: MeshInstance3D
 var _line_material: StandardMaterial3D
 var _hud: CanvasLayer
+var _left_panel: Panel
+var _right_panel: Panel
+var _footer_panel: Panel
 var _left: Label
 var _right: Label
 var _footer: Label
@@ -70,10 +73,16 @@ func _activate_for_capture() -> void:
 	_hud.name = "QATelemetryHUD"
 	_hud.layer = 120
 	add_child(_hud)
-	_left = _make_label(16, Color(0.72, 1.0, 0.78))
-	_right = _make_label(16, Color(0.55, 0.94, 1.0))
-	_footer = _make_label(15, Color(1.0, 0.94, 0.68))
+	_left_panel = _make_panel(Color(0.18, 0.82, 0.48, 0.92))
+	_right_panel = _make_panel(Color(0.10, 0.72, 0.92, 0.92))
+	_footer_panel = _make_panel(Color(0.92, 0.72, 0.20, 0.92))
+	_left = _make_label(16, Color(0.78, 1.0, 0.82))
+	_right = _make_label(16, Color(0.68, 0.96, 1.0))
+	_footer = _make_label(15, Color(1.0, 0.96, 0.76))
 	_hero_tag = _make_label(14, Color.WHITE)
+	_hud.add_child(_left_panel)
+	_hud.add_child(_right_panel)
+	_hud.add_child(_footer_panel)
 	_hud.add_child(_left)
 	_hud.add_child(_right)
 	_hud.add_child(_footer)
@@ -95,16 +104,33 @@ func _make_label(font_size: int, color: Color) -> Label:
 	label.z_index = 100
 	return label
 
+func _make_panel(border_color: Color) -> Panel:
+	var panel := Panel.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.012, 0.022, 0.042, 0.88)
+	style.border_color = border_color
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(7)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return panel
+
 func _layout_hud() -> void:
 	if _left == null:
 		return
 	var size := get_viewport().get_visible_rect().size
-	_left.position = Vector2(16.0, 12.0)
-	_left.size = Vector2(390.0, 240.0)
-	_right.position = Vector2(maxf(16.0, size.x - 390.0), 12.0)
-	_right.size = Vector2(374.0, 240.0)
-	_footer.position = Vector2(16.0, maxf(16.0, size.y - 34.0))
-	_footer.size = Vector2(maxf(500.0, size.x - 32.0), 28.0)
+	_left_panel.position = Vector2(10.0, 8.0)
+	_left_panel.size = Vector2(410.0, 210.0)
+	_left.position = Vector2(20.0, 14.0)
+	_left.size = Vector2(390.0, 194.0)
+	_right_panel.position = Vector2(maxf(10.0, size.x - 404.0), 8.0)
+	_right_panel.size = Vector2(394.0, 190.0)
+	_right.position = Vector2(maxf(20.0, size.x - 394.0), 14.0)
+	_right.size = Vector2(374.0, 174.0)
+	_footer_panel.position = Vector2(10.0, maxf(8.0, size.y - 42.0))
+	_footer_panel.size = Vector2(maxf(500.0, size.x - 20.0), 34.0)
+	_footer.position = Vector2(18.0, maxf(12.0, size.y - 36.0))
+	_footer.size = Vector2(maxf(500.0, size.x - 36.0), 26.0)
 
 func _process(delta: float) -> void:
 	if not _active or _hero == null or not is_instance_valid(_hero):
