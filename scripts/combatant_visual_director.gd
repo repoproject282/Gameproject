@@ -125,7 +125,6 @@ func _add_piece(parent: Node3D, piece_name: String, mesh: Mesh, local_position: 
 		ink.rotation = local_rotation
 		ink.scale = local_scale * OUTLINE_SCALE
 		ink.material_override = ink_material
-		ink.add_to_group("comic_outlines")
 		parent.add_child(ink)
 		_built_outlines += 1
 
@@ -136,7 +135,6 @@ func _add_piece(parent: Node3D, piece_name: String, mesh: Mesh, local_position: 
 	piece.rotation = local_rotation
 	piece.scale = local_scale
 	piece.material_override = material
-	piece.add_to_group("comic_toon_surfaces")
 	parent.add_child(piece)
 	_built_parts += 1
 	return piece
