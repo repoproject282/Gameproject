@@ -26,6 +26,7 @@ var _history_cursor := 0
 var _history_count := 0
 var _history_timer := 0.0
 var _frame_index := 0
+var _property_cache: Dictionary = {}
 var _elapsed := 0.0
 var _clip_origin := Vector3.ZERO
 var _active := false
@@ -154,9 +155,15 @@ func _record_position(position: Vector3) -> void:
 func _property(object: Object, property_name: String, fallback: Variant) -> Variant:
 	if object == null or not is_instance_valid(object):
 		return fallback
-	for info in object.get_property_list():
-		if str(info.get("name", "")) == property_name:
-			return object.get(property_name)
+	var object_id := object.get_instance_id()
+	if not _property_cache.has(object_id):
+		var property_names: Dictionary = {}
+		for property_info: Dictionary in object.get_property_list():
+			property_names[str(property_info.get("name", ""))] = true
+		_property_cache[object_id] = property_names
+	var cached_names: Dictionary = _property_cache[object_id]
+	if cached_names.has(property_name):
+		return object.get(property_name)
 	return fallback
 
 func _update_hud() -> void:
