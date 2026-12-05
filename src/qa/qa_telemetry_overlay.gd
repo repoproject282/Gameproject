@@ -147,25 +147,28 @@ func _update_hud() -> void:
 	var cache_text := str(cache_count) if cache_count >= 0 else "N/A"
 	var cache_status := "OK" if cache_count >= 0 and cache_count <= 2 else ("UNKNOWN" if cache_count < 0 else "LIMIT EXCEEDED")
 	var combat := _hero.get("combat") as Node
-	var combo := int(_property(combat, "combo_stage", 0))
-	var attack := str(_property(combat, "current_attack_name", _property(combat, "attack_name", "COMBO %d" % combo)))
-	var phase := str(_property(combat, "attack_phase", _property(combat, "frame_phase", "NOT EXPOSED")))
+	var combo_stage := int(_property(combat, "combo_stage", 0))
+	var attack_value: Variant = _property(combat, "current_attack_name", _property(combat, "attack_name", null))
+	var attack := str(attack_value) if attack_value != null and not str(attack_value).is_empty() else "NOT EXPOSED"
+	var phase_value: Variant = _property(combat, "attack_phase", _property(combat, "frame_phase", null))
+	var phase := str(phase_value).to_upper() if phase_value != null and not str(phase_value).is_empty() else "NOT EXPOSED"
 	var target_distance := float(_property(combat, "target_distance", -1.0))
 	var target := _property(combat, "current_target", null) as Node3D
 	if target_distance < 0.0 and target != null and is_instance_valid(target):
 		target_distance = _hero.global_position.distance_to(target.global_position)
-	var knockback_value: Variant = _property(combat, "knockback_velocity", Vector3.ZERO)
+	var knockback_value: Variant = _property(combat, "knockback_velocity", null)
 	var knockback: Vector3 = knockback_value if typeof(knockback_value) == TYPE_VECTOR3 else Vector3.ZERO
 	var knockback_text := "%.2f m/s" % knockback.length() if typeof(knockback_value) == TYPE_VECTOR3 else "N/A"
 	var gravity_value: Variant = _property(_hero, "gravity_scale", null)
 	var gravity_text := "%.2fx" % float(gravity_value) if gravity_value != null else "N/A"
-	var combo_hits := int(_property(combat, "combo_hits", _property(combat, "air_combo_count", 0)))
+	var combo_hits_value: Variant = _property(combat, "combo_hits", null)
+	var combo_hits_text := str(int(combo_hits_value)) if combo_hits_value != null else "N/A"
 	var fov := _camera.fov if _camera != null else 0.0
 	var trauma_value: Variant = _property(_hero, "camera_trauma", _property(_hero, "trauma", null))
 	var trauma_text := "%.3f" % float(trauma_value) if trauma_value != null else "N/A"
 	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	_left.text = "TRAVERSAL / WORLD\nSTATE  %s\nSPEED  %.2f m/s\nALTITUDE  %.1f m\nCLIP DISPLACEMENT  %.2f m\nDIVE ENERGY  %s\nROLL BANK  %.1f deg\nCACHED REGIONS  %s  [%s]\nFPS  %d   DRAW CALLS  %d" % [state, speed, _hero.global_position.y, _hero.global_position.distance_to(_clip_origin), dive_text, roll, cache_text, cache_status, Engine.get_frames_per_second(), draw_calls]
-	_right.text = "COMBAT FRAME DATA\nATTACK  %s\nPHASE  %s\nTARGET DISTANCE  %s\nCOMBO HITS  %d\nGRAVITY SCALE  %s\nKNOCKBACK  %s\nPHASE SOURCE  %s" % [attack, phase, ("%.2f m" % target_distance) if target_distance >= 0.0 else "N/A", combo_hits, gravity_text, knockback_text, "LIVE API" if phase != "NOT EXPOSED" else "NOT EXPOSED BY COMBAT SYSTEM"]
+	_right.text = "COMBAT FRAME DATA\nATTACK  %s\nPHASE  %s\nTARGET DISTANCE  %s\nCOMBO HITS  %s (STAGE %d)\nGRAVITY SCALE  %s\nKNOCKBACK  %s\nPHASE SOURCE  %s" % [attack, phase, ("%.2f m" % target_distance) if target_distance >= 0.0 else "N/A", combo_hits_text, combo_stage, gravity_text, knockback_text, "LIVE API" if phase != "NOT EXPOSED" else "NOT EXPOSED BY COMBAT SYSTEM"]
 	_footer.text = "FRAME %06d   TIMESTAMP %.3f s   CAMERA FOV %.1f deg   CAMERA TRAUMA %s" % [_frame_index, _elapsed, fov, trauma_text]
 	if _camera != null:
 		var focus := _hero.global_position + Vector3.UP * 1.5
@@ -222,8 +225,11 @@ func _draw_combat_gizmos(origin: Vector3) -> void:
 	var phase := str(_property(combat, "attack_phase", _property(combat, "frame_phase", ""))).to_upper()
 	var target := _property(combat, "current_target", null) as Node3D
 	var forward := -_hero.global_basis.z
-	if phase == "STARTUP" and target != null and is_instance_valid(target):
-		var right := forward.cross(Vector3.UP).normalized()
+	if phase == "STARTUP":
+		var right := forward.cross(Vector3.UP)
+		if right.length_squared() < 0.001:
+			right = forward.cross(Vector3.RIGHT)
+		right = right.normalized()
 		var up := right.cross(forward).normalized()
 		var center := origin + forward * CONE_RANGE
 		var radius := tan(CONE_HALF_ANGLE) * CONE_RANGE
@@ -236,10 +242,16 @@ func _draw_combat_gizmos(origin: Vector3) -> void:
 			if segment % 3 == 0:
 				_line(origin, p0, Color(1.0, 0.88, 0.08))
 	if phase == "ACTIVE":
-		var center_value: Variant = _property(combat, "active_hitbox_center", null)
+		var start_value: Variant = _property(combat, "active_hitbox_start", null)
+		var end_value: Variant = _property(combat, "active_hitbox_end", null)
 		var radius_value: Variant = _property(combat, "active_hitbox_radius", null)
-		if typeof(center_value) == TYPE_VECTOR3 and (typeof(radius_value) == TYPE_FLOAT or typeof(radius_value) == TYPE_INT):
-			_draw_wire_sphere(center_value, maxf(float(radius_value), 0.1), Color(1.0, 0.08, 0.06))
+		var hitbox_color := Color(1.0, 0.08, 0.06)
+		if typeof(start_value) == TYPE_VECTOR3 and typeof(end_value) == TYPE_VECTOR3 and (typeof(radius_value) == TYPE_FLOAT or typeof(radius_value) == TYPE_INT):
+			_draw_wire_capsule(start_value, end_value, maxf(float(radius_value), 0.1), hitbox_color)
+		else:
+			var center_value: Variant = _property(combat, "active_hitbox_center", null)
+			if typeof(center_value) == TYPE_VECTOR3 and (typeof(radius_value) == TYPE_FLOAT or typeof(radius_value) == TYPE_INT):
+				_draw_wire_sphere(center_value, maxf(float(radius_value), 0.1), hitbox_color)
 	if phase == "HITSTOP":
 		_draw_wire_sphere(origin, 1.25, Color.WHITE)
 	var impact_target := _property(combat, "last_impacted_target", null) as Node3D
@@ -247,6 +259,28 @@ func _draw_combat_gizmos(origin: Vector3) -> void:
 	var normal: Vector3 = normal_value if typeof(normal_value) == TYPE_VECTOR3 else Vector3.ZERO
 	if normal.length_squared() > 0.01:
 		_line(origin, origin + normal.normalized() * 2.5, Color(1.0, 0.05, 0.9))
+
+func _draw_wire_capsule(start: Vector3, finish: Vector3, radius: float, color: Color) -> void:
+	var axis := finish - start
+	if axis.length_squared() < 0.0001:
+		_draw_wire_sphere(start, radius, color)
+		return
+	var direction := axis.normalized()
+	var side := direction.cross(Vector3.UP)
+	if side.length_squared() < 0.001:
+		side = direction.cross(Vector3.RIGHT)
+	side = side.normalized()
+	var up := direction.cross(side).normalized()
+	for segment in range(16):
+		var angle := TAU * float(segment) / 16.0
+		var radial := (side * cos(angle) + up * sin(angle)) * radius
+		_line(start + radial, finish + radial, color)
+		var next_angle := TAU * float(segment + 1) / 16.0
+		var next_radial := (side * cos(next_angle) + up * sin(next_angle)) * radius
+		_line(start + radial, start + next_radial, color)
+		_line(finish + radial, finish + next_radial, color)
+	_draw_wire_sphere(start, radius, color)
+	_draw_wire_sphere(finish, radius, color)
 
 func _draw_wire_sphere(center: Vector3, radius: float, color: Color) -> void:
 	for ring in range(3):

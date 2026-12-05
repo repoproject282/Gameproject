@@ -43,17 +43,9 @@
 - `230ecbd22cb08537f9b98aec24bd261c21d26667` — pre-recovery commit reference retained from project notes; the uploaded recovery ZIP contained no `.git` database, so this commit is not present in the recovered repository history.
 - `86ba004eeca35f324589201a8054d7c4b2baa9e1` — pre-recovery commit reference retained from the user's earlier continuity prompt; the uploaded recovery ZIP contained no `.git` database, so this commit is not present in the recovered repository history.
 
-## Latest All-Topic Inspection (2026-12-01)
-- Flight/movement: HeroController sets 26 m/s base flight, 2.15x boost (55.9 m/s nominal cap), up to 15% dive-derived horizontal speed and speed-dependent camera FOV. FlightCameraDirector binds to the hero. Despite this code, the actual 10-second capture moved only 5.979 m; the filmstrip shows almost unchanged street-level framing and no convincing high-speed pass. The capture gate only requires 1 m, so it is too permissive.
-- Combat: CombatSystem includes four-step light chain, chargeable heavy, Geyser launch, 2.4 s aerial juggle window, boost dash-cancel, dodge/parry mutual exclusion, slam and selectable abilities. Automated self-test passed. No actual combat frames were included in the normal traversal artifact, so impact, animation quality, timing and Invincible VS reference similarity remain unreviewed.
-- Character/assets/shaders: procedural cobalt/crimson hero remains active with 108 visual mesh instances in the capture and a comic ink/material stack. Exact uploaded GLB imports and meets mesh/triangle checks, but deformable rig/skin weights fail; do not integrate it as the player yet. Current filmstrip hero is small against the street and placeholder-like.
-- World/travel/map: FIELD_MAP_LAYOUT reports PASS on desktop capture. World regional QA passes all 28 checks; previous actual layout bug is fixed. Environment counts: 16 tower podiums, 16 rooftop beacons, 8 street lamps, 6 tree crowns, 28 crosswalk stripes. Linux headless cache timing 1,128 μs first London build versus 183 μs cached reuse (single-run comparative telemetry only).
-- UI/cosmetics: HUD utility layout passes (10 actions moved, HERO UPGRADES pinned), progression handoff passes 5/5; map panel resolves from the actual label ancestry and remains within the tested viewport.
-- Campaign/boss: CampaignBossManager has three phases, checkpoint resume health ratios 0.64/0.29, phase two/three repositioning, shock-ring/core transition VFX and QA assertions. Dedicated boss/campaign render suite was skipped; no visual rating can be assigned.
-- Device/performance: ARM64 debug APK for 7c070e9 is 35,186,359 bytes and passed APK archive, package, arm64-v8a and debug-signature checks. Emulator API 35 boot completed after 563.878 s, but previous smoke script broke before installation due shell parsing, so app runtime was not tested. Physical Samsung Fold 8 remains untested. Earlier device telemetry remains Linux llvmpipe idle-only (p95 144.444 ms), not Fold 8 performance.
-- Save/controller: 154/154 in-game checks pass, including save slot isolation, backup fallback, corrupt-payload recovery/path rejection and controller feedback disconnect/pulse lifecycle. Real device save interruption and DualSense haptics are not verified.
-- Build/boot/QA: 7c070e9 CI passed source archive, import, runtime, all 154 self-tests, non-black boot preview, 28/28 regional checks and sampled video-content validation (38 frames, 8 changing pairs). Full boss/UI/world and isolated-scene capture jobs were skipped by the normal-push filter.
-- Visual reference review: traversal/world remains about 1/5 from assistant frame review; simple blockout skyline, small procedural hero, fixed/slow street-level composition and diagnostic/status clutter remain shortcomings. Automated signal proxy is not an art score. Combat score is N/A until combat footage exists.
+## Historical All-Topic Inspection (2026-12-01)
+- Earlier baseline identified weak flight capture displacement, a training-dummy combat target, unrigged imported GLB, procedural city repetition, small hero framing, incomplete boss/UI visual review and unverified physical Fold 8 performance.
+- Historical software evidence remains dated evidence only; it is not current device or visual sign-off.
 
 ## Next Target
 - Inspect all eight independent exact-HEAD capture jobs: flight/traversal, combat, boss/campaign, world/travel, character visuals, UI/cosmetics, save recovery and controller.
@@ -966,3 +958,15 @@
 - New exact-head import, all capture clips, empty-surface error check and annotated-frame visual review are pending. Prior exact-head run 47527946504 on 0c1c9ca passed 10/10 jobs; artifacts 15935719209 (flight) and 15935768786 (combat) reviewed and used to diagnose overlay contrast/overlap. Do not treat those old captures as proof of the refinement.
 - Combat currently does not expose deterministic STARTUP/ACTIVE/HITSTOP phases or a live swept hitbox; those gizmos remain unavailable until real source telemetry exists. No combat behavior changed.
 - main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Renderer remains gl_compatibility. Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
+
+
+## QA Telemetry Overlay — capture diagnostics (2026-12-05)
+- Live development HEAD audited: 91ab32249025026906a64ec5bbb763b76ca9b9ac. Existing autoload and project.godot registration are present; clip_director.gd is left intact.
+- Refined src/qa/qa_telemetry_overlay.gd: startup magnetism cone no longer depends on a selected target; active hitboxes support endpoint/radius capsule wireframes or centre/radius spheres.
+- HUD no longer substitutes combo stage for combo-hit count or zero knockback for missing telemetry. Missing attack name/phase/hit count/gravity/knockback/camera-trauma data is labelled NOT EXPOSED/N/A.
+- ImmediateMesh surface lifecycle and stationary trajectory/combat gizmo dispatch were inspected and are already correct; those paths were preserved.
+- CombatSystem currently has no deterministic STARTUP/ACTIVE/HITSTOP phases, active swept-hitbox geometry, camera-trauma value or impact-normal event API. Those visual elements remain conditional and are not claimed as verified until real telemetry is exposed. No gameplay/combat source changed.
+- Capture arguments already activate the autoload; existing CI capture logs show flight and combat clips completed, but prior artifacts predate this correction. New exact-HEAD Godot/Android runs and annotated-frame inspection are required.
+- Renderer remains gl_compatibility. Physical Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
+- Source commit SHA will be recorded in the follow-up continuity checkpoint after the commit is created.
+
