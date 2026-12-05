@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: 2de4dcc5a6df391de4801e0e87afff143d9b87f6
+- Memory checkpoint base SHA: eaaac4f419aa9b66c328970396299abe039a4587
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -950,3 +950,10 @@
 - Source commit 2de4dcc5a6df391de4801e0e87afff143d9b87f6; new exact-head import, camera contracts, full flight route, measured actual min boom distance, render timing, all domain captures and ARM64 export are pending. Verify no timeout, camera >=2m actual min, horizontal displacement >=20m, and inspect real video frames for wall clearance and hero readability. A telemetry PASS is not visual approval.
 - Prior side-step source commit 5ec6cb590e47c0e00275bd87023c7fd336dd7ad0 was superseded by this tangent/caching repair; it is not approved. Do not treat 0.98m framing as complete.
 - main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Renderer stays gl_compatibility; Fold8 sustained performance, memory and thermals remain UNVERIFIED.
+
+
+## Flight camera normal/tangent escape and route reach — source commit eaaac4f419aa9b66c328970396299abe039a4587 (2026-12-05)
+- Latest prior exact-head validation on 97b8d162a0570cd10b5a5362a30d16c480142d93: Godot import/live-scene QA passed; 8 of 10 jobs passed, with flight failure; Android ARM64 export passed. Flight telemetry: horizontal displacement 18.40m (required 20m), path distance 149.91m, altitude gain 29.06m, district radius 47.73m, minimum actual camera boom 0.36m (required 2.0m), ray hits 90/534, shape casts 626, shape hits 179, start overlaps 0, escape attempts 52, successes 50, last escape offset zero. Exact failure was camera clearance and insufficient net horizontal displacement; do not weaken either gate.
+- Source commit eaaac4f changes scripts/flight_camera_director.gd and src/qa/traversal_capture_choreography.gd. Camera escape now evaluates both signs of the facade tangent and wall normal, with each candidate sphere-swept and bounded by the existing 6.4m camera cap; the lateral search radius is 4.8m and a previously clear offset is re-swept first. Capture-only base flight speed increased 9.8 to 10.8m/s to recover the 20m net-displacement threshold without changing production flight tuning or district/altitude/route gates.
+- This source commit has not yet been validated. Exact-HEAD import, flight camera contracts, route displacement >=20m, measured actual boom >=2.0m, no district breach, complete rendered flight clip, manual frame review and Android ARM64 export are pending. No Fold 8 performance claim is implied.
+- Keep renderer gl_compatibility and main at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. The procedural player remains active; GLB activation in CI refers to the separately validated rigged hero pipeline and must not be confused with the user's unrigged external GLB warning.
