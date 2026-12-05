@@ -139,7 +139,8 @@ func _update_hud() -> void:
 	var visual := _hero.get_node_or_null("HeroVisualRoot") as Node3D
 	var roll := rad_to_deg(visual.rotation.z) if visual != null else 0.0
 	var state := str(_property(_hero, "flight_state", "FLIGHT" if bool(_property(_hero, "flying", false)) else "GROUND"))
-	var dive := clampf(float(_property(_hero, "dive_energy", 0.0)), 0.0, 1.0) * 100.0
+	var dive_value: Variant = _property(_hero, "dive_energy", null)
+	var dive_text := "%.1f%%" % (clampf(float(dive_value), 0.0, 1.0) * 100.0) if dive_value != null else "N/A"
 	var travel := get_tree().get_first_node_in_group("global_travel_system")
 	var cache_value: Variant = _property(travel, "_region_cache", null)
 	var cache_count := (cache_value as Dictionary).size() if cache_value is Dictionary else -1
@@ -155,14 +156,17 @@ func _update_hud() -> void:
 		target_distance = _hero.global_position.distance_to(target.global_position)
 	var knockback_value: Variant = _property(combat, "knockback_velocity", Vector3.ZERO)
 	var knockback: Vector3 = knockback_value if typeof(knockback_value) == TYPE_VECTOR3 else Vector3.ZERO
-	var gravity := float(_property(_hero, "gravity_scale", 1.0))
+	var knockback_text := "%.2f m/s" % knockback.length() if typeof(knockback_value) == TYPE_VECTOR3 else "N/A"
+	var gravity_value: Variant = _property(_hero, "gravity_scale", null)
+	var gravity_text := "%.2fx" % float(gravity_value) if gravity_value != null else "N/A"
 	var combo_hits := int(_property(combat, "combo_hits", _property(combat, "air_combo_count", 0)))
 	var fov := _camera.fov if _camera != null else 0.0
-	var trauma := float(_property(_hero, "camera_trauma", _property(_hero, "trauma", 0.0)))
+	var trauma_value: Variant = _property(_hero, "camera_trauma", _property(_hero, "trauma", null))
+	var trauma_text := "%.3f" % float(trauma_value) if trauma_value != null else "N/A"
 	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
-	_left.text = "TRAVERSAL / WORLD\nSTATE  %s\nSPEED  %.2f m/s\nALTITUDE  %.1f m\nCLIP DISPLACEMENT  %.2f m\nDIVE ENERGY  %.1f%%\nROLL BANK  %.1f deg\nCACHED REGIONS  %s  [%s]\nFPS  %d   DRAW CALLS  %d" % [state, speed, _hero.global_position.y, _hero.global_position.distance_to(_clip_origin), dive, roll, cache_text, cache_status, Engine.get_frames_per_second(), draw_calls]
-	_right.text = "COMBAT FRAME DATA\nATTACK  %s\nPHASE  %s\nTARGET DISTANCE  %s\nCOMBO HITS  %d\nGRAVITY SCALE  %.2fx\nKNOCKBACK  %.2f m/s\nPHASE SOURCE  %s" % [attack, phase, ("%.2f m" % target_distance) if target_distance >= 0.0 else "N/A", combo_hits, gravity, knockback.length(), "LIVE API" if phase != "NOT EXPOSED" else "NOT EXPOSED BY COMBAT SYSTEM"]
-	_footer.text = "FRAME %06d   TIMESTAMP %.3f s   CAMERA FOV %.1f deg   CAMERA TRAUMA %.3f" % [_frame_index, _elapsed, fov, trauma]
+	_left.text = "TRAVERSAL / WORLD\nSTATE  %s\nSPEED  %.2f m/s\nALTITUDE  %.1f m\nCLIP DISPLACEMENT  %.2f m\nDIVE ENERGY  %s\nROLL BANK  %.1f deg\nCACHED REGIONS  %s  [%s]\nFPS  %d   DRAW CALLS  %d" % [state, speed, _hero.global_position.y, _hero.global_position.distance_to(_clip_origin), dive_text, roll, cache_text, cache_status, Engine.get_frames_per_second(), draw_calls]
+	_right.text = "COMBAT FRAME DATA\nATTACK  %s\nPHASE  %s\nTARGET DISTANCE  %s\nCOMBO HITS  %d\nGRAVITY SCALE  %s\nKNOCKBACK  %s\nPHASE SOURCE  %s" % [attack, phase, ("%.2f m" % target_distance) if target_distance >= 0.0 else "N/A", combo_hits, gravity_text, knockback_text, "LIVE API" if phase != "NOT EXPOSED" else "NOT EXPOSED BY COMBAT SYSTEM"]
+	_footer.text = "FRAME %06d   TIMESTAMP %.3f s   CAMERA FOV %.1f deg   CAMERA TRAUMA %s" % [_frame_index, _elapsed, fov, trauma_text]
 	if _camera != null:
 		var focus := _hero.global_position + Vector3.UP * 1.5
 		if not _camera.is_position_behind(focus):
@@ -232,12 +236,14 @@ func _draw_combat_gizmos(origin: Vector3) -> void:
 			if segment % 3 == 0:
 				_line(origin, p0, Color(1.0, 0.88, 0.08))
 	if phase == "ACTIVE":
-		var center_value: Variant = _property(combat, "active_hitbox_center", origin + forward * 2.0)
-		var hit_center: Vector3 = center_value if typeof(center_value) == TYPE_VECTOR3 else origin + forward * 2.0
-		_draw_wire_sphere(hit_center, maxf(float(_property(combat, "active_hitbox_radius", 0.7)), 0.1), Color(1.0, 0.08, 0.06))
+		var center_value: Variant = _property(combat, "active_hitbox_center", null)
+		var radius_value: Variant = _property(combat, "active_hitbox_radius", null)
+		if typeof(center_value) == TYPE_VECTOR3 and (typeof(radius_value) == TYPE_FLOAT or typeof(radius_value) == TYPE_INT):
+			_draw_wire_sphere(center_value, maxf(float(radius_value), 0.1), Color(1.0, 0.08, 0.06))
 	if phase == "HITSTOP":
 		_draw_wire_sphere(origin, 1.25, Color.WHITE)
-	var normal_value: Variant = _property(combat, "last_impact_normal", _property(_hero, "last_impact_normal", Vector3.ZERO))
+	var impact_target := _property(combat, "last_impacted_target", null) as Node3D
+	var normal_value: Variant = _property(combat, "last_impact_normal", _property(impact_target, "last_impact_normal", _property(_hero, "last_impact_normal", Vector3.ZERO)))
 	var normal: Vector3 = normal_value if typeof(normal_value) == TYPE_VECTOR3 else Vector3.ZERO
 	if normal.length_squared() > 0.01:
 		_line(origin, origin + normal.normalized() * 2.5, Color(1.0, 0.05, 0.9))
