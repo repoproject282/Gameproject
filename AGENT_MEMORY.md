@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: 13b90a329bbdfe3394ae397e3d2f26c986db38b6
+- Memory checkpoint base SHA: 6178f03dcfbeb04f58bb72446f14713a8f087640
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -965,7 +965,7 @@
 - Refined src/qa/qa_telemetry_overlay.gd: startup magnetism cone no longer depends on a selected target; active hitboxes support endpoint/radius capsule wireframes or centre/radius spheres.
 - HUD no longer substitutes combo stage for combo-hit count or zero knockback for missing telemetry. Missing attack name/phase/hit count/gravity/knockback/camera-trauma data is labelled NOT EXPOSED/N/A.
 - ImmediateMesh surface lifecycle and stationary trajectory/combat gizmo dispatch were inspected and are already correct; those paths were preserved. Rendered filmstrip review exposed right-HUD phase-source overflow and overlap with the menu; final refinement moves that panel below the menu and shortens the unavailable-source label.
-- CombatSystem currently has no deterministic STARTUP/ACTIVE/HITSTOP phases, active swept-hitbox geometry, camera-trauma value or impact-normal event API. Those visual elements remain conditional and are not claimed as verified until real telemetry is exposed. No gameplay/combat source changed.
+- Overlay adapter now reads HeroController combat pose kind/timer, resolves CombatSystem's locked target instance ID for target distance, and reports actual aerial combo hit counts. CombatSystem still has no deterministic STARTUP/ACTIVE/HITSTOP phases, active swept-hitbox geometry, camera-trauma scalar or impact-normal event API; those elements remain conditional and are not claimed as verified. No gameplay/combat source changed.
 - Capture arguments activate the autoload; exact-head controller capture log confirms QA_TELEMETRY_OVERLAY=ENABLED. scripts/ci/validate_capture_video.py now creates a 12-frame 4x3 PNG filmstrip from the annotated MP4, saved beside the video and included by the existing rendered-artifact directory upload. The workflow skips video validation for short diagnostic clips, so those do not yet receive filmstrips.
 - No protected workflow files were changed. To generate filmstrips for short diagnostic captures that bypass validate_capture_video.py, explicit permission is required to update .github/workflows/ci.yml.
 - Renderer remains gl_compatibility. Physical Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
@@ -975,3 +975,5 @@
 - Annotated HUD contrast refinement and 4x3 filmstrip generator commit: `9b1a631cdcdeaa978d9dc42543cd57b692fc1372` (development).
 
 - Final HUD panel placement commit: `13b90a329bbdfe3394ae397e3d2f26c986db38b6` (development).
+
+- Existing-combat telemetry adapter commit SHA will be recorded in the follow-up continuity checkpoint.

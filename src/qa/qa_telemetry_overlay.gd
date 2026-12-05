@@ -175,11 +175,21 @@ func _update_hud() -> void:
 	var combat := _hero.get("combat") as Node
 	var combo_stage := int(_property(combat, "combo_stage", 0))
 	var attack_value: Variant = _property(combat, "current_attack_name", _property(combat, "attack_name", null))
-	var attack := str(attack_value) if attack_value != null and not str(attack_value).is_empty() else "NOT EXPOSED"
+	var pose_timer_value: Variant = _property(_hero, "combat_pose_timer", null)
+	var pose_name_value: Variant = _property(_hero, "combat_pose_kind", null)
+	if attack_value == null and pose_timer_value != null and float(pose_timer_value) > 0.0:
+		attack_value = pose_name_value
+	var attack := str(attack_value).to_upper() if attack_value != null and not str(attack_value).is_empty() else ("IDLE" if pose_timer_value != null else "NOT EXPOSED")
 	var phase_value: Variant = _property(combat, "attack_phase", _property(combat, "frame_phase", null))
 	var phase := str(phase_value).to_upper() if phase_value != null and not str(phase_value).is_empty() else "NOT EXPOSED"
 	var target_distance := float(_property(combat, "target_distance", -1.0))
 	var target := _property(combat, "current_target", null) as Node3D
+	if target == null:
+		var target_id := int(_property(combat, "_last_target_instance_id", 0))
+		if target_id > 0:
+			var resolved_target := instance_from_id(target_id)
+			if resolved_target is Node3D and is_instance_valid(resolved_target):
+				target = resolved_target as Node3D
 	if target_distance < 0.0 and target != null and is_instance_valid(target):
 		target_distance = _hero.global_position.distance_to(target.global_position)
 	var knockback_value: Variant = _property(combat, "knockback_velocity", null)
@@ -188,6 +198,10 @@ func _update_hud() -> void:
 	var gravity_value: Variant = _property(_hero, "gravity_scale", null)
 	var gravity_text := "%.2fx" % float(gravity_value) if gravity_value != null else "N/A"
 	var combo_hits_value: Variant = _property(combat, "combo_hits", null)
+	if combo_hits_value == null:
+		var air_hits := int(_property(combat, "air_combo_count", 0))
+		if air_hits > 0:
+			combo_hits_value = air_hits
 	var combo_hits_text := str(int(combo_hits_value)) if combo_hits_value != null else "N/A"
 	var fov := _camera.fov if _camera != null else 0.0
 	var trauma_value: Variant = _property(_hero, "camera_trauma", _property(_hero, "trauma", null))
