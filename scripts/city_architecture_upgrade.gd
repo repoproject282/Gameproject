@@ -7,9 +7,9 @@ const SURFACE_KEYS: Array[String] = ["stone", "glass", "metal", "accent"]
 const VARIANT_NAMES: Array[String] = ["CIVIC_DECO", "GLASS_EXCHANGE", "FOUNDRY_LOFT", "MERIDIAN_RESIDENCE"]
 const GRID: Array[float] = [-48.0, -24.0, 24.0, 48.0]
 const LOD_SWITCH_DISTANCE := 50.0
-const LOD_FADE_DISTANCE := 8.0
+const LOD_HYSTERESIS_DISTANCE := 2.0
 const LOD_MAX_DISTANCE := 220.0
-const LOD_MAX_FADE_DISTANCE := 20.0
+const LOD_MAX_HYSTERESIS_DISTANCE := 12.0
 
 static func apply(city: Node3D) -> Dictionary:
 	if city == null:
@@ -189,9 +189,10 @@ static func _build_tower(index: int, width: float, height: float, depth: float, 
 	surface.name = "Architecture_Surface"
 	surface.mesh = assembled
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	surface.visibility_range_end = LOD_SWITCH_DISTANCE + LOD_FADE_DISTANCE
-	surface.visibility_range_end_margin = LOD_FADE_DISTANCE
-	surface.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	# Compatibility renderer cannot blend visibility-range fades; paired thresholds use hysteresis.
+	surface.visibility_range_end = LOD_SWITCH_DISTANCE
+	surface.visibility_range_end_margin = LOD_HYSTERESIS_DISTANCE
+	surface.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	surface.add_to_group("comic_toon_surfaces")
 	root.add_child(surface)
 
@@ -202,8 +203,12 @@ static func _build_tower(index: int, width: float, height: float, depth: float, 
 	root.set_meta("triangle_count", triangle_count)
 	root.set_meta("lod_triangle_count", low_lod_triangles)
 	root.set_meta("lod_pair_ready", low_lod.mesh != null and low_lod_triangles > 0 \
-		and is_equal_approx(surface.visibility_range_end, LOD_SWITCH_DISTANCE + LOD_FADE_DISTANCE) \
+		and is_equal_approx(surface.visibility_range_end, LOD_SWITCH_DISTANCE) \
+		and is_equal_approx(surface.visibility_range_end_margin, LOD_HYSTERESIS_DISTANCE) \
+		and surface.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED \
 		and is_equal_approx(low_lod.visibility_range_begin, LOD_SWITCH_DISTANCE) \
+		and is_equal_approx(low_lod.visibility_range_begin_margin, LOD_HYSTERESIS_DISTANCE) \
+		and low_lod.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED \
 		and low_lod.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	return root
 
@@ -280,10 +285,10 @@ static func _build_tower_lod_surface(width: float, height: float, depth: float, 
 	instance.mesh = assembled
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instance.visibility_range_begin = LOD_SWITCH_DISTANCE
-	instance.visibility_range_begin_margin = LOD_FADE_DISTANCE
+	instance.visibility_range_begin_margin = LOD_HYSTERESIS_DISTANCE
 	instance.visibility_range_end = LOD_MAX_DISTANCE
-	instance.visibility_range_end_margin = LOD_MAX_FADE_DISTANCE
-	instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	instance.visibility_range_end_margin = LOD_MAX_HYSTERESIS_DISTANCE
+	instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	instance.add_to_group("comic_toon_surfaces")
 	instance.set_meta("triangle_count", triangle_count)
 	return instance

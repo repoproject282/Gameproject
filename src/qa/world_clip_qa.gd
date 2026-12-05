@@ -121,12 +121,14 @@ static func run(tree: SceneTree) -> Dictionary:
 				architecture_metrics["lod_triangles"] = int(architecture_metrics["lod_triangles"]) + int(child.get_meta("lod_triangle_count", 0))
 				var high_triangles := int(child.get_meta("triangle_count", 0))
 				var low_triangles := int(child.get_meta("lod_triangle_count", 0))
-				var lod_contract_ok := is_equal_approx(architecture_surface.visibility_range_end, 58.0)
-				lod_contract_ok = lod_contract_ok and is_equal_approx(architecture_surface.visibility_range_end_margin, 8.0)
+				var lod_contract_ok := is_equal_approx(architecture_surface.visibility_range_end, 50.0)
+				lod_contract_ok = lod_contract_ok and is_equal_approx(architecture_surface.visibility_range_end_margin, 2.0)
+				lod_contract_ok = lod_contract_ok and architecture_surface.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 				lod_contract_ok = lod_contract_ok and is_equal_approx(low_lod_surface.visibility_range_begin, 50.0)
-				lod_contract_ok = lod_contract_ok and is_equal_approx(low_lod_surface.visibility_range_begin_margin, 8.0)
-				lod_contract_ok = lod_contract_ok and architecture_surface.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-				lod_contract_ok = lod_contract_ok and low_lod_surface.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+				lod_contract_ok = lod_contract_ok and is_equal_approx(low_lod_surface.visibility_range_begin_margin, 2.0)
+				lod_contract_ok = lod_contract_ok and low_lod_surface.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+				lod_contract_ok = lod_contract_ok and is_equal_approx(low_lod_surface.visibility_range_end, 220.0)
+				lod_contract_ok = lod_contract_ok and is_equal_approx(low_lod_surface.visibility_range_end_margin, 12.0)
 				lod_contract_ok = lod_contract_ok and low_lod_surface.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				lod_contract_ok = lod_contract_ok and low_triangles > 0 and low_triangles * 3 < high_triangles
 				if lod_contract_ok:
