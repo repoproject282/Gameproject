@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: d7f673f72dff76507eea4090efac3f727fcc0225
+- Memory checkpoint base SHA: 3299ef2d33e005f3a8fdc1648f31200ad60455eb
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -819,3 +819,11 @@
 - Moved the capture-only 6.5m Z cap into FlightCameraDirector's desired-position calculation, before the physics ray query. The choreography now requests/clears the temporary cap through explicit director methods and measures the actual collision-resolved camera Z; it no longer writes camera position. Added three deterministic contract checks for cap, below-cap preservation and disabled-cap behavior.
 - This preserves production camera framing, flight physics, route thresholds, renderer, world collision and Android settings. The cap is reset at capture completion. The camera collision query remains the sole owner of collision-safe position.
 - Exact-new-HEAD Godot import, camera contract, full rendered capture matrix, manual flight-filmstrip review and Android ARM64 rebuild are required. Existing d7f673f evidence is a parent baseline only; do not carry it forward as proof for this repair. Fold 8 sustained performance remains UNVERIFIED.
+
+
+## Flight camera obstruction response repair — parent 3299ef2d33e005f3a8fdc1648f31200ad60455eb (2026-12-05)
+- Exact-HEAD Godot run 47454240001 passed import/headless QA and 8/9 rendered gameplay jobs; only flight-traversal failed. Android ARM64 debug APK build succeeded. All workflow evidence is tied to 3299ef2d33e005f3a8fdc1648f31200ad60455eb.
+- Flight capture log reported route distance 145.81m, altitude gain 29.06m, horizontal displacement 24.43m, max speed 22.02m/s, heading change 8.79 degrees and district radius 49.14m. These passed their configured gates. Camera distance peaked at 6.52m against the 6.51m gate, so the capture correctly failed.
+- Inspected the actual 286-frame AVI filmstrip. The camera visibly tracks too close to/through tower façades in several frames. Code review found two sequential smoothing stages: collision-distance contraction uses CAMERA_OBSTRUCTION_RESPONSE=20, but the final camera presentation lerp always used RESPONSE=3.8. The second, slower spring can lag behind a newly shortened collision-safe target during fast traversal.
+- This change makes the final camera follow use the obstruction response when the safe target is closer, while retaining the normal response when restoring distance. Added two deterministic response-selection contract checks. Capture-only max distance reduced from 6.5m to 6.4m to leave margin under the 6.51m evidence gate.
+- Next required validation: exact-new-HEAD import/headless QA, all rendered captures, especially flight-traversal, inspect new AVI filmstrip for facade clearance, Android ARM64 rebuild. Do not call flight visually verified until the new frames are inspected. Linux llvmpipe frame timing is not physical-device performance evidence.

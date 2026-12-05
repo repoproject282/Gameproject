@@ -65,6 +65,9 @@ func set_capture_camera_max_distance(maximum_distance: float) -> void:
 func clear_capture_camera_max_distance() -> void:
 	capture_camera_max_distance = 0.0
 
+static func calculate_camera_follow_response(current_distance: float, target_distance: float) -> float:
+	return CAMERA_OBSTRUCTION_RESPONSE if target_distance + 0.001 < current_distance else RESPONSE
+
 static func calculate_flight_ratio(horizontal_speed: float, base_speed: float) -> float:
 	return clampf(maxf(horizontal_speed, 0.0) / maxf(base_speed * 1.25, 1.0), 0.0, 1.0)
 
@@ -216,9 +219,11 @@ func _process(delta: float) -> void:
 		target_roll = clampf(-lateral_ratio * MAX_BANK_ROLL * flight_ratio, -MAX_BANK_ROLL, MAX_BANK_ROLL)
 	# 10: exponential response is consistent across frame rates; delta clamp avoids resume jumps.
 	_step_impact_spring(delta)
-	var blend := frame_rate_independent_blend(delta, RESPONSE)
 	var collision_target := _collision_adjusted_camera_position if _collision_target_valid else base_position
 	var unshaken_position := camera.position - _last_applied_impact_offset
+	# Never let the cosmetic follow spring lag behind a newly detected obstruction.
+	var follow_response := calculate_camera_follow_response(unshaken_position.length(), collision_target.length())
+	var blend := frame_rate_independent_blend(delta, follow_response)
 	unshaken_position = unshaken_position.lerp(collision_target, blend)
 	camera.position = unshaken_position + _impact_offset
 	_last_applied_impact_offset = _impact_offset
@@ -252,7 +257,9 @@ func _run_contract_checks() -> void:
 		calculate_collision_safe_distance(0.5, 8.0, 0.42) >= CAMERA_MIN_CLEARANCE,
 		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 8.0), 6.5).z, 6.5),
 		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 5.8), 6.5).z, 5.8),
-		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 8.0), 0.0).z, 8.0)
+		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 8.0), 0.0).z, 8.0),
+		is_equal_approx(calculate_camera_follow_response(7.0, 5.0), CAMERA_OBSTRUCTION_RESPONSE),
+		is_equal_approx(calculate_camera_follow_response(5.0, 7.0), RESPONSE)
 	]
 	var passed := true
 	for check in checks:
