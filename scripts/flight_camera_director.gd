@@ -20,7 +20,7 @@ const MAX_CAMERA_DELTA := 0.10
 const CAMERA_COLLISION_RADIUS := 0.24
 const CAMERA_COLLISION_BUFFER := 0.12
 const CAMERA_MIN_PRESENTATION_DISTANCE := 2.0
-const CAMERA_ESCAPE_OFFSET := 2.4
+const CAMERA_ESCAPE_OFFSET := 4.8
 const CAMERA_ESCAPE_RESPONSE := 18.0
 const CAMERA_OBSTRUCTION_RESPONSE := 20.0
 const CAMERA_RESTORE_RESPONSE := 5.0
@@ -292,29 +292,30 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 		_camera_escape_active = false
 		_camera_last_escape_offset = Vector3.ZERO
 
-		# Slide the camera along the obstruction face, rather than pushing it into or away from the wall.
+		# Escape along the facade tangent or away from its normal. Tangent-only
+		# movement can remain trapped beside a long wall; outward candidates clear it.
 		if target_distance < CAMERA_MIN_PRESENTATION_DISTANCE:
 			_camera_escape_attempt_count += 1
-			var escape_axis := Vector3.ZERO
+			var escape_tangent := Vector3.ZERO
+			var escape_normal := Vector3.ZERO
 			if not ray_hit.is_empty():
 				var wall_normal: Vector3 = ray_hit.get("normal", Vector3.ZERO)
-				var horizontal_normal := Vector3(wall_normal.x, 0.0, wall_normal.z)
-				if horizontal_normal.length_squared() > 0.04:
-					horizontal_normal = horizontal_normal.normalized()
-					escape_axis = Vector3(-horizontal_normal.z, 0.0, horizontal_normal.x)
+				escape_normal = Vector3(wall_normal.x, 0.0, wall_normal.z)
+				if escape_normal.length_squared() > 0.04:
+					escape_normal = escape_normal.normalized()
+					escape_tangent = Vector3(-escape_normal.z, 0.0, escape_normal.x)
 			var hero_right := hero.global_basis.x
 			hero_right.y = 0.0
 			if hero_right.length_squared() > 0.001:
 				hero_right = hero_right.normalized()
 			else:
 				hero_right = Vector3.RIGHT
-			if escape_axis.length_squared() > 0.04:
-				escape_axis = escape_axis.normalized()
-			else:
-				escape_axis = hero_right
+			if escape_tangent.length_squared() <= 0.04:
+				escape_tangent = hero_right
+			if escape_normal.length_squared() <= 0.04:
+				escape_normal = Vector3(-escape_tangent.z, 0.0, escape_tangent.x)
 
-			# First reuse a previously clear offset. This usually costs one extra sweep instead of
-			# searching both sides of the building on every physics tick.
+			# Re-sweep the last clear framing offset first; it is cheaper than a fresh search.
 			if previous_escape_active and previous_escape_offset.length_squared() > 0.1:
 				var cached_world := desired_world + previous_escape_offset
 				var cached_local := apply_capture_camera_position_cap(pivot.to_local(cached_world), capture_camera_max_distance)
@@ -338,10 +339,12 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 						if best_safe_distance >= CAMERA_MIN_PRESENTATION_DISTANCE:
 							_camera_escape_active = true
 
-			# Search both tangent directions only when no cached position can hold the framing floor.
+			# Sweep both signs of tangent and wall-normal escape, bounded by the camera cap.
 			if best_safe_distance < CAMERA_MIN_PRESENTATION_DISTANCE:
-				for candidate_index in range(2):
-					var escape_direction := escape_axis if candidate_index == 0 else -escape_axis
+				for candidate_index in range(4):
+					var escape_direction := escape_tangent if candidate_index < 2 else escape_normal
+					if candidate_index % 2 == 1:
+						escape_direction = -escape_direction
 					var candidate_world := desired_world + escape_direction * CAMERA_ESCAPE_OFFSET
 					var candidate_local := pivot.to_local(candidate_world)
 					candidate_local = apply_capture_camera_position_cap(candidate_local, capture_camera_max_distance)
@@ -359,14 +362,13 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 					var candidate_safe_distance := maxf(candidate_distance * clampf(candidate_fractions[0], 0.0, 1.0) - CAMERA_COLLISION_BUFFER, 0.0)
 					if candidate_fractions[0] < 1.0:
 						_camera_shape_cast_hit_count += 1
-					_camera_min_swept_safe_distance = minf(_camera_min_swept_safe_distance, candidate_safe_distance)
+						_camera_min_swept_safe_distance = minf(_camera_min_swept_safe_distance, candidate_safe_distance)
 					if candidate_safe_distance > best_safe_distance + 0.15:
 						best_safe_distance = candidate_safe_distance
 						best_motion = candidate_motion
 						best_escape_offset = candidate_world - desired_world
 					if best_safe_distance >= CAMERA_MIN_PRESENTATION_DISTANCE:
 						break
-
 		if best_escape_offset.length_squared() > 0.001 and best_safe_distance > target_distance + 0.15:
 			_camera_escape_success_count += 1
 			_camera_escape_active = best_safe_distance >= CAMERA_MIN_PRESENTATION_DISTANCE
