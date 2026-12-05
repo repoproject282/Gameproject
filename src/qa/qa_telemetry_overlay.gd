@@ -216,7 +216,7 @@ func _draw_trajectory() -> void:
 		has_previous = true
 
 func _draw_combat_gizmos(origin: Vector3) -> void:
-	var combat := _hero.get("combat") as Node
+	var combat := _property(_hero, "combat", null) as Node
 	if combat == null:
 		return
 	var phase := str(_property(combat, "attack_phase", _property(combat, "frame_phase", ""))).to_upper()
