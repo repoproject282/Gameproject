@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: 38ceb4780b47b3e7b31b7a8c00ecb239cf667149
+- Memory checkpoint base SHA: 13b90a329bbdfe3394ae397e3d2f26c986db38b6
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -974,4 +974,4 @@
 
 - Annotated HUD contrast refinement and 4x3 filmstrip generator commit: `9b1a631cdcdeaa978d9dc42543cd57b692fc1372` (development).
 
-- Final HUD panel placement commit SHA will be recorded in the follow-up continuity checkpoint.
+- Final HUD panel placement commit: `13b90a329bbdfe3394ae397e3d2f26c986db38b6` (development).
