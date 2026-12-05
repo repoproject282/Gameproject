@@ -123,9 +123,9 @@ func _layout_hud() -> void:
 	_left_panel.size = Vector2(410.0, 210.0)
 	_left.position = Vector2(20.0, 14.0)
 	_left.size = Vector2(390.0, 194.0)
-	_right_panel.position = Vector2(maxf(10.0, size.x - 404.0), 8.0)
+	_right_panel.position = Vector2(maxf(10.0, size.x - 404.0), 70.0)
 	_right_panel.size = Vector2(394.0, 190.0)
-	_right.position = Vector2(maxf(20.0, size.x - 394.0), 14.0)
+	_right.position = Vector2(maxf(20.0, size.x - 394.0), 76.0)
 	_right.size = Vector2(374.0, 174.0)
 	_footer_panel.position = Vector2(10.0, maxf(8.0, size.y - 42.0))
 	_footer_panel.size = Vector2(maxf(500.0, size.x - 20.0), 34.0)
@@ -194,7 +194,7 @@ func _update_hud() -> void:
 	var trauma_text := "%.3f" % float(trauma_value) if trauma_value != null else "N/A"
 	var draw_calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 	_left.text = "TRAVERSAL / WORLD\nSTATE  %s\nSPEED  %.2f m/s\nALTITUDE  %.1f m\nCLIP DISPLACEMENT  %.2f m\nDIVE ENERGY  %s\nROLL BANK  %.1f deg\nCACHED REGIONS  %s  [%s]\nFPS  %d   DRAW CALLS  %d" % [state, speed, _hero.global_position.y, _hero.global_position.distance_to(_clip_origin), dive_text, roll, cache_text, cache_status, Engine.get_frames_per_second(), draw_calls]
-	_right.text = "COMBAT FRAME DATA\nATTACK  %s\nPHASE  %s\nTARGET DISTANCE  %s\nCOMBO HITS  %s (STAGE %d)\nGRAVITY SCALE  %s\nKNOCKBACK  %s\nPHASE SOURCE  %s" % [attack, phase, ("%.2f m" % target_distance) if target_distance >= 0.0 else "N/A", combo_hits_text, combo_stage, gravity_text, knockback_text, "LIVE API" if phase != "NOT EXPOSED" else "NOT EXPOSED BY COMBAT SYSTEM"]
+	_right.text = "COMBAT FRAME DATA\nATTACK  %s\nPHASE  %s\nTARGET DISTANCE  %s\nCOMBO HITS  %s (STAGE %d)\nGRAVITY SCALE  %s\nKNOCKBACK  %s\nSOURCE  %s" % [attack, phase, ("%.2f m" % target_distance) if target_distance >= 0.0 else "N/A", combo_hits_text, combo_stage, gravity_text, knockback_text, "LIVE API" if phase != "NOT EXPOSED" else "NOT EXPOSED"]
 	_footer.text = "FRAME %06d   TIMESTAMP %.3f s   CAMERA FOV %.1f deg   CAMERA TRAUMA %s" % [_frame_index, _elapsed, fov, trauma_text]
 	if _camera != null:
 		var focus := _hero.global_position + Vector3.UP * 1.5
