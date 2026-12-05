@@ -126,7 +126,7 @@ func _process(delta: float) -> void:
 	if hero_camera != null and is_instance_valid(hero_camera):
 		hero_camera.rotation.x = deg_to_rad(CAPTURE_CAMERA_PITCH_DEGREES)
 		# Measure the collision-resolved camera; never overwrite its safe position here.
-		maximum_camera_distance = maxf(maximum_camera_distance, absf(hero_camera.position.z))
+		maximum_camera_distance = maxf(maximum_camera_distance, hero_camera.position.length())
 	var current_position := hero.global_position
 	var horizontal_step := Vector2(
 		current_position.x - previous_position.x,
@@ -179,12 +179,20 @@ func _finish_review() -> void:
 	var camera_order_passed := bool(camera_telemetry.get("priority_order_valid", false))
 	var camera_query_count := int(camera_telemetry.get("query_count", 0))
 	var camera_hit_count := int(camera_telemetry.get("hit_count", 0))
+	var camera_shape_query_count := int(camera_telemetry.get("shape_query_count", 0))
+	var camera_shape_hit_count := int(camera_telemetry.get("shape_cast_hit_count", 0))
+	var camera_start_overlap_count := int(camera_telemetry.get("shape_start_overlap_count", 0))
 	var camera_minimum_distance := float(camera_telemetry.get("minimum_resolved_distance", 0.0))
+	var camera_minimum_ray_hit := float(camera_telemetry.get("minimum_ray_hit_distance", -1.0))
+	var camera_minimum_sweep_safe := float(camera_telemetry.get("minimum_swept_safe_distance", -1.0))
 	var camera_last_blocker := str(camera_telemetry.get("last_blocker", "none"))
 	var camera_queries_passed := camera_query_count >= 100
-	print("FLIGHT_CAMERA_COLLISION_TELEMETRY=%s|ORDER=%d|QUERIES=%d|HITS=%d|MIN_SAFE_DISTANCE=%.2f|LAST_BLOCKER=%s" % [
-		"PASS" if camera_order_passed and camera_queries_passed else "FAIL",
-		int(camera_order_passed), camera_query_count, camera_hit_count, camera_minimum_distance, camera_last_blocker
+	var camera_shape_queries_passed := camera_shape_query_count >= 100 and camera_shape_query_count == camera_query_count
+	print("FLIGHT_CAMERA_COLLISION_TELEMETRY=%s|ORDER=%d|RAY_QUERIES=%d|RAY_HITS=%d|SHAPE_QUERIES=%d|SHAPE_HITS=%d|START_OVERLAPS=%d|MIN_RAY_HIT=%.2f|MIN_SWEEP_SAFE=%.2f|MIN_RESOLVED=%.2f|LAST_BLOCKER=%s" % [
+		"PASS" if camera_order_passed and camera_queries_passed and camera_shape_queries_passed else "FAIL",
+		int(camera_order_passed), camera_query_count, camera_hit_count, camera_shape_query_count,
+		camera_shape_hit_count, camera_start_overlap_count, camera_minimum_ray_hit,
+		camera_minimum_sweep_safe, camera_minimum_distance, camera_last_blocker
 	])
 	var route_passed := flight_seen and boost_seen and dive_seen \
 		and steering_input_sent and steering_input_released \
@@ -198,8 +206,8 @@ func _finish_review() -> void:
 		and cumulative_route_distance >= MIN_ROUTE_DISTANCE \
 		and cumulative_heading_change >= MIN_HEADING_CHANGE \
 		and maximum_city_radius <= MAX_DISTRICT_RADIUS \
-		and camera_order_passed and camera_queries_passed
-	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f|CAMERA_DISTANCE=%.2f|CAMERA_ORDER=%d|CAMERA_QUERIES=%d|CAMERA_HITS=%d" % [
+		and camera_order_passed and camera_queries_passed and camera_shape_queries_passed
+	print("CLIP_A_FLIGHT_ROUTE=%s|FLIGHT=%d|BOOST=%d|DIVE=%d|STEER=%d|MAX_SPEED=%.2f|BOOST_SPEED=%.2f|ALTITUDE_GAIN=%.2f|DISPLACEMENT=%.2f|PATH_DISTANCE=%.2f|HEADING_CHANGE=%.2f|MAX_CITY_RADIUS=%.2f|CAMERA_FOV=%.2f|CAMERA_DISTANCE=%.2f|CAMERA_ORDER=%d|CAMERA_QUERIES=%d|CAMERA_HITS=%d|CAMERA_SHAPE_QUERIES=%d|CAMERA_SHAPE_HITS=%d|CAMERA_START_OVERLAPS=%d" % [
 		"PASS" if route_passed else "FAIL",
 		int(flight_seen),
 		int(boost_seen),
@@ -216,7 +224,10 @@ func _finish_review() -> void:
 		maximum_camera_distance,
 		int(camera_order_passed),
 		camera_query_count,
-		camera_hit_count
+		camera_hit_count,
+		camera_shape_query_count,
+		camera_shape_hit_count,
+		camera_start_overlap_count
 	])
 	if camera_director != null and is_instance_valid(camera_director):
 		camera_director.call("clear_capture_camera_max_distance")
