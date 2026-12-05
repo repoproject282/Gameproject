@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: e1d8f5864c16f5489f26433f59f3d24c669b55b3
+- Memory checkpoint base SHA: 16fa443426d16e6be3e9b856fa088331eb979b2f
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -889,3 +889,13 @@
 - The earlier combatant rig visibility fix remains: humanoid rigs are siblings of hidden target proxy meshes, with proxy transforms mirrored each frame. That fix is now subject to new exact-HEAD rendered evidence.
 - Current character model remains below the requested production high-poly standard (14,318 body triangles; 156,932 total including armour/ink), and animation retargeting remains blocked (5/65 rest transforms match). Do not mark animation realism or production character quality verified. Flight capture camera/facade visual clearance remains unresolved despite the numeric camera gate passing.
 - Fold 8 sustained FPS, memory, thermal and physical-device evidence remain UNVERIFIED.
+
+
+## Combatant rig idempotency correction — source parent 16fa443426d16e6be3e9b856fa088331eb979b2f (2026-12-05)
+- Exact parent development HEAD: 16fa443426d16e6be3e9b856fa088331eb979b2f; main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
+- Inspected the actual d806fa33 combat AVI filmstrip and combat log. The pink proxy/capsule remained visible; COMBATANT_HUMANOID_BUILT was repeatedly emitted for the same standard target, with cumulative parts increasing 15 at a time up to 315 and outlines to 168. This proves duplicate rig construction rather than a one-time humanoid build.
+- Root cause: the previous rig visibility repair moved CombatantHumanoidRig from beneath target_mesh to the enemy CharacterBody3D root, but _scan_targets still checked target_mesh.get_node_or_null("CombatantHumanoidRig"). The guard could never find the new sibling, so the 0.22-second scan interval rebuilt the entire rig repeatedly.
+- Fixed the idempotency guard in scripts/combatant_visual_director.gd to check enemy.get_node_or_null("CombatantHumanoidRig") before building. This matches the new parent hierarchy and prevents duplicate geometry accumulation. Enemy proxy remains hidden after the first successful build; humanoid meshes remain rendered outside the proxy.
+- Commit 16fa443426d16e6be3e9b856fa088331eb979b2f awaits exact-HEAD import/headless QA, combat and character visual captures, plus Android ARM64 export. Inspect new footage to confirm the proxy is gone, one humanoid is visible per enemy, and the repeated-build log stops.
+- The immediately preceding e1d8f586 group-isolation change also remains part of this branch; its goal is to keep enemy toon meshes out of player-only silhouette QA groups. The d806 visual clip failure was explained by global group pollution, not loss of the player's own outlines.
+- Animation library remains held at 5/65 matching rest transforms; high-poly production character target and flight camera facade clearance remain unresolved. Fold 8 sustained performance/thermal/memory remain UNVERIFIED.
