@@ -968,5 +968,5 @@
 - CombatSystem currently has no deterministic STARTUP/ACTIVE/HITSTOP phases, active swept-hitbox geometry, camera-trauma value or impact-normal event API. Those visual elements remain conditional and are not claimed as verified until real telemetry is exposed. No gameplay/combat source changed.
 - Capture arguments already activate the autoload; existing CI capture logs show flight and combat clips completed, but prior artifacts predate this correction. New exact-HEAD Godot/Android runs and annotated-frame inspection are required.
 - Renderer remains gl_compatibility. Physical Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
-- Source commit SHA will be recorded in the follow-up continuity checkpoint after the commit is created.
+- Overlay implementation commit: `b1ec89b4e1883e952c5c12b45d49e08c6737da53` (development).
 
