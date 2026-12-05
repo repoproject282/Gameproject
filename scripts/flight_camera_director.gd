@@ -68,6 +68,16 @@ func clear_capture_camera_max_distance() -> void:
 static func calculate_camera_follow_response(current_distance: float, target_distance: float) -> float:
 	return CAMERA_OBSTRUCTION_RESPONSE if target_distance + 0.001 < current_distance else RESPONSE
 
+static func calculate_collision_distance(current_distance: float, target_distance: float, delta: float) -> float:
+	if target_distance + 0.001 < current_distance:
+		return target_distance
+	return lerpf(current_distance, target_distance, frame_rate_independent_blend(delta, CAMERA_RESTORE_RESPONSE))
+
+static func apply_capture_camera_position_cap(target_position: Vector3, maximum_distance: float) -> Vector3:
+	if maximum_distance <= 0.0:
+		return target_position
+	return Vector3(target_position.x, target_position.y, minf(target_position.z, maximum_distance))
+
 static func calculate_flight_ratio(horizontal_speed: float, base_speed: float) -> float:
 	return clampf(maxf(horizontal_speed, 0.0) / maxf(base_speed * 1.25, 1.0), 0.0, 1.0)
 
@@ -172,9 +182,8 @@ func _resolve_camera_collision(target_position: Vector3, delta: float) -> Vector
 	var target_distance := desired_distance
 	if not hit.is_empty():
 		target_distance = calculate_collision_safe_distance(ray_origin.distance_to(hit.position), desired_distance, CAMERA_COLLISION_MARGIN)
-	var response := CAMERA_OBSTRUCTION_RESPONSE if target_distance < _camera_collision_distance else CAMERA_RESTORE_RESPONSE
-	var blend := frame_rate_independent_blend(delta, response)
-	_camera_collision_distance = lerpf(_camera_collision_distance, target_distance, blend)
+	# Contract immediately when an obstruction enters the boom; only restore outward smoothly.
+	_camera_collision_distance = calculate_collision_distance(_camera_collision_distance, target_distance, delta)
 	var direction := (desired_world - ray_origin).normalized()
 	return pivot.to_local(ray_origin + direction * _camera_collision_distance)
 
@@ -223,8 +232,10 @@ func _process(delta: float) -> void:
 	var unshaken_position := camera.position - _last_applied_impact_offset
 	# Never let the cosmetic follow spring lag behind a newly detected obstruction.
 	var follow_response := calculate_camera_follow_response(unshaken_position.length(), collision_target.length())
-	var blend := frame_rate_independent_blend(delta, follow_response)
+	var contracting := collision_target.length() + 0.001 < unshaken_position.length()
+	var blend := 1.0 if contracting else frame_rate_independent_blend(delta, follow_response)
 	unshaken_position = unshaken_position.lerp(collision_target, blend)
+	unshaken_position = apply_capture_camera_position_cap(unshaken_position, capture_camera_max_distance)
 	camera.position = unshaken_position + _impact_offset
 	_last_applied_impact_offset = _impact_offset
 	camera.rotation.x = lerpf(camera.rotation.x, target_pitch, blend)
@@ -259,7 +270,11 @@ func _run_contract_checks() -> void:
 		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 5.8), 6.5).z, 5.8),
 		is_equal_approx(apply_capture_camera_distance_cap(Vector3(0.0, 2.0, 8.0), 0.0).z, 8.0),
 		is_equal_approx(calculate_camera_follow_response(7.0, 5.0), CAMERA_OBSTRUCTION_RESPONSE),
-		is_equal_approx(calculate_camera_follow_response(5.0, 7.0), RESPONSE)
+		is_equal_approx(calculate_camera_follow_response(5.0, 7.0), RESPONSE),
+		is_equal_approx(calculate_collision_distance(7.0, 5.0, 1.0 / 60.0), 5.0),
+		calculate_collision_distance(5.0, 7.0, 1.0 / 60.0) > 5.0,
+		is_equal_approx(apply_capture_camera_position_cap(Vector3(0.0, 3.0, 6.48), 6.4).z, 6.4),
+		is_equal_approx(apply_capture_camera_position_cap(Vector3(0.0, 3.0, 5.8), 6.4).z, 5.8)
 	]
 	var passed := true
 	for check in checks:
