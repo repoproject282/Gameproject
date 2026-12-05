@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: 17975e2cd0719705d540cbc813454f02a4cea6d7
+- Memory checkpoint base SHA: 930f848c7fb61abd499479427ee3af292d26ae1c
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -804,3 +804,10 @@
 - Add explicit maximum camera-distance telemetry and a hard capture assertion so the flight render cannot pass while the camera exceeds the intended framing distance. Keep the existing minimum FOV and route/altitude/district gates unchanged.
 - These are framing changes, not a claim of finished character art. Active weighted body remains 14,318 triangles (65 bones / 8,483 weighted vertices) with separate armour and outlines; the requested ~70k-triangle detailed skinned body, retargeted animation clips and mobile LOD validation remain outstanding. No unrigged GLB promoted.
 - Exact-new-HEAD Godot import, full rendered matrix, flight video inspection and Android ARM64 export required. Fold 8 sustained performance and physical controller/haptics remain UNVERIFIED.
+
+
+## Hero scale and camera framing follow-up — parent 930f848c7fb61abd499479427ee3af292d26ae1c (2026-12-05)
+- Exact-head review on 930f848 found the character-visuals capture still framed the 2.28m hero at only a small fraction of the city viewport. The partial flight AVI reached 151 frames before the 180-second llvmpipe timeout; sampled frames show repeated façade occlusion/near-intersection and insufficient hero scale. This is a rendered-capture timeout plus visible presentation defects, not a failed route assertion.
+- Asset inspection: `quaternius_superhero_male_cc0.glb` contains 14,318 body triangles, 65 joints and 8,483 weighted vertices; its separate CC0 animation library has 43 clips and the same 65 named joints/hierarchy, but only 5/65 local rest transforms match. The 131,173-triangle `man-base-character-light.glb` has no skin/skeleton and remains unfit for direct gameplay replacement. Do not subdivide or promote an unrigged mesh and call it a finished 70k skinned character.
+- Camera framing trial: reduce the bound gameplay camera boom to 5.8m, flight pullback to 2.0m, boost pullback to 0.55m and velocity lead to 0.32m; tighten capture-only maximum camera distance to 6.5m. These changes target a larger hero on screen while retaining the collision query, route gates, flight physics and renderer. The next exact-head character/flight videos must be inspected for hero scale, façade clearance and camera clipping before this is considered visually verified.
+- Animation milestone remains to implement and validate rest-pose-aware retargeting across all 43 clips; direct playback remains disabled. Requested ~70k detailed skinned body, mobile LODs and Fold 8 performance remain outstanding.

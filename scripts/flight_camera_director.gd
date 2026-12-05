@@ -2,11 +2,12 @@ extends Node
 ## Flight camera framing with frame-rate independent chase, velocity lead and speed FOV.
 ## Does not alter hero physics, camera input, renderer or collision geometry.
 
-const BASE_CAMERA_POSITION := Vector3(0.0, 2.0, 7.5)
-const MAX_PULLBACK := 3.0
+const BASE_CAMERA_POSITION := Vector3(0.0, 2.0, 5.8)
+const BASE_FOLLOW_DISTANCE := 5.8
+const MAX_PULLBACK := 2.0
 const MAX_RAISE := 1.45
-const BOOST_PULLBACK := 0.80
-const MAX_VELOCITY_LEAD := 0.45
+const BOOST_PULLBACK := 0.55
+const MAX_VELOCITY_LEAD := 0.32
 const RESPONSE := 3.8
 const MAX_BANK_ROLL := deg_to_rad(7.0)
 const MAX_LATERAL_CAMERA_OFFSET := 0.38
@@ -114,6 +115,9 @@ func _bind_camera() -> void:
 			camera = hero.get_node_or_null("CameraPivot/Camera3D") as Camera3D
 			if camera != null:
 				base_position = camera.position
+				# Tuned: shorten the chase boom so the hero reads clearly in wide city gameplay.
+				base_position.z = minf(base_position.z, BASE_FOLLOW_DISTANCE)
+				camera.position.z = base_position.z
 				base_pitch = camera.rotation.x
 				base_roll = camera.rotation.z
 				base_fov = camera.fov
