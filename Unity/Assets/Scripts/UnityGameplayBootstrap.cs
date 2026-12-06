@@ -155,6 +155,7 @@ namespace Invincible
             GameObject building=new GameObject("Meridian tower | chamfered stepped facade"); building.transform.SetParent(parent,false);
             Mesh m=new Mesh(); m.name="Stepped chamfered tower"; m.SetVertices(v); m.SetTriangles(t,0); m.RecalculateNormals();
             building.AddComponent<MeshFilter>().sharedMesh=m; building.AddComponent<MeshRenderer>().sharedMaterial=facade;
+            building.AddComponent<MeshCollider>().sharedMesh=m;
             GameObject windowObject=new GameObject("Facade window bays"); windowObject.transform.SetParent(parent,false);
             Mesh wm=new Mesh(); wm.name="Emissive window geometry"; wm.SetVertices(gv); wm.SetTriangles(gt,0); wm.RecalculateNormals();
             windowObject.AddComponent<MeshFilter>().sharedMesh=wm; windowObject.AddComponent<MeshRenderer>().sharedMaterial=glass;

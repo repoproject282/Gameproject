@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-## Coverage Board — checkpoint base 16f7239c45739cc261ce6f6c8f490c6f8bd4eaa5 (2026-12-06)
+## Coverage Board — checkpoint base 77863115d6284743eb68fe888782a03203f07d5f (2026-12-06)
 - Repository: https://github.com/repoproject282/Gameproject; owner/account repoproject282; working branch development only; main is stable and must remain untouched.
 - Checkpoint base SHA: f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Exact-HEAD Godot CI run 47597857673: SUCCESS, 10/10 jobs. Exact-HEAD Android ARM64 debug export run 47597857672: SUCCESS.
@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 16f7239c45739cc261ce6f6c8f490c6f8bd4eaa5
+- Memory checkpoint base SHA: 77863115d6284743eb68fe888782a03203f07d5f
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -139,8 +139,10 @@
 - Exact-parent evidence on 0184d2159558a968e68c2eff978d619c4623ee91: Godot CI run 47653942400 SUCCESS, all 10 jobs; Android ARM64 debug APK run 47653942305 SUCCESS. Unity preflight run 47653942462 SUCCESS, but Unity Android/Linux builds and gameplay capture were SKIPPED at that earlier scaffold commit because no scene generator/model asset was present yet.
 - The new Unity slice has not yet been opened or compiled by the Unity editor. No Unity APK, Linux player, rendered Unity footage, or Fold 8 performance result is claimed until the next exact-HEAD workflow runs and its jobs/artifacts are inspected.
 - Character rig retargeting, bespoke high-poly hero replacement, authored animation clips, combat, mission/campaign, save systems, device profiling and visual sign-off remain outstanding migration work.
-- Immediate parent for this memory checkpoint: 16f7239c45739cc261ce6f6c8f490c6f8bd4eaa5.
+- Immediate parent for this memory checkpoint: 77863115d6284743eb68fe888782a03203f07d5f.
 
 - Unity follow-up source hygiene: split the runtime MonoBehaviour into Unity/Assets/Scripts/InvincibleFlightController.cs (matching Unity's script asset identity convention) and kept the editor scene generator in Unity/Assets/Scripts/UnityGameplayBootstrap.cs. This is a source-organization correction, not a runtime validation result.
 
 - Unity capture review improvement: InvincibleFlightController now detects the opt-in -invincible-capture argument and drives a deterministic flight route (takeoff, sweeping bank, timed boost, gentle vertical variation) during capture. The capture-only HUD reports mode, speed, altitude and FPS; ordinary gameplay remains unaffected. This is source-level implementation only until a licensed Unity player is built and its footage is inspected.
+
+- Unity environment collision correction: generated stepped tower meshes now receive static MeshCollider components, so the hero's CharacterController cannot pass through the main city facades. The GLB window overlay remains non-colliding. Collision behavior still awaits Unity runtime verification.
