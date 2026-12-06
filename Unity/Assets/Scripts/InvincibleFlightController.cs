@@ -95,20 +95,29 @@ namespace Invincible
             Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 target = transform.position + Vector3.up * 2.1f;
             Vector3 desired = target + orbit * (Vector3.back * cameraDistance);
-            Vector3 cameraOffset = desired - target;
+            // Start the cast above the CharacterController capsule. Casting from the look
+            // target can begin overlapped with the hero and falsely pull the camera inward.
+            Vector3 castOrigin = target + Vector3.up * 0.35f;
+            Vector3 cameraOffset = desired - castOrigin;
             float desiredDistance = cameraOffset.magnitude;
+            bool obstructed = false;
             if (desiredDistance > 0.01f)
             {
                 Vector3 cameraDirection = cameraOffset / desiredDistance;
                 RaycastHit obstruction;
-                if (Physics.SphereCast(target, 0.28f, cameraDirection, out obstruction,
+                if (Physics.SphereCast(castOrigin, 0.28f, cameraDirection, out obstruction,
                     desiredDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 {
-                    float safeDistance = Mathf.Max(1.35f, obstruction.distance - 0.18f);
-                    desired = target + cameraDirection * Mathf.Min(desiredDistance, safeDistance);
+                    obstructed = true;
+                    float safeDistance = Mathf.Max(0.25f, obstruction.distance - 0.18f);
+                    desired = castOrigin + cameraDirection * Mathf.Min(desiredDistance, safeDistance);
                 }
             }
-            cameraTransform.position = Vector3.Lerp(cameraTransform.position, desired, 1f - Mathf.Exp(-12f * Time.deltaTime));
+            // Move inward immediately when a wall is hit; smoothing through the wall
+            // would leave the camera clipped for several frames after the obstruction.
+            cameraTransform.position = obstructed
+                ? desired
+                : Vector3.Lerp(cameraTransform.position, desired, 1f - Mathf.Exp(-12f * Time.deltaTime));
             cameraTransform.rotation = Quaternion.LookRotation((target + transform.forward * 2.2f - cameraTransform.position).normalized, Vector3.up);
         }
 

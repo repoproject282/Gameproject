@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 68abc59574855bb29b3e3fa98b495443f7dcc923
+- Memory checkpoint base SHA: 2c1638dd3dc0bf034c92098e80bc8747cecd0ea8
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -158,3 +158,10 @@
 - Unity preflight hardening: verify the animation-library payload begins with the GLB magic bytes (not an LFS pointer or placeholder) and verify the editor bootstrap static constructor name matches its class. These checks run before any licensed Unity build.
 
 - Unity camera obstruction handling: third-person camera now sphere-casts from the hero's look target toward its desired orbit position and shortens the boom before it intersects generated city/building colliders. This reduces wall/building clipping while preserving smoothed camera movement. Collision response awaits Unity Editor/player runtime verification.
+
+
+## Unity camera collision refinement — 2026-12-06
+- Parent HEAD: 2c1638dd3dc0bf034c92098e80bc8747cecd0ea8; branch: development only.
+- Refined the third-person SphereCast to begin 0.35 m above the hero look target, avoiding overlap with the CharacterController capsule at the previous cast origin. The safe boom distance now follows the actual hit distance down to a short near-hero minimum rather than forcing a 1.35 m minimum that could still place the camera through a nearby wall.
+- Camera movement now snaps inward on a confirmed obstruction and smooths only when clear, avoiding several frames of interpolation through a wall. The camera still aims at the original hero look target.
+- Source inspection only. Unity Editor compilation, collider interaction, camera comfort and rendered footage are NOT YET VERIFIED. Godot CI and Android ARM64 export are separate fallback checks.
