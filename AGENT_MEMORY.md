@@ -889,4 +889,4 @@
 ## Short diagnostic capture filmstrips (2026-12-06)
 - User authorized `.github/workflows/ci.yml` modification for controller and save-recovery diagnostic filmstrips.
 - Those short captures now use `validate_capture_video.py --filmstrip-only`: require a nonempty MP4, use ffprobe/ffmpeg to generate a 12-frame 4x3 annotated filmstrip, and write a JSON report. Six longer captures retain full luminance/contrast/motion validation; short clips remain exempt from duration-dependent thresholds.
-- Changes: `.github/workflows/ci.yml`, `scripts/ci/validate_capture_video.py`, and `AGENT_MEMORY.md`. CI validation pending; physical Fold 8 evidence remains unavailable. Exact implementation commit SHA will be recorded in a follow-up memory checkpoint.
+- Changes: `.github/workflows/ci.yml`, `scripts/ci/validate_capture_video.py`, and `AGENT_MEMORY.md`. CI validation pending; physical Fold 8 evidence remains unavailable. Implementation commit: `5e72636eb138318d5fa4a56a56c045768b1f4dfd` (development).
