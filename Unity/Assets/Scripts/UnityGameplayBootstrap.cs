@@ -15,7 +15,7 @@ namespace Invincible
         private const string ScenePath = "Assets/Scenes/InvincibleGameplay.unity";
         private const string HeroPath = "Assets/Art/Characters/InvincibleHero.glb";
 
-        static UnityGameplaySceneBootstrap() { EditorApplication.delayCall += EnsureScene; }
+        static UnityGameplayBootstrap() { EditorApplication.delayCall += EnsureScene; }
 
         private static void EnsureScene()
         {

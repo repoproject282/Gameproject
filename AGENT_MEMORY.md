@@ -146,3 +146,5 @@
 - Unity capture review improvement: InvincibleFlightController now detects the opt-in -invincible-capture argument and drives a deterministic flight route (takeoff, sweeping bank, timed boost, gentle vertical variation) during capture. The capture-only HUD reports mode, speed, altitude and FPS; ordinary gameplay remains unaffected. This is source-level implementation only until a licensed Unity player is built and its footage is inspected.
 
 - Unity environment collision correction: generated stepped tower meshes now receive static MeshCollider components, so the hero's CharacterController cannot pass through the main city facades. The GLB window overlay remains non-colliding. Collision behavior still awaits Unity runtime verification.
+
+- Unity editor bootstrap compile correction (2026-12-06): fixed the static constructor identifier to match UnityGameplayBootstrap. The prior source had a class/constructor name mismatch, which would have prevented the editor bootstrap from compiling; the correction is committed, but Unity Editor compilation still requires the licensed Unity CI job to run.
