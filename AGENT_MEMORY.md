@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-## Coverage Board — checkpoint base 247eb1e649596acd959204d7d056ae6dc44390da (2026-12-06)
+## Coverage Board — checkpoint base 4686d7b6293980d22170e03401a4d388cd0453c2 (2026-12-06)
 - Repository: https://github.com/repoproject282/Gameproject; owner/account repoproject282; working branch development only; main is stable and must remain untouched.
 - Checkpoint base SHA: f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Exact-HEAD Godot CI run 47597857673: SUCCESS, 10/10 jobs. Exact-HEAD Android ARM64 debug export run 47597857672: SUCCESS.
@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 247eb1e649596acd959204d7d056ae6dc44390da
+- Memory checkpoint base SHA: 4686d7b6293980d22170e03401a4d388cd0453c2
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -152,3 +152,5 @@
 - Unity animation audit preflight tightened: the GitHub preflight now checks that the CC0 animation library, editor retarget audit, rest-pose reporting and safe no-auto-enable behavior are present. Corrected the clip filter to rely only on stable AnimationClip name data. This still validates source/package presence, not actual Unity Editor compilation or imported clip results.
 
 - Immediate parent for this memory checkpoint: 247eb1e649596acd959204d7d056ae6dc44390da.
+
+- Unity animation-library packaging correction: the first audit commit contained the editor audit but accidentally omitted the GLB asset from the committed Unity subtree. Added the existing Quaternius CC0 animation-library blob and its licence to the Unity asset folder so glTFast can import it. The previous CI preflight failure was a useful detection of this omission; the next run must prove the packaging check passes.
