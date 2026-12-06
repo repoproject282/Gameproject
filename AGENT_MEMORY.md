@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: c4b3c67adda75022568d96aab41b7619bc31679b
+- Memory checkpoint base SHA: ac12c9e9f8710b481077898a10e24b9ef9d3091e
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -885,6 +885,6 @@
 - QA property-cache performance fix commit: `ea2c9490f93d1a24167a21659f6bf3f96ec600d3` (development).
 
 ## Short diagnostic capture filmstrips (2026-12-06)
-- User authorized `.github/workflows/ci.yml` modification for controller and save-recovery diagnostic filmstrips.
-- Those short captures now use `validate_capture_video.py --filmstrip-only`: require a nonempty MP4, use ffprobe/ffmpeg to generate a 12-frame 4x3 annotated filmstrip, and write a JSON report. Six longer captures retain full luminance/contrast/motion validation; short clips remain exempt from duration-dependent thresholds.
-- Changes: `.github/workflows/ci.yml`, `scripts/ci/validate_capture_video.py`, and `AGENT_MEMORY.md`. CI validation pending; physical Fold 8 evidence remains unavailable. Implementation commit: `5e72636eb138318d5fa4a56a56c045768b1f4dfd` (development).
+- User authorized CI workflow change. Controller and save-recovery short clips now use `--filmstrip-only`, generating annotated 12-frame 4x3 PNGs and JSON reports; longer clips retain full video-quality checks.
+- CI PASS: 10/10 Godot jobs; 163/163 live-scene assertions; controller 4/4 and save-recovery 4/4 assertions plus filmstrips; six longer captures passed full video validation and generated filmstrips; Android ARM64 debug APK export passed.
+- Changes: workflow, validator and this file. Physical Fold 8 runtime, sustained FPS, memory and thermals remain UNVERIFIED. Implementation: `5e72636eb138318d5fa4a56a56c045768b1f4dfd`; validation: `ac12c9e9f8710b481077898a10e24b9ef9d3091e`.
