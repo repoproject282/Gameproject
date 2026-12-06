@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: f4779ba808933ea0ee73a5af15cfe3572ac59989
+- Memory checkpoint base SHA: 92595e7adcf6f62794ca393a910ea38a4a5ab79f
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -114,3 +114,16 @@
 3. Add meaningful runtime assertions for bone binding, state coverage, baseline-relative pose stability and transition response; run exact-HEAD Godot import/headless QA and character capture, inspect filmstrip/MP4 manually.
 4. Do not claim animation quality from code or self-tests alone. Keep 43 mismatched clips disabled.
 5. Separately trace the 92m/88m flight measurement before any tuning change.
+
+
+## Unity 6 migration — foundation approved (2026-12-06)
+- User explicitly approved moving Invincible to Unity 6 while retaining automated in-game footage and review captures, and authorised edits to protected GitHub Actions workflow files for that purpose.
+- Preserve the current Godot project as a read-only fallback/reference during staged migration. Do not delete, rename, or replace Godot sources or existing workflows. Unity becomes primary only after feature parity and evidence gates are met.
+- Selected engine line: Unity 6.3 LTS, exact editor pin 6000.3.30f1 (released 2026-12-03). This patch includes Android fixes relevant to Adreno OpenGL ES and large/foldable Android screens; keep Android ARM64 and Galaxy Z Fold 8 as primary device target.
+- Rendering direction: URP, with scalable mobile quality tiers; do not assume desktop quality settings translate to Fold 8 performance.
+- Initial scaffold adds Unity/ project manifest/version and a runtime capture recorder. Capture recorder is opt-in via -invincible-capture command-line argument, writes numbered PNG frames plus metadata from the actual running player camera, and exits after the requested capture duration.
+- New .github/workflows/unity-ci.yml performs project preflight on development pushes. It builds Android and Linux player only after a Unity scene exists and repository variable UNITY_CI_ENABLED is set to true; Linux player capture uses Xvfb and ffmpeg to publish MP4 plus a 4x3 filmstrip artifact.
+- GitHub Actions Unity build requires repository secrets UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD, plus repository variable UNITY_CI_ENABLED=true. Secrets cannot be configured through this repository file workflow and must be added by the repository owner in Settings > Secrets and variables > Actions. Never request or store credentials in chat.
+- At this scaffold checkpoint there is intentionally no Unity gameplay scene yet. Unity project preflight can be checked, but no Unity editor import/build, Android APK, or gameplay footage is claimed until the first migrated gameplay scene and licensed runner are available.
+- Current verified Godot baseline before migration commit: development HEAD 92595e7adcf6f62794ca393a910ea38a4a5ab79f; Godot CI 47652214177 passed all 10 jobs and Android ARM64 export 47652214204 passed on the exact same SHA. This is the preserved fallback baseline, not Unity evidence.
+- Immediate parent for this memory checkpoint: 92595e7adcf6f62794ca393a910ea38a4a5ab79f.
