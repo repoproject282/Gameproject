@@ -5,6 +5,8 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace Invincible.EditorTools
@@ -17,10 +19,10 @@ namespace Invincible.EditorTools
     {
         private const string HeroPath = "Assets/Art/Characters/InvincibleHero.glb";
         private const string LibraryPath = "Assets/Art/Animations/QuaterniusUniversalAnimationLibrary.glb";
-        private const string ReportPath = "Library/Invincible/hero-animation-retarget-audit.csv";
+        private const string ReportPath = "Artifacts/Invincible/hero-animation-retarget-audit.csv";
 
         [MenuItem("Tools/Invincible/Run Hero Animation Retarget Audit")]
-        private static void Run()
+        internal static void Run()
         {
             GameObject hero = AssetDatabase.LoadAssetAtPath<GameObject>(HeroPath);
             GameObject library = AssetDatabase.LoadAssetAtPath<GameObject>(LibraryPath);
@@ -119,6 +121,20 @@ namespace Invincible.EditorTools
         private static string Escape(string value)
         {
             return "\"" + (value ?? string.Empty).Replace("\"", "\"\"").Replace("\r", " ").Replace("\n", " ") + "\"";
+        }
+    }
+
+    /// <summary>
+    /// Executes the rig audit during every licensed player build, after Unity has imported
+    /// the GLB assets. The report is uploaded separately from the player binaries.
+    /// </summary>
+    internal sealed class HeroAnimationRetargetBuildAudit : IPreprocessBuildWithReport
+    {
+        public int callbackOrder { get { return -1000; } }
+
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            HeroAnimationRetargetAudit.Run();
         }
     }
 }

@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-## Coverage Board — checkpoint base 68abc59574855bb29b3e3fa98b495443f7dcc923 (2026-12-06)
+## Coverage Board — checkpoint base f8e5f5dec3dee20c929e63b5ab359051d04efde9 (2026-12-06)
 - Repository: https://github.com/repoproject282/Gameproject; owner/account repoproject282; working branch development only; main is stable and must remain untouched.
 - Checkpoint base SHA: f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Exact-HEAD Godot CI run 47597857673: SUCCESS, 10/10 jobs. Exact-HEAD Android ARM64 debug export run 47597857672: SUCCESS.
@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 2c1638dd3dc0bf034c92098e80bc8747cecd0ea8
+- Memory checkpoint base SHA: f8e5f5dec3dee20c929e63b5ab359051d04efde9
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -165,3 +165,11 @@
 - Refined the third-person SphereCast to begin 0.35 m above the hero look target, avoiding overlap with the CharacterController capsule at the previous cast origin. The safe boom distance now follows the actual hit distance down to a short near-hero minimum rather than forcing a 1.35 m minimum that could still place the camera through a nearby wall.
 - Camera movement now snaps inward on a confirmed obstruction and smooths only when clear, avoiding several frames of interpolation through a wall. The camera still aims at the original hero look target.
 - Source inspection only. Unity Editor compilation, collider interaction, camera comfort and rendered footage are NOT YET VERIFIED. Godot CI and Android ARM64 export are separate fallback checks.
+
+
+## Unity build-time rig audit integration — 2026-12-06
+- Parent HEAD: f8e5f5dec3dee20c929e63b5ab359051d04efde9; development only.
+- The editor retarget audit now implements an IPreprocessBuildWithReport callback. Licensed Android and Linux player builds execute the audit after Unity imports the hero and animation-library GLBs, writing Unity/Artifacts/Invincible/hero-animation-retarget-audit.csv.
+- The Unity Actions workflow preflight checks for this build hook and separately uploads the CSV for each target. A missing imported hero/library or zero imported clips fails the build rather than silently shipping an unvalidated rig.
+- The audit still does not assign or enable clips. CSV results and actual Unity editor/build behavior are pending until UNITY_CI_ENABLED=true and valid Unity licence secrets are configured. This is source/workflow wiring, not proof of Unity compilation or a valid retarget.
+- Immediate parent checkpoint: f8e5f5dec3dee20c929e63b5ab359051d04efde9.

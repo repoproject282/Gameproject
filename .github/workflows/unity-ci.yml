@@ -53,6 +53,8 @@ jobs:
           assert "Run Hero Animation Retarget Audit" in audit_source
           assert "rest_pose_delta_degrees" in audit_source
           assert "No clips were assigned or enabled" in audit_source
+          assert "IPreprocessBuildWithReport" in audit_source
+          assert "Artifacts/Invincible/hero-animation-retarget-audit.csv" in audit_source
           recorder = Path("Unity/Assets/Scripts/QA/RuntimeCaptureRecorder.cs")
           assert recorder.is_file()
           capture = recorder.read_text()
@@ -112,6 +114,12 @@ jobs:
           targetPlatform: ${{ matrix.targetPlatform }}
           buildName: InvincibleUnity
           androidAppBundle: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Unity-Animation-Audit-${{ matrix.targetPlatform }}
+          path: Unity/Artifacts/Invincible/hero-animation-retarget-audit.csv
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: Unity-${{ matrix.targetPlatform }}
