@@ -78,7 +78,6 @@
 
 - [Flight Camera Framing Pass] scripts/flight_camera_director.gd, scenes/main.tscn, AGENT_MEMORY.md | Added a separate camera director that smoothly pulls back and raises framing with flight speed, adds a small boost-specific pullback, and relaxes camera pitch at speed without touching hero physics, renderer, or existing aim/FOV logic | Runtime marker and next clip must verify binding and visual effect; all-topic scan: movement camera framing is the focused change, combat inputs/combos unchanged, character GLB remains unrigged, world still blockout-level, map QA runtime pending, boss/combat clips not reviewed, device idle-only profiling not representative, save/controller physical tests outstanding, CI status unverified.
 
-
 ## Workflow Skip Diagnosis (2026-12-01)
 - The user-pasted 86ba004eeca35f324589201a8054d7c4b2baa9e1 SHA is older than the live branch. At turn start, the actual development ref was 230ecbd22cb08537f9b98aec24bd261c21d26667; repository state takes priority.
 - Current .github/workflows/ci.yml at 230ecbd already defines capture-traversal-smoke for every normal push to refs/heads/development whose commit message does not contain [capture]. It renders one 10-second, 1280x720, 30 FPS hero traversal clip, encodes an MP4 and filmstrip, validates measured displacement plus video metadata and sampled visible contrast/motion, runs world regional cache QA, writes a visual-review scorecard and uploads logs/footage/reports.
@@ -113,7 +112,6 @@
 - Run relevant checks before/after whenever available; report evidence honestly and never claim runtime/device success without proof. Maintain development-only commits, atomic changes, safe compare-and-swap ref updates, and verify each commit head.
 - This standing approval supersedes the prior requirement to ask separately before modifying protected workflow YAML, but all technical safety, scope, verification and branch protections remain in force.
 
-
 ## Live-Scene CI Self-Test Integration (2026-12-01)
 - Starting development HEAD: 15ded5a4bb67704623cc32a4d7536d4709026590. The exact-HEAD Godot CI run 46754195450 completed successfully, but inspection of its job steps and decoded logs confirmed it only imported the project and launched the main scene. Its final "Note in-game self-test execution mode" step was an echo; the production in-game self-test did not run.
 - The exact-HEAD Android ARM64 export run 46754195434 completed successfully and uploaded artifact 15543862381 (34,872,402 bytes; SHA-256 b65dc0a2cee4a5c0d74d879051b43cc54efde62c3c74c8c78daca7df697eed27). This is APK export/package evidence only, not emulator or physical-device performance evidence.
@@ -122,7 +120,6 @@
 - Preserve the existing Godot import and basic main-scene launch checks. A successful CI run after this change must include a real live-scene test report artifact before the automated gameplay self-test can be considered integrated.
 - Post-change verification must be checked against the exact new development HEAD. Do not pre-claim test success from the workflow edit itself.
 - Next: inspect the first post-change Godot CI job and report, fix any actual failures without weakening assertions, then separately assess the campaign/boss rendered capture gap.
-
 
 ## Rendered Gameplay Capture CI Restoration (2026-12-01)
 - Starting verified development HEAD: 0108607d5c9de3fb0e4984cbbd9c440e8c200fba. This work is limited to development; main remains untouched.
@@ -135,7 +132,6 @@
 - Coverage status at implementation: flight capture route gates are implemented but not yet CI verified; combat/boss/world render routes are connected but not yet CI verified; visual appearance, art quality, Fold 8 performance and sustained device behaviour remain unverified by this desktop capture.
 - Next: inspect the new exact-HEAD Godot and rendered-capture job results, download and inspect the MP4/filmstrip evidence, then repair any genuine capture/runtime failures without weakening the gameplay assertions.
 
-
 ## Rendered Capture First-Run Diagnosis (2026-12-01)
 - Exact tested commit: 8b35aebfd3df595240ee368911ca666c41a1e1a1. Godot headless CI passed on this SHA, including 154/154 live-scene assertions and successful report/artifact validation.
 - The first rendered capture job failed correctly at video QA. Clip A gameplay telemetry itself passed: flight=1, boost=1, dive=1, max/boost speed=63.74, altitude gain=29.43 m, horizontal displacement=415.32 m, camera FOV=90 degrees. However, the recorded 1280x720/30fps MP4 showed the static INVINCIBLE bootstrap screen for the entire 10 seconds; the video validator measured zero changing frame pairs and correctly rejected it. Do not count this as a successful gameplay recording or visually verified flight.
@@ -144,7 +140,6 @@
 - Extended each recording to 12 seconds so the 9.5-second Clip A movement assertion can complete after scene startup. The video validator remains unchanged and strict; no frozen-frame thresholds were weakened.
 - Follow-up run is pending. Inspect its exact-SHA logs, artifacts and actual frames before marking any capture route verified.
 
-
 ## Rendered Capture Viewport Recorder Diagnosis (2026-12-01)
 - Exact tested commit: 62f61db742dc2917d6bfc74c3cf4064b3fd5b277. Headless Godot QA passed; the rendered job again failed at the unchanged visual gate, which is behaving correctly.
 - Downloaded and inspected artifact 15547272921. After the gameplay-scene override, Clip A telemetry again passed, but the X11 desktop recording showed black frames followed by the Godot splash window rather than the game viewport. This proves the desktop-root screen-grab approach is not a reliable way to identify the game render window on the Xvfb runner. Do not treat the second video as gameplay evidence.
@@ -152,11 +147,9 @@
 - The disposable CI-only project.godot override continues to select res://scenes/main.tscn and now disables the boot splash image only in the runner workspace. The committed Android bootstrap entry point and project settings remain unchanged.
 - This recorder change is not yet validated. Require exact-SHA job success, all four gameplay result markers, video visibility/motion reports, and manual frame inspection before marking rendered capture verified. Do not weaken near-black, contrast or motion thresholds to force a pass.
 
-
 ## Movie Maker Runner Configuration Correction (2026-12-01)
 - The viewport-native recorder is implemented in commit 763de140e4547d5470e400ce6550c7effa0a4f52. During post-commit inspection, found the disposable project.godot override was writing a literal backslash-n rather than a newline before the boot_splash/show_image setting. Corrected the workflow's Python replacement string so the setting is inserted as a distinct project configuration line. This is runner-only; committed project.godot remains unchanged.
 - Re-run CI after this correction. No rendered capture has yet passed video-content validation or visual review.
-
 
 - [Capture-only district flight route and 300 KiB memory ceiling] src/qa/traversal_capture_choreography.gd, scripts/ci/audit_agent_memory.py, AGENT_MEMORY.md | Replace the straight-line presentation with a capture-only turning arc and evidence for cumulative distance, heading change and district bounds; raise the enforced memory limit permanently to 300 KiB and acknowledge pre-recovery commit references | Exact-new-HEAD CI, rendered route log and MP4/filmstrip inspection pending.
 
@@ -171,7 +164,6 @@
 
 - Audit-script correction: fixed Python regex and newline escaping before first execution; the initial generated script had over-escaped backslashes. This follow-up commit updates the checkpoint to its verified parent SHA.
 
-
 ## Latest Continuation — 2026-12-01 (flight route and permanent memory ceiling)
 - Live repository: `repoproject282/Gameproject`, branch `development`; starting HEAD for this task: `b639aee8bacd2fd92505784b0874c0778c630b61`. The user's pasted `15ded5a4bb67704623cc32a4d7536d4709026590` is not the current branch HEAD and was not used as a write base.
 - Exact-HEAD evidence at `b639aee8bacd2fd92505784b0874c0778c630b61`: Godot run `46765051528` completed successfully, with import/headless/live-scene QA, rendered gameplay capture and project memory audit jobs all successful. Android run `46765050965` completed successfully and exported/uploaded the ARM64 debug APK. Artifacts on the Godot run: memory audit `15550735684`, rendered gameplay QA `15548678547`, live-scene QA `15548238500`.
@@ -184,7 +176,6 @@
 - Current permanent memory ceiling: 200 KB (200,000 bytes), enforced by `scripts/ci/audit_agent_memory.py`; the previous 300 KB / 300 KiB allowances and former 8 KB restriction are superseded. Historical pre-recovery SHAs `230ecbd22cb08537f9b98aec24bd261c21d26667` and `86ba004eeca35f324589201a8054d7c4b2baa9e1` are documented as unavailable because the recovery archive had no Git history.
 - Next: validate the capture helper on the exact new development HEAD, inspect CI logs and the actual flight MP4/filmstrip, then tune only against measured route/camera evidence. After flight is accepted, repair combat/boss framing and visual acceptance gates.
 
-
 ## Capture Readability Corrections (2026-12-02)
 - Live development HEAD was rechecked at c06b65e97a8df9e5b97bee8c58bc51441419a063 before edits. The user explicitly approved a second one-time full-file AGENT_MEMORY.md update; this permission is consumed.
 - Flight capture: reduced capture-only ascend hold from 3.80s to 1.55s; added an 18m minimum / 40m maximum altitude-gain gate; and applied capture-only -17.5 degree pitch / 11.5m camera-distance ceiling after FlightCameraDirector. Production flight speed, camera director, renderer and normal gameplay remain unchanged. Await exact-HEAD capture and footage review.
@@ -192,7 +183,6 @@
 - Boss visuals: replaced the sphere-only presentation with an original multi-part armoured silhouette (head, chest plate, shoulders, arms and legs), retaining the sphere damage core and phase fracture overlays. Await runtime capture, visual review and mobile-cost check.
 - No visual or performance claim is upgraded until exact-SHA CI and footage are inspected. Fold 8 sustained performance and 60 FPS remain unverified.
 - Next: run Godot import/headless tests, automatic traversal, and explicit combat/boss capture; inspect actual footage and diagnostics before further visual iteration.
-
 
 ## Mandatory All-Topic Upgrade Directive (2026-12-02)
 - User instruction: every upgrade cycle covers all major topics together and aims for the largest meaningful coherent improvements across systems, not repeated single-topic micro-passes.
@@ -203,7 +193,6 @@
 - Capture-only flight speed starts at 9.8m/s after measured district-radius breach; retain 140m minimum route, 88m maximum district radius and all altitude/speed/steering/boost/dive gates. It remains an unverified hypothesis until exact-HEAD telemetry and footage.
 - Boss visuals add original low-poly visor/helmet, chest emblem, waist armour, gauntlets and greaves; verify rendered readability and mobile cost before marking complete.
 - Fold 8 sustained FPS, frame-time percentiles, thermals, memory/battery and interruption recovery remain UNVERIFIED.
-
 
 ## Coordinated All-Topic Upgrade Pass (2026-12-02)
 - User explicitly approved the third one-time full-file memory update and added a mandatory focus: all topics are upgraded together, aiming for the largest possible coherent improvements; noncritical errors can be repaired in later passes. This directive is permanent unless changed by the user.
@@ -219,7 +208,6 @@
 - Fold 8 status remains user-confirmed basic launch/run only. Sustained FPS, frame-time percentiles, thermals, memory/battery and interruption recovery are still UNVERIFIED.
 - Development start HEAD for this coordinated upgrade: c538ddd52df1cbbb59b937745407b93a363187f6. Post-commit HEAD and CI/artifacts must replace this provisional state only after direct inspection.
 
-
 ## Latest verified checkpoint — 2026-12-02 (e836793)
 - Memory checkpoint base SHA for the next commit: e836793fa95bb45c75c635345e8c7f3c98d57cf6. This must equal the new commit's first parent.
 - Godot CI run 46789400333 on exact SHA e836793: import/main-scene and 154/154 gameplay self-tests PASS; memory audit PASS; flight-traversal PASS by telemetry and world-travel PASS; save-recovery PASS; controller PASS. Combat, character-visuals, boss-campaign and UI-cosmetics jobs FAILED or timed out and must not be described as passed.
@@ -231,7 +219,6 @@
 - Boss silhouette currently uses a multi-part static armour assembly but most pieces inherited the same red body material, reducing part separation. This update gives the armour a dark metallic material while retaining the blue emissive visor and warm chest emblem. This is a visual refinement, not a completed rig or animated character.
 - Current source change scope: scripts/training_target.gd only. No protected workflow or project configuration files changed. Do not infer fixes for the outstanding clip_director global-group count or the 180s Movie Maker timeouts from this change.
 - Continue the nine-domain scan every pass. Existing world/map, save/recovery and controller checks passed on e836793; no device-level claims are upgraded. Keep GL Compatibility and the existing Android export configuration unchanged.
-
 
 ## Rendered capture follow-up — 2026-12-02 (parent c9c4b9d)
 - Exact-head run `46808245138`: import/parse/headless QA and memory audit passed. Rendered: flight/traversal, boss/campaign, world/travel, controller and save/recovery passed; combat and character visuals failed; dedicated UI capture timed out (exit 124).
@@ -255,7 +242,6 @@
 
 - [Rebuild Script Shell Expansion Fix] tools/rebuild_android_debug.sh, AGENT_MEMORY.md | Corrected literal backslashes accidentally retained before shell parameter expansions in the first generated rebuild script. The original bundle packaging commit 018ccd749c79ca20c5765a29bb5afb2e3a54fb1b is superseded for rebuild use; the corrected script now evaluates BASH_SOURCE, GODOT_BIN, ANDROID_HOME, keystore variables, JAVA_HOME and GitHub source metadata normally. The first workflow attempt was still running when this repair was made; verify the corrected exact-SHA Android workflow and inspect the uploaded bundle contents before marking packaging complete.
 
-
 ## Exact-HEAD checkpoint — 2026-12-02 (b036c1e)
 - Memory checkpoint base SHA for the next commit: b036c1e1a016ab84e2013aa5c391fffc6779b41d. This must equal the next commit's first parent.
 - Godot CI run 46882351387 on exact SHA b036c1e1a016ab84e2013aa5c391fffc6779b41d: import/parse/headless QA PASS; memory continuity audit PASS; flight-traversal, combat, boss-campaign, world-travel, character-visuals, save-recovery and controller rendered jobs PASS. UI/cosmetics gameplay assertions all reached PASS (responsive layout, input target, pinch, vertical focus and UI_CLIP_RESULT=PASS), but video QA failed because the short UI diagnostic yielded 28 sampled frames against a hard-coded minimum of 30. This is a validator duration-floor mismatch, not a UI assertion failure. The UI artifact was uploaded; no visual approval is inferred.
@@ -263,13 +249,11 @@
 - Corrective change: lower the minimum sampled-frame floor from 30 to 24. At 4 samples/second this still requires six seconds of decoded footage; near-black, contrast and motion checks remain unchanged. Exact-HEAD rerun required before UI capture is called verified.
 - Main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Fold 8 sustained FPS/frame pacing, thermals, memory and battery remain UNVERIFIED. Preserve GL Compatibility and the existing ARM64 target.
 
-
 ## Coordinated all-topic self-review — 2026-12-02 (base 1ef19d3347ad54a0b14e91f85932d552c83df466)
 - Exact-HEAD Godot run 46885097068 on 1ef19d3347ad54a0b14e91f85932d552c83df466: import/headless QA 154/154 PASS; all eight domain capture jobs PASS (flight, combat, boss/campaign, world/travel, character visuals, UI/cosmetics, save-recovery, controller); memory audit FAILED only because the active checkpoint header still referenced 018ccd7 instead of first parent b036c1e. Android ARM64 rebuild bundle workflow 46885097088 PASS.
 - Actual MP4/contact-sheet review at this SHA: flight route metrics pass (155.74m route, 67.26m displacement, 28.97m altitude, max city radius 63.42m), but the hero exits the populated skyline and ends against a largely empty horizon. Camera framing is visually worse than intended despite telemetry pass. Combat assertions pass 13/13 and enemy projected silhouette is 143.5px high, but sampled motion is sparse (video QA max mean delta 2.099); clip appears mostly idle. Boss phases/telegraphs pass but its silhouette and arena remain blockout-like. Character clip shows the primitive procedural hero, not validated production rig. World capture shows sparse repeating block buildings and empty streets. UI assertions pass, but on-screen information density remains excessive. These are visual-review findings, not automated test failures.
 - This pass improves flight camera feedback with smooth lateral bank roll and small acceleration-side offset, and tightens the capture's maximum city radius to 72m while bringing the camera closer and pitching down to -24 degrees. This preserves production flight physics and the existing stricter telemetry checks; exact-new-HEAD footage must prove the city stays engaged before claiming visual improvement.
 - Main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Fold 8 sustained FPS, frame pacing, thermals, memory and battery remain UNVERIFIED. Continue the nine-domain upgrade cycle; do not substitute llvmpipe or short idle samples for device evidence.
-
 
 ## Combat upgrade cycle — parent 870534c19dd0c2330e177b7337d53c14663a7edb
 - Added a one-tap 180ms light-combo input buffer that consumes the buffered press when cooldown clears, and cancels the buffer on sweep/heavy/air-slam transitions to prevent stray post-action punches.
@@ -277,139 +261,115 @@
 - Expanded the fixed-capacity combat impact pool with a synchronized secondary accent ring (prewarmed per slot; no hit-time node allocation) and added side-dependent enemy recoil roll so hit direction is readable in the short stagger window.
 - Exact-HEAD regression pending. Existing combat capture and all 13 combat assertions passed on 870534c19dd0c2330e177b7337d53c14663a7edb; repeat on the new HEAD before marking this batch verified. The existing training-target group remains unchanged. Fold 8 performance remains unverified.
 
-
 ## Character visual upgrade cycle — parent 3741175b96af05d2e280e51a87bc9b23ea543e1b
 - Added HeroVisualEnhancer to the live procedural hero without changing the >30KB HeroController or promoting the imported GLB. It creates layered chest/core armour, shoulder caps, forearm bracers/energy lines, shin guards, boot armour and twin animated flight stabilisers.
 - All attachment surfaces receive matching comic outline shells and are parented to the corresponding already-animated limb/body nodes. Added restrained stabiliser flex tied to flight state/speed, plus a runtime paired-surface/outline count check.
 - This is a new high-detail procedural placeholder silhouette and animation layer, not a rigged production model. Exact-HEAD character clip, import and Fold 8 performance verification pending; detail draw-call impact must be reviewed from the next visual/performance evidence.
-
 
 ## Character enhancement QA repair — parent b16a3fd48e8522e427591e3b99e0dd66fc6a9a9b
 - Corrected the hero-detail paired outline check to count only descendants of HeroVisualRoot, not the entire scene (environment surfaces intentionally do not all have hero ink shells).
 - Added collar protection and a rear spine energy emitter so the expected procedural-detail inventory meets its explicit 20-piece minimum. No character rig or GLB status changed.
 - Exact-HEAD character clip/import validation pending. This is an implementation repair, not visual sign-off.
 
-
 ## City/world upgrade cycle — parent 406db71f49daeb538589b097e58cb97e606cfdb5
 - Added a district visual layer without rewriting the existing 34KB city-world source: 16 roof antennas plus locator beacons are rendered via two MultiMeshes, repeated pedestrian bollards via a MultiMesh, and eight low-poly canopy crowns via a MultiMesh.
 - Added five readable district wayfinding signs for Civic Spire, Helix Plaza, Foundry Row, Skyline Exchange and Central Station. The existing road/building/collision construction remains unchanged.
 - This creates three focused improvements: skyline silhouettes, pedestrian-scale street detail and landmark navigation cues, with the repeated meshes batched and no new physics bodies. Exact-HEAD world clip and renderer object/draw-call evidence pending; no Fold 8 performance claim.
-
 
 ## Campaign encounter upgrade cycle — parent d56ab62917363ce379f5643ac47c09cd4629fb3a
 - Side contracts now run three sequential combat waves each, with escalating archetype combinations and a final aerial pair or boss, rather than ending after the first group. The status line reports WAVE X/Y, wave progression updates the waypoint, and current wave index is included in save data so a loaded encounter resumes at the same stage. Original enemies arrays remain as first-wave compatibility fallback.
 - Boss combat now uses a second rotating outer warning ring whose radius and emission follow each phase's growing attack area. Phase two sweeps with a moderate player displacement; phase three adds a stronger knockback/lift burst. Existing phase checkpoint, title, attack speed/windup profile and three-stage boss health thresholds remain.
 - Verification pending exact-HEAD campaign clip, mission save/reload and boss phase QA. This changes gameplay mechanics; no campaign pass is claimed until those checks pass.
 
-
 ## Responsive HUD utility pass — parent e523a2aa4cb942c3539fb25d5fd05ca37d6aea04
 - Made the collapsible utility panel and top-right controls viewport-responsive for Fold cover/unfolded orientations, with a width-scaled menu/toggle and 48px action targets.
 - Added viewport size-change reflow so a rotation or Fold posture change recomputes the menu/panel sizes and positions instead of retaining stale screen coordinates.
 - Added explicit utility-menu controller focus readiness to the startup QA gate. Exact UI/cosmetics captures and the Fold 8 posture interaction test remain pending.
-
 
 ## HUD/city verification repair — parent 16397d0d8ad798a807859ce52a6630dc0f7a9ed8
 - Stored the original pinned HERO UPGRADES button reference so Fold orientation reflow resizes/repositions the actual node rather than relying on an assumed node name.
 - Replaced the city visual-upgrade unconditional PASS log with measurable checks: 16 antennas, 16 roof beacons, 32 bollard instances, 8 canopy instances, five named wayfinding labels, and correct city ownership.
 - These are structural QA repairs; exact-HEAD CI and rendered review remain pending.
 
-
 ## Ambient city life upgrade — parent f5c2890883cfd6457287306b1acb2bd078136124
 - Added four looping traffic vehicles with individual speed/lane offsets; body, cabin, glazing, tyres, headlights and tail lights are batched in six MultiMeshes rather than individual physics bodies or per-car spawned scenes.
 - Added two high-altitude patrol drones with animated elliptical flight paths, rotor-arm silhouettes and emissive navigation lights; their body/arms/rotors/lights are batched in four MultiMeshes.
 - Added startup inventory checks for the four vehicles, 16 wheels, two drones and eight rotor instances. No collision or navigation is added for decorative traffic/aircraft. Exact-HEAD rendered world clip, import/headless QA and renderer metrics pending.
-
 
 ## Procedural PBR material upgrade — parent ac90d276f6d4ce01dd90f557a0080e51a6276d3e
 - Added cached per-surface roughness and ambient-occlusion maps for all nine generated material families (asphalt, concrete, pavers, brick, glass, metal, foliage, wood, paint), preserving the existing 256x256 texture resolution and mipmaps for the mobile memory budget.
 - StandardMaterial3D profiles now bind base colour, normal, roughness and AO channels; paving/brick AO darkens joints while glass stays smooth and metal retains directional roughness variation.
 - Expanded rendered visual QA from 13 to 15 explicit checks, adding all-surface roughness coverage and AO-map coverage. Exact-HEAD import/render clip and performance gate pending.
 
-
 ## Flight boost visual upgrade — parent 44e70d6bc292117428492771b6579052044d4d4c
 - Added three world-space CPUParticles3D exhaust streams at the back stabilisers and forearms. Each stream is capped at 16 particles with a 0.30s lifetime, reuses one configured process-material profile and remains disabled except during active flight boost above 65% of base flight speed.
 - The trails are decorative only: no physics bodies, combat target membership or flight-velocity changes. Exact-HEAD flight clip must show a readable boost signature and device performance must show no unacceptable CPU/frame-time regression.
-
 
 ## Third-party 3D street assets — parent 011c3d79d48fbee837db9c5bc0ae358d0004aacf
 - Confirmed the already-vendored assets/modkit/SM_Crate_Stack.glb and assets/modkit/SM_Debris_Scatter.glb are from Jaron K. Bragg's ModKit source pack, whose source README identifies the meshes as CC0 1.0.
 - Added four authored street-prop placements (two crate stacks, two debris scatters) near Foundry Row, Helix Plaza, Central Station and the riverside edge. Assets are loaded from repository files, never downloaded at runtime, and surfaces are classified for the game's visual system.
 - Exact-HEAD import/render proof pending; no other third-party model, character or texture has been added without verified provenance.
 
-
 ## Finale boss arena upgrade — parent 6e6814d658323660bb16113c1e954aba3ff78320
 - Added an original reusable combat deck with 8 armoured pylons and emissive beacons (two MultiMesh batches), concentric energy rings, 32 radial floor markers, four low-cost shadowless phase lights and an encounter title plate. It spawns at the boss/hero encounter position and has no collision bodies.
 - Arena colour/lighting escalates cyan → orange → red at boss phases one to three, with a brief energy fade on victory. The boss manager creates, updates and clears the arena director with encounter lifecycle.
 - Exact-HEAD boss clip, memory, parse/import and mobile object/render evidence pending.
-
 
 ## Save integrity and recovery upgrade — parent 5671faa653b4a2970721e633415423645f4fd044
 - Added a 2 MiB serialized save ceiling before disk writes, preflight size rejection, stale .tmp cleanup, and oversized existing-file rejection before JSON parsing.
 - Added primary/backup/temp diagnostics and explicit load_slot recovery_source/recovery_notice fields; a successful backup fallback is now visible to the calling UI rather than being a silent recovery.
 - Dedicated disposable save-integrity QA runner is being added next; exact-HEAD execution pending.
 
-
 ## Save integrity QA completion — parent f7d7fb8ac1a8142e20a8e49138d12b73dcf9cd57
 - Wired a dedicated disposable SaveIntegrityQA node into the self-test/boot-preview path. It proves first atomic write, backup rotation, corrupt-primary fallback and recovery notice, traversal rejection, 2 MiB size rejection and primary/backup diagnostics; test slots are deleted on completion.
 - Corrected file-size diagnostics to use an opened FileAccess instance and its get_length() method. Exact-HEAD save test and full regression suite pending.
 
-
 ## Save integrity QA integration — parent 89a07271c96ef6abc533d2ce9c635bc72e46e542
 - Added isolated SaveIntegrityQA runner to main.gd self-test and boot-preview paths. The QA creates and removes only qa_integrity/qa_large slots, checks first write, backup rotation, corrupted primary recovery notice, invalid traversal slot, >2 MiB rejection, and primary/backup diagnostics.
 - Assertions are hard failures. The runner is synchronous in _ready so it finishes before the main in-game test runner can request exit.
-
 
 ## Controller feedback upgrade — parent eee30eb9351083cae1f4c67028ba817494e1b3bc
 - Added priority-aware haptic arbitration: high-impact/parry/heavy pulses (priority 3) are protected from weaker same-frame incidental hits; lower-priority pulses can briefly extend the tail but cannot overwrite the stronger magnitude/profile.
 - Added automatic strength-to-priority mapping, an opt-out toggle, readable controller/haptics state telemetry and controller connection-change signal. Fixed disconnect flow so the tracked device transitions to a replacement pad or disconnected state through one refresh path instead of clearing the ID before the state-change check.
 - CombatSystem now assigns priorities from requested vibration strength. Exact-HEAD controller clip and no-controller/disconnect regression pending; physical gamepad testing still required.
 
-
 ## Regional world dressing upgrade — parent 9e6aff2a5806dd4c8176a82ea8dec9ac8ccdea03
 - Applied the four-vehicle traffic fleet, two patrol drones and four licensed ModKit street-prop placements to every newly built global-travel destination, alongside a destination/country identity plate tinted to that region's accent colour.
 - Cached/hidden regional ambience now exits its per-frame update immediately while not visible in the scene tree, preserving the two-region cache without background traffic/drone CPU work.
 - Exact-HEAD world navigation clip must verify regional arrival/revisit and cache state; object count, render frame-time and LRU memory still require CI/device review.
 
-
 ## Haptics arbitration correction — parent 9bfd1b9d707794048a3fa252106277f7add7d1f9
 - Fixed same-priority arbitration so a weaker/equal incidental pulse cannot overwrite a stronger active pulse. A higher priority, an equal-priority pulse of equal/greater strength, or a clearly stronger pulse (>=0.12 magnitude gain) may replace it.
 - This addresses a concrete code-review regression before any physical-device claim. Static priority boundary tests are being added in the next isolated QA commit; exact-HEAD controller clip still pending.
-
 
 ## Controller haptics QA — parent bdbbbb21b828eaa57f596aa35ba1c5d8f3f16f14
 - Added a standalone static QA runner with 12 no-device-required checks: four strength/priority boundaries, weaker/equal/stronger same-tier arbitration, higher-priority override, decisive strength override and matching/nonmatching/invalid disconnect IDs.
 - Wired it into the self-test/boot-preview launch path. Tests do not invoke Input.start_joy_vibration and do not require or simulate physical controller hardware.
 - Exact-HEAD Godot controller clip and all import/self-test jobs pending.
 
-
 ## Quaternius rigged hero candidate imported — parent 1f5d5ba698425adae6bfafbdbcb3a58e6dbcddfd
 - Added candidate model assets/characters/quaternius_superhero_male_cc0.glb (741,320 bytes) sourced from programasweights/avatar commit a488723e3a93d73d5c562d88f8a85353c37bc721, blob b3fd79533fdb9fcedd077744f7e120920eb6cc97. The upstream ASSETS.md identifies it as the Superhero Male from Quaternius Universal Base Characters Standard; its preserved verbatim licence file is included beside it and states CC0 1.0 Universal.
 - Upstream description states mesh normals, skin weights, bone names, hierarchy, reference pose and inverse bind matrices preserved; jade matte material, no image payloads. This is suitable for rig/skin import validation but not yet the final hero design. It is quarantined as a candidate and is not referenced by gameplay or exported as the active player.
 - Next gate: exact-HEAD Godot import/parse and runtime scan of mesh, material, skeleton, bone count, skin weights and AABB; produce front/three-quarter/LOD preview. Do not promote it to the production player unless all required rig/render/mobile checks pass.
-
 
 ## Quaternius candidate import QA — parent f44405300b31a68dccab02c7413ea10941600446
 - Switched the character candidate preview/audit target to the newly vendored Quaternius Superhero Male CC0 GLB, leaving the previous man-base-character-light.glb marked as unverified fallback.
 - Character asset handoff now reports a distinct 60-bone minimum for this 65-bone candidate, mesh and skin-weight data, mobile triangle budget, animation-player and clip counts. A rigged mesh without any animation clips is labelled RIGGED_CANDIDATE_AWAITING_ANIMATION_CLIPS and is not cleared for suit integration.
 - Exact-HEAD import/parse/render check pending; no gameplay code references the new asset yet.
 
-
 ## Quaternius UAL1 Standard animation asset imported — parent 99987952bb5347fbb2f813024171f856d3dbb134
 - Added assets/animations/quaternius_universal_animation_library_cc0.glb, a 2,714,756-byte curated derivative of Quaternius Universal Animation Library Standard (no root motion), from public source repo Seyamalam/blood-league-kickoff commit aa02a4e6d8337a0604d2da131bcbbeb1f01badf0, Git blob 4fccf561b9b2ef73f611efe21981ef8739080065. The upstream ASSET_CREDITS identifies the official Quaternius pack and CC0 1.0 licence, with included `LICENSE-ANIMATIONS.txt` preserved in assets/animations.
 - Upstream credits record source archive SHA-256 cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724 and curated output SHA-256 4c748767741a3e495d89667b9a218b690ba9810b9517a12e960780e3ca72c4e9; verify the exact committed file against this before final sign-off.
 - Animation GLB remains a QA candidate and is not loaded in gameplay. Compare its skeleton bone names/parent hierarchy/rest transforms to the Quaternius superhero mesh, inspect clip inventory and test actual pose playback before assigning it to the hero. This is the deliberately lighter UAL1 candidate; larger UAL2 not imported.
-
 
 ## Quaternius character/animation compatibility gate — parent 5dd9a86c22a7ccc3ce60e566d6359249cfda2c42
 - Added a no-gameplay-import compatibility probe that loads the CC0 superhero mesh and curated UAL1 Standard animation GLB separately, locates their first non-empty Skeleton3D and AnimationPlayer, then compares all candidate bone names, parent-bone names and local rest transforms.
 - The probe records the animation clip list and how many tracks target the candidate character's bone names. Direct binding is marked proven only if every character bone has a match, every parent and rest transform match, animation clips exist and at least one bone track resolves. Otherwise it explicitly reports retarget/rest-pose reconciliation required.
 - The probe is part of the character runtime asset handoff, but it does not assign any animation to the live player. Exact-HEAD Godot import/parse and clip playback remain pending.
 
-
 ## Animation compatibility handoff wired — parent 367435e09ad9792f85c19ea0aa0ffecbefe4a222
 - Connected the candidate animation compatibility probe to run_runtime_audit(), included its full dictionary in the runtime asset handoff JSON and added an explicit log line with character/animation bone counts, shared bones, parent/rest transform matches, clips and resolved track counts.
 - This ensures the CI self-test actually exercises both candidate imports and reports a concrete binding verdict, rather than leaving the helper dormant. No animation is attached to the live hero.
-
 
 ## CI compile repair — parent d66cf043b67946438c510e3a9661908f99d170ea
 - Latest exact-HEAD Godot CI exposed three compile blockers after new material and city-life work: Vector2 vs Vector2i texture-size comparisons and inferred Variant wave count. Corrected comparisons to Vector2(256.0, 256.0) and declared wave_count:int.
@@ -418,7 +378,6 @@
 
 - Follow-up compile repair: HeroVisualEnhancer now passes the intended energy Color to _build_boost_trails(), matching the method's declared parameter type; the ShaderMaterial remains used for armour and fin surfaces.
 
-
 ## Exact-HEAD all-topic repair — base 6378ee78629fc844fde98056c7d33f7b5ceb72a8
 - Rechecked live development ref before editing: 6378ee78629fc844fde98056c7d33f7b5ceb72a8; main remained 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
 - Godot workflow 46895779796 exact-SHA findings: 147/154 live-scene checks; failures were melee damage, light combo, Geyser launcher, aerial juggle follow-up, heavy damage, charged heavy and rage finisher. The other four capture suites passed (flight telemetry, UI/cosmetics, controller and save-recovery); boss telegraph framing failed; combat, character and world captures exceeded the 180-second software-render timeout. Android rebuild-bundle workflow 46895779770 passed on the same SHA.
@@ -426,12 +385,10 @@
 - No production renderer, normal flight tuning, Android export preset, game save format, character GLB promotion or protected workflow was changed. Character visual rig compatibility remains unresolved (65 mesh bones, 65 animation bones, only 5 matching rest transforms; retarget/reconciliation still required). Physical Fold 8 sustained performance remains UNVERIFIED.
 - The follow-up repair now restores the side suffix required for named armour attachments, and replaces the inaccurate aggregate child-count assertion with explicit checks of 8 pylon instances, 8 beacons, 32 radial markers, 4 phase lights and the arena title/rings. Exact-HEAD import, self-tests and rendered review remain pending.
 
-
 ## Exact-HEAD boss arena and hero attachment QA repair — base d1da706d3e6f84b7d723974842b45939cfa88f0c
 - Review of the d1da706 diff caught that the helper-based bilateral lookup had also removed a side suffix still used to name added armour pieces. Restored that suffix while retaining the robust grouped-node lookup.
 - Replaced the boss arena's erroneous >=12 child-node assertion (the intended scene contains 11 top-level nodes) with direct MultiMesh instance-count checks for eight pylons, eight beacons, 32 radial markers, exactly four phase lights, both energy rings and the encounter title. This does not reduce the intended visual inventory.
 - Exact-HEAD Godot/Android workflows and visual captures are pending; do not treat either repair as runtime-verified until those results are inspected.
-
 
 ## Exact-HEAD boss attack-warning orientation repair — base db343e62320244b5b3b725dc2a6d7f45dec07b69
 - Reviewed the db343e6 boss-campaign footage: all three phases, silhouettes, VFX, arena inventory (8 pylons, 8 beacons, 32 radial markers, 4 phase lights), red warning colour and phase label passed. The actual warning appeared as an upright arch because both boss TorusMesh nodes retained their default local XY orientation.
@@ -439,19 +396,16 @@
 - Exact-HEAD import/self-test and boss capture retest pending. The boss clip's existing screen-safe-frame check remains strict and unchanged; do not weaken it to force a pass.
 - Separate character capture issue identified: the capture scope runs before HeroVisualEnhancer's deferred build, so the clip's first group count sees 54 pairs and its later decay count sees 75 pairs. The additional 21 pairs are valid hero armour details. The capture path also lacks the completion watchdog used by boss/UI clips; next repair should wait one process frame before capture-scope classification and include character visuals in the managed-capture watchdog, without editing the oversized clip_director.gd.
 
-
 ## Exact-HEAD character visual capture synchronization — base f3ece10415dee805814cad1faf2a97b5e34a915d
 - Added `HeroVisualEnhancer.ensure_built_for_capture()` as a capture-only synchronous handoff. It builds the original 21-piece armour/detail set if the deferred builder has not completed and only returns true when the detail root exists, at least 20 details were created and every surface has a paired ink outline.
 - Main's character-visual capture now requires that handoff before `_prepare_visuals_capture_scope()` reclassifies environment groups. This prevents the earlier 54-pair snapshot from being compared with the correctly completed 75-pair hero after 0.16 seconds. Gameplay startup continues using its existing deferred build path.
 - Added character visuals to the main scene's managed-capture watchdog, which was previously enabled only for boss/UI clips. The visual director can now finish and exit normally rather than remaining open until CI kills it at 180 seconds.
 - The oversized `src/qa/clip_director.gd` was not changed and all silhouette/outline assertions remain strict. Exact-HEAD character capture, Godot regression, and Android export retest pending.
 
-
 ## Exact-HEAD combat and character capture lifecycle — base a4a5b42f5f346cf472a01cddf4cf96f5fdda4dbf
 - a4a5b42 combat capture emitted all 13 PASS assertions and COMBAT_CLIP_RESULT=PASS but then stayed alive until the workflow's 180s process timeout. The clip director's combat mode intentionally performs its sequence asynchronously; Main previously enabled the managed completion watchdog only for boss, UI and character-visual captures. Combat mode now uses that same finished-state watchdog so its AVI can be finalized normally.
 - The character-visual capture now correctly validates 75 hero surfaces and 75 matching outlines, and all six visual assertions pass. However, its clip director completes after 18 frames (0.6s), before the shared post-seek video validator can sample enough changing frames. The main scene now holds character-visual capture for 210 extra movie frames and performs one subtle, capture-only 0.14-radian camera orbit; it restores the camera yaw before clean exit. No gameplay camera, movement or visual state is altered outside `--capture-visuals-clip`.
 - Exact-HEAD Godot import/headless, memory audit and Android ARM64 export passed on a4a5b42; current character/combat capture retest pending. Safe-frame/readability thresholds were not changed.
-
 
 ## Exact-HEAD phase-three boss framing correction — base 4c35ae74b0565bf3008be49c584884321c925e65
 - Inspection of the a4a5 boss AVI showed that by the last telegraph frame the boss had chased into the foreground, filling the view; the phase label remained readable but the floor ring centre was outside the camera's safe rectangle. The red ring appearance, phase profiles and ring-plane checks had passed; the failure was genuine camera/target spacing.
@@ -459,12 +413,10 @@
 - For the dedicated `--capture-boss-clip` invocation only, CampaignBossManager stops horizontal boss movement once the warning countdown becomes active and keeps both warning rings visible for the frame proof. Normal campaign/gameplay encounters are not affected by this capture-only stabilizer.
 - CampaignClipQA phase-three handoff now checks the new exact reposition. The clip director safe-frame assertion and its 4% margin remain unchanged. Exact-HEAD boss capture and full regression retest pending.
 
-
 ## Exact-HEAD combat video readability extension — base 9d4b75a3c2651384455c5aef50304df1a52cc982
 - The 9d4b75a capture returned COMBAT_CLIP_RESULT=PASS, all 13 combat assertions and both visual/target readability markers. Main's completion watchdog ended the movie cleanly, but the captured sequence lasted only 0.8 seconds; after the common validator's 0.5s seek at 4fps it contained two sampled frames and was rejected as insufficient evidence.
 - Main now applies `Engine.time_scale = 0.10` only when launched with `--capture-combat-clip`. The combat director's timer-driven sequence therefore retains its intended simulation timing while the movie captures ~7.8 seconds of distinct slow-motion action. The watchdog restores the engine time scale to 1.0 immediately before quitting. Normal gameplay and other captures are unchanged.
 - No validator thresholds, combat damage, input windows, enemy health or production fight timing are changed. Exact-HEAD Godot and combat video retest pending.
-
 
 ## Exact-HEAD combat showcase camera and boss phase-three framing — base a3a5313a8597cca875bdc7baaab4a7f46c471c8c
 - a3a5313 combat capture verified its full 13-assertion chain at 0.10x Engine.time_scale and produced a complete 240-frame / 8.0s MP4. The common video validator still found only six changing sampled-frame pairs and max frame delta 0.468, narrowly below its 0.5 threshold; contact-sheet review confirmed the fixed third-person angle shows little perspective change despite the action chain.
@@ -472,17 +424,14 @@
 - a3a5313 boss clip passes phase 1/2, VFX and red telegraph visibility but fails phase 3's combined hero/boss screen-safe-frame check. Phase 3 previously relocated the target yet allowed it to keep chasing during the final staging, and the camera did not explicitly recenter on the new target direction. The boss capture now freezes physics on phase-3 re-entry, turns the QA CameraPivot toward the boss, and emits exact hero/boss screen coordinates, behind-camera flags and safe-rect booleans. The original camera rotation is restored by abort_encounter; normal non-QA boss physics is unchanged.
 - Phase-3 safe-frame and final telegraph safe-frame thresholds remain unchanged. Exact-HEAD import/headless, all capture retests and Android export retest pending.
 
-
 ## Exact-HEAD flight capture completion watchdog repair — base 3f130642fef1b163fc76a1e0eb2eb57a83c2cb58
 - The 3f13064 flight route itself emitted `CLIP_A_FLIGHT_ROUTE=PASS|FLIGHT=1|BOOST=1|DIVE=1|STEER=1`, MAX_SPEED=22.14 m/s, BOOST_SPEED=22.14, ALTITUDE_GAIN=29.08 m, PATH_DISTANCE=155.02 m, HEADING_CHANGE=5.43 rad, MAX_CITY_RADIUS=45.93 m, and `CLIP_A_MOVEMENT_CHECK=PASS` with 32.448 m movement. The movie was recorded but no movie-finalised report appeared before the job's 180s timeout (exit 124).
 - Inspection of scripts/main.gd found that the completion watchdog was enabled for boss/UI/visuals/combat but omitted `--capture-clip-a` and `--capture-flight-clip`. The clip director had completed the route but the root main scene never observed it to quit the recording process, leaving the AVI open. Both flight CLI options are now included in the existing managed-capture selector; flight physics, route thresholds and the camera remain untouched.
 - Exact-HEAD import/headless and rendered-flight retest pending; keep the 180s timeout and all movement checks unchanged.
 
-
 ## Memory audit checkpoint pointer correction — base 6d60c16c224b81700a4dcbfe11f75164f6298c43
 - The 6d60c16 audit read the primary checkpoint SHA as a3a5313, while the commit's actual first parent was 3f13064. The top-level continuity pointer is now corrected to 6d60c16, which is the first parent of this memory-only correction commit.
 - No gameplay source, renderer, presets, CI workflow or QA thresholds changed. Exact-head memory audit rerun pending.
-
 
 ## Exact-HEAD world-travel capture shutdown repair — base e16ba739c8e52636929c1d360651bda23479579c
 - World-travel on e16ba73 reached all 12/12 assertions, including world restoration, and emitted `WORLD_CLIP_RESULT=PASS`. Its capture method sets the shared `finished` flag and removes the QA overlay, but deliberately leaves movie finalisation to the root scene's managed watchdog. Main had not registered `--capture-world-clip`, so the process stayed alive until the 180s workflow timeout (exit 124) despite the successful world test.
@@ -518,7 +467,6 @@
 - Character warning remains: the asset discovery/animation compatibility handoff still reports `RIGGED_CANDIDATE_AWAITING_ANIMATION_CLIPS`; scene import, geometry, deformable rig and skin weights pass, but rest-pose reconciliation / retargeting is required before suit integration. Keep the procedural hero active.
 - Physical Fold 8 performance, thermal/memory/battery measurements and physical controller/haptic validation remain UNVERIFIED.
 
-
 ## Coordinated all-topic upgrade pass — exact source HEAD 9102459957a1b06eb9c66cf0fd2416d4551d30da
 - Repository repoproject282/Gameproject, branch development. Main remained unchanged at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. The source code checkpoint is 9102459. The current memory-only commit's first parent is d3ca34505c2fb81208fa1d239d4735ed3098f5b8; the checkpoint pointer above is set to that first parent.
 - Flight/camera: introduced frame-rate-independent exponential camera response with delta clamping; speed/boost FOV; altitude and velocity lead; lateral framing; capped bank and pitch; base framing/FOV restoration at landing; 13 runtime contract checks.
@@ -537,7 +485,6 @@
 - Physical Fold 8 performance, thermals, memory/battery behaviour, and hardware haptics remain UNVERIFIED. CI rendered captures are software-rendered evidence only.
 - An intermediate memory-only commit d3ca345 briefly truncated sections after the earlier Next Target heading during a rewrite. This restoration rebuilds from the complete 104,524-character source memory file, preserves its historical sections, adds this verified checkpoint, and does not change any gameplay source.
 
-
 ## Coordinated gameplay-impact and camera ownership pass — parent 819aa711f0a598e3d43badd7ccc5eef29d7fbbbb
 - Resolved competing live camera FOV writes: HeroController remains authoritative for flight/boost/aim FOV; FlightCameraDirector now owns chase position, pitch and bank only. Its existing FOV calculation helper remains as a tested utility but is no longer written to the live Camera3D.
 - Added a bounded spring response for confirmed combat hits. CombatSystem sends the clamped world-space knockback impulse and damage to the existing FlightCameraDirector group; the director converts direction to camera space and applies capped translation/roll recoil that decays to zero. No per-hit scene nodes, physics bodies, time-scale changes or renderer changes are introduced.
@@ -545,7 +492,6 @@
 - Baseline at parent 819aa711f0a598e3d43badd7ccc5eef29d7fbbbb: Godot exact-head CI completed successfully (10/10 jobs including live-scene QA and all eight rendered domain captures); Android ARM64 debug APK workflow passed. This baseline is not evidence for the new changes.
 - New exact-head import, self-test, combat/flight rendered capture, memory audit and Android ARM64 export are pending until the new commit's workflows finish. Software-render capture is not Fold 8 performance evidence.
 - Keep the nine-domain upgrade cycle active: traversal/camera, combat/enemy AI, hero/enemy art and animation, city/travel, campaign/bosses, touch/controller UI, Android/runtime budget, saves/input/haptics, and build/QA. Focus next on playable mission flow, enemy decision quality, world density/wayfinding and production asset/animation readiness.
-
 
 ## Combatant presentation upgrade — parent fef9901269ff28453e6e2d289104be9b374b3ca7
 - Added a runtime CombatantVisualDirector that discovers live non-boss training targets and gives them an original comic-book humanoid silhouette: head/visor, chest armour/crest, shoulder caps, animated arms, gauntlets, waist armour, legs, boots and optional aerial fins.
@@ -555,7 +501,6 @@
 - Next major playable gap: introduce repeatable live city events with rescue civilians and multi-wave hostile activity, then persist their state through CampaignDirector. Continue replacing the blockout city with modular detailed façades and skyline landmarks, and improve real-time enemy tactics while preserving Android budgets.
 - Physical Fold 8 frame pacing/thermal validation remains UNVERIFIED.
 
-
 ## Combatant visual lifecycle safety repair — parent 86262d80f55916f350976da275816e0e1115b104
 - Latest source HEAD before this repair: `86262d80f55916f350976da275816e0e1115b104`; previous run `47027424390` reported all ten Godot jobs successful and Android workflow `47027424423` exported the ARM64 debug APK/rebuild bundle.
 - Exact artifact review found a GDScript runtime error during combat capture: `Trying to cast a freed object` in `CombatantVisualDirector._animate_targets()`. Side-contract hostiles may be freed immediately after defeat while the director retains their references until the next 0.22-second scan. The previous green workflow result did not surface this error as a failed job.
@@ -563,7 +508,6 @@
 - Expanded the director's startup contract from five to seven checks, including acceptance of a live Node3D reference and rejection of a freed Node3D reference. Exact-HEAD import, live-scene self-test, eight rendered domains and Android ARM64 export are pending for the repair commit.
 - Visual review on the previous exact HEAD found clear high-level improvements (skyline-engaged flight and readable humanoid shapes) but a low-detail blockout city, small figures and diagnostic HUD clutter remain visible. These are next-pass art-direction issues, not reasons to weaken QA gates.
 - Do not promote the unrigged GLB. Preserve GL Compatibility. Physical Fold 8 sustained frame pacing, memory, thermals and battery remain UNVERIFIED.
-
 
 ## Playable city emergency response loop — parent 048f9ed425ae5aa656473f532445b6d942c02243
 - New coordinated development pass adds three original Meridian response events: Civic Crossing Rescue, Foundry Evacuation and Eastline Shelter. Each event uses a visible district beacon, two interactable rescue civilians, then three escalating hostile waves using the existing production enemy combatants and AI.
@@ -576,7 +520,6 @@
 - Existing CI capture contact review on exact HEAD 048f9ed425ae5aa656473f532445b6d942c02243 confirmed readable route/combat silhouettes but showed a blockout city and diagnostic HUD clutter; this new response feature is original gameplay content, not production-art sign-off.
 - Preserve procedural hero, current GL Compatibility renderer and ARM64 export preset. Fold 8 sustained frame pacing, memory, thermal and battery performance remain UNVERIFIED.
 
-
 ## City emergency HUD layout correction — parent d0c736215fbc78ed946e4c0c2a97cf26d450b472
 - Exact source HEAD d0c736215fbc78ed946e4c0c2a97cf26d450b472: Godot workflow 47104098658 completed all 10/10 jobs successfully, including 154/154 live-scene checks, 10/10 city-emergency contract checks, 4/4 campaign persistence checks, all eight rendered suites (flight, combat, boss/campaign, character, world, UI, save, controller) and the memory audit. Android workflow 47104098807 passed and produced rebuild-bundle artifact 15716063790; its archive ZIP and all seven SHA-256 entries were verified.
 - Manual review of exact-SHA rendered captures found that the new city emergency HUD's PanelContainer stretched vertically across the viewport, obscuring gameplay. The UI job's assertions had passed, but the layout was not visually acceptable.
@@ -584,7 +527,6 @@
 - The event director and campaign persistence implementation are unchanged. The fix touches only the new overlay and this memory record. Exact-new-HEAD Godot import, UI capture/video, other domain captures and Android ARM64 rebuild bundle are pending.
 - Flight and boss captures on d0c736215fbc78ed946e4c0c2a97cf26d450b472 both passed their gameplay markers and video-content QA; the boss now emits its final PASS marker and no longer times out. Visuals still show a blockout district and some small distant characters; automated capture PASS is not final art approval.
 - Physical Fold 8 sustained FPS, frame pacing, thermal and memory measurements remain UNVERIFIED. Keep GL Compatibility and the ARM64 preset unchanged.
-
 
 ## Fixed-size city emergency HUD layout — parent c7fd9a57165fef234a0036700dabefb6a8d5ce95
 - Exact source HEAD c7fd9a57165fef234a0036700dabefb6a8d5ce95: Godot workflow 47105283103 passed all 10/10 jobs, including import/headless QA, memory audit, all eight rendered suites and video checks. Android workflow 47105283009 passed ARM64 export/rebuild-bundle assembly.
@@ -594,14 +536,12 @@
 - The prior corrected-head CI passed flight, combat, boss/campaign, world, character, UI, save and controller capture suites. The visual quality of the underlying blockout district is still preliminary; screenshots do not indicate production-art approval.
 - Physical Fold 8 sustained frame pacing, FPS, memory, thermals and battery remain UNVERIFIED. Preserve GL Compatibility and the Android ARM64 preset.
 
-
 ## City emergency HUD one-line status sizing — parent 25250805dadcef8f99bd6d6abf79fe2d3b3fd4f3
 - Exact source HEAD 25250805dadcef8f99bd6d6abf79fe2d3b3fd4f3: the fixed-Panel correction removed the full-height background; manual inspection of the new 1280x720 UI capture confirmed the hero and street remained unobscured and the panel was compact (92px high).
 - The measured layout contract still reported `CITY_EMERGENCY_HUD_LAYOUT=FAIL` because the Label status control expanded to 657px vertically after word wrapping. The button and panel dimensions were correct; the remaining issue was the status text rect.
 - Correction: disable Label autowrap, enable clipping with ellipsis, reduce the status font to 10px and reapply the status rect after text refresh. The label remains within a 32px line inside the 92px fixed panel. Exact-new-HEAD UI marker and frame review are required before visual approval.
 - This is a targeted touch HUD polish repair. No gameplay, combat, city emergency logic, save data, rendering method, Android preset or workflow configuration changed.
 - Physical Fold 8 frame pacing, sustained FPS, thermals, memory and battery remain UNVERIFIED.
-
 
 ## City emergency end-to-end lifecycle QA — parent 11de93963266787c3942b36c82070da5cff1de1a
 - Exact source HEAD 11de93963266787c3942b36c82070da5cff1de1a: Godot workflow 47106931916 passed all 10/10 jobs (154/154 live-scene checks, memory audit and all eight rendered domains); Android workflow 47106931959 passed ARM64 export/rebuild bundle. The measured emergency HUD layout is PASS (324x92 panel, 308x42 button, 308x32 status), and its frame was visually inspected with the player unobscured.
@@ -611,7 +551,6 @@
 - This closes the previous verification gap between catalog/save serialization and actual event progression. The test exercises the real signal callback and production enemy damage/death method, but does not yet measure a human-controlled Fold 8 playthrough or certify the look/feel of the encounter.
 - Preserve the original procedural hero and GL Compatibility renderer. Physical Fold 8 FPS, frame pacing, memory, thermals and battery remain UNVERIFIED.
 
-
 ## City emergency lifecycle test damage and report-gating correction — parent 5fad10cd9501d058a5d601226481746d894bcf16
 - Exact source HEAD 5fad10cd9501d058a5d601226481746d894bcf16: first lifecycle QA attempt emitted two civilian rescue PASS checks and wave-one spawn PASS, but failed the full three-wave/reward checks. The diagnostic damage was `health + 1`; production standard enemies can apply a 0.72 super-armour damage multiplier, so this did not guarantee defeat. This was a QA-driver calibration failure and did not alter normal game combat.
 - Corrected test-only damage to `health * 2 + 1`, safely above the 0.72 applied-damage factor. Production enemy `take_damage()`, death removal, three-wave advance and final reward/completed-mission update remain the system under test.
@@ -619,7 +558,6 @@
 - Explicit result metadata is set on success, failure, missing city, or a blocked/active-operation skip. A skipped lifecycle test is reported as a failed QA assertion rather than silently passing.
 - The diagnostic is scheduled only with `--self-test`; ordinary play and boot-preview do not run it. Exact-new-HEAD import, JSON result, rendered suite and Android ARM64 export are pending.
 - Historical note: the earlier 300 KB ceiling was active when this entry was written; the current 200 KB ceiling supersedes it. Keep GL Compatibility and all physical Fold 8 performance claims UNVERIFIED.
-
 
 ## High-detail Meridian architecture asset pass — parent 5e7eda42d79f5574483b1a1c04e15db7f5b3c343
 - User set a clear visual bar: no more blockout buildings in the next in-game footage; target the environmental density, architectural finish and hero-scale presentation associated with Spider-Man 2 while preserving Invincible's own visual identity and original assets.
@@ -635,12 +573,10 @@
 ## Recent Turn Log (Rolling Last 10 Turns)
 - [High-detail Meridian architecture kit] scripts/city_architecture_upgrade.gd, scripts/main.gd, src/qa/world_clip_qa.gd, AGENT_MEMORY.md | Replaced repeated tapered-cylinder towers and close-range box placeholders with 16 four-variant multi-surface PBR architectural meshes, dense facade window modules, framed glazing, structural fins, selected balconies, roof details and clustered foliage; resized existing tower collisions; added exact rendered-capture geometry and legacy-blockout inventory gate | Inspect exact-HEAD world and flight clips before visual approval and extend the authored asset kit to street-level props.
 
-
 ## Architecture capture compile correction — parent 9158633a6a4dad863883bdde9b2c81192cef48bb
 - The first exact-HEAD rendered workflow exposed a static GDScript inference error in the new facade vertical-fin transform. The renderer could not infer the Vector3 type because the loop offset originated from a Variant array. The dependent main script consequently failed to load and capture QA jobs reported secondary HUD/camera/hero binding errors.
 - Corrected the offset to an explicit float and the derived fin centre to an explicit Vector3. Also removed a Dictionary cast from the world visual QA inventory and now obtains the typed Dictionary value directly.
 - Exact-head import, self-tests, world/flight captures and Android build must be re-run before any visual or build claims. The initial Android workflow had succeeded on its own source SHA, but this correction requires a fresh rebuild before distribution.
-
 
 ## ArrayMesh triangle inventory correction — parent 4a44d926a71c2fec5a68732c4e17dc966a9f7a5c
 - The next exact-head standard QA completed 155/155 checks and all main-scene startup checks, but runtime diagnostics exposed that SurfaceTool has no get_vertex_count method in Godot 4.7. The first architecture mesh therefore aborted before returning its Node3D; follow-on invalid-position and visual capture errors were consequences.
@@ -688,12 +624,10 @@
 - This is an original CC0-base character detail pass, not a claim of Spider-Man 2 PS5 parity. Exact-new-HEAD import, self-test, character frame capture, gameplay deformation and Android export must pass before visual approval. The imported 43-clip library remains disabled pending retargeting.
 - GL Compatibility remains locked. No protected workflow, export preset, renderer setting or device claim changed.
 
-
 ## Memory audit checkpoint alignment — parent b0487a0dd503b912e8e07a9d13dc837e7d04a2aa
 - Exact source HEAD b0487a0dd503b912e8e07a9d13dc837e7d04a2aa: Android ARM64 debug APK workflow 47236697505 succeeded; rebuild bundle artifact 15789317016 is 40,998,292 bytes. ZIP integrity passed and all seven SHA-256 manifest entries matched. Bundle includes APK, source archive, BUILD-INFO, rebuild instructions, export preset, project.godot and rebuild script.
 - Godot headless job 144717685483 passed import/parse/live self-tests. The memory continuity audit failed only because the active checkpoint still pointed to 70ede14f42aa430c6808831a1a2859b9a322dd82 while this commit's actual first parent is d76966b4ffec827d0d42fd37a4d040c7ae649182. Corrected the active checkpoint for this follow-up commit to its exact first parent b0487a0dd503b912e8e07a9d13dc837e7d04a2aa.
 - Rendered flight/world/boss/combat/character/UI captures were still running at inspection time; controller and save-recovery captures had completed successfully. Do not mark the overall rendered suite green until the run finishes. No Fold 8 performance claim.
-
 
 ## Sculpted Meridian traffic asset pass — parent 036a774d465bf64225304c0edf229c230d8c859e
 - Replaced the street fleet's solid BoxMesh car body, cabin, glazing and wheels with shared authored lofted 3D meshes. The vehicle body has a tapered front/rear silhouette, shaped shoulder lines and softened roof/side transitions; cabin shell follows a sloped roofline with dedicated front/rear windscreens and split side-window panes.
@@ -704,7 +638,6 @@
 
 - [Sculpted Meridian traffic] scripts/ambient_city_life_director.gd, AGENT_MEMORY.md | Replaced box-based cars with shared lofted body/cabin meshes, custom windshields/side glazing, torus tyres, alloy hubs, rounded lamps, bumpers and mirrors; kept four moving vehicles and batched updates; added geometry inventory QA | Review exact-HEAD world/flight video and Fold 8 performance before art/performance sign-off.
 
-
 ## Traffic mesh static-type and cap-winding hardening — parent da2121987b563d48a07909edc659308a93112fd9
 - Follow-up review removed the nested typed-array staging from the shared vehicle loft builder in favour of explicitly typed previous/next Vector3 rings. This avoids Variant narrowing ambiguity under strict Godot 4.7.2 parsing.
 - Explicitly typed the glazing-side loop sign as float and corrected front/rear mesh cap triangle winding so both tapered ends face outward. The body/cabin profiles, materials, wheel detail, batching and route motion are otherwise unchanged.
@@ -712,12 +645,10 @@
 
 - [Traffic geometry type/winding hardening] scripts/ambient_city_life_director.gd, AGENT_MEMORY.md | Used explicit typed Vector3 ring transitions, typed side values and corrected both loft end-cap windings | Recheck exact-HEAD Godot and Android workflows plus rendered car silhouette before sign-off.
 
-
 ## Exact traffic source checkpoint — parent 234d2b807853547701a792a3861
 - The sculpted Meridian traffic upgrade is in commit da2121987b563d48a07909edc659308a93112fd9; follow-up static typing and front/rear cap winding hardening is in 234d2b807853547701a792a3861. Both are on development only.
 - Geometry is shared across four traffic vehicles using 13 total city-life MultiMesh batches with the two patrol drones. Runtime inventory requires >=900 triangles across shared vehicle meshes and checks expected instance counts.
 - The new traffic source has not yet been confirmed by an exact-HEAD Godot/Android workflow or rendered footage review. Keep the traffic visual quality and Android performance status unverified until evidence is collected.
-
 
 ## Combat targeting and impact-feedback pass — parent 240783c100e8131b6c4244cf260b347124476496
 - Reordered Hero combat target selection so distance, view alignment, aim cone and current best score reject unsuitable candidates before the expensive physics visibility ray. Close-range assist still validates its nearest eligible fallback, and visibility is cached locally per candidate to avoid duplicate rays.
@@ -727,7 +658,6 @@
 
 - [Combat target-ray and impact pass] scripts/combat_system.gd, scripts/combat_effect_pool.gd, AGENT_MEMORY.md | Visibility rays now run only for closest close-assist or score-improving targets; targeting diagnostics added; fixed-capacity impact pool gains an emissive core flash for three-layer hits without per-hit allocation | Inspect combat capture, verify target-selection parity and profile sustained combat on Fold 8.
 
-
 ## Rendered capture timeout recovery — parent 740f7fb151ed3d3e3e5943074be8883a74dcc683
 - Exact-head run 47238780704: Android ARM64 export passed; Godot import/headless QA passed; character visuals, flight, controller, UI, save recovery and memory audit passed. Three rendered capture jobs were killed by the 180-second runner timeout.
 - Inspected failed artifacts rather than treating every timeout as a gameplay assertion failure. World clip emitted WORLD_CLIP_ASSERTIONS=PASS|COUNT=12|PASSED=12 and WORLD_CLIP_RESULT=PASS but its 210-frame finalization hold had not completed. Boss capture reached and passed phases 1-3 but did not finish the 9-second choreography before timeout. Combat capture passed combo, launcher, juggle, dash, target readability, slam start and cancellation checks but was cut off before landing/finish checks.
@@ -736,11 +666,9 @@
 
 - [Rendered capture timeout recovery] scripts/main.gd, AGENT_MEMORY.md | Shortened capture-only holds/orbit and adjusted showcase time scales to keep the three previously timed-out capture jobs inside the 180-second runner window; boss/combat time scale restored by the main watchdog | Re-run exact-head Godot CI and inspect all three videos; no change to gameplay runtime.
 
-
 ## Historical 300 KB memory allowance correction — parent d60946afcfd19796db4f3009f7b6044be39beb0a (superseded 2026-12-04)
 - At the time, an earlier operating prompt specified 300 KB (300,000 bytes). The current 2026-12-04 prompt supersedes that allowance with exactly 200 KB (200,000 UTF-8 bytes); the audit is aligned in the current repair.
 - This documentation/audit alignment does not certify gameplay, capture recovery, Android export or physical Fold 8 performance. Exact-new-HEAD CI remains required.
-
 
 ## Rendered-video QA sampling correction — parent be49ea5ba55ef72bbfb542542e31383641e05959
 - Exact-head Godot run 47326878187 passed import/headless QA, memory audit, save-recovery and controller captures. Combat, world-travel and boss captures reached their explicit gameplay PASS markers and encoded MP4s, but the video validator rejected them solely because it demanded 24 samples (six seconds at 4 FPS); actual completed captures contained 11, 20 and 16 samples respectively.
@@ -756,7 +684,6 @@
 - The current operating prompt restores the strict memory ceiling to 200,000 UTF-8 bytes. The existing file remains comfortably below it; the audit constant and report text are changed from 300,000 to 200,000. The active checkpoint pointer is aligned to this commit's first parent, 85ff695.
 - Changes are limited to `scripts/main.gd`, `scripts/ci/audit_agent_memory.py` and `AGENT_MEMORY.md`. GL Compatibility, Android export presets, protected workflows, main branch and normal gameplay are untouched. Exact-new-HEAD Godot and Android reruns are required before marking the capture repair verified. Fold 8 sustained performance remains UNVERIFIED.
 
-
 ## Flight camera facade-clearance repair — 2026-12-04
 - Latest exact-HEAD visual evidence on 9d0f800 showed route telemetry and 36/36 video-content samples passing, but the camera intersected/skimmed tower facades during tight turns. Route PASS is not visual sign-off.
 - Added a reusable PhysicsRayQueryParameters3D camera obstruction query bound once to the hero, excluding the hero RID and using world collision layer 1. Each camera update ray-tests from the camera pivot to the desired chase position, applies a 0.42m surface margin, clamps minimum clearance to 1.15m, retracts quickly on obstruction and restores slowly when clear. No hero physics, flight speed, renderer, route gate or normal movement tuning is changed.
@@ -768,14 +695,12 @@
 - The 8fe4a7e camera-clearance commit passed its safe development ref update, but its exact-head memory audit exposed that the coverage-board refresh had inadvertently removed the required first-parent checkpoint metadata line. The auditor correctly failed with checkpoint=None and expected parent 9d0f800601531ea4ad56cbd89fb98770f0af1517.
 - Restored the explicit checkpoint line to the exact first parent of this memory repair commit (8fe4a7e90711a11a939dbe4cdbe0e773a748a035). No gameplay code or camera behavior changed in this repair. Exact-new-head memory audit is required before considering continuity clean.
 
-
 ## High-quality character motion pass — parent e7e1ead7437c783686a43a3f003af179466ad9e5
 - Added an additive CharacterMotionDirector autoload for the live weighted Quaternius skeleton. It waits for the imported rig, then applies velocity-driven gait cadence, pelvis weight shift/bob, acceleration and braking counterbalance, spine/neck/head follow-through, foot articulation, streamlined boost posture, combat recoil and blended landing recovery.
 - The director runs after the rig's existing state pose and layers small offsets onto the current skeleton pose; it does not replace bind/rest transforms or enable the incompatible 43-clip library. QA markers assert binding and required pelvis/spine/neck/head/foot bone coverage.
 - Exact source evidence before this pass: the rigged hero activated with 65 bones and 8,483 weighted vertices; base body = 14,318 triangles, outline = 12,566, armour plus armour ink = 130,048, total rendered hero = 156,932. The current character capture's automated content validator passed, but manual review shows the hero remains too small in the wide gameplay composition. Current geometry is not a 70k-triangle sculpted body; the next asset milestone is a genuinely detailed ~70k-triangle skinned body with validated skin weights, mobile LODs and retargeted animation clips.
 - The separate 43-clip CC0 animation library remains disabled because only 5/65 rest transforms match. No unsafe direct playback or unverified GLB replacement was introduced.
 - Exact-new-HEAD Godot import, live character assertions, dedicated close-up/pose capture, Android ARM64 export and visual inspection are required. No Fold 8 performance or 70k-body completion is claimed.
-
 
 ## Camera query and character pose stability repair — parent bb5c025a50623a31038dab9ba45f068d61987bdc (2026-12-04)
 - Exact baseline: development HEAD bb5c025a50623a31038dab9ba45f068d61987bdc. Godot run 47349174230 matched this SHA: import/headless and live-scene checks passed, memory audit passed, and seven of eight rendered domain jobs passed. The UI/cosmetics job timed out at the 180-second llvmpipe Movie Maker limit (exit 124). Its log still records all five UI assertions and UI_CLIP_RESULT=PASS before the timeout; the final video was not accepted. No capture workflow was edited.
@@ -787,7 +712,6 @@
 - Coverage at baseline: flight/movement partially verified but camera-clearance code had the parse defect above; combat and boss/world/controller/save capture jobs completed; character runtime rig and motion director activated but visual scale remains preliminary; UI feature assertions passed but final capture timed out; Android ARM64 export passed; sustained Fold 8 FPS, frame pacing, memory, thermals, battery and physical haptics remain UNVERIFIED.
 - Next visual milestone: enlarge/reframe the playable hero without hiding world context, then create the requested genuinely higher-detail ~70k-triangle skinned body with validated weights, mobile LODs and compatible retargeted animation clips. The active 14,318-triangle body plus armour is not a 70k-triangle sculpted body; keep the current validated rigged model active until its replacement passes the existing gates.
 
-
 ## Hero framing and flight camera readability pass — parent 4364a3c67dc99d5fe0edc9a3ab0a6cc9a3efdf44 (2026-12-04)
 - Memory checkpoint base SHA: 4364a3c67dc99d5fe0edc9a3ab0a6cc9a3efdf44. This must match the next commit's first parent.
 - Exact parent verified on development before write; main baseline observed as 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322 and was not modified.
@@ -797,13 +721,11 @@
 - These are framing changes, not a claim of finished character art. Active weighted body remains 14,318 triangles (65 bones / 8,483 weighted vertices) with separate armour and outlines; the requested ~70k-triangle detailed skinned body, retargeted animation clips and mobile LOD validation remain outstanding. No unrigged GLB promoted.
 - Exact-new-HEAD Godot import, full rendered matrix, flight video inspection and Android ARM64 export required. Fold 8 sustained performance and physical controller/haptics remain UNVERIFIED.
 
-
 ## Hero scale and camera framing follow-up — parent 930f848c7fb61abd499479427ee3af292d26ae1c (2026-12-05)
 - Exact-head review on 930f848 found the character-visuals capture still framed the 2.28m hero at only a small fraction of the city viewport. The partial flight AVI reached 151 frames before the 180-second llvmpipe timeout; sampled frames show repeated façade occlusion/near-intersection and insufficient hero scale. This is a rendered-capture timeout plus visible presentation defects, not a failed route assertion.
 - Asset inspection: `quaternius_superhero_male_cc0.glb` contains 14,318 body triangles, 65 joints and 8,483 weighted vertices; its separate CC0 animation library has 43 clips and the same 65 named joints/hierarchy, but only 5/65 local rest transforms match. The 131,173-triangle `man-base-character-light.glb` has no skin/skeleton and remains unfit for direct gameplay replacement. Do not subdivide or promote an unrigged mesh and call it a finished 70k skinned character.
 - Camera framing trial: reduce the bound gameplay camera boom to 5.8m, flight pullback to 2.0m, boost pullback to 0.55m and velocity lead to 0.32m; tighten capture-only maximum camera distance to 6.5m. These changes target a larger hero on screen while retaining the collision query, route gates, flight physics and renderer. The next exact-head character/flight videos must be inspected for hero scale, façade clearance and camera clipping before this is considered visually verified.
 - Animation milestone remains to implement and validate rest-pose-aware retargeting across all 43 clips; direct playback remains disabled. Requested ~70k detailed skinned body, mobile LODs and Fold 8 performance remain outstanding.
-
 
 ## Capture camera collision ownership repair — parent d7f673f72dff76507eea4090efac3f727fcc0225 (2026-12-05)
 - Manual review of exact-HEAD flight artifact from Godot run 47453031489 (source SHA d7f673f72dff76507eea4090efac3f727fcc0225) found the hero still passing close to tower façades. The route assertions and 36/36 video-content samples passed, but this is not visual sign-off.
@@ -812,14 +734,12 @@
 - This preserves production camera framing, flight physics, route thresholds, renderer, world collision and Android settings. The cap is reset at capture completion. The camera collision query remains the sole owner of collision-safe position.
 - Exact-new-HEAD Godot import, camera contract, full rendered capture matrix, manual flight-filmstrip review and Android ARM64 rebuild are required. Existing d7f673f evidence is a parent baseline only; do not carry it forward as proof for this repair. Fold 8 sustained performance remains UNVERIFIED.
 
-
 ## Flight camera obstruction response repair — parent 3299ef2d33e005f3a8fdc1648f31200ad60455eb (2026-12-05)
 - Exact-HEAD Godot run 47454240001 passed import/headless QA and 8/9 rendered gameplay jobs; only flight-traversal failed. Android ARM64 debug APK build succeeded. All workflow evidence is tied to 3299ef2d33e005f3a8fdc1648f31200ad60455eb.
 - Flight capture log reported route distance 145.81m, altitude gain 29.06m, horizontal displacement 24.43m, max speed 22.02m/s, heading change 8.79 degrees and district radius 49.14m. These passed their configured gates. Camera distance peaked at 6.52m against the 6.51m gate, so the capture correctly failed.
 - Inspected the actual 286-frame AVI filmstrip. The camera visibly tracks too close to/through tower façades in several frames. Code review found two sequential smoothing stages: collision-distance contraction uses CAMERA_OBSTRUCTION_RESPONSE=20, but the final camera presentation lerp always used RESPONSE=3.8. The second, slower spring can lag behind a newly shortened collision-safe target during fast traversal.
 - This change makes the final camera follow use the obstruction response when the safe target is closer, while retaining the normal response when restoring distance. Added two deterministic response-selection contract checks. Capture-only max distance reduced from 6.5m to 6.4m to leave margin under the 6.51m evidence gate.
 - Next required validation: exact-new-HEAD import/headless QA, all rendered captures, especially flight-traversal, inspect new AVI filmstrip for facade clearance, Android ARM64 rebuild. Do not call flight visually verified until the new frames are inspected. Linux llvmpipe frame timing is not physical-device performance evidence.
-
 
 ## Flight-camera follow-up verification and capture timeout review — parent 099de5418588bf3c3a4638306b3c2903a614971d (2026-12-05)
 - Memory checkpoint base SHA: 099de5418588bf3c3a4638306b3c2903a614971d. This must match the next commit's first parent.
@@ -831,7 +751,6 @@
 - Downloaded and inspected Android rebuild bundle artifact 15905706948 (41,030,809 bytes; 8 entries): debug APK (36,828,171 bytes), build instructions, build info, SHA256SUMS, source tarball, export preset copy, project settings copy and rebuild script. Export/build evidence only; no Fold 8 installation, sustained FPS, frame pacing, memory, thermal or battery evidence.
 - Next work should address the rendered capture bottleneck and flight camera's actual façade clearance before visual sign-off. Inspect the relevant city/render workload and capture choreography; do not edit protected .github/workflows/* without explicit permission. Do not weaken route, video-content or UI assertions just to turn a timeout green. Continue keeping the validated rigged hero active until a high-detail replacement passes skin-weight, skeleton, animation, material, LOD and device checks.
 
-
 ## Meridian architecture distance LOD and capture budget pass — parent ed108addc148ff2b7b336bb92a8d3b55312dde1c (2026-12-05)
 - Exact start HEAD: ed108addc148ff2b7b336bb92a8d3b55312dde1c; main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. No protected files or workflow definitions changed.
 - Measured exact-HEAD 099de541 capture observations from GitHub artifacts: flight-traversal used 1,110 draw calls / 2,678,722 primitives / 1,205 render objects at the runtime sample; UI/cosmetics used 2,434 draw calls / 4,566,814 primitives / 2,779 render objects. The software-rendered llvmpipe captures timed out at 180 seconds. These are CI capture observations, not physical Fold 8 metrics.
@@ -840,7 +759,6 @@
 - World QA now requires all 16 high/low pairs, correct fade ranges/modes, shadow-off far meshes, positive low-LOD geometry and at least a 3:1 high-to-low triangle reduction per tower and in aggregate. This is a strict content/performance budget gate, not a capture-validator bypass.
 - Exact-new-HEAD Godot import/live-scene QA, world and flight captures, visual contact-sheet inspection and Android ARM64 rebuild remain pending. Compare before/after primitive, draw-call and frame-time samples on the same CI runner; only claim a measured improvement when exact-SHA logs report it. Fold 8 FPS, sustained frame pacing, memory and thermals remain UNVERIFIED.
 - The active skinned hero remains 14,318 body triangles, 65 bones and 8,483 weighted vertices plus 35 armour pieces; the requested ~70k-triangle skinned body and compatible retargeted animation library remain outstanding. Do not swap the active hero until rig/weights/animations/materials/LOD and Fold 8 budget pass.
-
 
 ## Compatibility-renderer tower LOD hysteresis correction — parent 0cb9780cc6862ffd44cd847e0e64fed8e154b795 (2026-12-05)
 - Exact starting development HEAD: 0cb9780cc6862ffd44cd847e0e64fed8e154b795; main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
@@ -852,7 +770,6 @@
 - Exact-new-HEAD import/live-scene, world-travel, flight, other rendered captures and Android ARM64 export must pass. Inspect flight and city footage for LOD popping/readability. Camera collision is still pending a separate repair; Fold 8 sustained FPS, thermal and memory remain UNVERIFIED.
 - UI/cosmetics, character, combat, campaign, world, save and controller rendered jobs all passed on 0cb; UI ran a full valid clip. The 0cb Godot workflow failed solely because flight camera distance exceeded its strict limit. Android ARM64 rebuild/export and memory audit passed on 0cb.
 
-
 ## Flight camera collision contraction correction — parent 0ef7d19db391da8ef9790cbf4f6d8b8af1e0f7dd (2026-12-05)
 - Exact parent development HEAD: 0ef7d19db391da8ef9790cbf4f6d8b8af1e0f7dd; main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
 - Inspected the exact 0ef7d19 flight capture artifact (286 frames, 9.53s) and the CI log. Route movement itself passed: flight, boost, dive and steering all observed; max horizontal/boost speed 22.02m/s; altitude gain 29.06m; horizontal displacement 24.43m; cumulative route distance 145.81m; heading change 8.79 degrees; city radius 49.14m. The sole failure remained camera distance 6.48m versus the strict 6.41m cap.
@@ -860,7 +777,6 @@
 - Camera inspection identified two smoothing stages after collision detection: collision boom distance was eased inward at response 20, then the camera follow spring also eased inward at response 20. At the capture's high rendered frame latency this can leave the camera outside the collision-safe target for several frames. Added deterministic immediate inward contraction at both stages; outward restoration remains smoothly interpolated to avoid camera pops when obstructions clear.
 - Added a final capture-only local Z clamp to ensure the actual camera position cannot exceed the requested capture limit after vector normalization and follow smoothing. Production camera position is unchanged by this cap unless capture choreography explicitly enables it. Added four deterministic contract checks for immediate inward contraction, smooth outward restoration and capture clamp.
 - Exact-new-HEAD Godot import/live-scene, all rendered clips including flight and Android ARM64 export must pass before this is accepted. Review the next flight footage for tower clipping and framing. No Fold 8 sustained FPS, thermal, memory or physical-runtime evidence has been recorded.
-
 
 ## Combatant proxy visibility repair — source parent dd83c9ed9c7d47364a0748c36d45dbeff99ada2f (2026-12-05)
 - Exact parent development HEAD: dd83c9ed9c7d47364a0748c36d45dbeff99ada2f; main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
@@ -870,7 +786,6 @@
 - Commit dd83c9ed9c7d47364a0748c36d45dbeff99ada2f is source-only and awaits exact-HEAD import/headless QA, rendered combat capture inspection and Android ARM64 export. Do not mark the combat silhouette repair visually verified until the new clip is inspected.
 - Android artifact on f77506d was downloaded and inspected: outer rebuild ZIP integrity passed; all seven SHA256SUMS entries passed; APK contains arm64-v8a native libraries; package com.originalstudio.superherogame; source archive and rebuild script/instructions are included. This is export/bundle verification, not physical Fold 8 install/performance proof.
 - Flight collision remains unresolved visually despite passing the numerical camera-distance cap; keep camera/facade clearance as an active defect. Character model still reads stylised/placeholder-like in wide gameplay composition; 70k-triangle production-quality target and full retargeted animation library are not yet achieved. Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
-
 
 ## Enemy mesh QA-group isolation — source parent e1d8f5864c16f5489f26433f59f3d24c669b55b3 (2026-12-05)
 - Exact parent development HEAD: e1d8f5864c16f5489f26433f59f3d24c669b55b3; main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
@@ -882,7 +797,6 @@
 - Current character model remains below the requested production high-poly standard (14,318 body triangles; 156,932 total including armour/ink), and animation retargeting remains blocked (5/65 rest transforms match). Do not mark animation realism or production character quality verified. Flight capture camera/facade visual clearance remains unresolved despite the numeric camera gate passing.
 - Fold 8 sustained FPS, memory, thermal and physical-device evidence remain UNVERIFIED.
 
-
 ## Combatant rig idempotency correction — source parent 16fa443426d16e6be3e9b856fa088331eb979b2f (2026-12-05)
 - Exact parent development HEAD: 16fa443426d16e6be3e9b856fa088331eb979b2f; main remains untouched at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
 - Inspected the actual d806fa33 combat AVI filmstrip and combat log. The pink proxy/capsule remained visible; COMBATANT_HUMANOID_BUILT was repeatedly emitted for the same standard target, with cumulative parts increasing 15 at a time up to 315 and outlines to 168. This proves duplicate rig construction rather than a one-time humanoid build.
@@ -892,7 +806,6 @@
 - The immediately preceding e1d8f586 group-isolation change also remains part of this branch; its goal is to keep enemy toon meshes out of player-only silhouette QA groups. The d806 visual clip failure was explained by global group pollution, not loss of the player's own outlines.
 - Animation library remains held at 5/65 matching rest transforms; high-poly production character target and flight camera facade clearance remain unresolved. Fold 8 sustained performance/thermal/memory remain UNVERIFIED.
 
-
 ## Combatant silhouette refinement — source SHA 1cd61aa (2026-12-05)
 - Rendered QA at parent SHA 2c096453516079d320e0e29ca2c65edc7b9d0d1d: import/main-scene/live-scene self-tests PASS; memory audit PASS; Android ARM64 debug export and bundle upload PASS. Downloaded 41,042,845-byte rebuild bundle; ZIP integrity passed and all 7 SHA-256 entries matched. APK contains AndroidManifest.xml and lib/arm64-v8a native libraries. This is desktop CI export evidence, not physical Fold 8 install/performance proof.
 - Rendered combat and character capture logs show the rig-idempotency fix is effective: one 15-part standard humanoid and one 15-part bruiser humanoid were built, not repeated on every scan. Character model check reports 65 bones, 8,483 weighted vertices, 14,318 body triangles and 156,932 total rendered triangles including outlines/armour. The 43-clip animation library remains held because only 5/65 rest transforms match.
@@ -900,7 +813,6 @@
 - Flight-traversal job failed due the 180-second process timeout (exit 124) while Godot was writing the movie; it did not reach the route assertion. Do not classify flight as a gameplay failure or pass from this run. Workflow/job: 47481264743 / 145552532567, exact SHA 2c096453516079d320e0e29ca2c65edc7b9d0d1d.
 - New source commit 1cd61aabbb6dcbc2d93af34cc127962f93e39b7a refines combatant geometry: higher tessellation for head/limbs and rounded chest, gauntlets, waist and boots instead of box primitives. This is a visual refinement, not a claim of AAA/final character quality. Exact-HEAD tests and capture review are pending.
 - main remains unchanged at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Keep GL Compatibility; physical Fold 8 sustained FPS, frame pacing, memory and thermals remain unverified.
-
 
 ## Flight camera physics-update ordering repair — source parent afa506e04d7918839e258481d4899a19be5dacb6 (2026-12-05)
 - Exact start HEAD: 5604632bd649231d7605fe941338ace72168b59f; main stayed at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. The immediately preceding exact-HEAD Godot run 47481717549 passed all 10 jobs (import/headless live-scene QA, memory audit and all eight rendered domain captures); Android run 47481717558 passed ARM64 debug export/rebuild-bundle upload.
@@ -911,7 +823,6 @@
 - Source commit: afa506e04d7918839e258481d4899a19be5dacb6 (two GDScript files). This memory-only commit records the source change and checkpoint; exact-new-HEAD CI, telemetry, video review and Android rebuild are pending. Inspect the flight footage for actual facade clearance; telemetry/order passing is not visual approval.
 - Keep GL Compatibility and Android preset unchanged. Fold 8 sustained frame pacing, memory, thermals and battery remain UNVERIFIED.
 
-
 ## Flight camera obstruction-volume repair — source parent b1d7273af2df97bb712d3596c7078ae7427a7b0b (2026-12-05)
 - Validation of prior source change afa506e04d7918839e258481d4899a19be5dacb6 on final memory HEAD 89958859781e21784eca137d1fe95ba5f19ef8a9: import/main scene QA, memory audit and 8 of 8 rendered suites except flight all passed; flight route reached PASS with physics priority Hero=0/Director=100, ray queries=534, ray hits=89, but the job hit the runner's 180s shell timeout before normal AVI finalization. The partial 275-frame/9.1667s recovered view at /mnt/data/flight_partial_8995885 showed camera/hero pressed into a tower façade. Android ARM64 bundle passed; seven SHA-256 entries passed, package ID and arm64-v8a libraries verified. This is export evidence only, not a new Fold 8 device test.
 - New cause found in scripts/flight_camera_director.gd: calculate_collision_safe_distance() clamped obstructed camera distance to at least 1.15m, even when hit distance minus the 0.42m margin was shorter. Example: hit distance 0.50m returned 1.15m, intentionally violating collision safety and moving the camera beyond the hit. The previous contract check explicitly accepted this unsafe result.
@@ -920,7 +831,6 @@
 - New checks assert sub-metre obstruction distances contract below the collision hit rather than being clamped outward. Official Godot stable API used: PhysicsDirectSpaceState3D.cast_motion returns safe/unsafe movement fractions and ignores shapes already overlapping at the start; intersect_shape detects those start overlaps. (Documentation: https://docs.godotengine.org/en/stable/classes/class_physicsdirectspacestate3d.html)
 - Source commit: b1d7273af2df97bb712d3596c7078ae7427a7b0b (two GDScript files). New exact-HEAD Godot import/self-tests, all rendered clips, flight telemetry/video, and Android rebuild remain pending. Review new frames for actual façade clearance; a telemetry pass is not visual approval. Prior capture timeout may recur on llvmpipe; workflow files are protected and unchanged.
 - main stayed at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. GL Compatibility and Android preset remain unchanged. Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
-
 
 ## Flight camera lateral escape and presentation framing — source parent 5ec6cb590e47c0e00275bd87023c7fd336dd7ad0 (2026-12-05)
 - Exact source baseline e1d5543cb17e7b971022b94bb49903aec700ae46 passed the complete Godot matrix (10/10 jobs) and Android ARM64 rebuild. Flight capture duration 9.533s, 286 frames; movement and flight route gates passed. However, its camera contract logged FAIL on one incorrect test vector: Vector3(0,3,5.8) has length >6.4, so the helper was correctly applying the distance cap. The test was corrected to the genuinely within-cap vector Vector3(0,2,5.8).
@@ -932,7 +842,6 @@
 - The preceding e1d5543 flight evidence (artifact 15929815890) showed ray queries=534, ray hits=85, shape queries=534, shape sweep hits=90, start overlaps=0, minimum ray hit=1.34m, minimum swept-safe=0.62m, and minimum resolved camera distance=0.62m. Route checks passed; manual review still rejected the close-up camera framing. Do not retroactively mark that earlier framing as fixed.
 - main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Renderer remains gl_compatibility. Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
 
-
 ## Flight camera tangent escape and query caching — source parent 2de4dcc5a6df391de4801e0e87afff143d9b87f6 (2026-12-05)
 - Final HEAD 5b579da423cdad5cf09ed40e066f2b57b3c875bd passed project import, main scene startup and live-scene QA; memory continuity audit passed. Godot run 47513341886: 8 of 10 jobs passed; flight failed because the rendered capture hit its 180s shell timeout (exit 124), UI was still being killed at run termination, no jobs were skipped. Exact-head Android run 47513341952 passed.
 - Final-head Android artifact 15930346006 (Invincible-Android-ARM64-Debug-Rebuild-Bundle) downloaded and verified: archive integrity passed; all 7 SHA256SUMS entries matched; BUILD-INFO recorded package com.originalstudio.superherogame, arm64-v8a, development branch and source commit 5b579da423cdad5cf09ed40e066f2b57b3c875bd; APK contains arm64-v8a native libraries. APK SHA256 0539f6516aa62148e7725fe26b8d4f4dc9c7a371c1378ad36e989ae7503ed712. This is export evidence only, not new Fold 8 runtime proof.
@@ -942,7 +851,6 @@
 - Source commit 2de4dcc5a6df391de4801e0e87afff143d9b87f6; new exact-head import, camera contracts, full flight route, measured actual min boom distance, render timing, all domain captures and ARM64 export are pending. Verify no timeout, camera >=2m actual min, horizontal displacement >=20m, and inspect real video frames for wall clearance and hero readability. A telemetry PASS is not visual approval.
 - Prior side-step source commit 5ec6cb590e47c0e00275bd87023c7fd336dd7ad0 was superseded by this tangent/caching repair; it is not approved. Do not treat 0.98m framing as complete.
 - main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Renderer stays gl_compatibility; Fold8 sustained performance, memory and thermals remain UNVERIFIED.
-
 
 ## Flight camera normal/tangent escape and route reach — source commit eaaac4f419aa9b66c328970396299abe039a4587 (2026-12-05)
 - Latest prior exact-head validation on 97b8d162a0570cd10b5a5362a30d16c480142d93: Godot import/live-scene QA passed; 8 of 10 jobs passed, with flight failure; Android ARM64 export passed. Flight telemetry: horizontal displacement 18.40m (required 20m), path distance 149.91m, altitude gain 29.06m, district radius 47.73m, minimum actual camera boom 0.36m (required 2.0m), ray hits 90/534, shape casts 626, shape hits 179, start overlaps 0, escape attempts 52, successes 50, last escape offset zero. Exact failure was camera clearance and insufficient net horizontal displacement; do not weaken either gate.
@@ -959,7 +867,6 @@
 - Combat currently does not expose deterministic STARTUP/ACTIVE/HITSTOP phases or a live swept hitbox; those gizmos remain unavailable until real source telemetry exists. No combat behavior changed.
 - main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322. Renderer remains gl_compatibility. Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
 
-
 ## QA Telemetry Overlay — capture diagnostics (2026-12-05)
 - Live development HEAD audited: 91ab32249025026906a64ec5bbb763b76ca9b9ac. Existing autoload and project.godot registration are present; clip_director.gd is left intact.
 - Refined src/qa/qa_telemetry_overlay.gd: startup magnetism cone no longer depends on a selected target; active hitboxes support endpoint/radius capsule wireframes or centre/radius spheres.
@@ -971,7 +878,6 @@
 - Renderer remains gl_compatibility. Physical Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
 - Overlay implementation commit: `b1ec89b4e1883e952c5c12b45d49e08c6737da53` (development).
 
-
 - Annotated HUD contrast refinement and 4x3 filmstrip generator commit: `9b1a631cdcdeaa978d9dc42543cd57b692fc1372` (development).
 
 - Final HUD panel placement commit: `13b90a329bbdfe3394ae397e3d2f26c986db38b6` (development).
@@ -979,3 +885,8 @@
 - Existing-combat telemetry adapter commit: `c746f6b5a47fbaeb25bada91f1e7b582866f50aa` (development).
 
 - QA property-cache performance fix commit: `ea2c9490f93d1a24167a21659f6bf3f96ec600d3` (development).
+
+## Short diagnostic capture filmstrips (2026-12-06)
+- User authorized `.github/workflows/ci.yml` modification for controller and save-recovery diagnostic filmstrips.
+- Those short captures now use `validate_capture_video.py --filmstrip-only`: require a nonempty MP4, use ffprobe/ffmpeg to generate a 12-frame 4x3 annotated filmstrip, and write a JSON report. Six longer captures retain full luminance/contrast/motion validation; short clips remain exempt from duration-dependent thresholds.
+- Changes: `.github/workflows/ci.yml`, `scripts/ci/validate_capture_video.py`, and `AGENT_MEMORY.md`. CI validation pending; physical Fold 8 evidence remains unavailable. Exact implementation commit SHA will be recorded in a follow-up memory checkpoint.

@@ -374,10 +374,12 @@ jobs:
             fi
           done <<< "$FORBIDDEN_MARKERS"
 
+          report="$GITHUB_WORKSPACE/build/qa/rendered/${CAPTURE_NAME}-visual-report.json"
           if [[ "$VIDEO_CHECK" == "true" ]]; then
-            python3 scripts/ci/validate_capture_video.py "$video" --report "$GITHUB_WORKSPACE/build/qa/rendered/${CAPTURE_NAME}-visual-report.json"
+            python3 scripts/ci/validate_capture_video.py "$video" --report "$report"
           else
-            echo "CAPTURE_VIDEO_QA=SKIPPED_SHORT_DIAGNOSTIC_CLIP|CATEGORY=${CAPTURE_NAME}"
+            python3 scripts/ci/validate_capture_video.py "$video" --filmstrip-only --report "$report"
+            echo "CAPTURE_VIDEO_QA=SKIPPED_SHORT_DIAGNOSTIC_CLIP|FILMSTRIP=PASS|CATEGORY=${CAPTURE_NAME}"
           fi
 
           echo "### Rendered capture — ${CAPTURE_NAME}" >> "$GITHUB_STEP_SUMMARY"

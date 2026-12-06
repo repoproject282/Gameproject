@@ -104,10 +104,36 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("video", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--filmstrip-only", action="store_true",
+                        help="Generate an annotated filmstrip without long-clip quality thresholds.")
     args = parser.parse_args()
 
     if not args.video.is_file() or args.video.stat().st_size == 0:
         return fail(f"video missing or empty: {args.video}")
+
+    if args.filmstrip_only:
+        filmstrip_path, filmstrip_error = create_annotated_filmstrip(args.video)
+        if filmstrip_path is None:
+            return fail(filmstrip_error)
+        report = {
+            "result": "FILMSTRIP_ONLY",
+            "quality_validation": "SKIPPED_SHORT_DIAGNOSTIC_CLIP",
+            "filmstrip": {
+                "path": filmstrip_path.name,
+                "columns": 4,
+                "rows": 3,
+                "sampled_frames": 12,
+                "source": "annotated_capture_video",
+            },
+        }
+        if args.report:
+            args.report.parent.mkdir(parents=True, exist_ok=True)
+            args.report.write_text(json.dumps(report, indent=2) + "\\n", encoding="utf-8")
+        print("CAPTURE_FILMSTRIP=PASS|"
+              f"PATH={filmstrip_path.name}|FRAMES=12|GRID=4x3|SOURCE=ANNOTATED_VIDEO")
+        print("CAPTURE_VIDEO_QA=SKIPPED_SHORT_DIAGNOSTIC_CLIP|FILMSTRIP_ONLY=PASS")
+        print(json.dumps(report, indent=2))
+        return 0
 
     command = [
         "ffmpeg",
