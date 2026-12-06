@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Invincible
@@ -11,7 +12,8 @@ namespace Invincible
         private CharacterController body;
         private Vector3 velocity;
         private float yaw, pitch = 12f, cameraDistance = 7.2f, bank;
-        private bool flying, flightButton, boostHeld, mouseCaptured;
+        private bool flying, flightButton, boostHeld, mouseCaptured, captureDemo;
+        private float captureTime;
         private Vector2 moveInput;
         private int moveTouch = -1, lookTouch = -1;
         private Vector2 moveTouchStart;
@@ -24,6 +26,7 @@ namespace Invincible
             Application.targetFrameRate = 60;
             QualitySettings.vSyncCount = 0;
             body = GetComponent<CharacterController>();
+            captureDemo = Array.Exists(Environment.GetCommandLineArgs(), arg => arg == "-invincible-capture");
             if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
             yaw = transform.eulerAngles.y;
         }
@@ -32,6 +35,13 @@ namespace Invincible
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             ReadInput();
+            if (captureDemo)
+            {
+                captureTime += dt;
+                if (captureTime > 0.55f) flying = true;
+                moveInput = new Vector2(Mathf.Sin(captureTime * 0.42f) * 0.22f, 1f);
+                yaw += Mathf.Sin(captureTime * 0.24f) * dt * 1.4f;
+            }
             if (Input.GetKeyDown(KeyCode.F) || flightButton)
             {
                 flying = !flying;
@@ -42,11 +52,13 @@ namespace Invincible
             Vector3 forward = cameraTransform != null ? cameraTransform.forward : transform.forward;
             Vector3 right = cameraTransform != null ? cameraTransform.right : transform.right;
             Vector3 wish = forward * moveInput.y + right * moveInput.x;
-            bool boost = boostHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            bool boost = boostHeld || Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ||
+                         (captureDemo && captureTime > 4.0f && captureTime < 8.2f);
             if (flying)
             {
                 if (Input.GetKey(KeyCode.Space) || Input.GetKey(KeyCode.E)) wish.y += 1f;
                 if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.Q)) wish.y -= 1f;
+                if (captureDemo) wish.y += Mathf.Sin(captureTime * 0.72f) * 0.18f;
                 if (wish.sqrMagnitude > 1f) wish.Normalize();
                 Vector3 target = wish.sqrMagnitude > 0.001f ? wish * (boost ? flightBoostSpeed : flightCruiseSpeed) : velocity * 0.94f;
                 velocity = Vector3.MoveTowards(velocity, target, 24f * (boost ? 1.55f : 1f) * dt);
@@ -124,11 +136,24 @@ namespace Invincible
 
         private void OnGUI()
         {
-            if (!Application.isMobilePlatform) return;
-            const int w = 150, h = 58;
-            if (GUI.Button(new Rect(Screen.width - w - 22, Screen.height - h * 2 - 32, w, h), flying ? "LAND" : "FLIGHT")) flightButton = true;
-            boostHeld = GUI.RepeatButton(new Rect(Screen.width - w - 22, Screen.height - h - 18, w, h), "BOOST");
-            GUI.Label(new Rect(18, 18, 300, 34), flying ? "FLIGHT MODE  •  SWIPE TO STEER" : "GROUND MODE  •  SWIPE TO STEER");
+            if (Application.isMobilePlatform)
+            {
+                const int w = 150, h = 58;
+                if (GUI.Button(new Rect(Screen.width - w - 22, Screen.height - h * 2 - 32, w, h), flying ? "LAND" : "FLIGHT")) flightButton = true;
+                boostHeld = GUI.RepeatButton(new Rect(Screen.width - w - 22, Screen.height - h - 18, w, h), "BOOST");
+            }
+            if (captureDemo)
+            {
+                GUIStyle telemetry = new GUIStyle(GUI.skin.box);
+                telemetry.alignment = TextAnchor.MiddleLeft;
+                telemetry.fontSize = 17;
+                telemetry.normal.textColor = Color.white;
+                string mode = flying ? "FLIGHT" : "GROUND";
+                string speed = velocity.magnitude.ToString("0.0");
+                string altitude = transform.position.y.ToString("0");
+                string fps = (1f / Mathf.Max(Time.unscaledDeltaTime, 0.001f)).ToString("0");
+                GUI.Box(new Rect(18, 18, 390, 76), string.Format("INVINCIBLE  |  {0}  |  {1} m/s\nALT {2} m  |  {3} FPS  |  CAPTURE ROUTE", mode, speed, altitude, fps), telemetry);
+            }
         }
     }
 
