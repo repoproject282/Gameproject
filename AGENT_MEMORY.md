@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-## Coverage Board — checkpoint base f4779ba808933ea0ee73a5af15cfe3572ac59989 (2026-12-06)
+## Coverage Board — checkpoint base 0184d2159558a968e68c2eff978d619c4623ee91 (2026-12-06)
 - Repository: https://github.com/repoproject282/Gameproject; owner/account repoproject282; working branch development only; main is stable and must remain untouched.
 - Checkpoint base SHA: f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Exact-HEAD Godot CI run 47597857673: SUCCESS, 10/10 jobs. Exact-HEAD Android ARM64 debug export run 47597857672: SUCCESS.
@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 92595e7adcf6f62794ca393a910ea38a4a5ab79f
+- Memory checkpoint base SHA: 0184d2159558a968e68c2eff978d619c4623ee91
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -126,4 +126,17 @@
 - GitHub Actions Unity build requires repository secrets UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD, plus repository variable UNITY_CI_ENABLED=true. Secrets cannot be configured through this repository file workflow and must be added by the repository owner in Settings > Secrets and variables > Actions. Never request or store credentials in chat.
 - At this scaffold checkpoint there is intentionally no Unity gameplay scene yet. Unity project preflight can be checked, but no Unity editor import/build, Android APK, or gameplay footage is claimed until the first migrated gameplay scene and licensed runner are available.
 - Current verified Godot baseline before migration commit: development HEAD 92595e7adcf6f62794ca393a910ea38a4a5ab79f; Godot CI 47652214177 passed all 10 jobs and Android ARM64 export 47652214204 passed on the exact same SHA. This is the preserved fallback baseline, not Unity evidence.
-- Immediate parent for this memory checkpoint: 92595e7adcf6f62794ca393a910ea38a4a5ab79f.
+- Immediate parent for this memory checkpoint: 0184d2159558a968e68c2eff978d619c4623ee91.
+
+
+## Unity 6 first gameplay vertical slice — implementation added, validation pending (2026-12-06)
+- Source parent HEAD: 0184d2159558a968e68c2eff978d619c4623ee91. Work remains on development only; Godot project and workflows remain preserved as fallback/reference.
+- Added Unity/Assets/Scripts/UnityGameplayBootstrap.cs. The editor bootstrap imports the existing CC0 hero GLB through Unity glTFast and creates/registers Assets/Scenes/InvincibleGameplay.unity during editor initialization. The generated scene includes the hero, third-person camera, collision controller, a stepped/chamfered Meridian street canyon, emissive window geometry, sidewalks, trees, and street furniture.
+- Added InvincibleFlightController: keyboard/mouse and touch controls, grounded movement/jump, toggleable flight, momentum-based cruise/boost, vertical lift/descent, turn banking, speed FOV, and mobile flight/boost buttons. This is a first playable foundation, not final animation polish.
+- Reused the existing assets/characters/quaternius_superhero_male_cc0.glb blob under Unity/Assets/Art/Characters/InvincibleHero.glb, with its CC0 licence alongside it. The base model is not the requested final 70k-triangle hero: the recorded body mesh is about 14,318 triangles, with armour/ink bringing the older total render geometry to about 156,932. Keep it as a temporary integration base pending a genuinely upgraded original hero model, validated skeleton and animation retarget.
+- Added Unity glTFast 6.14.1 to the package manifest; the official Unity glTFast documentation supports editor import of GLB files as native Unity assets and supports Unity 6. The editor bootstrap sets product/package identity (com.originalstudio.superherogame), Android IL2CPP ARM64, OpenGL ES 3, linear color space and 60 FPS target. These are configuration choices, not measured Fold 8 performance.
+- Updated the already-authorised Unity Actions workflow: preflight now recognises the editor scene generator and bundled hero asset, and validates the glTFast dependency. Android/Linux player builds and rendered MP4/filmstrip remain gated by UNITY_CI_ENABLED=true and the Unity licence/email/password repository secrets.
+- Exact-parent evidence on 0184d2159558a968e68c2eff978d619c4623ee91: Godot CI run 47653942400 SUCCESS, all 10 jobs; Android ARM64 debug APK run 47653942305 SUCCESS. Unity preflight run 47653942462 SUCCESS, but Unity Android/Linux builds and gameplay capture were SKIPPED at that earlier scaffold commit because no scene generator/model asset was present yet.
+- The new Unity slice has not yet been opened or compiled by the Unity editor. No Unity APK, Linux player, rendered Unity footage, or Fold 8 performance result is claimed until the next exact-HEAD workflow runs and its jobs/artifacts are inspected.
+- Character rig retargeting, bespoke high-poly hero replacement, authored animation clips, combat, mission/campaign, save systems, device profiling and visual sign-off remain outstanding migration work.
+- Immediate parent for this memory checkpoint: 0184d2159558a968e68c2eff978d619c4623ee91.

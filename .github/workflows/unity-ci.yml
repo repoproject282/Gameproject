@@ -23,7 +23,9 @@ jobs:
       has_scene: ${{ steps.project.outputs.has_scene }}
     steps:
       - uses: actions/checkout@v4
-      - name: Validate pinned editor and package manifest
+        with:
+          lfs: true
+      - name: Validate pinned editor, packages and scene generator
         id: project
         shell: bash
         run: |
@@ -33,23 +35,32 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          manifest = json.loads(Path("Unity/Packages/manifest.json").read_text())
-          deps = manifest["dependencies"]
+          deps = json.loads(Path("Unity/Packages/manifest.json").read_text())["dependencies"]
           assert deps["com.unity.render-pipelines.universal"] == "17.3.0"
+          assert deps["com.unity.cloud.gltfast"] == "6.14.1"
           assert "com.unity.test-framework" in deps
+          bootstrap = Path("Unity/Assets/Scripts/UnityGameplayBootstrap.cs")
+          assert bootstrap.is_file()
+          source = bootstrap.read_text()
+          assert "InvincibleHero.glb" in source and "CreateMeridianDistrict" in source
           recorder = Path("Unity/Assets/Scripts/QA/RuntimeCaptureRecorder.cs")
           assert recorder.is_file()
-          source = recorder.read_text()
-          assert "-invincible-capture" in source
-          assert "ScreenCapture" in source or "ReadPixels" in source
+          capture = recorder.read_text()
+          assert "-invincible-capture" in capture and ("ScreenCapture" in capture or "ReadPixels" in capture)
+          hero = Path("Unity/Assets/Art/Characters/InvincibleHero.glb")
+          assert hero.is_file() and hero.stat().st_size > 100000
           print("UNITY_PROJECT_PREFLIGHT=PASS")
           PY
           if find Unity/Assets -type f -name '*.unity' -print -quit | grep -q .; then
             echo "has_scene=true" >> "$GITHUB_OUTPUT"
             echo "UNITY_SCENE_FOUND=true"
+          elif test -f Unity/Assets/Scripts/UnityGameplayBootstrap.cs && test -f Unity/Assets/Art/Characters/InvincibleHero.glb; then
+            echo "has_scene=true" >> "$GITHUB_OUTPUT"
+            echo "UNITY_SCENE_GENERATOR_FOUND=true"
+            echo "::notice::The Unity editor bootstrap creates and registers the playable scene during project initialization."
           else
             echo "has_scene=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Unity scaffold is valid; player build is deferred until the first migrated gameplay scene is committed."
+            echo "::notice::Unity player build deferred until the gameplay scene is available."
           fi
 
   unity-build:
