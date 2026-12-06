@@ -95,7 +95,20 @@ namespace Invincible
             Quaternion orbit = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 target = transform.position + Vector3.up * 2.1f;
             Vector3 desired = target + orbit * (Vector3.back * cameraDistance);
-            cameraTransform.position = Vector3.Lerp(cameraTransform.position, desired, 1f - Mathf.Exp(-9f * Time.deltaTime));
+            Vector3 cameraOffset = desired - target;
+            float desiredDistance = cameraOffset.magnitude;
+            if (desiredDistance > 0.01f)
+            {
+                Vector3 cameraDirection = cameraOffset / desiredDistance;
+                RaycastHit obstruction;
+                if (Physics.SphereCast(target, 0.28f, cameraDirection, out obstruction,
+                    desiredDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    float safeDistance = Mathf.Max(1.35f, obstruction.distance - 0.18f);
+                    desired = target + cameraDirection * Mathf.Min(desiredDistance, safeDistance);
+                }
+            }
+            cameraTransform.position = Vector3.Lerp(cameraTransform.position, desired, 1f - Mathf.Exp(-12f * Time.deltaTime));
             cameraTransform.rotation = Quaternion.LookRotation((target + transform.forward * 2.2f - cameraTransform.position).normalized, Vector3.up);
         }
 
