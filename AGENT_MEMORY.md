@@ -1,4 +1,4 @@
-- Memory checkpoint base SHA: ea2c9490f93d1a24167a21659f6bf3f96ec600d3
+- Memory checkpoint base SHA: c4b3c67adda75022568d96aab41b7619bc31679b
 ## Coverage Board — exact source SHA 9d0f800 (2026-12-04)
 - Flight & Movement: **Partially verified** — exact-head flight route, boost, dive, steering, 145.81m cumulative route, 24.43m net displacement, 29.06m altitude gain and 36/36 sampled video-content checks passed. Manual contact-sheet review found camera/facade intersections during tight turns; camera-clearance repair is now under test.
 - Fighting & Combos: **Partially verified** — combat assertions and rendered clip passed; target remains a training dummy rather than a production opponent.
@@ -874,8 +874,6 @@
 - ImmediateMesh surface lifecycle and stationary trajectory/combat gizmo dispatch were inspected and are already correct; those paths were preserved. Rendered filmstrip review exposed right-HUD phase-source overflow and overlap with the menu; final refinement moves that panel below the menu and shortens the unavailable-source label.
 - Overlay adapter now reads HeroController combat pose kind/timer, resolves CombatSystem's locked target instance ID for target distance, and reports actual aerial combo hit counts. Property metadata is cached per object on first QA access to eliminate repeated get_property_list scans; normal gameplay remains inactive. CombatSystem still has no deterministic STARTUP/ACTIVE/HITSTOP phases, active swept-hitbox geometry, camera-trauma scalar or impact-normal event API; those elements remain conditional and are not claimed as verified. No gameplay/combat source changed.
 - Capture arguments activate the autoload; exact-head controller capture log confirms QA_TELEMETRY_OVERLAY=ENABLED. scripts/ci/validate_capture_video.py now creates a 12-frame 4x3 PNG filmstrip from the annotated MP4, saved beside the video and included by the existing rendered-artifact directory upload. The workflow skips video validation for short diagnostic clips, so those do not yet receive filmstrips.
-- No protected workflow files were changed. To generate filmstrips for short diagnostic captures that bypass validate_capture_video.py, explicit permission is required to update .github/workflows/ci.yml.
-- Renderer remains gl_compatibility. Physical Fold 8 sustained FPS, memory and thermals remain UNVERIFIED.
 - Overlay implementation commit: `b1ec89b4e1883e952c5c12b45d49e08c6737da53` (development).
 
 - Annotated HUD contrast refinement and 4x3 filmstrip generator commit: `9b1a631cdcdeaa978d9dc42543cd57b692fc1372` (development).
