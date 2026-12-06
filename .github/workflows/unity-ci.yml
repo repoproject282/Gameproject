@@ -43,6 +43,14 @@ jobs:
           assert bootstrap.is_file()
           source = bootstrap.read_text()
           assert "InvincibleHero.glb" in source and "CreateMeridianDistrict" in source
+          animation_library = Path("Unity/Assets/Art/Animations/QuaterniusUniversalAnimationLibrary.glb")
+          audit = Path("Unity/Assets/Editor/HeroAnimationRetargetAudit.cs")
+          assert animation_library.is_file() and animation_library.stat().st_size > 2000000
+          assert audit.is_file()
+          audit_source = audit.read_text()
+          assert "Run Hero Animation Retarget Audit" in audit_source
+          assert "rest_pose_delta_degrees" in audit_source
+          assert "No clips were assigned or enabled" in audit_source
           recorder = Path("Unity/Assets/Scripts/QA/RuntimeCaptureRecorder.cs")
           assert recorder.is_file()
           capture = recorder.read_text()
