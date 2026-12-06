@@ -1,13 +1,39 @@
 # INVINCIBLE — Agent Continuity Memory
 
-## Coverage Board — checkpoint base a07613d158fdf6a3aba2e21e8e2a870e881834b1 (2026-12-06)
+## Coverage Board — checkpoint base f4779ba808933ea0ee73a5af15cfe3572ac59989 (2026-12-06)
 - Repository: https://github.com/repoproject282/Gameproject; owner/account repoproject282; working branch development only; main is stable and must remain untouched.
-- Checkpoint base SHA: 38cc0659f00c7f21f6a8209d2036af5a860bd0c2. This memory-only compaction is based on that exact parent; replace this pointer with the new parent SHA on the next code commit.
+- Checkpoint base SHA: f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Exact-HEAD Godot CI run 47597857673: SUCCESS, 10/10 jobs. Exact-HEAD Android ARM64 debug export run 47597857672: SUCCESS.
 - Godot jobs: import/parse/headless QA; memory continuity audit; rendered world-travel, flight-traversal, boss-campaign, controller, combat, UI-cosmetics, save-recovery and character-visuals — all success.
 - Android artifact 15965626912: Invincible-Android-ARM64-Debug-Rebuild-Bundle, 41,079,820 bytes, not expired. Godot QA artifacts for all eight domain captures plus memory/live-scene QA are present and not expired. Artifact metadata inspected; footage contents have not yet been manually reviewed in this turn.
-- Exact current HEAD before this animation slice: a07613d158fdf6a3aba2e21e8e2a870e881834b1. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
+- Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
+
+- Memory checkpoint base SHA: f4779ba808933ea0ee73a5af15cfe3572ac59989
+
+## Active State & Known Blockers
+- Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
+- The director is state-driven procedural animation, not a hand-keyed cinematic clip pack. It binds only after RiggedHeroVisual.configure(hero) succeeds, validates 18 bones, caches rest transforms, owns full-skeleton pose at priority 200 and disables the previous rigged _process only after successful binding. Failure leaves previous rigged pose and procedural fallback intact.
+- The 43 imported clips remain disabled because only 5/65 rest transforms match. Current candidate metrics: 65 bones, 8,483 weighted vertices, 14,318 body triangles and about 156,932 total triangles with armour/ink. The high-poly/realistic movement goal and six review-frame visual approval remain unmet.
+- Flight report 92m against an 88m developer boundary is a tuning note, not a crash. Trace the exact metric before changing it; do not alter the separate 72m capture radius blindly.
+- Physical Fold 8 sustained FPS, frame-time percentiles, memory, thermals, battery and long-session stability remain UNVERIFIED. CI software rendering and ARM64 APK export are not physical-device evidence.
+- City density, authored campaign completeness, combat impact/frame phases, physical DualSense feedback and power-loss save recovery still need visual/device evidence.
+
+## Locked Tuning & Architecture Decisions
+- Godot 4.7.2 Stable, Android ARM64, GL Compatibility/GLES3 only. No renderer switch without explicit approval and comparative physical Fold 8 evidence.
+- Preserve the two-region LRU cap and inactive collision disable/reactivation contract.
+- Original IP and licence compliance only. Keep the six named character review frames as a replacement gate.
+- Keep the mismatched 43-clip library disabled until retarget/rest-pose/deformation tests pass.
+- No global Engine.time_scale hit-stop, fabricated telemetry, or per-frame allocation of arrays/dictionaries/strings/nodes.
+- 60 FPS remains a target, not a measured result. No Fold 8 claim without sustained physical-device measurements.
+- Protected workflows/configuration/Markdown remain unchanged unless explicitly authorised.
+
+## Project Memory Agent — Operating Contract
+- Update AGENT_MEMORY.md on every development commit. The exact line - Memory checkpoint base SHA: must contain the immediate parent commit SHA (40 lowercase hex characters).
+- Keep this file below 200,000 UTF-8 bytes; compact duplicate historical logs instead of approaching the limit.
+- Record exact source SHA, workflow IDs, test results, artifacts and unresolved evidence. Label pending, assumed, unverified and visually unreviewed items accurately.
+- A passing import/self-test is not a visual quality sign-off. A passing Android export is not physical Fold 8 runtime proof.
+- Never record a queued or partial workflow as passed; inspect all job conclusions and relevant artifacts before closing the task.
 
 ## Operating contract
 - Principal Godot 4.7 engineer; original 3D open-world superhero game, original IP only. Never use the forbidden legacy NightDrive repository/assets/code.
@@ -35,7 +61,7 @@
 - Original Meridian district, procedural skyline/roads/landmarks, map, incident loop, touch HUD, keyboard/gamepad controls, DualSense mappings, optional haptics, combat combos/parry/dodge/heavy/rage/air slam, campaign/boss progression, cosmetics/Armour Vault, save/profile systems and regional two-root LRU exist.
 - QA telemetry overlay: src/qa/qa_telemetry_overlay.gd, GLES3 ImmediateMesh and CanvasLayer HUD, velocity vector, trajectory breadcrumbs, target cone/hitbox adapters and frame/camera telemetry. Missing combat state fields are explicitly N/A/NOT EXPOSED, never fabricated. clip_director.gd was not rewritten.
 - Filmstrip pipeline: annotated 12-frame 4x3 PNGs and JSON for short controller/save diagnostics using --filmstrip-only; longer clips retain full video validation. Implementation commit 5e72636eb138318d5fa4a56a56c045768b1f4dfd; memory/CI checkpoint ac12c9e9f8710b481077898a10e24b9ef9d3091e; latest HEAD 38cc0659f00c7f21f6a8209d2036af5a860bd0c2.
-- Latest exact-HEAD Godot CI: 10/10 jobs passed, including eight domain renders and project memory audit; latest Android ARM64 debug export passed. Run IDs and artifacts above. These are software CI/export evidence only.
+- Prior baseline at 38cc0659f00c7f21f6a8209d2036af5a860bd0c2: Godot run 47597857673 passed 10/10 jobs; Android ARM64 export run 47597857672 passed. Animation source run 47652001794 on a12e7cc: import/parse/headless QA passed; memory audit failed because this compaction initially omitted the auditor's required headings/checkpoint marker; eight rendered capture jobs were still running at last inspection. Android export for a12e7cc has not yet been confirmed. These are software CI/export evidence only.
 - Main remains at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322 on last inspection.
 - Recovery/CI has generated source and Android artifacts historically; do not assume an independent second backup unless current artifact evidence is inspected.
 
