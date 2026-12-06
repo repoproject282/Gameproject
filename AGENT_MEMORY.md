@@ -1,12 +1,12 @@
 # INVINCIBLE — Agent Continuity Memory
 
-## Coverage Board — checkpoint base 38cc0659f00c7f21f6a8209d2036af5a860bd0c2 (2026-12-06)
+## Coverage Board — checkpoint base a07613d158fdf6a3aba2e21e8e2a870e881834b1 (2026-12-06)
 - Repository: https://github.com/repoproject282/Gameproject; owner/account repoproject282; working branch development only; main is stable and must remain untouched.
 - Checkpoint base SHA: 38cc0659f00c7f21f6a8209d2036af5a860bd0c2. This memory-only compaction is based on that exact parent; replace this pointer with the new parent SHA on the next code commit.
 - Exact-HEAD Godot CI run 47597857673: SUCCESS, 10/10 jobs. Exact-HEAD Android ARM64 debug export run 47597857672: SUCCESS.
 - Godot jobs: import/parse/headless QA; memory continuity audit; rendered world-travel, flight-traversal, boss-campaign, controller, combat, UI-cosmetics, save-recovery and character-visuals — all success.
 - Android artifact 15965626912: Invincible-Android-ARM64-Debug-Rebuild-Bundle, 41,079,820 bytes, not expired. Godot QA artifacts for all eight domain captures plus memory/live-scene QA are present and not expired. Artifact metadata inspected; footage contents have not yet been manually reviewed in this turn.
-- Exact current HEAD and both latest workflow runs match: 38cc0659f00c7f21f6a8209d2036af5a860bd0c2. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
+- Exact current HEAD before this animation slice: a07613d158fdf6a3aba2e21e8e2a870e881834b1. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
 ## Operating contract
@@ -74,9 +74,17 @@
 - 38cc0659f00c7f21f6a8209d2036af5a860bd0c2: memory checkpoint with exact 10/10 Godot domain jobs and Android ARM64 export on the same HEAD.
 - Earlier development history included controller/haptics, cosmetic progression, combat and campaign, regional LRU, detailed character integration/armour, city assets, flight camera collision fixes and multiple exact-HEAD QA repairs. Detailed old per-commit logs were compressed; Git history remains authoritative.
 
+## Original hero animation director — source implementation, QA pending (2026-12-06)
+- Start HEAD: a07613d158fdf6a3aba2e21e8e2a870e881834b1; adds scripts/original_hero_animation_director.gd and integrates it in scripts/main.gd. This is an original state-driven procedural animation system, not a claim of a hand-keyed cinematic clip pack.
+- Integration occurs only after RiggedHeroVisual.configure(hero) succeeds and the weighted Skeleton3D is found. The director validates all 18 required pose bones, caches rest rotations/positions, and is attached beneath RiggedHeroVisual. On successful bind it becomes the single pose writer and disables the older rigged visual _process; on any failure the existing rigged pose path remains enabled and the procedural fallback remains untouched.
+- Runs at process priority 200 and owns pelvis/spine/neck/head/clavicles/arms/hands/legs/feet. Provides idle breathing, velocity-driven walk/run, turn/acceleration lean, takeoff, hover/cruise, boost, dive, landing compression, guard, light/heavy/sweep/aerial combat and damage recoil with smoothed state transitions and baseline-relative quaternion poses.
+- Bone dictionaries and rest baselines are cached at configure; no per-frame arrays/dictionaries/nodes/strings are constructed. The mismatched 43-clip library remains disabled (5/65 rest transforms match).
+- QA assertions cover live bind, 18-bone coverage, no cumulative pose drift and deterministic idle/run/takeoff/boost/dive/guard/combat/hit state resolution. Exact-HEAD import, self-tests, rendered character footage/filmstrip and Android export are pending; visual quality and physical Fold 8 performance are not verified.
+- Source commit SHA and exact-HEAD evidence will be recorded after the source commit is created. Immediate parent checkpoint base: a07613d158fdf6a3aba2e21e8e2a870e881834b1.
+
 ## Next execution
 1. Preserve the just-verified exact-HEAD baseline and compact memory checkpoint.
-2. Continue the user's authorised original animation-system work as one character/rig vertical slice. Re-fetch live HEAD and target source before each write. Attach a new focused director from scripts/main.gd only after RiggedHeroVisual.configure(hero) succeeds; cache skeleton/bone baselines, give non-overlapping bone groups clear ownership and leave fallback intact.
+2. Validate the original animation director source slice described above on exact HEAD. Fix parser/runtime/self-test failures before accepting it; inspect character capture footage for actual motion quality.
 3. Add meaningful runtime assertions for bone binding, state coverage, baseline-relative pose stability and transition response; run exact-HEAD Godot import/headless QA and character capture, inspect filmstrip/MP4 manually.
 4. Do not claim animation quality from code or self-tests alone. Keep 43 mismatched clips disabled.
 5. Separately trace the 92m/88m flight measurement before any tuning change.
