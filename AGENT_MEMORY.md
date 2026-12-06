@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: f8e5f5dec3dee20c929e63b5ab359051d04efde9
+- Memory checkpoint base SHA: a77a6ddc96cfb5da650041afda0adb1a3a7004eb
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -173,3 +173,5 @@
 - The Unity Actions workflow preflight checks for this build hook and separately uploads the CSV for each target. A missing imported hero/library or zero imported clips fails the build rather than silently shipping an unvalidated rig.
 - The audit still does not assign or enable clips. CSV results and actual Unity editor/build behavior are pending until UNITY_CI_ENABLED=true and valid Unity licence secrets are configured. This is source/workflow wiring, not proof of Unity compilation or a valid retarget.
 - Immediate parent checkpoint: f8e5f5dec3dee20c929e63b5ab359051d04efde9.
+
+- Unity audit callback visibility: made the IPreprocessBuildWithReport implementation public so Unity's build pipeline can instantiate it through reflection; this is a source-level compatibility precaution, pending a licensed editor build.

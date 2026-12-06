@@ -128,7 +128,7 @@ namespace Invincible.EditorTools
     /// Executes the rig audit during every licensed player build, after Unity has imported
     /// the GLB assets. The report is uploaded separately from the player binaries.
     /// </summary>
-    internal sealed class HeroAnimationRetargetBuildAudit : IPreprocessBuildWithReport
+    public sealed class HeroAnimationRetargetBuildAudit : IPreprocessBuildWithReport
     {
         public int callbackOrder { get { return -1000; } }
 
