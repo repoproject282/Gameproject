@@ -197,3 +197,14 @@
 - Immediate parent checkpoint base: 8417607dab1c8b138af3454f2777599ae9c12e4b.
 
 - Audit metric precision correction (2026-12-07): the six-view audit now gates the largest individual skinned mesh against 70k triangles rather than summing armour/ink and body meshes into a misleading "body" total. Aggregate skinned and all-rendered totals remain separately reported. This avoids a false high-poly pass when secondary geometry inflates the aggregate.
+
+
+## Unreal Engine 5 migration — project foundation (2026-12-07)
+- User explicitly selected Unreal Engine 5 as the new primary direction and requires the same rendered gameplay clip-review capability. Preserve the existing Godot and Unity projects unchanged as fallbacks/reference; all Unreal work is additive under Unreal/ on development only.
+- Starting development HEAD verified immediately before this change: c6e469287b863267dadadfb70beb9302a7e130c1. main independently verified unchanged at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
+- Added a separate Blueprint-first Unreal project descriptor under Unreal/ targeting the UE 5.8 release line, Android ARM64, and Vulkan RHI. Project identity retains com.originalstudio.superherogame. No existing project files or workflows were removed or rewritten.
+- Added the initial project configuration and a plain-text capture/review contract. The intended review package is actual game-window MP4 footage, a 4x3 filmstrip, synchronized frame-indexed telemetry (monotonic timestamp, frame number/time, hero transform/velocity, camera transform, flight/combat events), and runtime/build logs. External FFmpeg capture is intended to record the rendered game; telemetry must be emitted by the running game and must never be fabricated from post-capture guesses.
+- IMPORTANT STATUS: this is a project/configuration foundation only. No Unreal C++ telemetry subsystem, playable Unreal map/hero, capture runner, UE build, Android package, rendered footage, or Fold 8 runtime has been produced or verified yet. Do not claim clip review is operational until an actual Unreal build emits both footage and matching telemetry/filmstrip artifacts and those artifacts are inspected.
+- UE5.8 Android Vulkan is a target configuration, not proof of support/performance for every desired rendering feature. Begin with the standard mobile renderer and profile on the Fold 8; do not assume Nanite, Lumen, desktop deferred rendering or ray tracing are available on the standard mobile path.
+- Phone-only constraint remains: user cannot run the desktop Unreal Editor locally. A remote/cloud machine with the exact Unreal toolchain and Android SDK/NDK is required for editor builds, packaging and rendered captures. Do not ask for desktop-only steps on the Fold 8 or claim GitHub-hosted standard runners include Unreal Engine.
+- Immediate parent checkpoint base: c6e469287b863267dadadfb70beb9302a7e130c1.
