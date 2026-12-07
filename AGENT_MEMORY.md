@@ -215,3 +215,11 @@
 - The runner refuses to mark a capture valid when the game exits early, video is missing, telemetry is absent/empty/malformed, timestamps do not advance, or telemetry spans less than 80% of the requested capture duration. It explicitly labels an empty events.jsonl as missing event instrumentation, not proof that no gameplay events occurred.
 - Validation performed: source-level review only. Python syntax compilation/CLI smoke test has not yet been run. No Unreal executable, X11 capture session, FFmpeg recording, game telemetry producer, MP4, filmstrip or Android build exists yet. The capture runner is a host-side component, not a working end-to-end clip pipeline until paired with the in-game telemetry subsystem.
 - Immediate parent checkpoint base: 712886269b4205155d17dc60665952f5ec9aab47.
+
+
+## Unreal runtime telemetry plugin — source implementation (2026-12-07)
+- Parent development HEAD: 08546ba7693e2f39ffb29769c291c9a8d012082e; development only. Added Unreal/Plugins/InvincibleTelemetry as a Runtime plugin and enabled it in the Unreal project descriptor. The plugin contains one UTickableWorldSubsystem that is inert during ordinary gameplay and activates only through the explicit -invincible-capture flag or a Blueprint StartCapture call.
+- Capture samples use FPlatformTime monotonic seconds and GFrameCounter; they record delta time, tagged hero transform/velocity, player camera transform, and explicit N/A flight/combat fields until gameplay adapters are connected. The hero is discovered by the InvincibleHero actor tag or assigned through SetHeroActor. Blueprint-callable RecordEvent writes timestamped JSONL events.
+- Capture duration and output path are command-line configurable. StopCapture writes telemetry.csv and events.jsonl under the requested output directory. The subsystem does not invent flight/combat state and does not change normal gameplay when capture is not requested.
+- Validation status: source and API-shape inspection only. No Unreal Engine editor/compiler is available in this environment, so plugin compilation, UHT generation, subsystem tick behavior, CSV output, Android packaging and real game capture are UNVERIFIED. The host capture runner has not yet been exercised against a game executable.
+- Immediate parent checkpoint base: 08546ba7693e2f39ffb29769c291c9a8d012082e.

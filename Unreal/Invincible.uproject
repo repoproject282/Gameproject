@@ -8,6 +8,10 @@
     {
       "Name": "EnhancedInput",
       "Enabled": true
+    },
+    {
+      "Name": "InvincibleTelemetry",
+      "Enabled": true
     }
   ]
 }
