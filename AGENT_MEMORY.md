@@ -194,4 +194,6 @@
 - The same audit renders six actual preview-scene camera views with the required filenames CHARACTER_00_FRONT through CHARACTER_05_LOD_DISTANCE at 1024x1024 PNG. These are intended for manual silhouette, proportions, deformation/material and distance-detail approval; they are not generated until Unity Editor/build execution occurs.
 - Updated the already-authorised Unity CI workflow to upload the mesh CSV, summary and six review PNGs for both Android and Linux player builds. Missing audit outputs fail artifact upload, making the review evidence explicit.
 - Validation at source commit time: source/workflow inspection only. No Unity Editor compile, imported-mesh measurements, review PNGs, Unity APK/player or Fold 8 runtime are claimed until licensed Unity CI runs. Existing hero is still the temporary CC0 base and does not yet meet the recorded ~70k body-triangle target.
-- Immediate parent checkpoint base: 662c757c6ecc2a80c4c1889a0ce53f98821b73dc.
+- Immediate parent checkpoint base: 8417607dab1c8b138af3454f2777599ae9c12e4b.
+
+- Audit metric precision correction (2026-12-07): the six-view audit now gates the largest individual skinned mesh against 70k triangles rather than summing armour/ink and body meshes into a misleading "body" total. Aggregate skinned and all-rendered totals remain separately reported. This avoids a false high-poly pass when secondary geometry inflates the aggregate.

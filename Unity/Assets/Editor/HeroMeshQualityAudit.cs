@@ -51,9 +51,9 @@ namespace Invincible.EditorTools
 
             WriteMeshReport(records);
             RenderReviewViews(prefab);
-            int triangles = records.Where(r => r.skinned).Sum(r => r.triangles);
-            string gate = triangles >= TargetBodyTriangles ? "TRIANGLE_TARGET_MET_REVIEW_REQUIRED" : "BELOW_70K_BODY_TRIANGLE_TARGET";
-            Debug.Log("INVINCIBLE_HERO_MESH_AUDIT=COMPLETE | SKINNED_TRIANGLES=" + triangles +
+            int largestSkinnedMesh = records.Where(r => r.skinned).Select(r => r.triangles).DefaultIfEmpty(0).Max();
+            string gate = largestSkinnedMesh >= TargetBodyTriangles ? "LARGEST_SKINNED_MESH_TARGET_MET_REVIEW_REQUIRED" : "LARGEST_SKINNED_MESH_BELOW_70K_TARGET";
+            Debug.Log("INVINCIBLE_HERO_MESH_AUDIT=COMPLETE | LARGEST_SKINNED_MESH_TRIANGLES=" + largestSkinnedMesh +
                       " | TARGET=" + TargetBodyTriangles + " | GATE=" + gate +
                       " | VIEWS=" + ReviewViews.Length + " | OUTPUT=" + Path.GetFullPath(OutputRoot));
         }
@@ -135,6 +135,7 @@ namespace Invincible.EditorTools
         private static void WriteMeshReport(List<MeshRecord> records)
         {
             int skinnedTriangles = records.Where(r => r.skinned).Sum(r => r.triangles);
+            int largestSkinnedMesh = records.Where(r => r.skinned).Select(r => r.triangles).DefaultIfEmpty(0).Max();
             int totalTriangles = records.Sum(r => r.triangles);
             int invalidWeights = records.Sum(r => r.invalidWeights);
             int weightedVertices = records.Where(r => r.skinned).Sum(r => r.weightedVertices);
@@ -154,8 +155,9 @@ namespace Invincible.EditorTools
             string summary = "hero_path=" + HeroPath + "\n" +
                              "skinned_triangles=" + skinnedTriangles + "\n" +
                              "all_rendered_triangles=" + totalTriangles + "\n" +
-                             "target_body_triangles=" + TargetBodyTriangles + "\n" +
-                             "triangle_gate=" + (skinnedTriangles >= TargetBodyTriangles ? "MET" : "NOT_MET") + "\n" +
+                             "largest_skinned_mesh_triangles=" + largestSkinnedMesh + "\n" +
+                             "target_largest_skinned_mesh_triangles=" + TargetBodyTriangles + "\n" +
+                             "largest_mesh_triangle_gate=" + (largestSkinnedMesh >= TargetBodyTriangles ? "MET" : "NOT_MET") + "\n" +
                              "weighted_vertices=" + weightedVertices + "\n" +
                              "invalid_weight_indices=" + invalidWeights + "\n" +
                              "mesh_count=" + records.Count + "\n" +
