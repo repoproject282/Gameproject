@@ -208,3 +208,10 @@
 - UE5.8 Android Vulkan is a target configuration, not proof of support/performance for every desired rendering feature. Begin with the standard mobile renderer and profile on the Fold 8; do not assume Nanite, Lumen, desktop deferred rendering or ray tracing are available on the standard mobile path.
 - Phone-only constraint remains: user cannot run the desktop Unreal Editor locally. A remote/cloud machine with the exact Unreal toolchain and Android SDK/NDK is required for editor builds, packaging and rendered captures. Do not ask for desktop-only steps on the Fold 8 or claim GitHub-hosted standard runners include Unreal Engine.
 - Immediate parent checkpoint base: c6e469287b863267dadadfb70beb9302a7e130c1.
+
+
+## Unreal external capture runner — source implementation (2026-12-07)
+- Parent development HEAD: 712886269b4205155d17dc60665952f5ec9aab47; development only. Added Unreal/Tools/Capture/capture_review.py as a Linux/X11 remote-runner script. It launches a separately built Unreal executable with explicit capture/telemetry arguments, records the actual game display through FFmpeg, probes the resulting MP4, extracts a 4x3 filmstrip, validates required monotonic telemetry columns and ordering, and writes a SHA-256 manifest plus logs.
+- The runner refuses to mark a capture valid when the game exits early, video is missing, telemetry is absent/empty/malformed, timestamps do not advance, or telemetry spans less than 80% of the requested capture duration. It explicitly labels an empty events.jsonl as missing event instrumentation, not proof that no gameplay events occurred.
+- Validation performed: source-level review only. Python syntax compilation/CLI smoke test has not yet been run. No Unreal executable, X11 capture session, FFmpeg recording, game telemetry producer, MP4, filmstrip or Android build exists yet. The capture runner is a host-side component, not a working end-to-end clip pipeline until paired with the in-game telemetry subsystem.
+- Immediate parent checkpoint base: 712886269b4205155d17dc60665952f5ec9aab47.
