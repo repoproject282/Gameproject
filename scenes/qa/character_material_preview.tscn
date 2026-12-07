@@ -1,7 +1,0 @@
-[gd_scene load_steps=2 format=3]
-
-[sub_resource type="GDScript" id="GDScript_character_preview"]
-script/source = "extends Node3D\n\nconst CharacterAssetQA = preload(\"res://src/qa/character_asset_clip_qa.gd\")\n\nfunc _ready() -> void:\n\tvar preview := CharacterAssetQA.create_comic_material_preview()\n\tif preview == null:\n\t\tpush_error(\"Character material preview scene could not be assembled.\")\n\t\treturn\n\tadd_child(preview)\n\tprint(\"CHARACTER_MATERIAL_PREVIEW_CONTROLS=1 FRONT | 2 THREE_QUARTER | 3 MATERIAL_CLOSEUP\")\n\nfunc _unhandled_input(event: InputEvent) -> void:\n\tif not event is InputEventKey:\n\t\treturn\n\tvar key_event := event as InputEventKey\n\tif not key_event.pressed or key_event.echo:\n\t\treturn\n\tvar camera_name := \"\"\n\tmatch key_event.keycode:\n\t\tKEY_1:\n\t\t\tcamera_name = \"FrontCamera\"\n\t\tKEY_2:\n\t\t\tcamera_name = \"ThreeQuarterCamera\"\n\t\tKEY_3:\n\t\t\tcamera_name = \"MaterialCloseupCamera\"\n\tif camera_name.is_empty():\n\t\treturn\n\tvar camera := find_child(camera_name, true, false) as Camera3D\n\tif camera != null:\n\t\tcamera.make_current()\n\t\tget_viewport().set_input_as_handled()\n"
-
-[node name="CharacterMaterialPreviewQA" type="Node3D"]
-script = SubResource("GDScript_character_preview")
