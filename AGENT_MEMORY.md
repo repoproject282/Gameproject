@@ -230,3 +230,9 @@
 - Added a configurable Unreal startup timeout and separate timeout/error reporting for initialization, early game exit and missing telemetry completion. The script still requires monotonic telemetry to span at least 80% of the requested duration.
 - Validation status remains source-level only; Python syntax/CLI tests and actual FFmpeg/X11 capture are still pending. The game plugin and runner have not been compiled/executed together.
 - Immediate parent checkpoint base: 76f54cfdb6244be8200d3cfa4870eb7364cbd40c.
+
+
+## Unreal capture artifact integrity correction (2026-12-07)
+- Parent development HEAD: a189f1fce8b2a81dd021838f6304a96ed480208e; development only. Hardened capture_review.py to validate strictly increasing engine frame counters and positive frame delta times in addition to monotonic timestamps. Fixed event packaging so the host runner creates events.jsonl only when the game has not already emitted it; it no longer overwrites and destroys recorded gameplay events.
+- Validation remains source inspection only; no Unreal runtime, Python execution or FFmpeg capture has been run.
+- Immediate parent checkpoint base: a189f1fce8b2a81dd021838f6304a96ed480208e.

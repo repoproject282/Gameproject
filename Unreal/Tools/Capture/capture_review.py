@@ -57,16 +57,20 @@ def validate_telemetry(path: Path) -> tuple[int, float, float]:
         count = 0
         first = last = None
         previous = float("-inf")
+        previous_frame = -1
         for row in reader:
             try:
                 timestamp = float(row["monotonic_seconds"])
-                int(row["frame_counter"])
-                float(row["delta_seconds"])
+                frame_counter = int(row["frame_counter"])
+                delta_seconds = float(row["delta_seconds"])
             except (TypeError, ValueError, KeyError):
                 raise RuntimeError(f"Invalid telemetry values at data row {count + 2}")
             if timestamp < previous:
                 raise RuntimeError(f"Telemetry timestamps moved backwards at data row {count + 2}")
+            if frame_counter <= previous_frame or delta_seconds <= 0:
+                raise RuntimeError(f"Frame counter or delta time is invalid at data row {count + 2}")
             previous = timestamp
+            previous_frame = frame_counter
             first = timestamp if first is None else first
             last = timestamp
             count += 1
@@ -221,7 +225,8 @@ def main() -> int:
          "-frames:v", "1", str(filmstrip)],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
     )
-    events.write_text("", encoding="utf-8")
+    if not events.exists():
+        events.write_text("", encoding="utf-8")
     files = [video, filmstrip, telemetry, events, runtime_log, launcher_log, output / "ffmpeg.log"]
     metadata = {
         "capture_valid": True,
