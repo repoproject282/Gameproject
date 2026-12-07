@@ -138,6 +138,7 @@ namespace Invincible
                     Prim("Tree trunk", PrimitiveType.Cylinder, parent, p + Vector3.up * 2f, new Vector3(0.34f, 2f, 0.34f), trunk);
                     Prim("Tree canopy", PrimitiveType.Sphere, parent, p + Vector3.up * 4.7f, new Vector3(2.5f, 2.7f, 2.5f), foliage);
                 }
+            MeridianHighPolyAssetFactory.CreateAndPlace(parent);
         }
 
         private static void Tower(Transform parent, Vector3 p, float w, float d, float h, Material facade, Material glass, int seed)
