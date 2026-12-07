@@ -82,6 +82,7 @@ def main() -> int:
     parser.add_argument("--duration", type=float, default=12.0, help="Capture duration in seconds")
     parser.add_argument("--resolution", type=parse_resolution, default=(1920, 1080))
     parser.add_argument("--fps", type=int, default=60)
+    parser.add_argument("--startup-timeout", type=float, default=180.0, help="Seconds allowed for Unreal to initialize and start telemetry")
     parser.add_argument("--display", default=os.environ.get("DISPLAY", ""), help="X11 display, e.g. :99")
     parser.add_argument("--game-arg", action="append", default=[], help="Extra game argument; repeat as needed")
     args = parser.parse_args()
@@ -121,8 +122,6 @@ def main() -> int:
         "-preset", "veryfast", "-pix_fmt", "yuv420p",
         "-r", str(args.fps), "-fps_mode", "cfr", str(video),
     ]
-    ffmpeg_log = (output / "ffmpeg.log").open("w", encoding="utf-8")
-    capture = subprocess.Popen(ffmpeg_command, stdout=ffmpeg_log, stderr=subprocess.STDOUT)
     game_command = [
         str(game), "-game", "-log", f"-abslog={runtime_log}",
         "-invincible-capture",
@@ -130,19 +129,42 @@ def main() -> int:
         f"-invincible-telemetry={telemetry}",
         *args.game_arg,
     ]
-    capture_started_monotonic = time.monotonic()
-    started = capture_started_monotonic
     game_process = None
+    capture = None
+    ffmpeg_log = None
     early_exit = False
+    startup_timeout = False
+    capture_timeout = False
+    capture_started_monotonic = None
     try:
         with launcher_log.open("a", encoding="utf-8") as log_stream:
             game_process = subprocess.Popen(game_command, stdout=log_stream, stderr=subprocess.STDOUT)
-            deadline = started + args.duration
-            while time.monotonic() < deadline:
+            startup_deadline = time.monotonic() + args.startup_timeout
+            while time.monotonic() < startup_deadline:
                 if game_process.poll() is not None:
                     early_exit = True
                     break
-                time.sleep(min(0.2, max(0.01, deadline - time.monotonic())))
+                if runtime_log.is_file() and "Telemetry capture started:" in runtime_log.read_text(encoding="utf-8", errors="replace"):
+                    break
+                time.sleep(0.2)
+            else:
+                startup_timeout = True
+
+            if not early_exit and not startup_timeout:
+                capture_started_monotonic = time.monotonic()
+                ffmpeg_log = (output / "ffmpeg.log").open("w", encoding="utf-8")
+                capture = subprocess.Popen(ffmpeg_command, stdout=ffmpeg_log, stderr=subprocess.STDOUT)
+                capture_deadline = time.monotonic() + args.duration + 30.0
+                while time.monotonic() < capture_deadline:
+                    if telemetry.is_file() and telemetry.stat().st_size > 0:
+                        break
+                    if game_process.poll() is not None:
+                        early_exit = True
+                        break
+                    time.sleep(0.2)
+                else:
+                    capture_timeout = True
+
             if game_process.poll() is None:
                 game_process.terminate()
                 try:
@@ -154,17 +176,25 @@ def main() -> int:
         if game_process is not None and game_process.poll() is None:
             game_process.kill()
             game_process.wait()
-        if capture.poll() is None:
+        if capture is not None and capture.poll() is None:
             capture.send_signal(signal.SIGINT)
-        try:
-            capture.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            capture.kill()
-            capture.wait()
-        ffmpeg_log.close()
+        if capture is not None:
+            try:
+                capture.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                capture.kill()
+                capture.wait()
+        if ffmpeg_log is not None:
+            ffmpeg_log.close()
 
     if early_exit:
-        raise RuntimeError("Unreal exited before the requested capture duration; inspect runtime.log")
+        raise RuntimeError("Unreal exited before telemetry was saved; inspect runtime.log and launcher.log")
+    if startup_timeout:
+        raise RuntimeError("Unreal did not start telemetry before --startup-timeout; inspect runtime.log")
+    if capture_timeout:
+        raise RuntimeError("Telemetry was not saved before the capture timeout; inspect runtime.log")
+    if capture is None or capture_started_monotonic is None:
+        raise RuntimeError("FFmpeg did not start after the game telemetry recorder became ready")
     if capture.returncode not in (0, 255):
         raise RuntimeError(f"FFmpeg capture failed with exit code {capture.returncode}; inspect ffmpeg.log")
     if not video.is_file() or video.stat().st_size == 0:

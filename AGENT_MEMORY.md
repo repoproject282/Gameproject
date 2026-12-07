@@ -223,3 +223,10 @@
 - Capture duration and output path are command-line configurable. StopCapture writes telemetry.csv and events.jsonl under the requested output directory. The subsystem does not invent flight/combat state and does not change normal gameplay when capture is not requested.
 - Validation status: source and API-shape inspection only. No Unreal Engine editor/compiler is available in this environment, so plugin compilation, UHT generation, subsystem tick behavior, CSV output, Android packaging and real game capture are UNVERIFIED. The host capture runner has not yet been exercised against a game executable.
 - Immediate parent checkpoint base: 08546ba7693e2f39ffb29769c291c9a8d012082e.
+
+
+## Unreal capture runner synchronization correction (2026-12-07)
+- Parent development HEAD: 76f54cfdb6244be8200d3cfa4870eb7364cbd40c; development only. Corrected the host runner lifecycle so it launches Unreal first, waits for the runtime telemetry subsystem's explicit "Telemetry capture started" log marker, then starts FFmpeg on the same X11 display. It waits for the subsystem to finish and save telemetry.csv before stopping the game/capture process. This avoids counting editor/game startup time as requested capture time and avoids clipping the recorder's configured duration.
+- Added a configurable Unreal startup timeout and separate timeout/error reporting for initialization, early game exit and missing telemetry completion. The script still requires monotonic telemetry to span at least 80% of the requested duration.
+- Validation status remains source-level only; Python syntax/CLI tests and actual FFmpeg/X11 capture are still pending. The game plugin and runner have not been compiled/executed together.
+- Immediate parent checkpoint base: 76f54cfdb6244be8200d3cfa4870eb7364cbd40c.
