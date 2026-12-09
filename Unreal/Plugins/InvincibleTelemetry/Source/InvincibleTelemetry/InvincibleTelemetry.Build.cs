@@ -9,7 +9,9 @@ public class InvincibleTelemetry : ModuleRules
         {
             "Core",
             "CoreUObject",
-            "Engine"
+            "Engine",
+            "EnhancedInput",
+            "InputCore"
         });
     }
 }

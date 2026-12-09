@@ -236,3 +236,14 @@
 - Parent development HEAD: a189f1fce8b2a81dd021838f6304a96ed480208e; development only. Hardened capture_review.py to validate strictly increasing engine frame counters and positive frame delta times in addition to monotonic timestamps. Fixed event packaging so the host runner creates events.jsonl only when the game has not already emitted it; it no longer overwrites and destroys recorded gameplay events.
 - Validation remains source inspection only; no Unreal runtime, Python execution or FFmpeg capture has been run.
 - Immediate parent checkpoint base: a189f1fce8b2a81dd021838f6304a96ed480208e.
+
+
+## Unreal flight character foundation — source implementation (2026-12-09)
+- Official engine direction: Unreal Engine 5.8 is now the primary project. The older Godot and Unity trees are preserved as historical/fallback references; new gameplay work belongs under Unreal/. Work only on development; main remains protected.
+- Parent development HEAD: 9bb97e829988cf43a27c11fbfa9d23aac98d5be4.
+- Added AInvincibleHeroCharacter to the existing InvincibleTelemetry runtime plugin. It provides an Enhanced Input runtime mapping for keyboard and gamepad, a spring-arm follow camera, flying CharacterMovement configuration, momentum-oriented acceleration/drag, altitude-loss dive energy, pull-up slingshot impulse, boost drain/recharge, speed-scaled bank/FOV, and near-miss proximity checks. Flight states are Hover, Cruise, Dive, Slingshot, Boost and WallSkim; state changes and slingshot events are sent to the existing opt-in telemetry event stream.
+- Updated the plugin module dependencies for EnhancedInput and InputCore. Existing Godot/Unity projects, project settings and workflows were not modified.
+- This is a reusable C++ character/controller foundation, not yet a fully bootstrapped playable map: no GameMode, map, hero mesh/animation Blueprint or spawn flow has been created. The existing project descriptor has no game module and the Unreal folder has no content assets. A subsequent slice must add a game startup module/GameMode/map and bind this character before claiming playable end-to-end gameplay.
+- Validation: source-level review only. No Unreal 5.8 toolchain is installed in this session; UHT/C++ compilation, Editor/PIE, packaged Android ARM64, remote rendered capture and physical Galaxy Z Fold 8 runtime remain UNVERIFIED. No gameplay footage or performance claims are made.
+- Immediate parent checkpoint base: 9bb97e829988cf43a27c11fbfa9d23aac98d5be4.
+- Memory checkpoint base SHA: 9bb97e829988cf43a27c11fbfa9d23aac98d5be4.
