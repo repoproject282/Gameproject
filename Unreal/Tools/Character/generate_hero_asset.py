@@ -139,6 +139,7 @@ def main():
         b=arm.edit_bones.new(name); b.head=head; b.tail=tail
         if parent: b.parent=arm.edit_bones[parent]
     bpy.ops.object.mode_set(mode="OBJECT"); rig.show_in_front=True
+    create_animation_actions(rig)
     bpy.ops.object.select_all(action="DESELECT")
     for o in objects: o.select_set(True)
     bpy.context.view_layer.objects.active=objects[0]; bpy.ops.object.join()

@@ -347,3 +347,9 @@
 - These are functional blockout poses only, not realistic finished animation or motion capture. Shoulder/hip deformation, root motion, timing, transitions and animation retargeting must be reviewed and refined in Blender/UE 5.8.
 - Validation: source update committed; the generated FBX has not been produced or imported. No engine animation playback, rendered footage, Android build or Fold 8 proof is claimed.
 - Immediate parent checkpoint base: bfd9fdf4ef18f59923b8e1fb63eb439da0426a4c.
+
+
+## Hero generator animation-action invocation fix — 2026-12-10
+- Parent development HEAD verified before writing: 04d94cafc909d4abeae2019850a980a478fa926e. Review found the previous animation-actions commit defined the three Blender actions but did not invoke the function after creating the armature. Added the missing call so Idle, Flight and CombatGuard actions are actually authored before FBX export.
+- This is a source correction; the generated FBX has not yet been produced or imported into UE 5.8. Animation quality and deformation remain unverified.
+- Immediate parent checkpoint base: 04d94cafc909d4abeae2019850a980a478fa926e.
