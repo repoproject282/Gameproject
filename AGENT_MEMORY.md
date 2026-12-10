@@ -272,3 +272,10 @@
 - This does not create a playable map or configure the project's startup map. The Unreal project descriptor still needs the Invincible module declaration and the GameMode must be selected by a map or project default before launch. No Unreal compile, PIE session, Android package, rendered capture or Fold 8 verification is claimed.
 - Validation: checked include/module names against the current plugin tree and target/module setup. UBT/UHT remain unavailable here. Next step is descriptor integration, then a valid startup world/map workflow and real remote compilation.
 - Immediate parent checkpoint base: 26424ffb427b8d92692fde6e9c4b7dacc247bc16.
+
+
+## Unreal project descriptor and GameMode registration — 2026-12-10
+- Parent development HEAD verified immediately before this change: 4efe97c8d5083128f97c512e8be64cf248146880; main was separately read as 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322 and was not modified. Updated Unreal/Invincible.uproject to register the native Invincible Runtime module, and set GlobalDefaultGameMode to /Script/Invincible.InvincibleGameMode in Unreal/Config/DefaultEngine.ini.
+- The Unreal project now has Game and Editor target definitions, a primary game module, and a native GameMode configured as the global default. A startup map is deliberately still unassigned: no valid .umap asset exists yet. This is a code/bootstrap foundation, not yet a launchable packaged game.
+- Validation: JSON parsed in authoring review; module, GameMode and plugin names cross-checked against the added source paths. No UnrealBuildTool/UHT compile, Editor launch, Android build, gameplay recording, or Fold 8 test has occurred. The remote pipeline still needs a provisioned Unreal 5.8/Android/GPU runner and a real map asset.
+- Immediate parent checkpoint base: 4efe97c8d5083128f97c512e8be64cf248146880.

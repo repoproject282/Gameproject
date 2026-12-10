@@ -3,7 +3,13 @@
   "EngineAssociation": "5.8",
   "Category": "Games",
   "Description": "Original superhero action game prototype. Separate Unreal migration project; existing Godot and Unity projects are preserved.",
-  "Modules": [],
+  "Modules": [
+    {
+      "Name": "Invincible",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
   "Plugins": [
     {
       "Name": "EnhancedInput",
