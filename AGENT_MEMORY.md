@@ -265,3 +265,10 @@
 - This commit establishes UBT target/module rules only. The .uproject descriptor is not yet declaring the module, and no module startup source, GameMode, map, compile, Android package or runtime capture is claimed. The next atomic step adds the module entry/startup implementation and a GameMode that selects AInvincibleHeroCharacter as the default pawn; project descriptor integration follows separately.
 - Validation: source structure reviewed; UnrealBuildTool/UHT compilation is not available in this session. Preserve the existing Godot/Unity trees and all non-development branches.
 - Immediate parent checkpoint base: 357d67825ecfd97c4eabdca422391b9ea091cc1b.
+
+
+## Unreal native game module and first GameMode — 2026-12-10
+- Parent development HEAD verified before writing: 26424ffb427b8d92692fde6e9c4b7dacc247bc16. Added the primary game module entry point and AInvincibleGameMode. The GameMode uses the existing AInvincibleHeroCharacter from the InvincibleTelemetry runtime plugin as DefaultPawnClass and the native APlayerController, providing the first native spawn configuration without replacing or duplicating the flight character.
+- This does not create a playable map or configure the project's startup map. The Unreal project descriptor still needs the Invincible module declaration and the GameMode must be selected by a map or project default before launch. No Unreal compile, PIE session, Android package, rendered capture or Fold 8 verification is claimed.
+- Validation: checked include/module names against the current plugin tree and target/module setup. UBT/UHT remain unavailable here. Next step is descriptor integration, then a valid startup world/map workflow and real remote compilation.
+- Immediate parent checkpoint base: 26424ffb427b8d92692fde6e9c4b7dacc247bc16.
