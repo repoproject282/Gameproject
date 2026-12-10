@@ -279,3 +279,11 @@
 - The Unreal project now has Game and Editor target definitions, a primary game module, and a native GameMode configured as the global default. A startup map is deliberately still unassigned: no valid .umap asset exists yet. This is a code/bootstrap foundation, not yet a launchable packaged game.
 - Validation: JSON parsed in authoring review; module, GameMode and plugin names cross-checked against the added source paths. No UnrealBuildTool/UHT compile, Editor launch, Android build, gameplay recording, or Fold 8 test has occurred. The remote pipeline still needs a provisioned Unreal 5.8/Android/GPU runner and a real map asset.
 - Immediate parent checkpoint base: 4efe97c8d5083128f97c512e8be64cf248146880.
+
+
+## Unreal remote flight-test map generation — 2026-12-10
+- Parent development HEAD verified before writing: c8bb554f160955af84fca6f5f45ef2d4e1273b51. Added Unreal/Tools/Map/generate_flight_test_map.py, a deterministic Unreal Editor Python script that creates /Game/Maps/FlightTest with a collision floor, a small scaled-cube skyline course, a PlayerStart and basic directional/sky lighting. It uses engine-provided basic meshes only; it is a graybox flight test environment, not final city art or hero assets.
+- Updated the authorized Unreal CI workflow to validate the map-generator syntax, require the native game/editor module files, build the editor target first, invoke UnrealEditor-Cmd with the generator, verify the resulting FlightTest.umap, then build the game target before the existing Linux/Android packaging and real capture stages.
+- The generated .umap is created on the provisioned runner during the workflow and is not checked into Git. No runner availability, Unreal Editor execution, map-generation success, UBT compile, Android package or footage is claimed until a remote workflow_dispatch run executes successfully.
+- Validation pending: the push-triggered hosted source-validation job will syntax-check the generator and capture runner. The remote job remains opt-in and requires the documented UE 5.8/Android/GPU self-hosted runner.
+- Immediate parent checkpoint base: c8bb554f160955af84fca6f5f45ef2d4e1273b51.
