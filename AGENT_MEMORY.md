@@ -287,3 +287,11 @@
 - The generated .umap is created on the provisioned runner during the workflow and is not checked into Git. No runner availability, Unreal Editor execution, map-generation success, UBT compile, Android package or footage is claimed until a remote workflow_dispatch run executes successfully.
 - Validation pending: the push-triggered hosted source-validation job will syntax-check the generator and capture runner. The remote job remains opt-in and requires the documented UE 5.8/Android/GPU self-hosted runner.
 - Immediate parent checkpoint base: c8bb554f160955af84fca6f5f45ef2d4e1273b51.
+
+
+## Unreal editor automation and startup-map configuration — 2026-12-10
+- Parent development HEAD verified before writing: ae325f80188b8c7baebb89ad51132b777a9cd9f9. Enabled the Unreal PythonScriptPlugin and EditorScriptingUtilities editor plugins so the authorized remote pipeline can run the committed Editor Python map-generation script. These are editor automation dependencies; they do not replace the runtime gameplay module.
+- Configured GameDefaultMap and EditorStartupMap to /Game/Maps/FlightTest, and retained /Script/Invincible.InvincibleGameMode as GlobalDefaultGameMode. The asset is generated during the remote build workflow before game packaging; it is not yet present in the repository itself.
+- The generator produces a functional graybox course from engine primitive meshes, floor collision, a PlayerStart and basic lights. It is only a temporary flight/telemetry test arena, not the finished open-world city, premium hero model or final art direction.
+- No editor commandlet run, map binary, UBT compile, Android package, MP4/filmstrip, or physical Fold 8 verification has occurred. Those remain dependent on a provisioned Unreal 5.8 self-hosted runner and a successful opt-in remote pipeline run.
+- Immediate parent checkpoint base: ae325f80188b8c7baebb89ad51132b777a9cd9f9.
