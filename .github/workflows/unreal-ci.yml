@@ -74,7 +74,7 @@ jobs:
           print("INFO: The remote editor step generates the FlightTest map before packaging and capture.")
       - name: Validate capture runner and telemetry acceptance tests
         run: |
-          python -m py_compile Unreal/Tools/Capture/capture_review.py Unreal/Tools/Capture/test_capture_review.py Unreal/Tools/Map/generate_flight_test_map.py
+          python -m py_compile Unreal/Tools/Capture/capture_review.py Unreal/Tools/Capture/test_capture_review.py Unreal/Tools/Map/generate_flight_test_map.py Unreal/Tools/Character/generate_hero_asset.py
           python -m unittest discover -s Unreal/Tools/Capture -p 'test_*.py' -v
           python Unreal/Tools/Capture/capture_review.py --help
       - name: Upload source-validation record

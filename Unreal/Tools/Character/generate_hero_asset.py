@@ -170,7 +170,7 @@ def main():
     print("INVINCIBLE_HERO_FBX={}".format(OUT))
     print("TRIANGLES={}".format(tri))
     print("BONES={}".format(len(BONES)))
-    print("ANIMATIONS=Idle,Flight,CombatGuard)
+    print("ANIMATIONS=Idle,Flight,CombatGuard")
     print("STATUS=FIRST_PASS_REQUIRES_UNREAL_REVIEW")
 
 if __name__=="__main__": main()

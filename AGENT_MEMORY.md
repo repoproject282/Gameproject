@@ -353,3 +353,11 @@
 - Parent development HEAD verified before writing: 04d94cafc909d4abeae2019850a980a478fa926e. Review found the previous animation-actions commit defined the three Blender actions but did not invoke the function after creating the armature. Added the missing call so Idle, Flight and CombatGuard actions are actually authored before FBX export.
 - This is a source correction; the generated FBX has not yet been produced or imported into UE 5.8. Animation quality and deformation remain unverified.
 - Immediate parent checkpoint base: 04d94cafc909d4abeae2019850a980a478fa926e.
+
+
+## Hero generator syntax repair and CI coverage — 2026-12-10
+- Parent development HEAD verified immediately before writing: 51d2ecee8da515ae429866f35258af46e6a22166; current branch: development only.
+- Fixed an unterminated string in the hero FBX generator's final animation-status print statement. This syntax error prevented Python/Blender from parsing the script, so the generator could not run even though its animation-action function was now invoked.
+- Added Unreal/Tools/Character/generate_hero_asset.py to the hosted CI Python bytecode compilation step. This verifies Python syntax without importing Blender or pretending to validate the Blender scene, FBX output, rig deformation, animation quality or Unreal import.
+- No Blender executable run, FBX generation, UE 5.8 import/build, rendered capture, Android package or Galaxy Z Fold 8 test is claimed. The model remains a first-pass blockout with rigid weights and placeholder pose actions; it is not a production-quality 70k-triangle hero.
+- Immediate parent checkpoint base: 51d2ecee8da515ae429866f35258af46e6a22166.
