@@ -113,6 +113,44 @@ def create_animation_actions(rig):
     rig["AnimationActions"] = "AN_Invincible_Idle;AN_Invincible_Flight;AN_Invincible_CombatGuard"
 
 
+def assign_blended_skin_weights(mesh, rig):
+    """Assign normalized spatial influences from the nearest deform-bone segments."""
+    bone_segments = []
+    for bone in rig.data.bones:
+        if bone.use_deform:
+            head = rig.matrix_world @ bone.head_local
+            tail = rig.matrix_world @ bone.tail_local
+            segment = tail - head
+            length_sq = max(segment.length_squared, 1.0e-8)
+            bone_segments.append((bone.name, head, segment, length_sq))
+
+    groups = {}
+    for group in list(mesh.vertex_groups):
+        mesh.vertex_groups.remove(group)
+    for name, _, _, _ in bone_segments:
+        groups[name] = mesh.vertex_groups.new(name=name)
+
+    def distance_to_segment(point, head, segment, length_sq):
+        alpha = max(0.0, min(1.0, (point - head).dot(segment) / length_sq))
+        return (point - (head + segment * alpha)).length
+
+    max_influences = 4
+    influence_radius = 0.34
+    for vertex in mesh.data.vertices:
+        point = mesh.matrix_world @ vertex.co
+        candidates = [
+            (distance_to_segment(point, head, segment, length_sq), name)
+            for name, head, segment, length_sq in bone_segments
+        ]
+        nearby = [item for item in candidates if item[0] <= influence_radius]
+        selected = sorted(nearby or candidates, key=lambda item: item[0])[:max_influences]
+        raw = [(name, 1.0 / max(distance, 0.035) ** 2)
+               for distance, name in selected]
+        total = sum(weight for _, weight in raw)
+        for name, weight in raw:
+            groups[name].add([vertex.index], weight / total, "REPLACE")
+
+
 def main():
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     mats={
@@ -153,11 +191,13 @@ def main():
         dec.ratio=TRIANGLE_TARGET/float(tri)
         bpy.ops.object.modifier_apply(modifier=dec.name)
     tri=sum(len(p.vertices)-2 for p in mesh.data.polygons)
+    assign_blended_skin_weights(mesh, rig)
     mod=mesh.modifiers.new("Armature_Deform","ARMATURE"); mod.object=rig
     mesh.parent=rig
     mesh["TriangleCount"]=tri; mesh["TriangleTarget"]=TRIANGLE_TARGET
     mesh["AssetStatus"]="FIRST_PASS_RIGGED_BASE_NOT_FINAL_SCULPT"
-    mesh["ReviewRequired"]="Validate silhouette, topology, skin weights, joint deformation and materials in UE5.8."
+    mesh["SkinWeightMethod"]="TOP_4_BONE_SEGMENT_DISTANCE_NORMALIZED"
+    mesh["ReviewRequired"]="Validate silhouette, topology, blended skin weights, joint deformation and materials in UE5.8."
     OUT.parent.mkdir(parents=True,exist_ok=True)
     bpy.ops.object.select_all(action="DESELECT"); rig.select_set(True); mesh.select_set(True)
     bpy.context.view_layer.objects.active=rig

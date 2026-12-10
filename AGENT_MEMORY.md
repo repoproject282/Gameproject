@@ -361,3 +361,11 @@
 - Added Unreal/Tools/Character/generate_hero_asset.py to the hosted CI Python bytecode compilation step. This verifies Python syntax without importing Blender or pretending to validate the Blender scene, FBX output, rig deformation, animation quality or Unreal import.
 - No Blender executable run, FBX generation, UE 5.8 import/build, rendered capture, Android package or Galaxy Z Fold 8 test is claimed. The model remains a first-pass blockout with rigid weights and placeholder pose actions; it is not a production-quality 70k-triangle hero.
 - Immediate parent checkpoint base: 51d2ecee8da515ae429866f35258af46e6a22166.
+
+
+## Hero blockout blended skin-weight pass — 2026-12-10
+- Parent development HEAD verified before writing: b96d72fa7d23de52b3f47b630b9c4c0cfcc310a3. Work remains on development only.
+- Replaced the generator's rigid one-bone-per-part vertex weights with a spatial weighting pass based on distance to each deform-bone segment. Each vertex receives up to four nearby influences with inverse-square falloff and normalized weights; groups are rebuilt to match deform-bone names.
+- The mesh is still a joined collection of overlapping UV-sphere body parts, not a continuous production topology or final anatomical sculpt. Spatial weights improve the blockout's potential joint transitions but cannot establish good deformation without Blender pose tests and UE 5.8 inspection.
+- CI can validate Python syntax only. Blender is not installed in this execution environment; no FBX generation, weight visualization, deformation test, Unreal import/build, rendered clip, Android package or Fold 8 proof is claimed.
+- Immediate parent checkpoint base: b96d72fa7d23de52b3f47b630b9c4c0cfcc310a3.
