@@ -28,13 +28,13 @@ void AInvincibleFlightHUD::DrawHUD()
     float Y = 32.0f;
     const float LineHeight = 24.0f;
     const FLinearColor Accent(0.12f, 0.62f, 1.0f, 1.0f);
-    const FLinearColor TextColor(0.92f, 0.96f, 1.0f, 1.0f);
-    const UFont* Font = GEngine ? GEngine->GetSmallFont() : nullptr;
+    UFont* Font = GEngine ? GEngine->GetSmallFont() : nullptr;
     if (!Font)
     {
         return;
     }
 
+    Canvas->SetDrawColor(FColor(235, 245, 255, 255));
     Canvas->DrawText(Font, TEXT("INVINCIBLE  |  FLIGHT TELEMETRY"), X, Y, 1.25f, 1.25f, FFontRenderInfo());
     Y += LineHeight * 1.5f;
     Canvas->DrawText(Font, FString::Printf(TEXT("STATE     %s"), *FlightState), X, Y, 1.1f, 1.1f, FFontRenderInfo());
@@ -56,5 +56,4 @@ void AInvincibleFlightHUD::DrawHUD()
     const float BarY = Y + LineHeight;
     Canvas->K2_DrawBox(FVector2D(X, BarY), FVector2D(BarWidth, BarHeight), 1.0f, FLinearColor(0.08f, 0.12f, 0.18f, 0.9f));
     Canvas->K2_DrawBox(FVector2D(X, BarY), FVector2D(BarWidth * Hero->GetBoostMeter(), BarHeight), 1.0f, Accent);
-    Canvas->SetDrawColor(TextColor.ToFColor(true));
 }

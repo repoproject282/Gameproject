@@ -309,3 +309,10 @@
 - The HUD reads live values from the possessed AInvincibleHeroCharacter and returns without drawing if no hero is possessed. It is a debug/playtest overlay, not the final cinematic UI. No combat display is invented.
 - Validation: source reviewed against existing public hero getters and UE HUD/Canvas interfaces. UBT/UHT compile and runtime rendering remain unverified because no Unreal 5.8 engine runner has been used.
 - Immediate parent checkpoint base: b52bc1ce1e7d7724ab5410b4aa96531e8b46aa7e.
+
+
+## Wire flight HUD into default Unreal GameMode — 2026-12-10
+- Parent development HEAD verified before writing: 28248b8b89caca59072d6a56d8ae730f259b497f. Registered AInvincibleFlightHUD as the GameMode HUDClass, so the configured FlightTest map will use the live flight-state/speed/dive/boost overlay when the native GameMode runs. Also moved the HUD text draw color setup before text rendering and removed a trailing unused draw-color assignment.
+- The overlay is enabled through the existing GameMode; no separate Blueprint setup is required. It is still source-only until the Unreal Editor and game target compile and run. No gameplay video or HUD screenshot is claimed.
+- Validation: class names/includes and GameMode assignment cross-checked; hosted Actions static job does not compile C++. Unreal 5.8 UBT/UHT and runtime validation remain pending.
+- Immediate parent checkpoint base: 28248b8b89caca59072d6a56d8ae730f259b497f.
