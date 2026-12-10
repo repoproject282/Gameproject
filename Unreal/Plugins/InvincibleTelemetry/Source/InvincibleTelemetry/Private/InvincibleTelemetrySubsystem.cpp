@@ -1,5 +1,7 @@
 #include "InvincibleTelemetrySubsystem.h"
 
+#include "InvincibleHeroCharacter.h"
+
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -77,8 +79,23 @@ void UInvincibleTelemetrySubsystem::Tick(float DeltaTime)
         }
     }
 
+    FString FlightStateName = TEXT("N/A");
+    float DiveEnergyValue = -1.0f;
+    float BoostMeterValue = -1.0f;
+    float HeroSpeedMetersPerSecond = -1.0f;
+    if (const AInvincibleHeroCharacter* Hero = Cast<AInvincibleHeroCharacter>(HeroActor.Get()))
+    {
+        const UEnum* FlightEnum = StaticEnum<EInvincibleFlightState>();
+        FlightStateName = FlightEnum
+            ? FlightEnum->GetNameStringByValue(static_cast<int64>(Hero->GetFlightState()))
+            : TEXT("Unknown");
+        DiveEnergyValue = Hero->GetDiveEnergy();
+        BoostMeterValue = Hero->GetBoostMeter();
+        HeroSpeedMetersPerSecond = Hero->GetSpeedMetersPerSecond();
+    }
+
     CsvBuffer += FString::Printf(
-        TEXT("%.9f,%llu,%.6f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,N/A,N/A\n"),
+        TEXT("%.9f,%llu,%.6f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%s,N/A,%.3f,%.3f,%.3f\\n"),
         Now,
         static_cast<unsigned long long>(GFrameCounter),
         DeltaTime,
@@ -87,7 +104,9 @@ void UInvincibleTelemetrySubsystem::Tick(float DeltaTime)
         HeroVelocity.X, HeroVelocity.Y, HeroVelocity.Z,
         bCameraValid ? TEXT("true") : TEXT("false"),
         CameraLocation.X, CameraLocation.Y, CameraLocation.Z,
-        CameraRotation.Pitch, CameraRotation.Yaw, CameraRotation.Roll
+        CameraRotation.Pitch, CameraRotation.Yaw, CameraRotation.Roll,
+        *FlightStateName,
+        HeroSpeedMetersPerSecond, DiveEnergyValue, BoostMeterValue
     );
 
     if (CaptureDurationSeconds > 0.0f && Now - CaptureStartSeconds >= CaptureDurationSeconds)
@@ -133,7 +152,7 @@ void UInvincibleTelemetrySubsystem::StartCapture()
     const FString OutputDirectory = FPaths::GetPath(OutputPath);
     IFileManager::Get().MakeDirectory(*OutputDirectory, true);
 
-    CsvBuffer = TEXT("monotonic_seconds,frame_counter,delta_seconds,hero_valid,hero_x,hero_y,hero_z,velocity_x,velocity_y,velocity_z,camera_valid,camera_x,camera_y,camera_z,camera_pitch,camera_yaw,camera_roll,flight_state,combat_state\n");
+    CsvBuffer = TEXT("monotonic_seconds,frame_counter,delta_seconds,hero_valid,hero_x,hero_y,hero_z,velocity_x,velocity_y,velocity_z,camera_valid,camera_x,camera_y,camera_z,camera_pitch,camera_yaw,camera_roll,flight_state,combat_state,hero_speed_mps,dive_energy,boost_meter\\n");
     EventBuffer.Reset();
     CaptureStartSeconds = FPlatformTime::Seconds();
     NextHeroSearchSeconds = 0.0;

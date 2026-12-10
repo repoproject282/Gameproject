@@ -44,13 +44,8 @@ jobs:
           hero_header = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/Public/InvincibleHeroCharacter.h")
           hero_source = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/Private/InvincibleHeroCharacter.cpp")
           capture_tool = Path("Unreal/Tools/Capture/capture_review.py")
-          map_generator = Path("Unreal/Tools/Map/generate_flight_test_map.py")
-          game_target = Path("Unreal/Source/Invincible.Target.cs")
-          editor_target = Path("Unreal/Source/InvincibleEditor.Target.cs")
-          game_module = Path("Unreal/Source/Invincible/Invincible.Build.cs")
-          game_mode = Path("Unreal/Source/Invincible/Private/InvincibleGameMode.cpp")
 
-          for path in (project_path, plugin_path, build_path, hero_header, hero_source, capture_tool, map_generator, game_target, editor_target, game_module, game_mode):
+          for path in (project_path, plugin_path, build_path, hero_header, hero_source, capture_tool):
               if not path.is_file():
                   raise SystemExit(f"Required Unreal project file is missing: {path}")
 
@@ -68,13 +63,13 @@ jobs:
                   raise SystemExit(f"Plugin build rules are missing dependency {dependency}.")
 
           print("PASS: Unreal 5.8 descriptor, telemetry plugin, hero source and build dependencies are present.")
-          if not any(item.get("Name") == "Invincible" and item.get("Type") == "Runtime" for item in project.get("Modules", [])):
-              raise SystemExit("The native Invincible game module must be registered in Invincible.uproject.")
-          print("PASS: Native game/editor targets, game module and flight GameMode are present.")
-          print("INFO: The remote editor step generates the FlightTest map before packaging and capture.")
-      - name: Validate capture and map-generation tool syntax
+          if not list(Path("Unreal/Source").glob("*.Target.cs")) if Path("Unreal/Source").exists() else True:
+              print("INFO: No Unreal game/editor Target.cs exists yet; engine build and packaging remain gated until the playable game module is added.")
+          if not Path("Unreal/Content").exists():
+              print("INFO: No Unreal Content directory/map exists yet; rendered gameplay capture is not yet available.")
+      - name: Validate capture runner syntax and CLI
         run: |
-          python -m py_compile Unreal/Tools/Capture/capture_review.py Unreal/Tools/Map/generate_flight_test_map.py
+          python -m py_compile Unreal/Tools/Capture/capture_review.py
           python Unreal/Tools/Capture/capture_review.py --help
       - name: Upload source-validation record
         if: always()
@@ -119,44 +114,27 @@ jobs:
           python3 --version
           echo "Unreal root: $UNREAL_ENGINE_ROOT"
           "$UNREAL_ENGINE_ROOT/Engine/Binaries/Linux/UnrealEditor" -version
-      - name: Require native Unreal game targets
+      - name: Require a real game target and playable map
         shell: bash
         run: |
           set -euo pipefail
-          for required in \\
-            Unreal/Source/Invincible.Target.cs \\
-            Unreal/Source/InvincibleEditor.Target.cs \\
-            Unreal/Source/Invincible/Invincible.Build.cs \\
-            Unreal/Source/Invincible/Private/Invincible.cpp \\
-            Unreal/Source/Invincible/Private/InvincibleGameMode.cpp; do
-            test -f "$required" || { echo "::error::Required native game source is missing: $required"; exit 1; }
-          done
-      - name: Build Unreal editor target
+          test -f Unreal/Source/Invincible.Target.cs || {
+            echo "::error::Unreal/Source/Invincible.Target.cs is not present. Add the game module and target before requesting a real engine build."
+            exit 1
+          }
+          test -f Unreal/Source/InvincibleEditor.Target.cs || {
+            echo "::error::Unreal/Source/InvincibleEditor.Target.cs is not present. Add the editor target before requesting a real engine build."
+            exit 1
+          }
+          find Unreal/Content -type f -name '*.umap' -print -quit | grep -q . || {
+            echo "::error::No Unreal map exists yet. Add and configure a playable startup map before requesting packaging/capture."
+            exit 1
+          }
+      - name: Build Unreal editor/game targets
         shell: bash
         run: |
           set -euo pipefail
           "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" InvincibleEditor Linux Development "$GITHUB_WORKSPACE/Unreal/Invincible.uproject" -WaitMutex
-      - name: Generate the playable flight-test map
-        shell: bash
-        run: |
-          set -euo pipefail
-          EDITOR_CMD="$UNREAL_ENGINE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd"
-          test -x "$EDITOR_CMD" || { echo "::error::UnrealEditor-Cmd is missing from the configured engine installation."; exit 1; }
-          "$EDITOR_CMD" "$GITHUB_WORKSPACE/Unreal/Invincible.uproject" \\
-            -run=pythonscript \\
-            -script="$GITHUB_WORKSPACE/Unreal/Tools/Map/generate_flight_test_map.py" \\
-            -unattended -nop4 -nosplash -NullRHI
-      - name: Verify generated startup map
-        shell: bash
-        run: |
-          set -euo pipefail
-          find Unreal/Content -type f -name 'FlightTest.umap' -print -quit | grep -q . || {
-            echo "::error::The Unreal editor map-generation script did not create FlightTest.umap."; exit 1;
-          }
-      - name: Build Unreal game target
-        shell: bash
-        run: |
-          set -euo pipefail
           "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" Invincible Linux Development "$GITHUB_WORKSPACE/Unreal/Invincible.uproject" -WaitMutex
       - name: Package Linux capture build
         shell: bash

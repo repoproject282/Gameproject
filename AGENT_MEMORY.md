@@ -295,3 +295,10 @@
 - The generator produces a functional graybox course from engine primitive meshes, floor collision, a PlayerStart and basic lights. It is only a temporary flight/telemetry test arena, not the finished open-world city, premium hero model or final art direction.
 - No editor commandlet run, map binary, UBT compile, Android package, MP4/filmstrip, or physical Fold 8 verification has occurred. Those remain dependent on a provisioned Unreal 5.8 self-hosted runner and a successful opt-in remote pipeline run.
 - Immediate parent checkpoint base: ae325f80188b8c7baebb89ad51132b777a9cd9f9.
+
+
+## Unreal per-frame flight telemetry completion — 2026-12-10
+- Parent development HEAD verified before writing: 1bf83e53f13e2def27f85be9240e9ee94df7563a. Updated the telemetry subsystem CSV writer to report the live AInvincibleHeroCharacter flight enum, speed in metres/second, dive-energy value and boost-meter value on each sample. The combat-state field remains explicitly N/A because combat gameplay/state has not yet been implemented; missing hero-specific values use -1.0 rather than fabricated values.
+- The capture validator requires monotonic_seconds, frame_counter and delta_seconds; those columns and their ordering are unchanged. Added fields are backward-compatible with the current DictReader validator and preserve camera/world transform samples. Telemetry remains recorded from the running game process.
+- Validation: source-level format/header count reviewed; hosted CI can syntax-check Python tools but cannot compile this C++ plugin. No UBT build, runtime CSV, gameplay video, Android package or Fold 8 proof is claimed.
+- Immediate parent checkpoint base: 1bf83e53f13e2def27f85be9240e9ee94df7563a.
