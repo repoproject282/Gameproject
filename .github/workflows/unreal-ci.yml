@@ -72,9 +72,10 @@ jobs:
               raise SystemExit("The native Invincible game module must be registered in Invincible.uproject.")
           print("PASS: Native game/editor targets, game module and flight GameMode are present.")
           print("INFO: The remote editor step generates the FlightTest map before packaging and capture.")
-      - name: Validate capture and map-generation tool syntax
+      - name: Validate capture runner and telemetry acceptance tests
         run: |
-          python -m py_compile Unreal/Tools/Capture/capture_review.py Unreal/Tools/Map/generate_flight_test_map.py
+          python -m py_compile Unreal/Tools/Capture/capture_review.py Unreal/Tools/Capture/test_capture_review.py Unreal/Tools/Map/generate_flight_test_map.py
+          python -m unittest discover -s Unreal/Tools/Capture -p 'test_*.py' -v
           python Unreal/Tools/Capture/capture_review.py --help
       - name: Upload source-validation record
         if: always()

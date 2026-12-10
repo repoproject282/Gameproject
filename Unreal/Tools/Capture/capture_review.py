@@ -16,7 +16,15 @@ import time
 from pathlib import Path
 
 
-REQUIRED_COLUMNS = {"monotonic_seconds", "frame_counter", "delta_seconds"}
+REQUIRED_COLUMNS = {
+    "monotonic_seconds", "frame_counter", "delta_seconds",
+    "hero_valid", "hero_x", "hero_y", "hero_z",
+    "velocity_x", "velocity_y", "velocity_z",
+    "camera_valid", "camera_x", "camera_y", "camera_z",
+    "camera_pitch", "camera_yaw", "camera_roll",
+    "flight_state", "combat_state", "hero_speed_mps", "dive_energy", "boost_meter",
+}
+VALID_FLIGHT_STATES = {"Hover", "Cruise", "Dive", "Slingshot", "Boost", "WallSkim"}
 
 
 def require_tool(name: str) -> str:
@@ -55,6 +63,8 @@ def validate_telemetry(path: Path) -> tuple[int, float, float]:
         if missing:
             raise RuntimeError("Telemetry is missing required columns: " + ", ".join(sorted(missing)))
         count = 0
+        hero_samples = 0
+        camera_samples = 0
         first = last = None
         previous = float("-inf")
         previous_frame = -1
@@ -69,6 +79,20 @@ def validate_telemetry(path: Path) -> tuple[int, float, float]:
                 raise RuntimeError(f"Telemetry timestamps moved backwards at data row {count + 2}")
             if frame_counter <= previous_frame or delta_seconds <= 0:
                 raise RuntimeError(f"Frame counter or delta time is invalid at data row {count + 2}")
+            if row["camera_valid"].strip().lower() == "true":
+                camera_samples += 1
+            if row["hero_valid"].strip().lower() == "true":
+                hero_samples += 1
+                if row["flight_state"] not in VALID_FLIGHT_STATES:
+                    raise RuntimeError(f"Invalid flight state at data row {count + 2}: {row['flight_state']}")
+                try:
+                    speed = float(row["hero_speed_mps"])
+                    dive = float(row["dive_energy"])
+                    boost = float(row["boost_meter"])
+                except (TypeError, ValueError):
+                    raise RuntimeError(f"Invalid hero flight values at data row {count + 2}")
+                if speed < 0 or not 0.0 <= dive <= 1.0 or not 0.0 <= boost <= 1.0:
+                    raise RuntimeError(f"Hero flight values are outside valid ranges at data row {count + 2}")
             previous = timestamp
             previous_frame = frame_counter
             first = timestamp if first is None else first
@@ -76,6 +100,10 @@ def validate_telemetry(path: Path) -> tuple[int, float, float]:
             count += 1
     if count < 2 or first is None or last is None or last <= first:
         raise RuntimeError("Telemetry must contain at least two time-ordered frame samples")
+    if hero_samples == 0:
+        raise RuntimeError("Capture telemetry never observed the tagged hero pawn")
+    if camera_samples == 0:
+        raise RuntimeError("Capture telemetry never observed a valid player camera")
     return count, first, last
 
 

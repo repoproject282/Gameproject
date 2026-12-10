@@ -320,3 +320,10 @@
 - This commit is a tree-integrity restoration, not a feature claim. It preserves the current development line and uses a compare-and-swap branch update. Main remains untouched.
 - Validation still means hosted static CI only; no Unreal compile, Editor/PIE, generated .umap, Android package, actual rendered MP4 or Fold 8 proof has been produced.
 - Immediate parent checkpoint base: be4962692e910712f0538a15b6e681b762dad911.
+
+
+## Unreal capture telemetry acceptance tests — 2026-12-10
+- Parent development HEAD verified before writing: 3968bce7184ec3180495d0c8773327c3d92b0529. Strengthened the capture validator to require the complete per-frame hero/world/camera/flight schema. It now rejects captures that never observe the tagged hero or a valid player camera, invalid flight-state names, and out-of-range speed/dive/boost values. Combat remains N/A until a combat state exists.
+- Added four Python unit tests for valid telemetry, missing required flight fields, non-monotonic frame counters and captures with no observed hero. Updated hosted CI to compile-check the capture/map Python tools and execute the unit tests before publishing the validation artifact.
+- These are acceptance tests for telemetry package structure; they do not simulate or claim actual gameplay, engine rendering or device performance. No Unreal C++ compile, Editor/PIE run, Android package, MP4 or Fold 8 verification is claimed.
+- Immediate parent checkpoint base: 3968bce7184ec3180495d0c8773327c3d92b0529.
