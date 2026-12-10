@@ -247,3 +247,14 @@
 - Validation: source-level review only. No Unreal 5.8 toolchain is installed in this session; UHT/C++ compilation, Editor/PIE, packaged Android ARM64, remote rendered capture and physical Galaxy Z Fold 8 runtime remain UNVERIFIED. No gameplay footage or performance claims are made.
 - Immediate parent checkpoint base: 9bb97e829988cf43a27c11fbfa9d23aac98d5be4.
 - Memory checkpoint base SHA: 9bb97e829988cf43a27c11fbfa9d23aac98d5be4.
+
+
+## Unreal Engine 5.8 CI workflow authorization and setup (2026-12-10)
+- User explicitly approved modification of protected .github/workflows/* to establish Unreal-specific CI, Android packaging and automated rendered capture.
+- Parent development HEAD verified immediately before this change: 189e0767bbb8c2c256618dee4bee10d7cd4122e3.
+- Added .github/workflows/unreal-ci.yml. Pushes to development affecting Unreal/** run hosted source validation: JSON descriptor parsing, UE 5.8 association check, telemetry plugin registration/dependency checks, capture-runner Python syntax and CLI smoke test. This job deliberately does not claim to compile Unreal on a standard GitHub-hosted runner.
+- The workflow_dispatch remote pipeline is opt-in and requires a provisioned Linux self-hosted runner labelled self-hosted/linux/x64/unreal-engine-5.8/android-sdk/gpu-capture, with UNREAL_ENGINE_ROOT, ANDROID_HOME, ANDROID_NDK_ROOT, FFmpeg, ffprobe, Xvfb and xdpyinfo. When the project has game/editor targets and at least one cooked map, it builds UE targets, packages Linux and Android builds, runs the existing external MP4/filmstrip/telemetry capture validator, and uploads the resulting artifacts.
+- Current project is still a scaffold: Unreal/Invincible.uproject declares no game modules; Unreal/Source targets and Unreal/Content maps are absent. The opt-in remote job intentionally stops with explicit actionable errors until those project components and the remote runner are provisioned. Do not report UE compile, Android packaging or gameplay capture as complete based on the source-validation job.
+- Existing Godot/Unity source trees and their historical workflow records are preserved. No ProjectSettings, package manifests, export presets, or main branch changes were made.
+- Validation status: workflow reviewed for path filters, trigger gating and toolchain preflight. No GitHub Actions run has executed against this newly added workflow yet; YAML/action runtime validation and remote runner availability remain pending.
+- Immediate parent checkpoint base: 189e0767bbb8c2c256618dee4bee10d7cd4122e3.

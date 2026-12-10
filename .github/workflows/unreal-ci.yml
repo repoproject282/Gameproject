@@ -1,0 +1,186 @@
+name: Unreal Engine 5.8 — Validation, Android Build & Capture
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - "Unreal/**"
+      - ".github/workflows/unreal-ci.yml"
+  workflow_dispatch:
+    inputs:
+      run_remote_pipeline:
+        description: "Run the provisioned Unreal 5.8 remote build, Android package and rendered capture"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unreal-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  source-validation:
+    name: Unreal project and capture-tool validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out development revision
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Unreal descriptors and required source
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+
+          project_path = Path("Unreal/Invincible.uproject")
+          plugin_path = Path("Unreal/Plugins/InvincibleTelemetry/InvincibleTelemetry.uplugin")
+          build_path = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/InvincibleTelemetry.Build.cs")
+          hero_header = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/Public/InvincibleHeroCharacter.h")
+          hero_source = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/Private/InvincibleHeroCharacter.cpp")
+          capture_tool = Path("Unreal/Tools/Capture/capture_review.py")
+
+          for path in (project_path, plugin_path, build_path, hero_header, hero_source, capture_tool):
+              if not path.is_file():
+                  raise SystemExit(f"Required Unreal project file is missing: {path}")
+
+          project = json.loads(project_path.read_text(encoding="utf-8"))
+          plugin = json.loads(plugin_path.read_text(encoding="utf-8"))
+          if project.get("EngineAssociation") != "5.8":
+              raise SystemExit("Unreal project EngineAssociation must remain 5.8.")
+          if not any(item.get("Name") == "InvincibleTelemetry" and item.get("Enabled") for item in project.get("Plugins", [])):
+              raise SystemExit("InvincibleTelemetry must be enabled in Invincible.uproject.")
+          if not any(item.get("Name") == "InvincibleTelemetry" and item.get("Type") == "Runtime" for item in plugin.get("Modules", [])):
+              raise SystemExit("InvincibleTelemetry must declare a Runtime module.")
+          build_rules = build_path.read_text(encoding="utf-8")
+          for dependency in ('"EnhancedInput"', '"InputCore"'):
+              if dependency not in build_rules:
+                  raise SystemExit(f"Plugin build rules are missing dependency {dependency}.")
+
+          print("PASS: Unreal 5.8 descriptor, telemetry plugin, hero source and build dependencies are present.")
+          if not list(Path("Unreal/Source").glob("*.Target.cs")) if Path("Unreal/Source").exists() else True:
+              print("INFO: No Unreal game/editor Target.cs exists yet; engine build and packaging remain gated until the playable game module is added.")
+          if not Path("Unreal/Content").exists():
+              print("INFO: No Unreal Content directory/map exists yet; rendered gameplay capture is not yet available.")
+      - name: Validate capture runner syntax and CLI
+        run: |
+          python -m py_compile Unreal/Tools/Capture/capture_review.py
+          python Unreal/Tools/Capture/capture_review.py --help
+      - name: Upload source-validation record
+        if: always()
+        run: |
+          mkdir -p artifacts
+          {
+            echo "revision=${GITHUB_SHA}"
+            echo "workflow=unreal-ci"
+            echo "engine_association=5.8"
+            echo "source_validation=completed"
+            echo "engine_compile=not_run_on_hosted_runner"
+          } > artifacts/source-validation.txt
+      - name: Publish validation record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unreal-source-validation-${{ github.sha }}
+          path: artifacts/source-validation.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  remote-unreal-build-package-capture:
+    name: Remote UE 5.8 build, Android ARM64 package and rendered capture
+    if: github.event_name == 'workflow_dispatch' && inputs.run_remote_pipeline
+    runs-on: [self-hosted, linux, x64, unreal-engine-5.8, android-sdk, gpu-capture]
+    timeout-minutes: 180
+    steps:
+      - name: Check out development revision
+        uses: actions/checkout@v4
+      - name: Verify provisioned Unreal and Android toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${UNREAL_ENGINE_ROOT:?Set UNREAL_ENGINE_ROOT on the self-hosted runner}"
+          : "${ANDROID_HOME:?Set ANDROID_HOME on the self-hosted runner}"
+          : "${ANDROID_NDK_ROOT:?Set ANDROID_NDK_ROOT on the self-hosted runner}"
+          test -x "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh"
+          test -x "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/RunUAT.sh"
+          command -v ffmpeg
+          command -v ffprobe
+          command -v Xvfb
+          python3 --version
+          echo "Unreal root: $UNREAL_ENGINE_ROOT"
+          "$UNREAL_ENGINE_ROOT/Engine/Binaries/Linux/UnrealEditor" -version
+      - name: Require a real game target and playable map
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f Unreal/Source/Invincible.Target.cs || {
+            echo "::error::Unreal/Source/Invincible.Target.cs is not present. Add the game module and target before requesting a real engine build."
+            exit 1
+          }
+          test -f Unreal/Source/InvincibleEditor.Target.cs || {
+            echo "::error::Unreal/Source/InvincibleEditor.Target.cs is not present. Add the editor target before requesting a real engine build."
+            exit 1
+          }
+          find Unreal/Content -type f -name '*.umap' -print -quit | grep -q . || {
+            echo "::error::No Unreal map exists yet. Add and configure a playable startup map before requesting packaging/capture."
+            exit 1
+          }
+      - name: Build Unreal editor/game targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" InvincibleEditor Linux Development "$GITHUB_WORKSPACE/Unreal/Invincible.uproject" -WaitMutex
+          "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" Invincible Linux Development "$GITHUB_WORKSPACE/Unreal/Invincible.uproject" -WaitMutex
+      - name: Package Linux capture build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/linux"
+          "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+            -project="$GITHUB_WORKSPACE/Unreal/Invincible.uproject" \
+            -noP4 -platform=Linux -clientconfig=Development \
+            -build -cook -stage -pak -archive \
+            -archivedirectory="$GITHUB_WORKSPACE/artifacts/linux" \
+            -unattended -utf8output
+      - name: Package Android ARM64 build
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/android"
+          "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
+            -project="$GITHUB_WORKSPACE/Unreal/Invincible.uproject" \
+            -noP4 -platform=Android -clientconfig=Development \
+            -build -cook -stage -pak -archive \
+            -archivedirectory="$GITHUB_WORKSPACE/artifacts/android" \
+            -unattended -utf8output
+      - name: Capture actual rendered gameplay and synchronized telemetry
+        shell: bash
+        run: |
+          set -euo pipefail
+          GAME_BINARY="$(find artifacts/linux -type f -name Invincible -perm -u+x -print -quit)"
+          test -n "$GAME_BINARY" || { echo "::error::Packaged Linux game executable not found."; exit 1; }
+          Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp >/tmp/invincible-xvfb.log 2>&1 &
+          XVFB_PID=$!
+          trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if DISPLAY=:99 xdpyinfo >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          DISPLAY=:99 xdpyinfo >/dev/null
+          DISPLAY=:99 python3 Unreal/Tools/Capture/capture_review.py \
+            --executable "$GAME_BINARY" \
+            --output "$GITHUB_WORKSPACE/artifacts/gameplay-review" \
+            --duration 12 --resolution 1920x1080 --fps 60 --display :99
+      - name: Publish Unreal builds and gameplay review package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-unreal-build-and-review-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
