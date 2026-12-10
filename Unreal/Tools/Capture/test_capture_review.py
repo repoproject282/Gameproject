@@ -13,7 +13,7 @@ class CaptureTelemetryTests(unittest.TestCase):
         temporary = tempfile.NamedTemporaryFile(mode="w", newline="", encoding="utf-8", suffix=".csv", delete=False)
         self.addCleanup(lambda: Path(temporary.name).unlink(missing_ok=True))
         fieldnames = fields or sorted(REQUIRED_COLUMNS)
-        writer = csv.DictWriter(temporary, fieldnames=fieldnames)
+        writer = csv.DictWriter(temporary, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)
         temporary.close()

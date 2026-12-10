@@ -327,3 +327,9 @@
 - Added four Python unit tests for valid telemetry, missing required flight fields, non-monotonic frame counters and captures with no observed hero. Updated hosted CI to compile-check the capture/map Python tools and execute the unit tests before publishing the validation artifact.
 - These are acceptance tests for telemetry package structure; they do not simulate or claim actual gameplay, engine rendering or device performance. No Unreal C++ compile, Editor/PIE run, Android package, MP4 or Fold 8 verification is claimed.
 - Immediate parent checkpoint base: 3968bce7184ec3180495d0c8773327c3d92b0529.
+
+
+## Capture acceptance test fixture correction — 2026-12-10
+- Parent development HEAD verified before writing: 86634685a33844fd9e9b64f1b734df3d4860d4f8. The first CI execution exposed a test-fixture issue: the missing-column test supplied complete row dictionaries to a deliberately reduced CSV header, and DictWriter rejected the extra field before the validator could run. Updated the fixture writer to ignore extra keys so the test exercises the intended missing-column rejection path.
+- This is a test-only correction; production telemetry validation behavior is unchanged. The prior run showed three tests passing and this fixture setup error; a new push-triggered CI run will provide the corrected result.
+- Immediate parent checkpoint base: 86634685a33844fd9e9b64f1b734df3d4860d4f8.
