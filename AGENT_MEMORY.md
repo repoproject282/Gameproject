@@ -303,16 +303,20 @@
 - Validation: source-level format/header count reviewed; hosted CI can syntax-check Python tools but cannot compile this C++ plugin. No UBT build, runtime CSV, gameplay video, Android package or Fold 8 proof is claimed.
 - Immediate parent checkpoint base: 1bf83e53f13e2def27f85be9240e9ee94df7563a.
 
-
 ## Unreal flight telemetry HUD — 2026-12-10
 - Parent development HEAD verified before writing: b52bc1ce1e7d7724ab5410b4aa96531e8b46aa7e. Added AInvincibleFlightHUD as a lightweight native HUD for the flight test slice. It displays current flight state, speed in m/s, dive-energy and boost-meter percentages, plus the actual keyboard/gamepad control mapping used by the hero.
 - The HUD reads live values from the possessed AInvincibleHeroCharacter and returns without drawing if no hero is possessed. It is a debug/playtest overlay, not the final cinematic UI. No combat display is invented.
 - Validation: source reviewed against existing public hero getters and UE HUD/Canvas interfaces. UBT/UHT compile and runtime rendering remain unverified because no Unreal 5.8 engine runner has been used.
 - Immediate parent checkpoint base: b52bc1ce1e7d7724ab5410b4aa96531e8b46aa7e.
 
-
 ## Wire flight HUD into default Unreal GameMode — 2026-12-10
 - Parent development HEAD verified before writing: 28248b8b89caca59072d6a56d8ae730f259b497f. Registered AInvincibleFlightHUD as the GameMode HUDClass, so the configured FlightTest map will use the live flight-state/speed/dive/boost overlay when the native GameMode runs. Also moved the HUD text draw color setup before text rendering and removed a trailing unused draw-color assignment.
 - The overlay is enabled through the existing GameMode; no separate Blueprint setup is required. It is still source-only until the Unreal Editor and game target compile and run. No gameplay video or HUD screenshot is claimed.
 - Validation: class names/includes and GameMode assignment cross-checked; hosted Actions static job does not compile C++. Unreal 5.8 UBT/UHT and runtime validation remain pending.
 - Immediate parent checkpoint base: 28248b8b89caca59072d6a56d8ae730f259b497f.
+
+## Unreal development tree integrity checkpoint — 2026-12-10
+- Parent development HEAD verified before this restoration: be4962692e910712f0538a15b6e681b762dad911. Rebased the complete intended Unreal project file set onto the latest project/config/workflow baseline so all earlier work is present together in the branch tree: native game/editor targets and module, default GameMode, editor Python automation plugins, startup map settings, map generator, remote build workflow, flight telemetry fields, and HUD header/implementation/GameMode registration.
+- This commit is a tree-integrity restoration, not a feature claim. It preserves the current development line and uses a compare-and-swap branch update. Main remains untouched.
+- Validation still means hosted static CI only; no Unreal compile, Editor/PIE, generated .umap, Android package, actual rendered MP4 or Fold 8 proof has been produced.
+- Immediate parent checkpoint base: be4962692e910712f0538a15b6e681b762dad911.
