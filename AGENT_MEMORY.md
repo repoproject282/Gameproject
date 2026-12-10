@@ -340,3 +340,10 @@
 - This is explicitly a first-pass rigged base, not a final sculpt or animation-ready hero. The FBX is generated locally by Blender and is not committed by this source-only change. It must be imported into UE 5.8 and reviewed for silhouette, topology, shading, skeleton orientation and joint deformation before promotion.
 - Validation: script source added; no Blender generation, Unreal import, UBT build, animation playback, rendered clip, Android package or Fold 8 proof is claimed.
 - Immediate parent checkpoint base: d849f3031b93fb081027976860b9acf86caae690.
+
+
+## Unreal hero blockout animation actions — 2026-12-10
+- Parent development HEAD verified before writing: bfd9fdf4ef18f59923b8e1fb63eb439da0426a4c. Extended the Blender FBX generator with three baseline armature actions: idle, flight pose loop and combat guard pose loop. FBX export now requests all actions as animation takes with per-frame baking.
+- These are functional blockout poses only, not realistic finished animation or motion capture. Shoulder/hip deformation, root motion, timing, transitions and animation retargeting must be reviewed and refined in Blender/UE 5.8.
+- Validation: source update committed; the generated FBX has not been produced or imported. No engine animation playback, rendered footage, Android build or Fold 8 proof is claimed.
+- Immediate parent checkpoint base: bfd9fdf4ef18f59923b8e1fb63eb439da0426a4c.

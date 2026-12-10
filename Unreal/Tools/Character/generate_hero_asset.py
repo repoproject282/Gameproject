@@ -69,6 +69,50 @@ def material(name, color, metal, rough):
     p.inputs["Roughness"].default_value=rough
     return m
 
+def create_animation_actions(rig):
+    """Create importable baseline loops/poses; these are blockout actions, not mocap."""
+    rig.animation_data_create()
+    poses = {
+        "AN_Invincible_Idle": {
+            1: {}, 12: {"spine_02": (0.025, 0.0, 0.0)}, 24: {},
+        },
+        "AN_Invincible_Flight": {
+            1: {"spine_02": (0.10, 0.0, 0.0), "upperarm_l": (0.0, 0.0, -0.32),
+                "upperarm_r": (0.0, 0.0, 0.32), "lowerarm_l": (0.0, 0.0, -0.16),
+                "lowerarm_r": (0.0, 0.0, 0.16)},
+            12: {"spine_02": (0.08, 0.0, 0.0), "upperarm_l": (0.0, 0.0, -0.38),
+                 "upperarm_r": (0.0, 0.0, 0.38)},
+            24: {"spine_02": (0.10, 0.0, 0.0), "upperarm_l": (0.0, 0.0, -0.32),
+                 "upperarm_r": (0.0, 0.0, 0.32), "lowerarm_l": (0.0, 0.0, -0.16),
+                 "lowerarm_r": (0.0, 0.0, 0.16)},
+        },
+        "AN_Invincible_CombatGuard": {
+            1: {"spine_02": (0.0, 0.0, 0.0), "upperarm_l": (0.0, 0.0, -0.62),
+                "upperarm_r": (0.0, 0.0, 0.62), "lowerarm_l": (0.0, 0.0, -0.85),
+                "lowerarm_r": (0.0, 0.0, 0.85)},
+            8: {"spine_02": (0.0, 0.04, 0.0), "upperarm_l": (0.0, 0.0, -0.70),
+                "upperarm_r": (0.0, 0.0, 0.70)},
+            16: {"spine_02": (0.0, -0.04, 0.0), "upperarm_l": (0.0, 0.0, -0.58),
+                 "upperarm_r": (0.0, 0.0, 0.58)},
+            24: {"spine_02": (0.0, 0.0, 0.0), "upperarm_l": (0.0, 0.0, -0.62),
+                 "upperarm_r": (0.0, 0.0, 0.62), "lowerarm_l": (0.0, 0.0, -0.85),
+                 "lowerarm_r": (0.0, 0.0, 0.85)},
+        },
+    }
+    for action_name, frames in poses.items():
+        action = bpy.data.actions.new(action_name)
+        rig.animation_data.action = action
+        for frame, rotations in frames.items():
+            for bone in rig.pose.bones:
+                bone.rotation_mode = "XYZ"
+                bone.rotation_euler = rotations.get(bone.name, (0.0, 0.0, 0.0))
+                bone.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone.name)
+        action["AssetStatus"] = "FIRST_PASS_BLOCKOUT_ANIMATION"
+        action["ReviewRequired"] = "Retarget/refine timing, joint deformation and flight silhouette in UE5.8."
+    rig.animation_data.action = bpy.data.actions.get("AN_Invincible_Idle")
+    rig["AnimationActions"] = "AN_Invincible_Idle;AN_Invincible_Flight;AN_Invincible_CombatGuard"
+
+
 def main():
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     mats={
@@ -119,10 +163,13 @@ def main():
     bpy.ops.export_scene.fbx(filepath=str(OUT),use_selection=True,
       object_types={"ARMATURE","MESH"},apply_unit_scale=True,global_scale=100.0,
       add_leaf_bones=False,use_armature_deform_only=True,mesh_smooth_type="FACE",
-      axis_forward="-Y",axis_up="Z",use_mesh_modifiers=True)
+      axis_forward="-Y",axis_up="Z",use_mesh_modifiers=True,
+      bake_anim=True,bake_anim_use_all_actions=True,bake_anim_use_nla_strips=False,
+      bake_anim_force_startend_keying=True,bake_anim_step=1.0,bake_anim_simplify_factor=0.0)
     print("INVINCIBLE_HERO_FBX={}".format(OUT))
     print("TRIANGLES={}".format(tri))
     print("BONES={}".format(len(BONES)))
+    print("ANIMATIONS=Idle,Flight,CombatGuard)
     print("STATUS=FIRST_PASS_REQUIRES_UNREAL_REVIEW")
 
 if __name__=="__main__": main()
