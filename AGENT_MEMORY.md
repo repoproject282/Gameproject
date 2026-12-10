@@ -302,3 +302,10 @@
 - The capture validator requires monotonic_seconds, frame_counter and delta_seconds; those columns and their ordering are unchanged. Added fields are backward-compatible with the current DictReader validator and preserve camera/world transform samples. Telemetry remains recorded from the running game process.
 - Validation: source-level format/header count reviewed; hosted CI can syntax-check Python tools but cannot compile this C++ plugin. No UBT build, runtime CSV, gameplay video, Android package or Fold 8 proof is claimed.
 - Immediate parent checkpoint base: 1bf83e53f13e2def27f85be9240e9ee94df7563a.
+
+
+## Unreal flight telemetry HUD — 2026-12-10
+- Parent development HEAD verified before writing: b52bc1ce1e7d7724ab5410b4aa96531e8b46aa7e. Added AInvincibleFlightHUD as a lightweight native HUD for the flight test slice. It displays current flight state, speed in m/s, dive-energy and boost-meter percentages, plus the actual keyboard/gamepad control mapping used by the hero.
+- The HUD reads live values from the possessed AInvincibleHeroCharacter and returns without drawing if no hero is possessed. It is a debug/playtest overlay, not the final cinematic UI. No combat display is invented.
+- Validation: source reviewed against existing public hero getters and UE HUD/Canvas interfaces. UBT/UHT compile and runtime rendering remain unverified because no Unreal 5.8 engine runner has been used.
+- Immediate parent checkpoint base: b52bc1ce1e7d7724ab5410b4aa96531e8b46aa7e.
