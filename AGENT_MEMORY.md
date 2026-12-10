@@ -258,3 +258,10 @@
 - Existing Godot/Unity source trees and their historical workflow records are preserved. No ProjectSettings, package manifests, export presets, or main branch changes were made.
 - Validation status: workflow reviewed for path filters, trigger gating and toolchain preflight. No GitHub Actions run has executed against this newly added workflow yet; YAML/action runtime validation and remote runner availability remain pending.
 - Immediate parent checkpoint base: 189e0767bbb8c2c256618dee4bee10d7cd4122e3.
+
+
+## Unreal game-target bootstrap — 2026-12-10
+- Parent development HEAD verified before writing: 357d67825ecfd97c4eabdca422391b9ea091cc1b. Added the first native Unreal game project build targets: InvincibleTarget (Game), InvincibleEditorTarget (Editor), and the Invincible game module Build.cs. The game module explicitly depends on the existing InvincibleTelemetry runtime plugin and Enhanced Input so gameplay classes can consume the hero/telemetry APIs.
+- This commit establishes UBT target/module rules only. The .uproject descriptor is not yet declaring the module, and no module startup source, GameMode, map, compile, Android package or runtime capture is claimed. The next atomic step adds the module entry/startup implementation and a GameMode that selects AInvincibleHeroCharacter as the default pawn; project descriptor integration follows separately.
+- Validation: source structure reviewed; UnrealBuildTool/UHT compilation is not available in this session. Preserve the existing Godot/Unity trees and all non-development branches.
+- Immediate parent checkpoint base: 357d67825ecfd97c4eabdca422391b9ea091cc1b.
