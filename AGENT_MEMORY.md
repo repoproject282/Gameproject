@@ -333,3 +333,10 @@
 - Parent development HEAD verified before writing: 86634685a33844fd9e9b64f1b734df3d4860d4f8. The first CI execution exposed a test-fixture issue: the missing-column test supplied complete row dictionaries to a deliberately reduced CSV header, and DictWriter rejected the extra field before the validator could run. Updated the fixture writer to ignore extra keys so the test exercises the intended missing-column rejection path.
 - This is a test-only correction; production telemetry validation behavior is unchanged. The prior run showed three tests passing and this fixture setup error; a new push-triggered CI run will provide the corrected result.
 - Immediate parent checkpoint base: 86634685a33844fd9e9b64f1b734df3d4860d4f8.
+
+
+## Unreal hero mesh generation pipeline — 2026-12-10
+- Parent development HEAD verified before writing: d849f3031b93fb081027976860b9acf86caae690. Added `Unreal/Tools/Character/generate_hero_asset.py`, a Blender 4.x background-build script that creates an original high-density blue/graphite hero base, a 20-bone deform skeleton, rigid per-part skin weights, PBR material slots, and an FBX export targeting approximately 72,000 triangles.
+- This is explicitly a first-pass rigged base, not a final sculpt or animation-ready hero. The FBX is generated locally by Blender and is not committed by this source-only change. It must be imported into UE 5.8 and reviewed for silhouette, topology, shading, skeleton orientation and joint deformation before promotion.
+- Validation: script source added; no Blender generation, Unreal import, UBT build, animation playback, rendered clip, Android package or Fold 8 proof is claimed.
+- Immediate parent checkpoint base: d849f3031b93fb081027976860b9acf86caae690.
