@@ -559,3 +559,9 @@
 - Parent development HEAD: a107a8931b94cf3070dd4f2a2ce326380bafcdcc. Restored qa/regional_scan_test.gd, qa/save_recovery_test.gd, qa/skin_rarity_ui_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Region scan, save recovery and cosmetic UI test sources are restored. These remain unexecuted on the current recovered tree.
 - No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: a107a8931b94cf3070dd4f2a2ce326380bafcdcc.
+
+
+## Godot recovery batch 30 — character and combat/environment test scenes (2026-12-11)
+- Parent development HEAD: 44e62ccec1500311b6f910e310c25e4839cec1c8. Restored scenes/qa/character_material_preview.tscn, scenes/tests/combat_combos.tscn, scenes/tests/environment.tscn from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- The character material preview and first combat/environment test scenes are restored. They are test fixtures, not proof of visual quality.
+- No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: 44e62ccec1500311b6f910e310c25e4839cec1c8.
