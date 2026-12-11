@@ -511,3 +511,9 @@
 - Parent development HEAD: fad8c99a9c5c6f5d37bdc17b3da3ca6bac23c01b. Restored materials/textures/hero_fabric_normal.svg, assets/characters/quaternius_superhero_male_cc0.glb, assets/characters/quaternius_superhero_male_CC0_LICENSE.txt from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989 using the original Git blobs.
 - The historical Quaternius CC0 superhero model and its licence are restored. It is a stylised candidate asset, not the final realistic/high-detail hero; prior recorded mesh and deformation limitations remain. No 43-clip retargeting assumption is made.
 - No import, model audit, render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: fad8c99a9c5c6f5d37bdc17b3da3ca6bac23c01b.
+
+
+## Godot asset recovery batch 22 — animation library and licence (2026-12-11)
+- Parent development HEAD: 1b74b4eb5522836608df7a2ccf3d3ac828b6b2b4. Restored assets/animations/quaternius_universal_animation_library_cc0.glb, assets/animations/quaternius_ual1_CC0_LICENSE.txt, assets/animations/kinemiq/README.md from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- Restored the Quaternius Universal Animation Library CC0 asset and its licence, plus the existing KinemIQ folder README. The Quaternius clips remain disabled pending rest-pose compatibility and retarget/deformation QA; the KinemIQ user-provided pack itself is not included.
+- No Godot import, animation render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 1b74b4eb5522836608df7a2ccf3d3ac828b6b2b4.
