@@ -571,3 +571,8 @@
 - Parent development HEAD: 6feed24cd0cb39e0374f067f7e39d94463e09995. Restored scenes/tests/flying.tscn, scenes/tests/jumping.tscn, scenes/tests/running.tscn from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Flight, jump and run test scenes are restored as source fixtures. Their actual rendered behaviour remains unverified.
 - No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: 6feed24cd0cb39e0374f067f7e39d94463e09995.
+
+
+## Godot recovery batch 32 — skin and walking test scenes (2026-12-11)
+- Parent development HEAD: fcda57fee9cf0f3efb7c746be7591e6183f9ac0a. Restored scenes/tests/skins.tscn, scenes/tests/walking.tscn, scripts/combatant_visual_director.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. The combatant visual director path was already restored in an earlier batch; this batch therefore only verifies its original tree blob is present and restores the two remaining scenes.
+- No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: fcda57fee9cf0f3efb7c746be7591e6183f9ac0a.
