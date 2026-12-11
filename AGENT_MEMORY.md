@@ -475,3 +475,9 @@
 - Parent development HEAD: 292474bc335b4db00f79f70678ed623568663947. Restored scripts/vfx_pool.gd, scripts/regional_map_ui_extension.gd, scripts/kinemiq_asset_manifest.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - This restores reusable VFX pooling, regional-map UI extension and the optional KinemIQ asset manifest. The user-provided animation pack is not assumed present; licensing and file availability remain to be checked before use.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 292474bc335b4db00f79f70678ed623568663947.
+
+
+## Godot source recovery batch 16 — model and startup QA (2026-12-11)
+- Parent development HEAD: 907ac372244973aaffca12c1239411e7c1f05ef8. Restored scripts/model_asset_audit.gd, scripts/android_boot_diagnostic.gd, src/qa/campaign_clip_qa.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- This restores model-asset audit helpers, Android boot diagnostics and campaign capture QA. No model audit or device boot test has been executed in the recovered tree.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 907ac372244973aaffca12c1239411e7c1f05ef8.
