@@ -505,3 +505,9 @@
 - Parent development HEAD: 289e5710e7abf46cda3c38f56cc311869d43eeb4. Restored materials/textures/hero_fabric_normal.svg, materials/comic_environment.gdshader, materials/comic_outline.gdshader from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Restored existing shader sources unchanged. Compatibility with Mobile/Vulkan remains to be checked in Godot 4.7.2; no visual quality is inferred from source presence.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 289e5710e7abf46cda3c38f56cc311869d43eeb4.
+
+
+## Godot asset recovery batch 21 — hero model and fabric normal (2026-12-11)
+- Parent development HEAD: fad8c99a9c5c6f5d37bdc17b3da3ca6bac23c01b. Restored materials/textures/hero_fabric_normal.svg, assets/characters/quaternius_superhero_male_cc0.glb, assets/characters/quaternius_superhero_male_CC0_LICENSE.txt from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989 using the original Git blobs.
+- The historical Quaternius CC0 superhero model and its licence are restored. It is a stylised candidate asset, not the final realistic/high-detail hero; prior recorded mesh and deformation limitations remain. No 43-clip retargeting assumption is made.
+- No import, model audit, render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: fad8c99a9c5c6f5d37bdc17b3da3ca6bac23c01b.
