@@ -523,3 +523,9 @@
 - Parent development HEAD: 2f03c469c460168665c3cdcf32b01a15d96b3a46. Restored scripts/ci/android_emulator_smoke.sh, scripts/ci/audit_agent_memory.py, scripts/ci/generate_visual_review_scorecard.py from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - These are the original Android emulator smoke, memory-audit and visual-review scorecard scripts. They have not yet been executed against the recovered branch.
 - No CI workflow, APK, rendered capture or physical-device result is claimed. Immediate parent checkpoint base: 2f03c469c460168665c3cdcf32b01a15d96b3a46.
+
+
+## Godot recovery batch 24 — capture validator and Android rebuild helper (2026-12-11)
+- Parent development HEAD: 99cde498e8c64bb908a3fd055a39f49c02574357. Restored scripts/ci/validate_capture_video.py, tools/rebuild_android_debug.sh, qa/android_boot_probe_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- This restores the capture-video validator, manual Android debug rebuild helper and Android boot probe test. The helper is source only; no APK was generated.
+- No Godot import/render, CI run or Fold 8 test was performed. Immediate parent checkpoint base: 99cde498e8c64bb908a3fd055a39f49c02574357.
