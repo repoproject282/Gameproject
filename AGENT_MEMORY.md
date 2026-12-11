@@ -428,3 +428,9 @@
 - Parent development HEAD: 1c7a9b9026e9c69d0b08a28f393da0b2e47a0daf. Restored scripts/city_architecture_upgrade.gd, scripts/ambient_city_life_director.gd, scripts/city_street_story_director.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - These scripts restore city architecture, ambient city life and street-story presentation logic. Actual density, visual quality and mobile cost remain unverified until a real renderer capture and device profile.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 1c7a9b9026e9c69d0b08a28f393da0b2e47a0daf.
+
+
+## Godot source recovery batch 8 — city emergency and save QA (2026-12-11)
+- Parent development HEAD: 50fd7783a58b126fec133875c3b36ad84420743e. Restored scripts/city_emergency_director.gd, scripts/city_emergency_hud.gd, src/qa/save_integrity_qa.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- This restores emergency-event presentation and save-integrity QA source. Save recovery remains unverified under physical interruption/power-loss conditions.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 50fd7783a58b126fec133875c3b36ad84420743e.
