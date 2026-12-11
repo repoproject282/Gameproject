@@ -440,3 +440,9 @@
 - Parent development HEAD: c9fd0419ec459d2e2a7cc655039f475a3a1844b9. Restored src/qa/controller_haptics_qa.gd, scripts/runtime_budget_monitor.gd, src/qa/ui_clip_qa.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - This restores controller haptics QA, runtime budget monitoring and UI capture QA source. No device haptics or performance claims are made.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: c9fd0419ec459d2e2a7cc655039f475a3a1844b9.
+
+
+## Godot source recovery batch 10 — capture and device QA (2026-12-11)
+- Parent development HEAD: 85536ba43d911fd8e3a90bed08013603eac6b56a. Restored src/qa/capture_presentation_qa.gd, src/qa/device_compatibility_review.gd, src/qa/boot_preview_log_contract.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- This restores capture-presentation QA, device-compatibility review and boot-log contract helpers. They still require full project dependency restoration and actual run validation.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 85536ba43d911fd8e3a90bed08013603eac6b56a.
