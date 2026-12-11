@@ -493,3 +493,9 @@
 - Parent development HEAD: 7cdc7ea7ad25ecf7640f0185c35c0a4a60c69ae3. Restored materials/comic_toon.gdshader, materials/textures/asphalt_albedo.svg, materials/textures/asphalt_normal.svg from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - The original toon shader and asphalt albedo/normal textures are back. Shader compatibility with the Mobile/Vulkan renderer still requires Godot import and real rendered comparison.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 7cdc7ea7ad25ecf7640f0185c35c0a4a60c69ae3.
+
+
+## Godot asset recovery batch 19 — concrete and fabric textures (2026-12-11)
+- Parent development HEAD: 0f6a8da190c68e5a89b4545417ae2a221fac3a51. Restored materials/textures/concrete_albedo.svg, materials/textures/concrete_normal.svg, materials/textures/hero_fabric_albedo.svg from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- These are the existing source textures, not newly upgraded 4K materials. Their visual quality must be evaluated in the renderer test and upgraded separately if necessary.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 0f6a8da190c68e5a89b4545417ae2a221fac3a51.
