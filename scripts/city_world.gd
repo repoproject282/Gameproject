@@ -1,0 +1,731 @@
+extends Node3D
+const EnvironmentArtDirection = preload("res://scripts/environment_art_direction.gd")
+## Procedural first district, navigation, discoverable landmarks and repeatable incidents.
+## Procedural district plus an enterable combat facility for the first mission loop.
+const MissionEnemy = preload("res://scripts/training_target.gd")
+# ModKit environmental props by Jaron K. Bragg; CC0 1.0.
+# Source: https://github.com/JaronKBragg7337/asset-pack-ue-threejs-blender-unity
+const MODKIT_CRATE_STACK: PackedScene = preload("res://assets/modkit/SM_Crate_Stack.glb")
+const MODKIT_DEBRIS_SCATTER: PackedScene = preload("res://assets/modkit/SM_Debris_Scatter.glb")
+
+const BUILDING_PALETTE: Array[Color] = [
+	Color(0.30, 0.39, 0.52), Color(0.58, 0.31, 0.23),
+	Color(0.25, 0.43, 0.45), Color(0.43, 0.32, 0.52),
+	Color(0.62, 0.52, 0.36), Color(0.27, 0.42, 0.32)
+]
+const LANDMARKS: Array[Dictionary] = [
+	{"id":"civic_spire","name":"Civic Spire","position":Vector3(-42, 0, -42), "kind":"DISTRICT LANDMARK"},
+	{"id":"helix_plaza","name":"Helix Plaza","position":Vector3(42, 0, -42), "kind":"PUBLIC SQUARE"},
+	{"id":"foundry_row","name":"Foundry Row","position":Vector3(-42, 0, 42), "kind":"INDUSTRIAL"},
+	{"id":"skyline_exchange","name":"Skyline Exchange","position":Vector3(42, 0, 42), "kind":"TOWER"},
+	{"id":"central_station","name":"Central Station","position":Vector3(0, 0, -64), "kind":"TRANSIT"}
+]
+const MISSION_ROTATION: Array[Dictionary] = [
+	{"title":"CIVIC DISTRESS","brief":"Reach the emergency beacon and secure the scene.", "destination":Vector3(0, 0, -82), "reward":250},
+	{"title":"ROOFTOP RESPONSE","brief":"Respond to the rooftop signal at Skyline Exchange.", "destination":Vector3(6, 0, -82), "reward":350},
+	{"title":"INDUSTRIAL RESCUE","brief":"Reach the Foundry Row incident marker.", "destination":Vector3(-6, 0, -82), "reward":300}
+]
+
+var discovered: Dictionary = {}
+var waypoint_name := ""
+var waypoint_position := Vector3.ZERO
+var scan_time := 0.0
+var map_visible := false
+var mission_index := 0
+var active_mission: Dictionary = {}
+var credits := 0
+var completed_missions := 0
+var mission_phase := "idle"
+var mission_hostiles: Array[Node3D] = []
+var map_layer: CanvasLayer
+var map_label: Label
+
+func _ready() -> void:
+	add_to_group("city_world")
+	EnvironmentArtDirection.ensure_sky(self)
+	_build_roads()
+	_build_street_lights()
+	_build_pedestrian_details()
+	_build_city_blocks()
+	_build_landmarks()
+	_build_mission_building()
+	_build_map_overlay()
+
+func _process(delta: float) -> void:
+	scan_time = maxf(0.0, scan_time - delta)
+	var hero := get_tree().get_first_node_in_group("player") as Node3D
+	if hero == null:
+		return
+	if not active_mission.is_empty():
+		var destination: Vector3 = active_mission["destination"]
+		if mission_phase == "approach" and hero.global_position.distance_to(destination) <= 15.0:
+			_spawn_mission_hostiles(destination)
+		elif mission_phase == "clear" and _remaining_mission_hostiles() == 0 and hero.global_position.distance_to(destination) <= 5.0:
+			_complete_mission()
+	if map_visible:
+		_refresh_map_text()
+
+func _build_mission_building() -> void:
+	var center := Vector3(0, 0, -82)
+	var shell := _material(Color(0.055, 0.12, 0.20), false, "concrete")
+	var trim := _material(Color(0.10, 0.62, 0.78), true, "metal")
+	var floor_material := _material(Color(0.18, 0.25, 0.32), false, "concrete")
+	_add_box("MissionFacility_Floor", Vector3(24, 0.35, 20), center + Vector3(0, -0.12, 0), floor_material, true)
+	_add_box("MissionFacility_BackWall", Vector3(24, 8, 1), center + Vector3(0, 4, -10), shell, true)
+	_add_box("MissionFacility_LeftWall", Vector3(1, 8, 20), center + Vector3(-12, 4, 0), shell, true)
+	_add_box("MissionFacility_RightWall", Vector3(1, 8, 20), center + Vector3(12, 4, 0), shell, true)
+	_add_box("MissionFacility_FrontLeft", Vector3(9, 8, 1), center + Vector3(-7.5, 4, 10), shell, true)
+	_add_box("MissionFacility_FrontRight", Vector3(9, 8, 1), center + Vector3(7.5, 4, 10), shell, true)
+	_add_box("MissionFacility_EntranceLintel", Vector3(6, 2, 1), center + Vector3(0, 7, 10), trim, true)
+	for x in [-8.0, -4.0, 4.0, 8.0]:
+		_add_box("MissionFacility_InteriorPillar", Vector3(0.55, 6.5, 0.55), center + Vector3(x, 3.25, -1), trim, false)
+		_add_box("MissionFacility_ConsoleBank", Vector3(2.2, 1.4, 0.7), center + Vector3(x * 0.72, 0.85, -7.2), shell, false)
+	_add_box("MissionFacility_CentralConsole", Vector3(2.4, 1.1, 1.0), center + Vector3(0, 0.7, -5.5), trim, false)
+	var beacon := MeshInstance3D.new()
+	beacon.name = "MissionFacility_ObjectiveBeacon"
+	var orb := SphereMesh.new()
+	orb.radius = 0.48
+	orb.height = 0.96
+	beacon.mesh = orb
+	beacon.material_override = trim
+	beacon.position = center + Vector3(0, 2.2, -5.5)
+	add_child(beacon)
+	var title := Label3D.new()
+	title.text = "MERIDIAN RESPONSE FACILITY"
+	title.position = center + Vector3(0, 8.5, 0)
+	title.font_size = 48
+	title.pixel_size = 0.012
+	title.modulate = Color(0.45, 0.9, 1.0)
+	title.outline_size = 12
+	add_child(title)
+	_add_modkit_prop(MODKIT_CRATE_STACK, "Facility_CrateStack_LeftRear", center + Vector3(-8.7, 0.0, -6.6), 1.0, Vector3(1.7, 1.8, 1.5))
+	_add_modkit_prop(MODKIT_DEBRIS_SCATTER, "Facility_DebrisScatter_RightFront", center + Vector3(8.2, 0.0, 6.0), 1.0)
+
+func _add_modkit_prop(asset: PackedScene, node_name: String, world_position: Vector3, uniform_scale: float, collision_size: Vector3 = Vector3.ZERO) -> void:
+	var prop := asset.instantiate() as Node3D
+	if prop == null:
+		push_warning("Could not instantiate environment asset: " + node_name)
+		return
+	prop.name = node_name
+	prop.position = world_position
+	prop.scale = Vector3.ONE * uniform_scale
+	add_child(prop)
+	_mark_comic_surfaces(prop)
+	if collision_size.length_squared() > 0.001:
+		var body := StaticBody3D.new()
+		body.name = node_name + "_Collision"
+		body.position = world_position + Vector3(0.0, collision_size.y * 0.5, 0.0)
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = collision_size
+		shape.shape = box
+		body.add_child(shape)
+		add_child(body)
+
+func _mark_comic_surfaces(node: Node) -> void:
+	if node is MeshInstance3D:
+		node.add_to_group("comic_toon_surfaces")
+	for child in node.get_children():
+		_mark_comic_surfaces(child)
+
+func _spawn_mission_hostiles(destination: Vector3) -> void:
+	mission_phase = "clear"
+	mission_hostiles.clear()
+	var encounter: Array[Dictionary] = [
+		{"type":"striker", "offset":Vector3(-3.2, 0, -1.5)},
+		{"type":"bruiser", "offset":Vector3(3.2, 0, -1.5)},
+		{"type":"aerial", "offset":Vector3(0, 2.5, -5.0)},
+		{"type":"boss", "offset":Vector3(0, 0, -8.0)}
+	]
+	for entry in encounter:
+		var enemy := MissionEnemy.new() as CharacterBody3D
+		enemy.name = "FacilityHostile_" + str(entry["type"]).capitalize()
+		enemy.configure_archetype(str(entry["type"]))
+		enemy.defeated_removes_target = true
+		enemy.position = destination + entry["offset"]
+		add_child(enemy)
+		mission_hostiles.append(enemy)
+	print("MISSION_PHASE=clear_hostiles COUNT=%d" % mission_hostiles.size())
+
+func _remaining_mission_hostiles() -> int:
+	var remaining := 0
+	for enemy in mission_hostiles:
+		if is_instance_valid(enemy) and not enemy.is_queued_for_deletion():
+			remaining += 1
+	return remaining
+
+func _build_roads() -> void:
+	var road_material := _material(Color(0.72, 0.76, 0.84), false, "asphalt")
+	var marking_material := _material(Color(0.95, 0.78, 0.30), false, "paint")
+	for offset in [-64.0, -32.0, 0.0, 32.0, 64.0]:
+		_add_box("Road_EW_%s" % str(offset), Vector3(180, 0.08, 12), Vector3(0, 0.035, offset), road_material, false)
+		_add_box("Road_NS_%s" % str(offset), Vector3(12, 0.08, 180), Vector3(offset, 0.04, 0), road_material, false)
+		for lane in [-1.8, 1.8]:
+			_add_box("LaneMark_EW", Vector3(180, 0.025, 0.12), Vector3(0, 0.09, offset + lane), marking_material, false)
+			_add_box("LaneMark_NS", Vector3(0.12, 0.025, 180), Vector3(offset + lane, 0.09, 0), marking_material, false)
+	var plaza_material := _material(Color(0.72, 0.76, 0.82), false, "pavers")
+	_add_box("Helix_Plaza_Paving", Vector3(22, 0.12, 22), Vector3(42, 0.12, -42), plaza_material, false)
+
+func _build_street_lights() -> void:
+	var pole_material := _material(Color(0.075, 0.095, 0.13), false, "metal")
+	var lamp_material := _material(Color(0.62, 0.82, 1.0), true, "glass")
+	var positions: Array[Vector3] = [
+		Vector3(-18.0, 0.0, -64.0), Vector3(18.0, 0.0, -64.0),
+		Vector3(-18.0, 0.0, -32.0), Vector3(18.0, 0.0, -32.0),
+		Vector3(-18.0, 0.0, 32.0), Vector3(18.0, 0.0, 32.0),
+		Vector3(-18.0, 0.0, 64.0), Vector3(18.0, 0.0, 64.0)
+	]
+	for index in range(positions.size()):
+		var base: Vector3 = positions[index]
+		var pole := MeshInstance3D.new()
+		pole.name = "StreetLamp_Pole_%02d" % index
+		var pole_mesh := CylinderMesh.new()
+		pole_mesh.top_radius = 0.12
+		pole_mesh.bottom_radius = 0.18
+		pole_mesh.height = 5.8
+		pole.mesh = pole_mesh
+		pole.material_override = pole_material
+		pole.position = base + Vector3(0.0, 2.9, 0.0)
+		add_child(pole)
+		var arm := MeshInstance3D.new()
+		arm.name = "StreetLamp_Arm_%02d" % index
+		var arm_mesh := BoxMesh.new()
+		arm_mesh.size = Vector3(1.7, 0.12, 0.12)
+		arm.mesh = arm_mesh
+		arm.material_override = pole_material
+		arm.position = base + Vector3(0.72, 5.55, 0.0)
+		add_child(arm)
+		var fixture := MeshInstance3D.new()
+		fixture.name = "StreetLamp_Fixture_%02d" % index
+		var fixture_mesh := SphereMesh.new()
+		fixture_mesh.radius = 0.22
+		fixture_mesh.height = 0.44
+		fixture.mesh = fixture_mesh
+		fixture.material_override = lamp_material
+		fixture.position = base + Vector3(1.48, 5.48, 0.0)
+		add_child(fixture)
+		if index % 2 == 0:
+			var light := OmniLight3D.new()
+			light.name = "StreetLamp_Light_%02d" % index
+			light.light_color = Color(0.52, 0.72, 1.0)
+			light.light_energy = 0.72
+			light.omni_range = 10.0
+			light.shadow_enabled = false
+			light.position = base + Vector3(1.45, 5.25, 0.0)
+			add_child(light)
+
+func _build_pedestrian_details() -> void:
+	# Small shared-material street furniture and low-poly planting give sidewalks
+	# readable scale while keeping the city scene light for mobile rendering.
+	var planter_material := _material(Color(0.10, 0.17, 0.22), false, "concrete")
+	var trunk_material := _material(Color(0.24, 0.15, 0.09), false, "wood")
+	var leaf_material := _material(Color(0.12, 0.42, 0.30), false, "foliage")
+	var bench_material := _material(Color(0.28, 0.20, 0.12), false, "wood")
+	for index in range(6):
+		var x := -54.0 + float(index) * 21.6
+		var z := -14.0 if index % 2 == 0 else 14.0
+		_add_box("SidewalkPlanter_%02d" % index, Vector3(2.4, 0.65, 2.4), Vector3(x, 0.34, z), planter_material, true)
+		var trunk := MeshInstance3D.new()
+		trunk.name = "StreetTree_Trunk_%02d" % index
+		var trunk_mesh := CylinderMesh.new()
+		trunk_mesh.top_radius = 0.18
+		trunk_mesh.bottom_radius = 0.24
+		trunk_mesh.height = 2.2
+		trunk.mesh = trunk_mesh
+		trunk.material_override = trunk_material
+		trunk.position = Vector3(x, 1.75, z)
+		trunk.add_to_group("comic_toon_surfaces")
+		add_child(trunk)
+		var crown := MeshInstance3D.new()
+		crown.name = "StreetTree_Crown_%02d" % index
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 1.05
+		crown_mesh.height = 1.8
+		crown.mesh = crown_mesh
+		crown.material_override = leaf_material
+		crown.position = Vector3(x, 3.0, z)
+		crown.add_to_group("comic_toon_surfaces")
+		add_child(crown)
+		if index % 2 == 0:
+			_add_box("SidewalkBench_%02d_Seat" % index, Vector3(2.0, 0.12, 0.55), Vector3(x + 3.2, 0.65, z), bench_material, false)
+			for leg in [-0.75, 0.75]:
+				_add_box("SidewalkBench_%02d_Leg" % index, Vector3(0.12, 0.62, 0.12), Vector3(x + 3.2 + leg, 0.34, z), trunk_material, false)
+	# Compact public-realm props break up the repeated sidewalk silhouettes.
+	for prop_index in range(3):
+		var prop_x := -42.0 + float(prop_index) * 42.0
+		var prop_z := -14.0 if prop_index % 2 == 0 else 14.0
+		var bin_material := _material(Color(0.075, 0.11, 0.15), false, "metal")
+		var bin := MeshInstance3D.new()
+		bin.name = "SidewalkBin_%02d" % prop_index
+		var bin_mesh := CylinderMesh.new()
+		bin_mesh.top_radius = 0.25
+		bin_mesh.bottom_radius = 0.30
+		bin_mesh.height = 0.72
+		bin.mesh = bin_mesh
+		bin.material_override = bin_material
+		bin.position = Vector3(prop_x + 5.0, 0.48, prop_z)
+		bin.add_to_group("comic_toon_surfaces")
+		add_child(bin)
+		_add_box("SidewalkBin_Lid_%02d" % prop_index, Vector3(0.62, 0.08, 0.62), Vector3(prop_x + 5.0, 0.86, prop_z), bin_material, false)
+		var rack_material := _material(Color(0.16, 0.22, 0.29), false, "metal")
+		for rack_side in [-0.55, 0.55]:
+			var rack_post := MeshInstance3D.new()
+			rack_post.name = "BikeRackPost_%02d_%s" % [prop_index, str(rack_side)]
+			var rack_mesh := CylinderMesh.new()
+			rack_mesh.top_radius = 0.045
+			rack_mesh.bottom_radius = 0.045
+			rack_mesh.height = 0.68
+			rack_post.mesh = rack_mesh
+			rack_post.material_override = rack_material
+			rack_post.position = Vector3(prop_x - 2.8 + rack_side, 0.34, prop_z)
+			add_child(rack_post)
+		_add_box("BikeRackRail_%02d" % prop_index, Vector3(1.18, 0.08, 0.08), Vector3(prop_x - 2.8, 0.68, prop_z), rack_material, false)
+	# Clearly readable zebra crossings frame the main intersection without collision overhead.
+	var crosswalk_material := _material(Color(0.86, 0.90, 0.96), false, "paint")
+	for stripe in range(7):
+		var offset := -4.2 + float(stripe) * 1.4
+		_add_box("Crosswalk_North_%02d" % stripe, Vector3(0.82, 0.035, 1.1), Vector3(offset, 0.12, -5.65), crosswalk_material, false)
+		_add_box("Crosswalk_South_%02d" % stripe, Vector3(0.82, 0.035, 1.1), Vector3(offset, 0.12, 5.65), crosswalk_material, false)
+		_add_box("Crosswalk_West_%02d" % stripe, Vector3(1.1, 0.035, 0.82), Vector3(-5.65, 0.12, offset), crosswalk_material, false)
+		_add_box("Crosswalk_East_%02d" % stripe, Vector3(1.1, 0.035, 0.82), Vector3(5.65, 0.12, offset), crosswalk_material, false)
+
+func _build_city_blocks() -> void:
+	# One shared prop/material set, with more architectural variety in the skyline.
+	var rooftop_shell := _material(Color(0.075, 0.105, 0.16), false, "metal")
+	var rooftop_vent := _material(Color(0.28, 0.34, 0.42), false, "metal")
+	var rooftop_beacon := _material(Color(0.12, 0.82, 1.0), true, "glass")
+	var index := 0
+	for x in [-48.0, -24.0, 24.0, 48.0]:
+		for z in [-48.0, -24.0, 24.0, 48.0]:
+			var height := 22.0 + float((index * 7) % 5) * 6.0
+			var width := 12.0 + float(index % 3) * 1.8
+			var depth := 11.0 + float((index + 1) % 3) * 1.7
+			var base := BUILDING_PALETTE[index % BUILDING_PALETTE.size()]
+			var shell_material := _material(base, false, "brick" if index % 4 == 1 else "concrete")
+			_add_city_tower(index, x, z, width, height, depth, shell_material)
+			_add_window_bands(x, z, width, depth, height, index)
+			_add_building_facade_details(x, z, width, depth, height, index)
+			_add_rooftop_equipment(x, z, width, depth, height, index, rooftop_shell, rooftop_vent, rooftop_beacon)
+			index += 1
+
+func _add_city_tower(seed: int, x: float, z: float, width: float, height: float, depth: float, shell_material: StandardMaterial3D) -> void:
+	var podium := MeshInstance3D.new()
+	podium.name = "District_Tower_Podium_%02d" % seed
+	var podium_mesh := CylinderMesh.new()
+	podium_mesh.top_radius = 0.96
+	podium_mesh.bottom_radius = 1.0
+	podium_mesh.height = 1.8
+	podium_mesh.radial_segments = 12
+	podium.mesh = podium_mesh
+	podium.scale = Vector3(width * 0.52, 1.0, depth * 0.52)
+	podium.position = Vector3(x, 0.9, z)
+	podium.material_override = shell_material
+	podium.add_to_group("comic_toon_surfaces")
+	add_child(podium)
+
+	var tower := MeshInstance3D.new()
+	tower.name = "District_TaperedTower_%02d" % seed
+	var tower_mesh := CylinderMesh.new()
+	tower_mesh.top_radius = 0.88 if seed % 3 == 0 else 0.94
+	tower_mesh.bottom_radius = 1.0
+	tower_mesh.height = height - 1.8
+	tower_mesh.radial_segments = 12
+	tower.mesh = tower_mesh
+	tower.scale = Vector3(width * 0.5, 1.0, depth * 0.5)
+	tower.position = Vector3(x, height * 0.5 + 0.9, z)
+	tower.material_override = shell_material
+	tower.add_to_group("comic_toon_surfaces")
+	add_child(tower)
+
+	var collision := StaticBody3D.new()
+	collision.name = "District_Tower_%02d_Collision" % seed
+	var collision_shape := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = maxf(width, depth) * 0.51
+	cylinder.height = height
+	collision_shape.shape = cylinder
+	collision.add_child(collision_shape)
+	collision.position = Vector3(x, height * 0.5, z)
+	add_child(collision)
+
+	# A stepped crown and a thin luminous roof ring break the repetitive skyline.
+	var crown_height := clampf(height * 0.13, 3.2, 5.2)
+	var crown := MeshInstance3D.new()
+	crown.name = "District_Tower_Crown_%02d" % seed
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 0.72
+	crown_mesh.bottom_radius = 0.91
+	crown_mesh.height = crown_height
+	crown_mesh.radial_segments = 12
+	crown.mesh = crown_mesh
+	crown.scale = Vector3(width * 0.45, 1.0, depth * 0.45)
+	crown.position = Vector3(x, height + crown_height * 0.5 - 0.22, z)
+	crown.material_override = _material(shell_material.albedo_color.lightened(0.13), false, "metal")
+	crown.add_to_group("comic_toon_surfaces")
+	add_child(crown)
+
+	var crown_ring := MeshInstance3D.new()
+	crown_ring.name = "District_Tower_CrownRing_%02d" % seed
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.90
+	ring_mesh.outer_radius = 1.0
+	ring_mesh.rings = 12
+	ring_mesh.ring_segments = 24
+	crown_ring.mesh = ring_mesh
+	crown_ring.scale = Vector3(width * 0.44, depth * 0.44, 1.0)
+	crown_ring.rotation_degrees.x = 90.0
+	crown_ring.position = Vector3(x, height + 0.12, z)
+	crown_ring.material_override = _material(BUILDING_PALETTE[seed % BUILDING_PALETTE.size()].lightened(0.32), true, "metal")
+	crown_ring.add_to_group("comic_toon_surfaces")
+	add_child(crown_ring)
+
+func _add_building_facade_details(x: float, z: float, width: float, depth: float, height: float, seed: int) -> void:
+	var accents: Array[Color] = [Color(0.10, 0.78, 1.0), Color(1.0, 0.43, 0.24), Color(0.42, 0.94, 0.68), Color(0.78, 0.52, 1.0), Color(1.0, 0.73, 0.30)]
+	var accent_color: Color = accents[seed % accents.size()]
+	var trim := _material(accent_color.darkened(0.18), seed % 3 == 0, "metal")
+	var storefront := _material(Color(0.025, 0.065, 0.12), false, "glass")
+	var sill := _material(accent_color.lightened(0.12), seed % 4 == 0, "paint")
+	# Slim structural fins sit on the chamfered tower corners instead of floating box trims.
+	for side_x in [-1.0, 1.0]:
+		for side_z in [-1.0, 1.0]:
+			var fin := MeshInstance3D.new()
+			fin.name = "Facade_CornerFin_%02d" % seed
+			var fin_mesh := CylinderMesh.new()
+			fin_mesh.top_radius = 0.055
+			fin_mesh.bottom_radius = 0.09
+			fin_mesh.height = height * 0.94
+			fin_mesh.radial_segments = 8
+			fin.mesh = fin_mesh
+			fin.material_override = trim
+			fin.position = Vector3(x + side_x * width * 0.36, height * 0.5, z + side_z * depth * 0.36)
+			fin.add_to_group("comic_toon_surfaces")
+			add_child(fin)
+	# Bright crown fascia and narrow storefront glazing give the base a designed street scale.
+	_add_box("Facade_CrownFront_%02d" % seed, Vector3(width * 0.76, 0.20, 0.18), Vector3(x, height + 0.10, z - depth * 0.40), sill, false)
+	_add_box("Facade_CrownBack_%02d" % seed, Vector3(width * 0.76, 0.20, 0.18), Vector3(x, height + 0.10, z + depth * 0.40), sill, false)
+	_add_box("Facade_StorefrontFront_%02d" % seed, Vector3(width * 0.62, 2.2, 0.08), Vector3(x, 1.25, z - depth * 0.45), storefront, false)
+	_add_box("Facade_StorefrontBack_%02d" % seed, Vector3(width * 0.62, 2.2, 0.08), Vector3(x, 1.25, z + depth * 0.45), storefront, false)
+	_add_box("Facade_StorefrontLeft_%02d" % seed, Vector3(0.08, 2.2, depth * 0.62), Vector3(x - width * 0.45, 1.25, z), storefront, false)
+	_add_box("Facade_StorefrontRight_%02d" % seed, Vector3(0.08, 2.2, depth * 0.62), Vector3(x + width * 0.45, 1.25, z), storefront, false)
+	# A subset of blocks receive distinct, low-cost lobby entrances and projecting canopies.
+	if seed % 4 == 0:
+		var entrance_z := z - depth * 0.5 - 0.15
+		var entry_trim := _material(accent_color.lightened(0.22), seed % 8 == 0, "paint")
+		_add_box("Facade_EntranceDoor_%02d" % seed, Vector3(1.20, 2.10, 0.10), Vector3(x, 1.08, entrance_z), storefront, false)
+		_add_box("Facade_EntranceFrameLeft_%02d" % seed, Vector3(0.12, 2.32, 0.16), Vector3(x - 0.66, 1.17, entrance_z - 0.02), trim, false)
+		_add_box("Facade_EntranceFrameRight_%02d" % seed, Vector3(0.12, 2.32, 0.16), Vector3(x + 0.66, 1.17, entrance_z - 0.02), trim, false)
+		_add_box("Facade_EntranceCanopy_%02d" % seed, Vector3(2.10, 0.16, 0.82), Vector3(x, 2.34, entrance_z - 0.30), entry_trim, false)
+		_add_box("Facade_EntranceSign_%02d" % seed, Vector3(1.42, 0.24, 0.10), Vector3(x, 2.58, entrance_z - 0.32), sill, false)
+	# Alternate selected shops with projecting striped fabric awnings.
+	if seed % 4 == 2:
+		var awning_width := width * 0.78
+		var awning_z := z - depth * 0.5 - 0.48
+		_add_box("Facade_StorefrontAwning_%02d" % seed, Vector3(awning_width, 0.14, 0.82), Vector3(x, 2.40, awning_z), trim, false)
+		var stripe_width := awning_width / 5.0
+		for stripe_index in range(5):
+			var stripe_material: Material = sill if stripe_index % 2 == 0 else storefront
+			var stripe_x := x - awning_width * 0.5 + stripe_width * (float(stripe_index) + 0.5)
+			_add_box("Facade_AwningStripe_%02d_%d" % [seed, stripe_index], Vector3(stripe_width * 0.92, 0.045, 0.76), Vector3(stripe_x, 2.49, awning_z), stripe_material, false)
+
+func _add_rooftop_equipment(x: float, z: float, width: float, depth: float, height: float, seed: int, equipment_material: StandardMaterial3D, vent_material: StandardMaterial3D, beacon_material: StandardMaterial3D) -> void:
+	# Low-poly HVAC housing, exhaust stack and a compact cyan locator beacon.
+	_add_box("Rooftop_HVAC_%02d" % seed, Vector3(width * 0.36, 0.62, depth * 0.30), Vector3(x + width * 0.18, height + 0.48, z), equipment_material, false)
+	var exhaust := MeshInstance3D.new()
+	exhaust.name = "Rooftop_Exhaust_%02d" % seed
+	var exhaust_mesh := CylinderMesh.new()
+	exhaust_mesh.top_radius = 0.17
+	exhaust_mesh.bottom_radius = 0.22
+	exhaust_mesh.height = 0.68
+	exhaust.mesh = exhaust_mesh
+	exhaust.material_override = vent_material
+	exhaust.position = Vector3(x - width * 0.28, height + 0.62, z + depth * 0.22)
+	exhaust.add_to_group("comic_toon_surfaces")
+	add_child(exhaust)
+	_add_box("Rooftop_Beacon_%02d" % seed, Vector3(0.18, 0.42, 0.18), Vector3(x + width * 0.30, height + 0.66, z - depth * 0.22), beacon_material, false)
+	# A few rooflines receive compact low-poly water tanks for a varied skyline.
+	if seed % 3 == 1:
+		var tank_center := Vector3(x - width * 0.18, height + 1.20, z - depth * 0.18)
+		var tank_support_material := _material(Color(0.075, 0.12, 0.17), false, "metal")
+		var tank_accent_material := _material(Color(0.12, 0.68, 0.82), true, "metal")
+		for support_x in [-0.40, 0.40]:
+			for support_z in [-0.40, 0.40]:
+				_add_box("Rooftop_WaterTankLeg_%02d_%s_%s" % [seed, str(support_x), str(support_z)], Vector3(0.075, 0.62, 0.075), tank_center + Vector3(support_x, -0.89, support_z), tank_support_material, false)
+		var tank := MeshInstance3D.new()
+		tank.name = "Rooftop_WaterTank_%02d" % seed
+		var tank_mesh := CylinderMesh.new()
+		tank_mesh.top_radius = 0.52
+		tank_mesh.bottom_radius = 0.62
+		tank_mesh.height = 1.12
+		tank_mesh.radial_segments = 12
+		tank.mesh = tank_mesh
+		tank.material_override = equipment_material
+		tank.position = tank_center
+		tank.add_to_group("comic_toon_surfaces")
+		add_child(tank)
+		var tank_cap := MeshInstance3D.new()
+		tank_cap.name = "Rooftop_WaterTankCap_%02d" % seed
+		var cap_mesh := CylinderMesh.new()
+		cap_mesh.top_radius = 0.12
+		cap_mesh.bottom_radius = 0.54
+		cap_mesh.height = 0.14
+		cap_mesh.radial_segments = 12
+		tank_cap.mesh = cap_mesh
+		tank_cap.material_override = tank_accent_material
+		tank_cap.position = tank_center + Vector3(0.0, 0.60, 0.0)
+		tank_cap.add_to_group("comic_toon_surfaces")
+		add_child(tank_cap)
+
+func _add_window_bands(x: float, z: float, width: float, depth: float, height: float, seed: int) -> void:
+	var glass_colors: Array[Color] = [Color(0.18, 0.52, 0.78), Color(0.22, 0.67, 0.78), Color(0.52, 0.60, 0.76)]
+	var glass := _material(glass_colors[seed % glass_colors.size()], seed % 4 == 0, "glass")
+	glass.roughness = 0.20
+	glass.metallic = 0.18
+	var floors := mini(7, maxi(3, int((height - 4.0) / 4.8)))
+	for floor_index in range(floors):
+		var y := 3.0 + float(floor_index) * 4.35
+		_add_box("Facade_Glass_Front_%02d_%02d" % [seed, floor_index], Vector3(width * 0.70, 1.05, 0.07), Vector3(x, y, z - depth * 0.43), glass, false)
+		_add_box("Facade_Glass_Back_%02d_%02d" % [seed, floor_index], Vector3(width * 0.70, 1.05, 0.07), Vector3(x, y, z + depth * 0.43), glass, false)
+		_add_box("Facade_Glass_Left_%02d_%02d" % [seed, floor_index], Vector3(0.07, 1.05, depth * 0.70), Vector3(x - width * 0.43, y, z), glass, false)
+		_add_box("Facade_Glass_Right_%02d_%02d" % [seed, floor_index], Vector3(0.07, 1.05, depth * 0.70), Vector3(x + width * 0.43, y, z), glass, false)
+
+func _build_landmarks() -> void:
+	for landmark in LANDMARKS:
+		var position: Vector3 = landmark["position"]
+		var name: String = landmark["name"]
+		var tower_height := 26.0 if name == "Civic Spire" or name == "Skyline Exchange" else 16.0
+		var accent := _material(Color(0.10, 0.78, 1.0), true, "metal")
+		var shell := _material(Color(0.29, 0.38, 0.49), false, "concrete")
+		var spire := MeshInstance3D.new()
+		spire.name = name.replace(" ", "_") + "_Spire"
+		var spire_mesh := CylinderMesh.new()
+		spire_mesh.top_radius = 0.34
+		spire_mesh.bottom_radius = 0.82
+		spire_mesh.height = tower_height
+		spire_mesh.radial_segments = 12
+		spire.mesh = spire_mesh
+		spire.scale = Vector3(2.6, 1.0, 2.6)
+		spire.position = position + Vector3(0.0, tower_height * 0.5, 0.0)
+		spire.material_override = shell
+		spire.add_to_group("comic_toon_surfaces")
+		add_child(spire)
+		var crown := MeshInstance3D.new()
+		crown.name = name.replace(" ", "_") + "_EnergyCrown"
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 0.72
+		crown_mesh.height = 1.44
+		crown.mesh = crown_mesh
+		crown.scale = Vector3(0.75, 1.35, 0.75)
+		crown.position = position + Vector3(0.0, tower_height + 0.72, 0.0)
+		crown.material_override = accent
+		crown.add_to_group("comic_toon_surfaces")
+		add_child(crown)
+		var beacon_light := OmniLight3D.new()
+		beacon_light.name = name.replace(" ", "_") + "_BeaconLight"
+		beacon_light.light_color = Color(0.16, 0.76, 1.0)
+		beacon_light.light_energy = 0.75
+		beacon_light.omni_range = 9.0
+		beacon_light.shadow_enabled = false
+		beacon_light.position = position + Vector3(0.0, tower_height + 0.8, 0.0)
+		add_child(beacon_light)
+		var label := Label3D.new()
+		label.text = name.to_upper()
+		label.position = position + Vector3(0.0, tower_height + 3.0, 0.0)
+		label.font_size = 48
+		label.pixel_size = 0.012
+		label.modulate = Color(0.45, 0.88, 1.0)
+		label.outline_size = 10
+		add_child(label)
+		var entry := landmark.duplicate(true)
+		entry["node"] = label
+		discovered[landmark["id"]] = false
+
+func _add_box(node_name: String, dimensions: Vector3, position: Vector3, material: Material, collision: bool) -> void:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = node_name
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	mesh_instance.mesh = mesh
+	mesh_instance.material_override = material
+	mesh_instance.position = position
+	mesh_instance.add_to_group("comic_toon_surfaces")
+	add_child(mesh_instance)
+	if collision:
+		var body := StaticBody3D.new()
+		body.name = node_name + "_Collision"
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = dimensions
+		shape.shape = box
+		body.position = position
+		body.add_child(shape)
+		add_child(body)
+
+func _material(color: Color, emissive: bool = false, texture_kind: String = "concrete") -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.82
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	material.uv1_scale = Vector3(3.0, 3.0, 1.0)
+	if texture_kind == "asphalt":
+		material.albedo_texture = load("res://materials/textures/asphalt_albedo.svg")
+		material.normal_enabled = true
+		material.normal_texture = load("res://materials/textures/asphalt_normal.svg")
+		material.normal_scale = 0.32
+	elif texture_kind == "concrete":
+		material.albedo_texture = load("res://materials/textures/concrete_albedo.svg")
+		material.normal_enabled = true
+		material.normal_texture = load("res://materials/textures/concrete_normal.svg")
+		material.normal_scale = 0.24
+	if emissive:
+		material.emission_enabled = true
+		material.emission = color * 0.35
+	EnvironmentArtDirection.apply_surface_profile(material, texture_kind)
+	return material
+
+func set_waypoint(label: String, position: Vector3) -> void:
+	waypoint_name = label
+	waypoint_position = position
+	if map_visible:
+		_refresh_map_text()
+
+func _set_landmark_waypoint(label: String, position: Vector3) -> void:
+	set_waypoint(label, position)
+
+func _clear_waypoint() -> void:
+	set_waypoint("", Vector3.ZERO)
+
+func pulse_scan() -> int:
+	scan_time = 12.0
+	var hero := get_tree().get_first_node_in_group("player") as Node3D
+	if hero == null:
+		return 0
+	var count := 0
+	var nearest_distance := 100000.0
+	var nearest: Dictionary = {}
+	for landmark in LANDMARKS:
+		var position: Vector3 = landmark["position"]
+		var distance := hero.global_position.distance_to(position)
+		if distance <= 90.0:
+			discovered[landmark["id"]] = true
+			count += 1
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest = landmark
+	if not nearest.is_empty() and waypoint_name.is_empty():
+		set_waypoint(str(nearest["name"]), nearest["position"])
+	_refresh_map_text()
+	return count
+
+func toggle_map() -> void:
+	map_visible = not map_visible
+	map_layer.visible = map_visible
+	if map_visible:
+		_refresh_map_text()
+
+func accept_next_mission() -> bool:
+	if not active_mission.is_empty():
+		return false
+	var mission: Dictionary = MISSION_ROTATION[mission_index % MISSION_ROTATION.size()].duplicate(true)
+	mission_index += 1
+	active_mission = mission
+	mission_phase = "approach"
+	set_waypoint("FACILITY: " + str(mission["title"]), mission["destination"])
+	return true
+
+func _complete_mission() -> void:
+	credits += int(active_mission["reward"])
+	completed_missions += 1
+	var hero := get_tree().get_first_node_in_group("player")
+	if hero != null:
+		var skins := hero.get_node_or_null("SkinUnlockSystem")
+		if skins != null:
+			skins.call("record_mission_completed")
+	active_mission.clear()
+	mission_phase = "idle"
+	mission_hostiles.clear()
+	waypoint_name = ""
+	waypoint_position = Vector3.ZERO
+
+func get_navigation_text() -> String:
+	var hero := get_tree().get_first_node_in_group("player") as Node3D
+	var nav := "NO WAYPOINT"
+	if hero != null and not waypoint_name.is_empty():
+		var distance := hero.global_position.distance_to(waypoint_position)
+		var direction := waypoint_position - hero.global_position
+		var bearing := rad_to_deg(atan2(direction.x, direction.z))
+		nav = "%s  %dm  %03d°" % [waypoint_name, roundi(distance), posmod(roundi(bearing), 360)]
+	var mission_text := "NO ACTIVE INCIDENT"
+	if not active_mission.is_empty():
+		mission_text = "%s  %s  +%d CR" % [active_mission["title"], "CLEAR HOSTILES" if mission_phase == "clear" else "ENTER FACILITY", active_mission["reward"]]
+	return "NAV  %s\n%s  |  CREDITS %d" % [nav, mission_text, credits]
+
+func get_district_status() -> Dictionary:
+	return {
+		"landmarks": LANDMARKS.size(),
+		"discovered": discovered.values().count(true),
+		"mission_active": not active_mission.is_empty(),
+		"completed_missions": completed_missions,
+		"credits": credits
+	}
+
+func _build_map_overlay() -> void:
+	map_layer = CanvasLayer.new()
+	map_layer.layer = 8
+	add_child(map_layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(16, 16)
+	var map_width := clampf(get_viewport().get_visible_rect().size.x - 32.0, 240.0, 620.0)
+	panel.custom_minimum_size = Vector2(map_width, 0.0)
+	map_layer.add_child(panel)
+
+	var column := VBoxContainer.new()
+	panel.add_child(column)
+	map_label = Label.new()
+	map_label.add_theme_font_size_override("font_size", 20)
+	map_label.add_theme_color_override("font_color", Color(0.72, 0.91, 1.0))
+	map_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_label.custom_minimum_size = Vector2(map_width - 24.0, 120.0)
+	column.add_child(map_label)
+
+	var waypoint_title := Label.new()
+	waypoint_title.text = "CUSTOM WAYPOINTS  //  SELECT A LANDMARK"
+	waypoint_title.add_theme_font_size_override("font_size", 16)
+	column.add_child(waypoint_title)
+	var waypoint_scroll := ScrollContainer.new()
+	waypoint_scroll.custom_minimum_size = Vector2(map_width - 24.0, 170.0)
+	waypoint_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(waypoint_scroll)
+	var waypoint_list := VBoxContainer.new()
+	waypoint_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	waypoint_scroll.add_child(waypoint_list)
+
+	for landmark in LANDMARKS:
+		var landmark_name := str(landmark["name"])
+		var landmark_position: Vector3 = landmark["position"]
+		var waypoint_button := Button.new()
+		waypoint_button.text = "SET WAYPOINT  •  " + landmark_name.to_upper()
+		waypoint_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		waypoint_button.pressed.connect(_set_landmark_waypoint.bind(landmark_name, landmark_position))
+		waypoint_list.add_child(waypoint_button)
+
+	var clear_button := Button.new()
+	clear_button.text = "CLEAR CUSTOM WAYPOINT"
+	clear_button.pressed.connect(_clear_waypoint)
+	column.add_child(clear_button)
+	map_layer.visible = false
+
+func _refresh_map_text() -> void:
+	if map_label == null:
+		return
+	var lines := PackedStringArray(["MERIDIAN DISTRICT  //  FIELD MAP", ""])
+	for landmark in LANDMARKS:
+		var seen := bool(discovered.get(landmark["id"], false))
+		lines.append("%s  %s" % ["[FOUND]" if seen else "[UNSCANNED]", landmark["name"]])
+	lines.append("")
+	var scan_status := "ACTIVE  %.1fs" % scan_time if scan_time > 0.0 else "READY"
+	lines.append("PULSE SCAN: " + scan_status)
+	lines.append("INCIDENTS COMPLETED: %d" % completed_missions)
+	lines.append("CREDITS: %d" % credits)
+	lines.append("Select a landmark below to set a waypoint. Use PULSE to reveal nearby sites.")
+	lines.append("ACTIVE WAYPOINT: " + (waypoint_name if not waypoint_name.is_empty() else "NONE"))
+	map_label.text = "\n".join(lines)

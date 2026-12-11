@@ -398,3 +398,9 @@
 - Parent development HEAD: 9a86994e5aa1d7444d1c302ee4ca8eeaaf4aa19c. Restored historical Godot source paths from checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989: scripts/hero_controller.gd, scripts/training_target.gd, scripts/touch_hud.gd. Large historical scripts were restored by their existing Git blob identifiers without opening or rewriting their contents.
 - This batch restores source dependencies only. The project has not yet been imported or executed; referenced assets, shaders, QA modules and other dependencies are still being recovered. No render, APK or Fold 8 result is claimed.
 - Immediate parent checkpoint base: 9a86994e5aa1d7444d1c302ee4ca8eeaaf4aa19c.
+
+
+## Godot source recovery batch 3 — 2026-12-11
+- Parent development HEAD: 76e640c6a3c890bc0e3c8002cf008cf4580d5ef1. Restored scripts/city_world.gd, scripts/global_travel_system.gd, scripts/combat_effect_pool.gd from historical Godot checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989 using the original Git blobs; no large source files were opened or rewritten.
+- These are source-only recovery changes. No Godot import, runtime, render, Android export or physical-device test has been performed.
+- Immediate parent checkpoint base: 76e640c6a3c890bc0e3c8002cf008cf4580d5ef1.
