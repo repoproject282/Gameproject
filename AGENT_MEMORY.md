@@ -481,3 +481,9 @@
 - Parent development HEAD: 907ac372244973aaffca12c1239411e7c1f05ef8. Restored scripts/model_asset_audit.gd, scripts/android_boot_diagnostic.gd, src/qa/campaign_clip_qa.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - This restores model-asset audit helpers, Android boot diagnostics and campaign capture QA. No model audit or device boot test has been executed in the recovered tree.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 907ac372244973aaffca12c1239411e7c1f05ef8.
+
+
+## Godot source recovery batch 17 — visual and world capture QA (2026-12-11)
+- Parent development HEAD: 650ecb7d56cdb8c2d76d7f64cdad2535aff07f04. Restored src/qa/test_scene_director.gd, src/qa/visuals_clip_qa.gd, src/qa/world_clip_qa.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- This restores test-scene orchestration and visual/world capture QA. Automated capture outputs still need to be generated and manually reviewed after a working Godot runtime is available.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 650ecb7d56cdb8c2d76d7f64cdad2535aff07f04.
