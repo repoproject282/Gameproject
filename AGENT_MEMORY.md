@@ -404,3 +404,9 @@
 - Parent development HEAD: 76e640c6a3c890bc0e3c8002cf008cf4580d5ef1. Restored scripts/city_world.gd, scripts/global_travel_system.gd, scripts/combat_effect_pool.gd from historical Godot checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989 using the original Git blobs; no large source files were opened or rewritten.
 - These are source-only recovery changes. No Godot import, runtime, render, Android export or physical-device test has been performed.
 - Immediate parent checkpoint base: 76e640c6a3c890bc0e3c8002cf008cf4580d5ef1.
+
+
+## Godot source recovery batch 4 — 2026-12-11
+- Parent development HEAD: 7dd53ecfb23ec0f11302e411be4096a630d2c4c3. Restored scripts/side_mission_spawner.gd, scripts/campaign_director.gd, scripts/campaign_boss_manager.gd from historical Godot checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989 using the original Git blobs.
+- This restores campaign and side-mission source only. No Godot import, runtime, render, Android export or physical-device test has been performed.
+- Immediate parent checkpoint base: 7dd53ecfb23ec0f11302e411be4096a630d2c4c3.
