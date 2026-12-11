@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: e6cbb0eecfe897eed9f15993865264df99c92f5e
+- Memory checkpoint base SHA: d17f59b9dceef29c800d95188f315e9519e3c69f
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -600,3 +600,9 @@
 - Motivation: the previous hosted llvmpipe capture ran at approximately 2 FPS and exceeded the workflow's 180-second timeout while the capture still had a 420-frame allowance. The shorter capture is expected to fit the limit, but this remains a hypothesis until CI reruns.
 - No gameplay flight tuning, production flight speed, renderer configuration, workflow, export preset, or asset files changed. Actual route success, rendered video generation and timeout recovery remain pending CI verification. Physical Fold 8 Vulkan remains untested.
 - Immediate parent checkpoint base: e6cbb0eecfe897eed9f15993865264df99c92f5e.
+
+
+## Character asset intake hardening — 2026-12-11
+- Parent development HEAD: d17f59b9dceef29c800d95188f315e9519e3c69f. Tightened scripts/model_asset_audit.gd: integration readiness now requires a non-empty skeleton, weighted mesh surface, normalized four-influence vertex weights, bone indices within the available skeleton range, and an animation clip. This prevents a mesh plus empty Skeleton3D plus clip from being misreported as integration-ready.
+- Expanded qa/model_asset_audit_test.gd with positive skinned-mesh coverage and a negative unskinned-mesh case. Godot/CI execution is pending; do not report these tests as passing until the workflow confirms them.
+- Immediate parent checkpoint base: d17f59b9dceef29c800d95188f315e9519e3c69f.
