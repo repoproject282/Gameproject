@@ -446,3 +446,9 @@
 - Parent development HEAD: 85536ba43d911fd8e3a90bed08013603eac6b56a. Restored src/qa/capture_presentation_qa.gd, src/qa/device_compatibility_review.gd, src/qa/boot_preview_log_contract.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - This restores capture-presentation QA, device-compatibility review and boot-log contract helpers. They still require full project dependency restoration and actual run validation.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 85536ba43d911fd8e3a90bed08013603eac6b56a.
+
+
+## Godot source recovery batch 11 — self-test and capture pipeline (2026-12-11)
+- Parent development HEAD: 887497a553e6b112ccecd124730d701b790fc1f9. Restored src/qa/in_game_self_test.gd, src/qa/clip_director.gd, src/qa/traversal_capture_choreography.gd by linking the original historical Git blobs from checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. The two large QA files were not opened or rewritten; clip_director.gd remains byte-for-byte the historical source.
+- This restores the original self-test and clip/capture orchestration sources. Their runtime capture behaviour is not yet verified in the recovered tree.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 887497a553e6b112ccecd124730d701b790fc1f9.
