@@ -1,11 +1,30 @@
 extends SceneTree
 const Audit = preload("res://scripts/model_asset_audit.gd")
+const CharacterAudit = preload("res://src/qa/character_asset_clip_qa.gd")
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
 	var failures := 0
+	var compatible_animation := {
+		"loaded": true, "fully_compatible": true, "character_bones": 65,
+		"shared_bones": 65, "parent_matches": 65, "rest_transform_matches": 65,
+		"animation_clip_count": 43, "bone_track_count": 130, "resolved_bone_track_count": 130
+	}
+	failures += _expect(CharacterAudit.is_animation_compatibility_proven(compatible_animation), "A fully matched skeleton with resolved animation tracks should pass compatibility.")
+	var incompatible_animation := compatible_animation.duplicate()
+	incompatible_animation["rest_transform_matches"] = 5
+	failures += _expect(not CharacterAudit.is_animation_compatibility_proven(incompatible_animation), "Rest-pose mismatch must block direct animation integration.")
+	incompatible_animation = compatible_animation.duplicate()
+	incompatible_animation["parent_matches"] = 64
+	failures += _expect(not CharacterAudit.is_animation_compatibility_proven(incompatible_animation), "Hierarchy mismatch must block direct animation integration.")
+	incompatible_animation = compatible_animation.duplicate()
+	incompatible_animation["resolved_bone_track_count"] = 0
+	failures += _expect(not CharacterAudit.is_animation_compatibility_proven(incompatible_animation), "Unresolved bone tracks must block direct animation integration.")
+	incompatible_animation = compatible_animation.duplicate()
+	incompatible_animation["fully_compatible"] = false
+	failures += _expect(not CharacterAudit.is_animation_compatibility_proven(incompatible_animation), "An unproven compatibility report must never pass integration.")
 	var empty := Audit.inspect_model(null)
 	failures += _expect(not empty.detail_pass and not empty.rigged and not empty.skinned, "Null input should fail intake.")
 	var root := Node3D.new()
@@ -68,7 +87,7 @@ func _run() -> void:
 	failures += _expect(not profile.skinned and not profile.ready_for_character_integration, "An unskinned mesh must not pass integration intake.")
 	root.free()
 	if failures == 0:
-		print("MODEL_ASSET_AUDIT_QA: PASS (10 checks)")
+		print("MODEL_ASSET_AUDIT_QA: PASS (15 checks)")
 	else:
 		push_error("MODEL_ASSET_AUDIT_QA: FAIL (%d checks)" % failures)
 	quit(failures)

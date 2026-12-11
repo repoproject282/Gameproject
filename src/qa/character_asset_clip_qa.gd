@@ -337,14 +337,34 @@ static func inspect_best_candidate() -> Dictionary:
 	metrics["has_deformable_rig"] = has_deformable_rig
 	metrics["mobile_triangle_budget_ok"] = mobile_budget_ok
 	metrics["rigged_model_candidate_ready"] = has_mesh and has_deformable_rig and mobile_budget_ok
-	metrics["suit_integration_ready"] = bool(metrics["rigged_model_candidate_ready"]) and has_animation_clips
-	metrics["status"] = "READY_FOR_SUIT_INTEGRATION" if metrics["suit_integration_ready"] else ("RIGGED_CANDIDATE_AWAITING_ANIMATION_CLIPS" if metrics["rigged_model_candidate_ready"] else "REQUIRES_ASSET_REVIEW_OR_LOD")
+	var animation_compatibility := inspect_animation_candidate_compatibility()
+	var animation_compatibility_proven := is_animation_compatibility_proven(animation_compatibility)
+	metrics["animation_compatibility"] = animation_compatibility
+	metrics["animation_compatibility_proven"] = animation_compatibility_proven
+	metrics["suit_integration_ready"] = bool(metrics["rigged_model_candidate_ready"]) and has_animation_clips and animation_compatibility_proven
+	if metrics["suit_integration_ready"]:
+		metrics["status"] = "READY_FOR_SUIT_INTEGRATION"
+	elif bool(metrics["rigged_model_candidate_ready"]) and has_animation_clips:
+		metrics["status"] = "RIGGED_CANDIDATE_AWAITING_ANIMATION_COMPATIBILITY"
+	else:
+		metrics["status"] = "RIGGED_CANDIDATE_AWAITING_ANIMATION_CLIPS" if metrics["rigged_model_candidate_ready"] else "REQUIRES_ASSET_REVIEW_OR_LOD"
 	return metrics
+
+static func is_animation_compatibility_proven(report: Dictionary) -> bool:
+	var character_bones := int(report.get("character_bones", 0))
+	return bool(report.get("loaded", false)) \
+		and bool(report.get("fully_compatible", false)) \
+		and character_bones > 0 \
+		and int(report.get("shared_bones", 0)) == character_bones \
+		and int(report.get("parent_matches", 0)) == character_bones \
+		and int(report.get("rest_transform_matches", 0)) == character_bones \
+		and int(report.get("animation_clip_count", 0)) > 0 \
+		and int(report.get("bone_track_count", 0)) > 0 \
+		and int(report.get("resolved_bone_track_count", 0)) > 0
 
 static func run_runtime_audit() -> Dictionary:
 	var report := inspect_best_candidate()
-	var animation_compatibility := inspect_animation_candidate_compatibility()
-	report["animation_compatibility"] = animation_compatibility
+	var animation_compatibility: Dictionary = report.get("animation_compatibility", {})
 	print("CHARACTER_MODEL_ASSET_RESULT_HANDOFF_BEGIN")
 	print(JSON.stringify(report, "\t"))
 	print("CHARACTER_MODEL_ASSET_RESULT_HANDOFF_END")
