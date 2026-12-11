@@ -499,3 +499,9 @@
 - Parent development HEAD: 0f6a8da190c68e5a89b4545417ae2a221fac3a51. Restored materials/textures/concrete_albedo.svg, materials/textures/concrete_normal.svg, materials/textures/hero_fabric_albedo.svg from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - These are the existing source textures, not newly upgraded 4K materials. Their visual quality must be evaluated in the renderer test and upgraded separately if necessary.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 0f6a8da190c68e5a89b4545417ae2a221fac3a51.
+
+
+## Godot asset recovery batch 20 — environment and outline shaders (2026-12-11)
+- Parent development HEAD: 289e5710e7abf46cda3c38f56cc311869d43eeb4. Restored materials/textures/hero_fabric_normal.svg, materials/comic_environment.gdshader, materials/comic_outline.gdshader from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- Restored existing shader sources unchanged. Compatibility with Mobile/Vulkan remains to be checked in Godot 4.7.2; no visual quality is inferred from source presence.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 289e5710e7abf46cda3c38f56cc311869d43eeb4.
