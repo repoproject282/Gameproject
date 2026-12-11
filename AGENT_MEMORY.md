@@ -535,3 +535,9 @@
 - Parent development HEAD: a18460b1842efbb35edaaca6ce7cba52273bc0fe. Restored qa/campaign_destination_test.gd, qa/combat_animation_combo_test.gd, qa/combat_defense_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Campaign destination and combat animation/defense tests are restored as source. They have not yet been executed in the current branch.
 - No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: a18460b1842efbb35edaaca6ce7cba52273bc0fe.
+
+
+## Godot recovery batch 26 — comic and controller tests (2026-12-11)
+- Parent development HEAD: 97d51550508fe1cdae5df1dcef993884c2c19ecb. Restored qa/comic_environment_test.gd, qa/comic_halftone_test.gd, qa/controller_feedback_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- Restored shader/environment, halftone and controller-feedback test sources. These require execution under the restored project before any pass status is assigned.
+- No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: 97d51550508fe1cdae5df1dcef993884c2c19ecb.
