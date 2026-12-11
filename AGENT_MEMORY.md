@@ -379,3 +379,10 @@
 - No Godot editor/headless executable, Android export, Vulkan render, screenshot, filmstrip or Fold 8 runtime test was run during this source-recovery slice. Next: restore main scene and its script dependencies in small batches, then QA autoloads and the renderer config before attempting export.
 - Mobile renderer is the approved test configuration, not an assertion that Vulkan will automatically improve art quality. Compare real captures and device frame-time/stability against the historical Compatibility configuration before treating it as final.
 - Immediate parent checkpoint base: bb6556eab22d08b26e68224c445de462d3e90fc4.
+
+
+## Godot recovery slice 2 — autoload foundations (2026-12-11)
+- Parent development HEAD: 7565293bdae9fcb584c5efa556f8cddec0f5ec7f. Restored the three scripts referenced by the recovered project autoload configuration: scripts/controller_feedback.gd, scripts/character_motion_director.gd and src/qa/qa_telemetry_overlay.gd. Source was taken from the verified historical Godot checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- These scripts restore controller feedback/haptics, optional additive character secondary motion, and the opt-in QA telemetry overlay. They are source restoration only; their dependencies and runtime behaviour have not yet been revalidated against the restored current tree.
+- No Godot import/headless run, Mobile/Vulkan render, Android export, filmstrip or Fold 8 test was performed. Next restore main scene and its dependency graph in small batches.
+- Immediate parent checkpoint base: 7565293bdae9fcb584c5efa556f8cddec0f5ec7f.
