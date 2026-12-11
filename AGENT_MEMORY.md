@@ -565,3 +565,9 @@
 - Parent development HEAD: 44e62ccec1500311b6f910e310c25e4839cec1c8. Restored scenes/qa/character_material_preview.tscn, scenes/tests/combat_combos.tscn, scenes/tests/environment.tscn from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - The character material preview and first combat/environment test scenes are restored. They are test fixtures, not proof of visual quality.
 - No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: 44e62ccec1500311b6f910e310c25e4839cec1c8.
+
+
+## Godot recovery batch 31 — traversal test scenes (2026-12-11)
+- Parent development HEAD: 6feed24cd0cb39e0374f067f7e39d94463e09995. Restored scenes/tests/flying.tscn, scenes/tests/jumping.tscn, scenes/tests/running.tscn from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- Flight, jump and run test scenes are restored as source fixtures. Their actual rendered behaviour remains unverified.
+- No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: 6feed24cd0cb39e0374f067f7e39d94463e09995.
