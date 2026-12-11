@@ -547,3 +547,9 @@
 - Parent development HEAD: cdb65817cdb216d5b5ad93f090648d7b052d06a3. Restored qa/flight_boost_transition_test.gd, qa/flight_dive_acceleration_test.gd, qa/frame_pacing_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Flight boost transitions, dive acceleration and frame-pacing test sources are restored. Numeric test coverage does not substitute for actual rendered flight review or physical-device profiling.
 - No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: cdb65817cdb216d5b5ad93f090648d7b052d06a3.
+
+
+## Godot recovery batch 28 — model and imported-asset tests (2026-12-11)
+- Parent development HEAD: 2d905924a354ff6b38e5aac4fd31aecc486bb254. Restored qa/kinemiq_asset_manifest_test.gd, qa/kinemiq_import_probe.gd, qa/model_asset_audit_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- These tests cover the optional animation manifest/import probe and model asset audit. The imported animation library remains disabled until rest-pose compatibility and deformation are proven.
+- No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: 2d905924a354ff6b38e5aac4fd31aecc486bb254.
