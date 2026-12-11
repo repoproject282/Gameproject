@@ -529,3 +529,9 @@
 - Parent development HEAD: 99cde498e8c64bb908a3fd055a39f49c02574357. Restored scripts/ci/validate_capture_video.py, tools/rebuild_android_debug.sh, qa/android_boot_probe_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - This restores the capture-video validator, manual Android debug rebuild helper and Android boot probe test. The helper is source only; no APK was generated.
 - No Godot import/render, CI run or Fold 8 test was performed. Immediate parent checkpoint base: 99cde498e8c64bb908a3fd055a39f49c02574357.
+
+
+## Godot recovery batch 25 — campaign and combat tests (2026-12-11)
+- Parent development HEAD: a18460b1842efbb35edaaca6ce7cba52273bc0fe. Restored qa/campaign_destination_test.gd, qa/combat_animation_combo_test.gd, qa/combat_defense_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- Campaign destination and combat animation/defense tests are restored as source. They have not yet been executed in the current branch.
+- No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: a18460b1842efbb35edaaca6ce7cba52273bc0fe.
