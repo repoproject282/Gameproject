@@ -576,3 +576,9 @@
 ## Godot recovery batch 32 — skin and walking test scenes (2026-12-11)
 - Parent development HEAD: fcda57fee9cf0f3efb7c746be7591e6183f9ac0a. Restored scenes/tests/skins.tscn, scenes/tests/walking.tscn, scripts/combatant_visual_director.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. The combatant visual director path was already restored in an earlier batch; this batch therefore only verifies its original tree blob is present and restores the two remaining scenes.
 - No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: fcda57fee9cf0f3efb7c746be7591e6183f9ac0a.
+
+
+## Godot Android export configuration recovery — 2026-12-11
+- Parent development HEAD: 0bf6f0c67d992800f25059438c8365b847ec3d17. Restored .gitattributes, export_presets.cfg and .github/workflows/android-apk.yml from the historical Godot checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. This is the user's requested recovery of the original Android ARM64 export configuration and GitHub Actions build path; existing Unreal CI remains in place.
+- The Android preset targets ARM64 and package ID com.originalstudio.superherogame. The workflow is configured for Godot 4.7.2 and installs Android SDK/NDK components. It has not yet run against the recovered project; export success and APK availability are unverified.
+- .gitignore and unrelated backup workflow were not restored. Markdown project documents remain protected and untouched. Immediate parent checkpoint base: 0bf6f0c67d992800f25059438c8365b847ec3d17.
