@@ -20,7 +20,7 @@
 - City density, authored campaign completeness, combat impact/frame phases, physical DualSense feedback and power-loss save recovery still need visual/device evidence.
 
 ## Locked Tuning & Architecture Decisions
-- Godot 4.7.2 Stable, Android ARM64, GL Compatibility/GLES3 only. No renderer switch without explicit approval and comparative physical Fold 8 evidence.
+- Godot 4.7.2 Stable, Android ARM64, Mobile renderer with Vulkan is the user-approved staged visual-quality test target. Keep Compatibility as a rollback option until physical Fold 8 validation; this choice is not proof of improved visuals or performance.
 - Preserve the two-region LRU cap and inactive collision disable/reactivation contract.
 - Original IP and licence compliance only. Keep the six named character review frames as a replacement gate.
 - Keep the mismatched 43-clip library disabled until retarget/rest-pose/deformation tests pass.
@@ -37,7 +37,7 @@
 
 ## Operating contract
 - Principal Godot 4.7 engineer; original 3D open-world superhero game, original IP only. Never use the forbidden legacy NightDrive repository/assets/code.
-- Godot 4.7.2 Stable; Android ARM64; GL Compatibility/GLES3 locked. Do not switch to Vulkan/Mobile/Forward+ without explicit approval and comparative physical Fold 8 evidence.
+- Godot 4.7.2 Stable; Android ARM64; Mobile renderer with Vulkan is explicitly approved for staged visual-quality testing. Retain Compatibility as a rollback option until Fold 8 validation.
 - Target device Samsung Galaxy Z Fold 8, Snapdragon 8 Elite Gen 5 / Adreno; 60 FPS is a target, not a verified result. Package com.originalstudio.superherogame; entry res://scenes/android_bootstrap.tscn; gameplay res://scenes/main.tscn.
 - User confirmed basic Fold 8 launch/run on 2026-12-01. Sustained FPS/frame-time percentiles, GPU/CPU load, memory, thermals, battery and long-session stability remain UNVERIFIED.
 - Work directly in development. Fetch live ref/HEAD before every write; use blobs/trees/commits and update_ref expected_sha compare-and-swap; verify post-write HEAD. Never force-push, rewrite history, delete branches, or merge/push main.
@@ -51,7 +51,7 @@
 ## Permanent design and tuning decisions
 - Original characters, costumes, logos, powers, city districts, dialogue, story and audio only. Spider-Man 2 PS5 is a traversal/world-craft benchmark; Invincible VS is a combat impact/speed benchmark, never an asset/design source.
 - Mobile quality: detailed geometry/materials with LOD/culling/streaming and measured budgets; no fake gameplay imagery or claims based on mockups.
-- GL Compatibility safe rendering only: no SDFGI, volumetric FogVolume, SSR, Vulkan-only assumptions or dozens of shadowed OmniLights. Use restrained fog/sky fill, one key sun and GLES3-safe shaders.
+- Mobile renderer/Vulkan test target: use mobile-appropriate PBR, controlled shadow casters, and restrained advanced effects only where supported and measured. Avoid desktop-only rendering assumptions. Preserve a Compatibility fallback until device validation.
 - Regional cache: at most two region roots. Inactive roots hidden with collision disabled; active roots restore collision; no duplicate active region.
 - Character review frames are mandatory: CHARACTER_00_FRONT, CHARACTER_01_THREE_QUARTER, CHARACTER_02_FLIGHT_SILHOUETTE, CHARACTER_03_COMBAT_GUARD, CHARACTER_04_MATERIAL_CLOSEUP, CHARACTER_05_LOD_DISTANCE.
 - No global Engine.time_scale hit-stop. Freeze only attacker/victim integration; camera, UI and impact VFX continue.
@@ -369,3 +369,13 @@
 - The mesh is still a joined collection of overlapping UV-sphere body parts, not a continuous production topology or final anatomical sculpt. Spatial weights improve the blockout's potential joint transitions but cannot establish good deformation without Blender pose tests and UE 5.8 inspection.
 - CI can validate Python syntax only. Blender is not installed in this execution environment; no FBX generation, weight visualization, deformation test, Unreal import/build, rendered clip, Android package or Fold 8 proof is claimed.
 - Immediate parent checkpoint base: b96d72fa7d23de52b3f47b630b9c4c0cfcc310a3.
+
+
+## Godot recovery and Mobile/Vulkan decision — 2026-12-11
+- User explicitly approved returning to Godot 4 and testing the Mobile renderer with Vulkan for Android ARM64, targeting the Galaxy Z Fold 8. Godot 4.7.2 Stable is confirmed as an official stable release (18 August 2026); 4.8 is currently RC, so remain pinned to 4.7.2 unless separately approved.
+- Live development parent before this recovery slice: bb6556eab22d08b26e68224c445de462d3e90fc4. The former Godot project checkpoint is f4779ba808933ea0ee73a5af15cfe3572ac59989. The live development tree did not contain the root-level Godot project; recovery must be additive and staged, preserving all Unreal/Unity work.
+- Restored root-level project.godot, scenes/android_bootstrap.tscn and scripts/android_bootstrap.gd from the historical Godot checkpoint. project.godot now selects the Mobile renderer for the visual test. Godot's Mobile renderer uses the Vulkan rendering backend on supported Android devices; Compatibility remains the rollback reference in Git history.
+- This is only the first recovery slice. The referenced main scene, autoload scripts, other gameplay sources, QA tools, assets, export preset and Android workflow are not yet all restored. Do not claim the project currently imports, runs, renders or exports an APK.
+- No Godot editor/headless executable, Android export, Vulkan render, screenshot, filmstrip or Fold 8 runtime test was run during this source-recovery slice. Next: restore main scene and its script dependencies in small batches, then QA autoloads and the renderer config before attempting export.
+- Mobile renderer is the approved test configuration, not an assertion that Vulkan will automatically improve art quality. Compare real captures and device frame-time/stability against the historical Compatibility configuration before treating it as final.
+- Immediate parent checkpoint base: bb6556eab22d08b26e68224c445de462d3e90fc4.
