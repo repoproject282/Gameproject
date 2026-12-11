@@ -463,3 +463,9 @@
 - Parent development HEAD: 3b0eb22062ad57825c422b27482304a9003190f0. Restored scripts/boss_arena_visual_director.gd, scripts/combat_system.gd, scripts/combat_animation_combo.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - This restores combat state, combo and boss-arena presentation source. Gameplay and animation quality remain unverified until the full dependency set is imported and rendered.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 3b0eb22062ad57825c422b27482304a9003190f0.
+
+
+## Godot source recovery batch 14 — materials direction and progression systems (2026-12-11)
+- Parent development HEAD: 46ed9fb4a82af032a6361c57672da947249f5588. Restored scripts/environment_art_direction.gd, scripts/save_manager.gd, scripts/skin_unlock_system.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- These scripts restore environment-art direction, persistent save/profile handling and cosmetic unlock progression. No save-integrity or visual acceptance is claimed until tests execute.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 46ed9fb4a82af032a6361c57672da947249f5588.
