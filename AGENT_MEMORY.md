@@ -434,3 +434,9 @@
 - Parent development HEAD: 50fd7783a58b126fec133875c3b36ad84420743e. Restored scripts/city_emergency_director.gd, scripts/city_emergency_hud.gd, src/qa/save_integrity_qa.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - This restores emergency-event presentation and save-integrity QA source. Save recovery remains unverified under physical interruption/power-loss conditions.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 50fd7783a58b126fec133875c3b36ad84420743e.
+
+
+## Godot source recovery batch 9 — controller and runtime QA (2026-12-11)
+- Parent development HEAD: c9fd0419ec459d2e2a7cc655039f475a3a1844b9. Restored src/qa/controller_haptics_qa.gd, scripts/runtime_budget_monitor.gd, src/qa/ui_clip_qa.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- This restores controller haptics QA, runtime budget monitoring and UI capture QA source. No device haptics or performance claims are made.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: c9fd0419ec459d2e2a7cc655039f475a3a1844b9.
