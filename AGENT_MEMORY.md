@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 0075308c36f5175901e61bb3f349e6f344acb45e
+- Memory checkpoint base SHA: 704cf23dd2c187c0a446a24286fa3455d194f4f9
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -588,3 +588,9 @@
 - Parent development HEAD: c66909465b3ecb96569bdde5e7f0856e8b31dcb2. Restored assets/characters/man-base-character-light.glb, assets/modkit/CC0-1.0.txt, assets/modkit/SM_Crate_Stack.glb from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. These small .glb files are Git LFS pointer blobs in the historical tree; actual LFS retrieval/import must be confirmed by CI checkout.
 - The CC0 licence accompanies the modkit asset. These are environment-kit source assets, not evidence of a finished detailed city.
 - No LFS checkout, Godot import/render, APK or device test was performed. Immediate parent checkpoint base: c66909465b3ecb96569bdde5e7f0856e8b31dcb2.
+
+
+## Godot CI restoration — 2026-12-11
+- Parent development HEAD: 704cf23dd2c187c0a446a24286fa3455d194f4f9. Restored .github/workflows/ci.yml from the historical Godot checkpoint, alongside the remaining modkit debris asset pointer. The user requested GitHub Actions automation for Godot import, QA and rendered capture; the existing Unreal workflow remains present.
+- The memory auditor's first-parent checkpoint marker was refreshed to this commit's immediate parent. Workflow execution is not yet confirmed. Its source jobs, headless QA and rendered captures must be inspected before reporting results.
+- No Godot CI, renderer capture, Android APK or Fold 8 test is claimed by this source-restoration commit. Immediate parent checkpoint base: 704cf23dd2c187c0a446a24286fa3455d194f4f9.
