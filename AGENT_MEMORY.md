@@ -457,3 +457,9 @@
 ## Godot source recovery batch 12 — scene presentation dependencies (2026-12-11)
 - Parent development HEAD: 5f736ad43e857bed76af4b054957474824bbf8ed. Restored scripts/hud_utility_layout.gd, scripts/flight_camera_director.gd, scripts/field_map_layout_director.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. These are attached by the recovered main scene and provide HUD layout, collision-aware flight camera and field-map presentation.
 - Source restored only; no Godot import, rendering, Android export or physical-device test has been performed. Immediate parent checkpoint base: 5f736ad43e857bed76af4b054957474824bbf8ed.
+
+
+## Godot source recovery batch 13 — combat and boss systems (2026-12-11)
+- Parent development HEAD: 3b0eb22062ad57825c422b27482304a9003190f0. Restored scripts/boss_arena_visual_director.gd, scripts/combat_system.gd, scripts/combat_animation_combo.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- This restores combat state, combo and boss-arena presentation source. Gameplay and animation quality remain unverified until the full dependency set is imported and rendered.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 3b0eb22062ad57825c422b27482304a9003190f0.
