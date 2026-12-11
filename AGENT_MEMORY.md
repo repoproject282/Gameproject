@@ -487,3 +487,9 @@
 - Parent development HEAD: 650ecb7d56cdb8c2d76d7f64cdad2535aff07f04. Restored src/qa/test_scene_director.gd, src/qa/visuals_clip_qa.gd, src/qa/world_clip_qa.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - This restores test-scene orchestration and visual/world capture QA. Automated capture outputs still need to be generated and manually reviewed after a working Godot runtime is available.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 650ecb7d56cdb8c2d76d7f64cdad2535aff07f04.
+
+
+## Godot asset recovery batch 18 — core asphalt materials (2026-12-11)
+- Parent development HEAD: 7cdc7ea7ad25ecf7640f0185c35c0a4a60c69ae3. Restored materials/comic_toon.gdshader, materials/textures/asphalt_albedo.svg, materials/textures/asphalt_normal.svg from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- The original toon shader and asphalt albedo/normal textures are back. Shader compatibility with the Mobile/Vulkan renderer still requires Godot import and real rendered comparison.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 7cdc7ea7ad25ecf7640f0185c35c0a4a60c69ae3.
