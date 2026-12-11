@@ -469,3 +469,9 @@
 - Parent development HEAD: 46ed9fb4a82af032a6361c57672da947249f5588. Restored scripts/environment_art_direction.gd, scripts/save_manager.gd, scripts/skin_unlock_system.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - These scripts restore environment-art direction, persistent save/profile handling and cosmetic unlock progression. No save-integrity or visual acceptance is claimed until tests execute.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 46ed9fb4a82af032a6361c57672da947249f5588.
+
+
+## Godot source recovery batch 15 — VFX, region UI and asset manifest (2026-12-11)
+- Parent development HEAD: 292474bc335b4db00f79f70678ed623568663947. Restored scripts/vfx_pool.gd, scripts/regional_map_ui_extension.gd, scripts/kinemiq_asset_manifest.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- This restores reusable VFX pooling, regional-map UI extension and the optional KinemIQ asset manifest. The user-provided animation pack is not assumed present; licensing and file availability remain to be checked before use.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 292474bc335b4db00f79f70678ed623568663947.
