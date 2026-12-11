@@ -582,3 +582,9 @@
 - Parent development HEAD: 0bf6f0c67d992800f25059438c8365b847ec3d17. Restored .gitattributes, export_presets.cfg and .github/workflows/android-apk.yml from the historical Godot checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. This is the user's requested recovery of the original Android ARM64 export configuration and GitHub Actions build path; existing Unreal CI remains in place.
 - The Android preset targets ARM64 and package ID com.originalstudio.superherogame. The workflow is configured for Godot 4.7.2 and installs Android SDK/NDK components. It has not yet run against the recovered project; export success and APK availability are unverified.
 - .gitignore and unrelated backup workflow were not restored. Markdown project documents remain protected and untouched. Immediate parent checkpoint base: 0bf6f0c67d992800f25059438c8365b847ec3d17.
+
+
+## Godot asset recovery batch 33 — licensed environment assets (2026-12-11)
+- Parent development HEAD: c66909465b3ecb96569bdde5e7f0856e8b31dcb2. Restored assets/characters/man-base-character-light.glb, assets/modkit/CC0-1.0.txt, assets/modkit/SM_Crate_Stack.glb from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. These small .glb files are Git LFS pointer blobs in the historical tree; actual LFS retrieval/import must be confirmed by CI checkout.
+- The CC0 licence accompanies the modkit asset. These are environment-kit source assets, not evidence of a finished detailed city.
+- No LFS checkout, Godot import/render, APK or device test was performed. Immediate parent checkpoint base: c66909465b3ecb96569bdde5e7f0856e8b31dcb2.
