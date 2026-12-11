@@ -392,3 +392,9 @@
 - Parent development HEAD: 73717e8eeeec9f66347fd62c45e9d7fad4469090. Restored historical Godot source paths from checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989: scenes/main.tscn, scripts/main.gd, src/qa/workflow_qa_dispatch.gd. Large historical scripts were restored by their existing Git blob identifiers without opening or rewriting their contents.
 - This batch restores source dependencies only. The project has not yet been imported or executed; referenced assets, shaders, QA modules and other dependencies are still being recovered. No render, APK or Fold 8 result is claimed.
 - Immediate parent checkpoint base: 73717e8eeeec9f66347fd62c45e9d7fad4469090.
+
+
+## Godot source recovery batch 4 — 2026-12-11
+- Parent development HEAD: 9a86994e5aa1d7444d1c302ee4ca8eeaaf4aa19c. Restored historical Godot source paths from checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989: scripts/hero_controller.gd, scripts/training_target.gd, scripts/touch_hud.gd. Large historical scripts were restored by their existing Git blob identifiers without opening or rewriting their contents.
+- This batch restores source dependencies only. The project has not yet been imported or executed; referenced assets, shaders, QA modules and other dependencies are still being recovered. No render, APK or Fold 8 result is claimed.
+- Immediate parent checkpoint base: 9a86994e5aa1d7444d1c302ee4ca8eeaaf4aa19c.
