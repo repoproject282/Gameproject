@@ -553,3 +553,9 @@
 - Parent development HEAD: 2d905924a354ff6b38e5aac4fd31aecc486bb254. Restored qa/kinemiq_asset_manifest_test.gd, qa/kinemiq_import_probe.gd, qa/model_asset_audit_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - These tests cover the optional animation manifest/import probe and model asset audit. The imported animation library remains disabled until rest-pose compatibility and deformation are proven.
 - No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: 2d905924a354ff6b38e5aac4fd31aecc486bb254.
+
+
+## Godot recovery batch 29 — region, save and UI tests (2026-12-11)
+- Parent development HEAD: a107a8931b94cf3070dd4f2a2ce326380bafcdcc. Restored qa/regional_scan_test.gd, qa/save_recovery_test.gd, qa/skin_rarity_ui_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- Region scan, save recovery and cosmetic UI test sources are restored. These remain unexecuted on the current recovered tree.
+- No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: a107a8931b94cf3070dd4f2a2ce326380bafcdcc.
