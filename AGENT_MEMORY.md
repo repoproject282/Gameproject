@@ -517,3 +517,9 @@
 - Parent development HEAD: 1b74b4eb5522836608df7a2ccf3d3ac828b6b2b4. Restored assets/animations/quaternius_universal_animation_library_cc0.glb, assets/animations/quaternius_ual1_CC0_LICENSE.txt, assets/animations/kinemiq/README.md from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Restored the Quaternius Universal Animation Library CC0 asset and its licence, plus the existing KinemIQ folder README. The Quaternius clips remain disabled pending rest-pose compatibility and retarget/deformation QA; the KinemIQ user-provided pack itself is not included.
 - No Godot import, animation render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 1b74b4eb5522836608df7a2ccf3d3ac828b6b2b4.
+
+
+## Godot recovery batch 23 — CI and visual-review utilities (2026-12-11)
+- Parent development HEAD: 2f03c469c460168665c3cdcf32b01a15d96b3a46. Restored scripts/ci/android_emulator_smoke.sh, scripts/ci/audit_agent_memory.py, scripts/ci/generate_visual_review_scorecard.py from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- These are the original Android emulator smoke, memory-audit and visual-review scorecard scripts. They have not yet been executed against the recovered branch.
+- No CI workflow, APK, rendered capture or physical-device result is claimed. Immediate parent checkpoint base: 2f03c469c460168665c3cdcf32b01a15d96b3a46.
