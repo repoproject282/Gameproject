@@ -410,3 +410,9 @@
 - Parent development HEAD: 7dd53ecfb23ec0f11302e411be4096a630d2c4c3. Restored scripts/side_mission_spawner.gd, scripts/campaign_director.gd, scripts/campaign_boss_manager.gd from historical Godot checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989 using the original Git blobs.
 - This restores campaign and side-mission source only. No Godot import, runtime, render, Android export or physical-device test has been performed.
 - Immediate parent checkpoint base: 7dd53ecfb23ec0f11302e411be4096a630d2c4c3.
+
+
+## Godot source recovery batch 5 — character visual integration (2026-12-11)
+- Parent development HEAD: 6c04a4cfab4683efe0dea298f61c310842ec10e0. Restored src/qa/character_asset_clip_qa.gd, scripts/hero_visual_enhancer.gd, scripts/rigged_hero_visual.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. The rigged visual script is larger than 30 KB and was restored by its immutable historical Git blob reference without reading or editing its contents.
+- This restores character visual integration and its QA source, but does not validate the rig, skin weights, deformation, model appearance or runtime animation.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 6c04a4cfab4683efe0dea298f61c310842ec10e0.
