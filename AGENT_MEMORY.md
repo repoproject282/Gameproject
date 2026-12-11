@@ -386,3 +386,9 @@
 - These scripts restore controller feedback/haptics, optional additive character secondary motion, and the opt-in QA telemetry overlay. They are source restoration only; their dependencies and runtime behaviour have not yet been revalidated against the restored current tree.
 - No Godot import/headless run, Mobile/Vulkan render, Android export, filmstrip or Fold 8 test was performed. Next restore main scene and its dependency graph in small batches.
 - Immediate parent checkpoint base: 7565293bdae9fcb584c5efa556f8cddec0f5ec7f.
+
+
+## Godot source recovery batch 3 — 2026-12-11
+- Parent development HEAD: 73717e8eeeec9f66347fd62c45e9d7fad4469090. Restored historical Godot source paths from checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989: scenes/main.tscn, scripts/main.gd, src/qa/workflow_qa_dispatch.gd. Large historical scripts were restored by their existing Git blob identifiers without opening or rewriting their contents.
+- This batch restores source dependencies only. The project has not yet been imported or executed; referenced assets, shaders, QA modules and other dependencies are still being recovered. No render, APK or Fold 8 result is claimed.
+- Immediate parent checkpoint base: 73717e8eeeec9f66347fd62c45e9d7fad4469090.
