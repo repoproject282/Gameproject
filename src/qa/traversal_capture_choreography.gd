@@ -248,3 +248,9 @@ func _finish_review() -> void:
 		camera_director.call("clear_capture_camera_max_distance")
 	if not route_passed:
 		push_error("Traversal capture failed take-off, boost, dive, steering, route-distance, district-boundary, bounded altitude or camera evidence.")
+
+	# Hosted software rendering is far slower than real time. Let ClipDirector
+	# finish its 9.5s movement assertion, then stop this capture-only process
+	# instead of rendering the runner's unused 14s/420-frame budget.
+	await get_tree().create_timer(0.75).timeout
+	get_tree().quit(0 if route_passed else 1)
