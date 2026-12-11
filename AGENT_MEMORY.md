@@ -422,3 +422,9 @@
 - Parent development HEAD: 75e23c5fdae4b244927103358e80cfc244753f84. Restored scripts/original_hero_animation_director.gd, scripts/combatant_visual_director.gd, scripts/city_visual_upgrade.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Original state-driven hero animation, combatant visual direction and city visual enhancement sources are restored. Their runtime integration and rendered quality remain unverified.
 - No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 75e23c5fdae4b244927103358e80cfc244753f84.
+
+
+## Godot source recovery batch 7 — city architecture and life (2026-12-11)
+- Parent development HEAD: 1c7a9b9026e9c69d0b08a28f393da0b2e47a0daf. Restored scripts/city_architecture_upgrade.gd, scripts/ambient_city_life_director.gd, scripts/city_street_story_director.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
+- These scripts restore city architecture, ambient city life and street-story presentation logic. Actual density, visual quality and mobile cost remain unverified until a real renderer capture and device profile.
+- No Godot import/render, Android export or Fold 8 test was performed. Immediate parent checkpoint base: 1c7a9b9026e9c69d0b08a28f393da0b2e47a0daf.
