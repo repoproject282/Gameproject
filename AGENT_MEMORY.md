@@ -650,3 +650,10 @@
 - Added a targeted CI renderer A/B job. It selects the same production res://scenes/main.tscn, runs the same --capture-visuals-clip choreography at 1280x720/30 FPS, and captures once with GL Compatibility/OpenGL3 and once with Mobile/Vulkan. The job installs Mesa Vulkan support, requires the runtime renderer/driver markers and the gameplay visual assertions, validates both videos, and uploads both logs, videos, filmstrips and reports.
 - No game source, project renderer configuration, gameplay behaviour or Android export settings changed. This is a controlled Linux software-renderer comparison; it is not physical Fold 8 Adreno evidence, does not establish renderer superiority, and does not prove 60 FPS.
 - Immediate parent checkpoint base: 206d81c0065736ca1f5cc7f0cf3d42226dcd91aa.
+
+
+## Renderer comparison workflow bootstrap correction — 2026-12-12
+- Parent development HEAD verified before writing: a7af540bfd08733dbebb77c5ceeadb59fa8f2160.
+- Corrected the new comparison job's local Godot version-check command to invoke the just-downloaded binary before exporting GODOT_BIN to later steps, and restored normal shell/GitHub expression expansion in the appended job. This prevents setup from invoking an unset environment variable or passing literal escaped expressions.
+- No game source, renderer setting, capture choreography, or Android export configuration changed. CI execution remains the verification gate.
+- Immediate parent checkpoint base: a7af540bfd08733dbebb77c5ceeadb59fa8f2160.

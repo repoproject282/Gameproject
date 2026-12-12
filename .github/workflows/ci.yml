@@ -490,12 +490,12 @@ jobs:
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
           binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
           test -x "$binary" || chmod +x "$binary"
-          version="$("\${GODOT_BIN}" --headless --version)"
+          version="$("$binary" --headless --version)"
           echo "$version"
           [[ "$version" == 4.7.2.stable* ]]
           echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
       - name: Import project
-        run: '"\${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'
+        run: '"${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'
       - name: Select the identical production gameplay scene
         shell: bash
         run: |
@@ -540,10 +540,10 @@ jobs:
                 ;;
             esac
 
-            log="$output/\${profile}.log"
-            avi="$output/\${profile}.avi"
-            video="$output/\${profile}.mp4"
-            report="$output/\${profile}-visual-report.json"
+            log="$output/${profile}.log"
+            avi="$output/${profile}.avi"
+            video="$output/${profile}.mp4"
+            report="$output/${profile}-visual-report.json"
 
             echo "RENDERER_AB_START|PROFILE=$profile|METHOD=$method|DRIVER=$driver"
             xvfb-run -a -s "-screen 0 1280x720x24" env \
@@ -582,7 +582,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: invincible-gameplay-renderer-ab-\${{ github.sha }}
+          name: invincible-gameplay-renderer-ab-${{ github.sha }}
           path: build/qa/renderer-comparison/
           if-no-files-found: warn
           retention-days: 14
