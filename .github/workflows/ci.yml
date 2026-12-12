@@ -570,7 +570,7 @@ jobs:
               grep -Fq "QA_LIGHTING_PROFILE=PASS|PROFILE=CITY_ART_DIRECTION|AMBIENT=0.82|EXPOSURE=1.08" "$log"
             fi
 
-            if [[ "$profile" == "mobile-vulkan" ]]; then
+            if [[ "$profile" != "compatibility" ]]; then
               grep -Fq "RENDERER=mobile" "$log"
               grep -Fq "Vulkan " "$log"
             else

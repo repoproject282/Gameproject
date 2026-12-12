@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 23afd7d7632a3284c28b9e49741b956bd2ae2797
+- Memory checkpoint base SHA: 424f69089077b973c6c2cc4f255db7912e30c9b0
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -672,3 +672,9 @@
 - Added an opt-in --qa-city-lighting capture profile to scripts/main.gd. It applies the existing city art-direction values (BG ambient 0.82, filmic tonemap exposure 1.08, restrained adjustment and matching procedural sky) to the live gameplay WorldEnvironment only when explicitly requested for QA.
 - Expanded the renderer comparison to capture Compatibility baseline, Mobile/Vulkan baseline, and Mobile/Vulkan with the QA-only city lighting profile. The same main scene, camera choreography, resolution and capture validator are retained. No default gameplay lighting or renderer settings were changed.
 - Pending exact-HEAD CI results and visual review. This Linux runner uses llvmpipe; no Fold 8 GPU/performance claim is implied.
+
+
+## Renderer profile validation follow-up — 2026-12-12
+- Parent development HEAD: 424f69089077b973c6c2cc4f255db7912e30c9b0.
+- Corrected the renderer comparison's driver assertion so both Mobile/Vulkan profiles (baseline and QA city-lighting variant) validate Vulkan, while only Compatibility validates OpenGL.
+- No gameplay source or renderer settings changed in this follow-up.
