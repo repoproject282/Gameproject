@@ -462,3 +462,127 @@ jobs:
           path: build/qa/mobile-vulkan/
           if-no-files-found: warn
           retention-days: 14
+
+
+  gameplay_renderer_comparison:
+    name: Gameplay renderer A/B — Compatibility vs Mobile/Vulkan
+    if: github.ref == 'refs/heads/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install renderer comparison dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg xvfb mesa-vulkan-drivers vulkan-tools libvulkan1 libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
+          vulkaninfo --summary | tee "$RUNNER_TEMP/vulkan-summary.txt"
+      - name: Install Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
+          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          test -x "$binary" || chmod +x "$binary"
+          version="$("\${GODOT_BIN}" --headless --version)"
+          echo "$version"
+          [[ "$version" == 4.7.2.stable* ]]
+          echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
+      - name: Import project
+        run: '"\${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'
+      - name: Select the identical production gameplay scene
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          project = Path("project.godot")
+          source = project.read_text(encoding="utf-8")
+          bootstrap = 'run/main_scene="res://scenes/android_bootstrap.tscn"'
+          gameplay = 'run/main_scene="res://scenes/main.tscn"'
+          if source.count(bootstrap) != 1:
+              raise SystemExit("Expected bootstrap main-scene setting exactly once; refusing capture override.")
+          source = source.replace(bootstrap, gameplay, 1)
+          if "boot_splash/show_image=" not in source:
+              source = source.replace(gameplay, gameplay + chr(10) + 'boot_splash/show_image=false', 1)
+          else:
+              source = source.replace("boot_splash/show_image=true", "boot_splash/show_image=false", 1)
+          project.write_text(source, encoding="utf-8")
+          print("RENDERER_AB_SCENE=res://scenes/main.tscn")
+          print("RENDERER_AB_CAPTURE=--capture-visuals-clip")
+          PY
+      - name: Capture the same gameplay camera path under both renderers
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$GITHUB_WORKSPACE/build/qa/renderer-comparison"
+          mkdir -p "$output"
+
+          for profile in compatibility mobile-vulkan; do
+            case "$profile" in
+              compatibility)
+                method="gl_compatibility"
+                driver="opengl3"
+                ;;
+              mobile-vulkan)
+                method="mobile"
+                driver="vulkan"
+                ;;
+              *)
+                echo "Unknown renderer profile: $profile"
+                exit 1
+                ;;
+            esac
+
+            log="$output/\${profile}.log"
+            avi="$output/\${profile}.avi"
+            video="$output/\${profile}.mp4"
+            report="$output/\${profile}-visual-report.json"
+
+            echo "RENDERER_AB_START|PROFILE=$profile|METHOD=$method|DRIVER=$driver"
+            xvfb-run -a -s "-screen 0 1280x720x24" env \
+              VK_LOADER_DEBUG=error \
+              LIBGL_ALWAYS_SOFTWARE=1 \
+              timeout 240s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
+                --rendering-method "$method" --rendering-driver "$driver" \
+                --windowed --resolution 1280x720 \
+                --write-movie "$avi" --fixed-fps 30 --disable-vsync --quit-after 420 \
+                -- --capture-visuals-clip > "$log" 2>&1
+            cat "$log"
+
+            grep -Fq "VISUALS_CLIP_RESULT=PASS" "$log"
+            grep -Fq "VISUALS_CLIP_ASSERTIONS=PASS|COUNT=6" "$log"
+            grep -Fq "VISUALS_CAPTURE_CLOSEUP_FRAME=PASS" "$log"
+
+            if [[ "$profile" == "mobile-vulkan" ]]; then
+              grep -Fq "RENDERER=mobile" "$log"
+              grep -Fq "Vulkan " "$log"
+            else
+              grep -Fq "RENDERER=gl_compatibility" "$log"
+              grep -Fq "OpenGL API" "$log"
+            fi
+
+            test -s "$avi"
+            ffmpeg -y -nostdin -hide_banner -loglevel error \
+              -i "$avi" -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p "$video"
+            test -s "$video"
+            python3 scripts/ci/validate_capture_video.py "$video" --report "$report"
+            echo "RENDERER_AB_RESULT=PASS|PROFILE=$profile|METHOD=$method|DRIVER=$driver"
+            echo "- Renderer A/B $profile: PASS — same main scene, same capture choreography, 1280x720 at 30 FPS." >> "$GITHUB_STEP_SUMMARY"
+          done
+
+          echo "RENDERER_AB_COMPARISON=PASS|PROFILES=2|SCENE=res://scenes/main.tscn|CAPTURE=--capture-visuals-clip" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload same-scene renderer comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-gameplay-renderer-ab-\${{ github.sha }}
+          path: build/qa/renderer-comparison/
+          if-no-files-found: warn
+          retention-days: 14

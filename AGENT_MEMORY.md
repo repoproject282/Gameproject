@@ -642,3 +642,11 @@
 - No imported rig, animation, armour geometry, gameplay movement, renderer setting, or Android export configuration changed. This is a material-surface refinement, not a high-poly model replacement or proof of premium final art.
 - Exact-HEAD Godot render/parse and Android ARM64 builds must pass before considering the texture import validated. Visual quality still requires inspection of the resulting gameplay capture; physical Fold 8 Vulkan remains untested.
 - Immediate parent checkpoint base: 3f21ccee0182d6d16beb5518220a7b36349187b6.
+
+
+## Same-scene renderer comparison gate — 2026-12-12
+- Parent development HEAD verified before writing: 206d81c0065736ca1f5cc7f0cf3d42226dcd91aa. Work remains on development only; main is untouched.
+- The latest production gameplay capture passed its gameplay assertions but logged VK_KHR_surface unavailable and explicitly fell back to OpenGL 3; its runtime budget monitor reported gl_compatibility. The separate Mobile/Vulkan job passed only a standalone Quaternius GLB preview with zero source and transferred texture maps. That preview does not establish actual gameplay Vulkan rendering.
+- Added a targeted CI renderer A/B job. It selects the same production res://scenes/main.tscn, runs the same --capture-visuals-clip choreography at 1280x720/30 FPS, and captures once with GL Compatibility/OpenGL3 and once with Mobile/Vulkan. The job installs Mesa Vulkan support, requires the runtime renderer/driver markers and the gameplay visual assertions, validates both videos, and uploads both logs, videos, filmstrips and reports.
+- No game source, project renderer configuration, gameplay behaviour or Android export settings changed. This is a controlled Linux software-renderer comparison; it is not physical Fold 8 Adreno evidence, does not establish renderer superiority, and does not prove 60 FPS.
+- Immediate parent checkpoint base: 206d81c0065736ca1f5cc7f0cf3d42226dcd91aa.
