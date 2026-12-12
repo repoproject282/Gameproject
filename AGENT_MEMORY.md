@@ -635,3 +635,10 @@
 - Exact-HEAD Godot QA workflow 48974591717 completed 11/11 jobs; Android ARM64 debug export workflow 48974591594 succeeded. Vulkan CI logged Linux llvmpipe software Vulkan, not Fold 8 Adreno. APK artifact 16616039886 was verified ARM64; SHA-256 a4e58942ef6c52ebf1c6b66aa8a12d5a7c0c210e66b467cf5dafc43dcb4ef581. Physical device runtime remains unverified.
 - Actual gameplay hero capture is too small in the street scene for close art review. Standalone imported-GLB preview is not the gameplay hero and reports zero source texture maps. Gameplay rig reports 65 bones, 8,483 weighted vertices, 14,318 body triangles and 156,932 total armour/ink triangles. Imported 43-clip library remains disabled because only 5/65 rest transforms match.
 - New QA-only visual camera director stages a temporary close-up during the existing visuals-capture hold: camera eases to local Z=4.8 and FOV 68 degrees, measures projected hero-height ratio, then restores original camera position/FOV/yaw. Player movement and combat code are untouched. This remains unverified until CI and rendered footage inspection complete.
+
+
+## Hero fabric surface detail pass — 2026-12-12
+- Parent development HEAD: 3f21ccee0182d6d16beb5518220a7b36349187b6. Reworked the existing 1024px hero fabric fallback albedo and normal SVG maps used by the active skinned hero when the imported GLB has no source texture maps. The albedo now carries a restrained woven/twill micro-pattern and tonal fibre variation; the normal map encodes low-amplitude weave relief to avoid overpowering the model's existing silhouette and comic shading.
+- No imported rig, animation, armour geometry, gameplay movement, renderer setting, or Android export configuration changed. This is a material-surface refinement, not a high-poly model replacement or proof of premium final art.
+- Exact-HEAD Godot render/parse and Android ARM64 builds must pass before considering the texture import validated. Visual quality still requires inspection of the resulting gameplay capture; physical Fold 8 Vulkan remains untested.
+- Immediate parent checkpoint base: 3f21ccee0182d6d16beb5518220a7b36349187b6.

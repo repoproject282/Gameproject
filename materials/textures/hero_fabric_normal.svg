@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><pattern id="n" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#8080ff"/><path d="M0 0L64 64M-16 16L16 -16M48 80L80 48" stroke="#9999f5" stroke-width="7"/><path d="M64 0L0 64M80 16L16 80M48 -16L-16 48" stroke="#6b70e8" stroke-width="6"/></pattern></defs><rect width="1024" height="1024" fill="url(#n)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <pattern id="micro_normal" width="64" height="64" patternUnits="userSpaceOnUse">
+    <rect width="64" height="64" fill="#8080ff"/>
+    <path d="M0 8H64M0 24H64M0 40H64M0 56H64" stroke="#8580f8" stroke-width="2" opacity=".72"/>
+    <path d="M8 0V64M24 0V64M40 0V64M56 0V64" stroke="#7b80f8" stroke-width="2" opacity=".72"/>
+    <path d="M2 0L18 16M18 0L34 16M34 0L50 16M50 0L66 16M2 16L18 32M18 16L34 32M34 16L50 32M50 16L66 32" stroke="#8086ff" stroke-width="1.2" opacity=".55"/>
+    <path d="M0 4H64M0 36H64" stroke="#7d7aff" stroke-width="1" opacity=".35"/>
+  </pattern>
+</defs>
+<rect width="1024" height="1024" fill="url(#micro_normal)"/>
+</svg>

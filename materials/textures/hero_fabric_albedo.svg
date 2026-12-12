@@ -1,1 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><pattern id="p" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#31518e"/><path d="M0 0L64 64M-16 16L16 -16M48 80L80 48" stroke="#5275b5" stroke-width="5" opacity=".65"/><path d="M64 0L0 64M80 16L16 80M48 -16L-16 48" stroke="#182f61" stroke-width="4" opacity=".8"/><circle cx="32" cy="32" r="2.2" fill="#83a0d2" opacity=".55"/></pattern></defs><rect width="1024" height="1024" fill="url(#p)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+  <pattern id="weave" width="64" height="64" patternUnits="userSpaceOnUse">
+    <rect width="64" height="64" fill="#344d7d"/>
+    <path d="M0 8H64 M0 24H64 M0 40H64 M0 56H64" stroke="#526b9b" stroke-width="3" opacity=".42"/>
+    <path d="M8 0V64 M24 0V64 M40 0V64 M56 0V64" stroke="#1c3159" stroke-width="3" opacity=".56"/>
+    <path d="M2 0L18 16M18 0L34 16M34 0L50 16M50 0L66 16M-14 16L2 32M2 16L18 32M18 16L34 32M34 16L50 32M50 16L66 32M-14 48L2 64M2 48L18 64M18 48L34 64M34 48L50 64M50 48L66 64" stroke="#7890ba" stroke-width="1.2" opacity=".28"/>
+    <path d="M0 4H64M0 36H64" stroke="#9aaccb" stroke-width=".8" opacity=".16"/>
+    <circle cx="8" cy="8" r="1.1" fill="#a4b5d1" opacity=".38"/>
+    <circle cx="40" cy="40" r="1.1" fill="#14284c" opacity=".48"/>
+  </pattern>
+  <filter id="soft"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="2" seed="17"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .08"/></feComponentTransfer></filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#weave)"/>
+<rect width="1024" height="1024" filter="url(#soft)" opacity=".22"/>
+</svg>
