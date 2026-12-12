@@ -27,6 +27,7 @@ const RuntimeBudgetMonitor = preload("res://scripts/runtime_budget_monitor.gd")
 const VisualCaptureCameraDirector = preload("res://src/qa/visual_capture_camera_director.gd")
 
 var _capture_completion_director: Node
+var _gameplay_world_environment: WorldEnvironment
 var _capture_completion_watchdog_enabled := false
 var _capture_completion_reported := false
 var _capture_world_finalize_hold_frames := 0
@@ -71,6 +72,8 @@ func _ready() -> void:
 	add_child(boot_camera)
 
 	var env_node := WorldEnvironment.new()
+	env_node.name = "GameplayWorldEnvironment"
+	_gameplay_world_environment = env_node
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -238,8 +241,8 @@ func _ready() -> void:
 	# before CityWorld calls ensure_sky(), so the city's intended settings are skipped.
 	# This opt-in profile applies them only during the dedicated QA capture.
 	if user_args.has("--qa-city-lighting"):
-		var qa_world := get_node_or_null("WorldEnvironment") as WorldEnvironment
-		if qa_world != null and qa_world.environment != null:
+		var qa_world := _gameplay_world_environment
+		if is_instance_valid(qa_world) and qa_world.environment != null:
 			var qa_environment := qa_world.environment
 			qa_environment.ambient_light_source = Environment.AMBIENT_SOURCE_BG
 			qa_environment.ambient_light_energy = 0.82

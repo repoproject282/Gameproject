@@ -1,5 +1,11 @@
 # INVINCIBLE — Agent Continuity Memory
 
+## Latest execution checkpoint — 2026-12-12
+- Source HEAD reviewed: 0c39c68f074a2787d1703f79ef35b049510156da on development; main remains untouched. Exact-head Godot run 49002718359 completed with 10 passing jobs and two failures; Android ARM64 debug build run 49002718336 succeeded (APK SHA-256 cd8994929ee008b564afae98faf8140cc316a7062a9fa849cab4db70d2226ba1).
+- Renderer A/B artifact 16629027304 manually inspected. Compatibility and Mobile/Vulkan baseline captures pass visual-content validation. Their mean luminance averages are 87.736 and 59.491 respectively; both are llvmpipe software-rendered Linux captures, not device GPU benchmarks. The optional city-lighting capture exposed a fragile WorldEnvironment child-name lookup; retain an explicit reference instead. Profile remains capture-only.
+- Flight artifact 16628258821 confirms the route itself passed: flight, boost, dive and steering active; max speed 24.39, altitude gain 29.06m, path distance 155.34m, displacement 43.893m, and movement assertion PASS. The job timed out because the generic 420-frame movie capture continued after traversal finished. Give flight-traversal a 210-frame capture budget; leave other captures unchanged.
+- Next exact-head validation must recheck city-lighting PASS, flight artifact/video completion, all jobs and Android build. Physical Fold 8 performance and premium-art visual approval remain UNVERIFIED.
+
 ## Coverage Board — checkpoint base f8e5f5dec3dee20c929e63b5ab359051d04efde9 (2026-12-06)
 - Repository: https://github.com/repoproject282/Gameproject; owner/account repoproject282; working branch development only; main is stable and must remain untouched.
 - Checkpoint base SHA: f4779ba808933ea0ee73a5af15cfe3572ac59989.
@@ -9,7 +15,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 424f69089077b973c6c2cc4f255db7912e30c9b0
+- Memory checkpoint base SHA: 0c39c68f074a2787d1703f79ef35b049510156da
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.

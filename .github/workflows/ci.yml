@@ -169,6 +169,7 @@ jobs:
           - capture_name: flight-traversal
             mode: --capture-clip-a
             pass_marker: "CLIP_A_FLIGHT_ROUTE=PASS"
+            quit_after_frames: 210
             fail_marker: "CLIP_A_FLIGHT_ROUTE=FAIL"
             required_markers: |
               CLIP_A_MOVEMENT_CHECK=PASS
@@ -296,6 +297,7 @@ jobs:
           REQUIRED_MARKERS: ${{ matrix.required_markers }}
           FORBIDDEN_MARKERS: ${{ matrix.forbidden_markers }}
           VIDEO_CHECK: ${{ matrix.video_check }}
+          QUIT_AFTER_FRAMES: ${{ matrix.quit_after_frames || 420 }}
         run: |
           set -euo pipefail
           mkdir -p build/qa/rendered
@@ -319,7 +321,7 @@ jobs:
               export LIBGL_ALWAYS_SOFTWARE=1
               timeout 180s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
                 --windowed --resolution 1280x720 \
-                --write-movie "$AVI_PATH" --fixed-fps 30 --disable-vsync --quit-after 420 \
+                --write-movie "$AVI_PATH" --fixed-fps 30 --disable-vsync --quit-after "$QUIT_AFTER_FRAMES" \
                 -- "$CAPTURE_MODE" > "$LOG_PATH" 2>&1
 
               if grep -Fq "$FAIL_MARKER" "$LOG_PATH"; then
