@@ -137,7 +137,8 @@ static func _add_preview_camera(parent: Node3D, camera_name: String, camera_posi
 	camera.fov = field_of_view
 	camera.near = 0.1
 	camera.far = 80.0
-	camera.look_at(target, Vector3.UP)
+	# The preview root is assembled off-tree; build the camera basis directly instead of calling look_at().
+	camera.basis = Basis.looking_at(target - camera_position, Vector3.UP)
 	parent.add_child(camera)
 	camera.current = make_current
 

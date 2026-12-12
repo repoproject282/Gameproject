@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 646551d9ea94db6b6d604049d9bef8791eba7994
+- Memory checkpoint base SHA: d7e8e01d403d38dd75cb3101fcd1aa7729a6d491
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -621,3 +621,10 @@
 - The new job creates an MP4, filmstrip and video QA report as a separately named artifact. CI execution and Vulkan capture remain pending until the push-triggered workflow completes.
 - This is Linux Mesa software-Vulkan verification, not Fold 8 Adreno performance evidence. Physical Android Vulkan, sustained frame rate and premium art approval remain unverified.
 - Immediate parent checkpoint base: 646551d9ea94db6b6d604049d9bef8791eba7994.
+
+
+## Mobile/Vulkan camera capture correction — 2026-12-12
+- Parent development HEAD: d7e8e01d403d38dd75cb3101fcd1aa7729a6d491. The first dedicated Linux Mesa Vulkan run confirmed Godot 4.7.2 started with `METHOD=mobile` and `DRIVER=vulkan` (llvmpipe), but the preview cameras called `look_at()` before entering the scene tree. Godot reported `Node not inside tree`; the generated video then failed contrast validation (0/26 visible frames).
+- Corrected the off-tree preview camera orientation by assigning `Basis.looking_at(target - camera_position, Vector3.UP)` before attaching the camera. This preserves the preview construction flow and avoids the off-tree Node3D error.
+- The Vulkan capture must be rerun and pass video validation before treating footage as evidence. Linux software Vulkan is not physical Fold 8 Adreno validation; art quality and Android performance remain unverified.
+- Immediate parent checkpoint base: d7e8e01d403d38dd75cb3101fcd1aa7729a6d491.
