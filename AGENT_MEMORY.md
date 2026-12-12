@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: a15514dfd3ad5036c2840309ab162cb6f4a2dda2
+- Memory checkpoint base SHA: 4a9637702e1e07bec39cba595ccb7bc10dfb49a8
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -657,3 +657,10 @@
 - Corrected the new comparison job's local Godot version-check command to invoke the just-downloaded binary before exporting GODOT_BIN to later steps, and restored normal shell/GitHub expression expansion in the appended job. This prevents setup from invoking an unset environment variable or passing literal escaped expressions.
 - No game source, renderer setting, capture choreography, or Android export configuration changed. CI execution remains the verification gate.
 - Immediate parent checkpoint base: a7af540bfd08733dbebb77c5ceeadb59fa8f2160.
+
+
+## Memory audit checkpoint marker correction — 2026-12-12
+- Parent development HEAD verified before writing: 4a9637702e1e07bec39cba595ccb7bc10dfb49a8.
+- The continuity auditor reads the required top-level line exactly: - Memory checkpoint base SHA: . The earlier renderer-workflow commits appended accurate historical checkpoint notes but did not advance this canonical marker, so the audit correctly rejected the mismatch.
+- Updated the canonical marker to this commit's immediate parent. Historical per-slice notes remain intact; no source, workflow or export settings changed.
+- Immediate parent checkpoint base: 4a9637702e1e07bec39cba595ccb7bc10dfb49a8.
