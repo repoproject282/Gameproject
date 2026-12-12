@@ -395,3 +395,70 @@ jobs:
           path: build/qa/rendered/
           if-no-files-found: warn
           retention-days: 14
+
+
+  mobile_vulkan_character_capture:
+    name: Mobile renderer — explicit Vulkan character review
+    if: github.ref == 'refs/heads/development' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install Vulkan software driver and capture dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg xvfb mesa-vulkan-drivers vulkan-tools libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
+          vulkaninfo --summary | tee "$RUNNER_TEMP/vulkan-summary.txt"
+      - name: Install Godot 4.7.2
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
+          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          test -x "$binary" || chmod +x "$binary"
+          version="$("$binary" --headless --version)"
+          echo "$version"
+          [[ "$version" == 4.7.2.stable* ]]
+          echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
+      - name: Import project
+        run: '"${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'
+      - name: Render character preview with Mobile plus Vulkan
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/qa/mobile-vulkan
+          log="$GITHUB_WORKSPACE/build/qa/mobile-vulkan/mobile-vulkan-character.log"
+          avi="$GITHUB_WORKSPACE/build/qa/mobile-vulkan/mobile-vulkan-character.avi"
+          video="$GITHUB_WORKSPACE/build/qa/mobile-vulkan/mobile-vulkan-character.mp4"
+          xvfb-run -a -s "-screen 0 1280x720x24" env \
+            VK_LOADER_DEBUG=error \
+            timeout 240s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
+              --rendering-method mobile --rendering-driver vulkan \
+              --scene res://scenes/qa/character_material_preview.tscn \
+              --windowed --resolution 1280x720 \
+              --write-movie "$avi" --fixed-fps 30 --disable-vsync --quit-after 210 \
+              > "$log" 2>&1
+          cat "$log"
+          grep -Fq "RENDERER_RUNTIME=PASS|METHOD=mobile|DRIVER=vulkan" "$log"
+          grep -Fq "CHARACTER_MATERIAL_PREVIEW_FRAME=CHARACTER_00_FRONT|READY" "$log"
+          grep -Fq "CHARACTER_MATERIAL_PREVIEW_FRAME=CHARACTER_01_THREE_QUARTER|READY" "$log"
+          grep -Fq "CHARACTER_MATERIAL_PREVIEW_FRAME=CHARACTER_04_MATERIAL_CLOSEUP|READY" "$log"
+          test -s "$avi"
+          ffmpeg -y -nostdin -hide_banner -loglevel error -i "$avi" -an -c:v libx264 -preset ultrafast -crf 22 -pix_fmt yuv420p "$video"
+          python3 scripts/ci/validate_capture_video.py "$video" --report "$GITHUB_WORKSPACE/build/qa/mobile-vulkan/mobile-vulkan-visual-report.json"
+          echo "MOBILE_VULKAN_CAPTURE=PASS|METHOD=mobile|DRIVER=vulkan" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload explicit Vulkan evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-mobile-vulkan-character-${{ github.sha }}
+          path: build/qa/mobile-vulkan/
+          if-no-files-found: warn
+          retention-days: 14

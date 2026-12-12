@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 4324321b241c9c76cc6f2f01b29ca5c916dfcd05
+- Memory checkpoint base SHA: 646551d9ea94db6b6d604049d9bef8791eba7994
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -612,3 +612,12 @@
 - Parent development HEAD: 4324321b241c9c76cc6f2f01b29ca5c916dfcd05. Character asset intake now includes the imported animation-library compatibility report before `suit_integration_ready` can become true. Direct integration requires a loaded report, complete shared-bone coverage, exact parent hierarchy and rest-transform matches for every character bone, at least one clip, and resolved bone tracks.
 - The current 43-clip library remains disabled: prior measured rest-pose matches were only 5/65, so this stricter gate must keep direct integration blocked. No retargeting or deformation approval is implied.
 - Added five regression assertions covering fully compatible, rest mismatch, hierarchy mismatch, unresolved tracks and an unproven report. CI validation is pending. Immediate parent checkpoint base: 4324321b241c9c76cc6f2f01b29ca5c916dfcd05.
+
+
+## Explicit Mobile/Vulkan capture gate — 2026-12-12
+- Parent development HEAD: 646551d9ea94db6b6d604049d9bef8791eba7994. User explicitly authorised changes to protected project files required for renderer verification.
+- Added a dedicated GitHub Actions job that installs Mesa Vulkan software support and runs the character material preview with both `--rendering-method mobile` and `--rendering-driver vulkan`. The job requires the runtime-reported active method/driver to equal mobile/vulkan; fallback to Compatibility fails the gate.
+- The dedicated preview logs the actual RenderingServer method/driver and automatically cycles front, three-quarter and material-close-up cameras during capture. Existing Compatibility gameplay captures remain unchanged as fallback/reference.
+- The new job creates an MP4, filmstrip and video QA report as a separately named artifact. CI execution and Vulkan capture remain pending until the push-triggered workflow completes.
+- This is Linux Mesa software-Vulkan verification, not Fold 8 Adreno performance evidence. Physical Android Vulkan, sustained frame rate and premium art approval remain unverified.
+- Immediate parent checkpoint base: 646551d9ea94db6b6d604049d9bef8791eba7994.
