@@ -9,7 +9,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: d7e8e01d403d38dd75cb3101fcd1aa7729a6d491
+- Memory checkpoint base SHA: 4ba170f62e9ab606a22e5a0e3a584fb90e328fde
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -628,3 +628,10 @@
 - Corrected the off-tree preview camera orientation by assigning `Basis.looking_at(target - camera_position, Vector3.UP)` before attaching the camera. This preserves the preview construction flow and avoids the off-tree Node3D error.
 - The Vulkan capture must be rerun and pass video validation before treating footage as evidence. Linux software Vulkan is not physical Fold 8 Adreno validation; art quality and Android performance remain unverified.
 - Immediate parent checkpoint base: d7e8e01d403d38dd75cb3101fcd1aa7729a6d491.
+
+
+## Latest verified continuation — 4ba170f62e9ab606a22e5a0e3a584fb90e328fde
+- Exact source baseline: development HEAD 4ba170f62e9ab606a22e5a0e3a584fb90e328fde; main independently rechecked at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322 and untouched.
+- Exact-HEAD Godot QA workflow 48974591717 completed 11/11 jobs; Android ARM64 debug export workflow 48974591594 succeeded. Vulkan CI logged Linux llvmpipe software Vulkan, not Fold 8 Adreno. APK artifact 16616039886 was verified ARM64; SHA-256 a4e58942ef6c52ebf1c6b66aa8a12d5a7c0c210e66b467cf5dafc43dcb4ef581. Physical device runtime remains unverified.
+- Actual gameplay hero capture is too small in the street scene for close art review. Standalone imported-GLB preview is not the gameplay hero and reports zero source texture maps. Gameplay rig reports 65 bones, 8,483 weighted vertices, 14,318 body triangles and 156,932 total armour/ink triangles. Imported 43-clip library remains disabled because only 5/65 rest transforms match.
+- New QA-only visual camera director stages a temporary close-up during the existing visuals-capture hold: camera eases to local Z=4.8 and FOV 68 degrees, measures projected hero-height ratio, then restores original camera position/FOV/yaw. Player movement and combat code are untouched. This remains unverified until CI and rendered footage inspection complete.

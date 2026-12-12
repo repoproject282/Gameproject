@@ -24,6 +24,7 @@ const CityEmergencyHUD = preload("res://scripts/city_emergency_hud.gd")
 const SaveIntegrityQA = preload("res://src/qa/save_integrity_qa.gd")
 const ControllerHapticsQA = preload("res://src/qa/controller_haptics_qa.gd")
 const RuntimeBudgetMonitor = preload("res://scripts/runtime_budget_monitor.gd")
+const VisualCaptureCameraDirector = preload("res://src/qa/visual_capture_camera_director.gd")
 
 var _capture_completion_director: Node
 var _capture_completion_watchdog_enabled := false
@@ -43,6 +44,7 @@ var _capture_combat_camera_frame := 0
 var _capture_visuals_hold_active := false
 var _capture_visuals_hold_frames := 0
 var _capture_visuals_camera_pivot: Node3D
+var _capture_visuals_camera_director: VisualCaptureCameraDirector
 var _capture_visuals_camera_initial_yaw := 0.0
 
 func _ready() -> void:
@@ -312,20 +314,20 @@ func _process(_delta: float) -> void:
 		if not _capture_visuals_hold_active:
 			var hero := get_tree().get_first_node_in_group("player") as CharacterBody3D
 			_capture_visuals_camera_pivot = hero.get_node_or_null("CameraPivot") as Node3D if hero != null else null
-			if _capture_visuals_camera_pivot != null:
-				_capture_visuals_camera_initial_yaw = _capture_visuals_camera_pivot.rotation.y
+			_capture_visuals_camera_director = VisualCaptureCameraDirector.new()
+			_capture_visuals_camera_director.begin(hero)
 			_capture_visuals_hold_active = true
 			_capture_visuals_hold_frames = 0
-			print("VISUALS_CAPTURE_PRESENTATION_HOLD=START|FRAMES=%d" % VISUALS_CAPTURE_HOLD_FRAMES)
+			print("VISUALS_CAPTURE_PRESENTATION_HOLD=START|FRAMES=%d|CLOSEUP=ARMED" % VISUALS_CAPTURE_HOLD_FRAMES)
 		_capture_visuals_hold_frames += 1
 		var orbit_progress := clampf(float(_capture_visuals_hold_frames) / float(VISUALS_CAPTURE_HOLD_FRAMES), 0.0, 1.0)
-		if _capture_visuals_camera_pivot != null and is_instance_valid(_capture_visuals_camera_pivot):
-			_capture_visuals_camera_pivot.rotation.y = _capture_visuals_camera_initial_yaw + sin(orbit_progress * TAU) * 0.14
+		_capture_visuals_camera_director.update(orbit_progress)
 		if _capture_visuals_hold_frames < VISUALS_CAPTURE_HOLD_FRAMES:
 			return
-		if _capture_visuals_camera_pivot != null and is_instance_valid(_capture_visuals_camera_pivot):
-			_capture_visuals_camera_pivot.rotation.y = _capture_visuals_camera_initial_yaw
-		print("VISUALS_CAPTURE_PRESENTATION_HOLD=PASS|FRAMES=%d|CAMERA_ORBIT=RESTORED" % _capture_visuals_hold_frames)
+		var closeup_ratio := _capture_visuals_camera_director.finish()
+		var closeup_pass := closeup_ratio >= 0.28 and closeup_ratio <= 0.78
+		print("VISUALS_CAPTURE_CLOSEUP_FRAME=%s|HERO_HEIGHT_RATIO=%.3f|CAMERA_RESTORED=YES" % ["PASS" if closeup_pass else "FAIL", closeup_ratio])
+		print("VISUALS_CAPTURE_PRESENTATION_HOLD=PASS|FRAMES=%d|CAMERA_ORBIT=RESTORED|CAMERA_ZOOM=RESTORED" % _capture_visuals_hold_frames)
 	if mode == "boss":
 		Engine.time_scale = 1.0
 		print("BOSS_CAPTURE_TIME_SCALE=RESTORED|VALUE=1.0")
