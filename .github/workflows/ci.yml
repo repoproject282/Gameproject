@@ -524,15 +524,22 @@ jobs:
           output="$GITHUB_WORKSPACE/build/qa/renderer-comparison"
           mkdir -p "$output"
 
-          for profile in compatibility mobile-vulkan; do
+          for profile in compatibility mobile-vulkan mobile-vulkan-city-lighting; do
             case "$profile" in
               compatibility)
                 method="gl_compatibility"
                 driver="opengl3"
+                lighting_arg=""
                 ;;
               mobile-vulkan)
                 method="mobile"
                 driver="vulkan"
+                lighting_arg=""
+                ;;
+              mobile-vulkan-city-lighting)
+                method="mobile"
+                driver="vulkan"
+                lighting_arg="--qa-city-lighting"
                 ;;
               *)
                 echo "Unknown renderer profile: $profile"
@@ -553,12 +560,15 @@ jobs:
                 --rendering-method "$method" --rendering-driver "$driver" \
                 --windowed --resolution 1280x720 \
                 --write-movie "$avi" --fixed-fps 30 --disable-vsync --quit-after 420 \
-                -- --capture-visuals-clip > "$log" 2>&1
+                -- --capture-visuals-clip $lighting_arg > "$log" 2>&1
             cat "$log"
 
             grep -Fq "VISUALS_CLIP_RESULT=PASS" "$log"
             grep -Fq "VISUALS_CLIP_ASSERTIONS=PASS|COUNT=6" "$log"
             grep -Fq "VISUALS_CAPTURE_CLOSEUP_FRAME=PASS" "$log"
+            if [[ "$profile" == "mobile-vulkan-city-lighting" ]]; then
+              grep -Fq "QA_LIGHTING_PROFILE=PASS|PROFILE=CITY_ART_DIRECTION|AMBIENT=0.82|EXPOSURE=1.08" "$log"
+            fi
 
             if [[ "$profile" == "mobile-vulkan" ]]; then
               grep -Fq "RENDERER=mobile" "$log"
@@ -577,7 +587,7 @@ jobs:
             echo "- Renderer A/B $profile: PASS — same main scene, same capture choreography, 1280x720 at 30 FPS." >> "$GITHUB_STEP_SUMMARY"
           done
 
-          echo "RENDERER_AB_COMPARISON=PASS|PROFILES=2|SCENE=res://scenes/main.tscn|CAPTURE=--capture-visuals-clip" >> "$GITHUB_STEP_SUMMARY"
+          echo "RENDERER_AB_COMPARISON=PASS|PROFILES=3|SCENE=res://scenes/main.tscn|CAPTURE=--capture-visuals-clip|LIGHTING_VARIANT=QA_ONLY" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload same-scene renderer comparison evidence
         if: always()
         uses: actions/upload-artifact@v4

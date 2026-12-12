@@ -233,6 +233,31 @@ func _ready() -> void:
 			push_error("Visual capture could not finish the hero armour/outline build before scope validation.")
 			return
 		_prepare_visuals_capture_scope()
+
+	# Renderer investigation only: the main scene creates its WorldEnvironment
+	# before CityWorld calls ensure_sky(), so the city's intended settings are skipped.
+	# This opt-in profile applies them only during the dedicated QA capture.
+	if user_args.has("--qa-city-lighting"):
+		var qa_world := get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if qa_world != null and qa_world.environment != null:
+			var qa_environment := qa_world.environment
+			qa_environment.ambient_light_source = Environment.AMBIENT_SOURCE_BG
+			qa_environment.ambient_light_energy = 0.82
+			qa_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+			qa_environment.tonemap_exposure = 1.08
+			qa_environment.adjustment_enabled = true
+			qa_environment.adjustment_brightness = 1.01
+			qa_environment.adjustment_contrast = 1.08
+			qa_environment.adjustment_saturation = 1.20
+			if qa_environment.sky != null and qa_environment.sky.sky_material is ProceduralSkyMaterial:
+				var qa_sky := qa_environment.sky.sky_material as ProceduralSkyMaterial
+				qa_sky.sky_top_color = Color(0.035, 0.085, 0.20)
+				qa_sky.sky_horizon_color = Color(0.92, 0.47, 0.30)
+				qa_sky.ground_bottom_color = Color(0.035, 0.045, 0.075)
+				qa_sky.ground_horizon_color = Color(0.26, 0.24, 0.31)
+			print("QA_LIGHTING_PROFILE=PASS|PROFILE=CITY_ART_DIRECTION|AMBIENT=0.82|EXPOSURE=1.08")
+		else:
+			push_error("QA city lighting profile could not resolve the gameplay WorldEnvironment.")
 	var capture_requested := user_args.has("--capture-clip-a") or user_args.has("--capture-boss-clip") or user_args.has("--capture-ui-clip") or user_args.has("--capture-world-clip") or user_args.has("--capture-visuals-clip") or user_args.has("--capture-combat-clip") or user_args.has("--capture-save-clip") or user_args.has("--capture-flight-clip") or user_args.has("--capture-controller-clip")
 	if capture_requested:
 		var capture_presentation_script := load("res://src/qa/capture_presentation_qa.gd") as Script
