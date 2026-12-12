@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: a5aa6021417e8c90837f390bd8705b94a5f61bf8
+- Memory checkpoint base SHA: c9ad08148edcaa568e9bd806d01b8f7ad7d92d62
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -689,3 +689,11 @@
 - Parent development HEAD: 424f69089077b973c6c2cc4f255db7912e30c9b0.
 - Corrected the renderer comparison's driver assertion so both Mobile/Vulkan profiles (baseline and QA city-lighting variant) validate Vulkan, while only Compatibility validates OpenGL.
 - No gameplay source or renderer settings changed in this follow-up.
+
+
+## Front-facing hero close-up QA pass — 2026-12-12
+- Parent development HEAD verified before writing: c9ad08148edcaa568e9bd806d01b8f7ad7d92d62.
+- The character-visuals filmstrip passed its existing assertions but the capture's temporary close-up remained behind the hero, so it did not expose the face/torso front surfaces for meaningful art review.
+- Updated only `src/qa/visual_capture_camera_director.gd` to orbit the capture camera 180 degrees around the hero for the temporary close-up, retaining the existing eased zoom, small orbit, projected-height measurement and restoration of the gameplay camera state. This is QA-only; no production camera, movement, rig, materials, or renderer settings changed.
+- Exact-HEAD Godot rendered capture and APK rebuild are pending. The new footage must be inspected to verify the front-facing framing and ensure camera state restores correctly. Linux capture is not physical Fold 8 performance evidence.
+- Immediate parent checkpoint base: c9ad08148edcaa568e9bd806d01b8f7ad7d92d62.

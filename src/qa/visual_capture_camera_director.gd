@@ -4,6 +4,7 @@ extends RefCounted
 const CLOSEUP_CAMERA_Z := 4.8
 const CLOSEUP_FOV := 68.0
 const ORBIT_YAW := 0.14
+const FRONT_REVIEW_YAW := PI
 
 var _hero: Node3D
 var _pivot: Node3D
@@ -31,7 +32,7 @@ func update(progress: float) -> void:
 		return
 	var amount := clampf(progress, 0.0, 1.0)
 	var eased := amount * amount * (3.0 - 2.0 * amount)
-	_pivot.rotation.y = _initial_yaw + sin(amount * TAU) * ORBIT_YAW
+	_pivot.rotation.y = _initial_yaw + FRONT_REVIEW_YAW + sin(amount * TAU) * ORBIT_YAW
 	var target_position := Vector3(_initial_camera_position.x, _initial_camera_position.y, CLOSEUP_CAMERA_Z)
 	_camera.position = _initial_camera_position.lerp(target_position, eased)
 	_camera.fov = lerpf(_initial_fov, CLOSEUP_FOV, eased)
