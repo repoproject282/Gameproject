@@ -1,5 +1,10 @@
 # INVINCIBLE — Agent Continuity Memory
 
+## Renderer and traversal QA checkpoint — 2026-12-12
+- Commit under review: a5aa6021417e8c90837f390bd8705b94a5f61bf8. All jobs except flight-traversal passed; renderer A/B and explicit Vulkan review passed. City-lighting QA lookup now passes, but its measured mean luminance is 49.342 versus Compatibility 87.736 and Mobile/Vulkan baseline 59.489. Do not promote this profile to normal gameplay; the profile remains QA-only and needs art-direction tuning.
+- Flight artifact 16629725993 recorded 210 frames / 7 seconds and the required CLIP_A_FLIGHT_ROUTE=PASS marker was not reached before the capture ended. The earlier 420-frame capture had reached route PASS but exceeded an old short job window; current rendered_capture job timeout is 20 minutes. Restore 420 frames so the route has enough in-game time, then validate end-to-end. The Linux run falls back to Compatibility/llvmpipe because VK_KHR_surface is unavailable; it is not a Vulkan or Fold 8 performance test.
+- Android ARM64 debug build for this commit passed; APK SHA-256 cfc23ffdc45862f1ba1788ca8d6d64eafac8b5e2bbcb1968602f1bdb7174b14f. Physical Fold 8 launch/performance remains unverified.
+
 ## Latest execution checkpoint — 2026-12-12
 - Source HEAD reviewed: 0c39c68f074a2787d1703f79ef35b049510156da on development; main remains untouched. Exact-head Godot run 49002718359 completed with 10 passing jobs and two failures; Android ARM64 debug build run 49002718336 succeeded (APK SHA-256 cd8994929ee008b564afae98faf8140cc316a7062a9fa849cab4db70d2226ba1).
 - Renderer A/B artifact 16629027304 manually inspected. Compatibility and Mobile/Vulkan baseline captures pass visual-content validation. Their mean luminance averages are 87.736 and 59.491 respectively; both are llvmpipe software-rendered Linux captures, not device GPU benchmarks. The optional city-lighting capture exposed a fragile WorldEnvironment child-name lookup; retain an explicit reference instead. Profile remains capture-only.
@@ -15,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 0c39c68f074a2787d1703f79ef35b049510156da
+- Memory checkpoint base SHA: a5aa6021417e8c90837f390bd8705b94a5f61bf8
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.

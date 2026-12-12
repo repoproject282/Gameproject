@@ -169,7 +169,7 @@ jobs:
           - capture_name: flight-traversal
             mode: --capture-clip-a
             pass_marker: "CLIP_A_FLIGHT_ROUTE=PASS"
-            quit_after_frames: 210
+            quit_after_frames: 420
             fail_marker: "CLIP_A_FLIGHT_ROUTE=FAIL"
             required_markers: |
               CLIP_A_MOVEMENT_CHECK=PASS
