@@ -790,3 +790,11 @@
 - The selected Ara3D generator schema describes high detail as approximately 100–120k triangles and the game rig as 65 Mixamo-named bones. Existing game scripts still expect project-specific Quaternius bone names, so this generated character remains quarantined as a candidate until a correct retarget/adapter and actual rendered visual QA are completed.
 - Ara3D CLI 0.9.0 is pinned. The recipe is deterministic (seed 28260413). The workflow build will validate mesh/skeleton/clip counts and Godot import before uploading the candidate artifact. It does not yet replace the production hero or claim visual/animation compatibility.
 - Immediate parent checkpoint base: 76f57f873522a6db6c99feb9c25befe4dbd1869b.
+
+
+## Ara3D 0.9.0 recipe compatibility correction — 2026-12-13
+- Parent development HEAD: 07561db5f94aa8dfdc2c7238646acddc9611bc9e.
+- The first custom hero generation run (49109777716) reached Ara3D CLI 0.9.0 and failed immediately because that pinned release does not recognize the `attractiveness` parameter. The online current schema includes it, but that schema is newer than the pinned 0.9.0 CLI; the pinned CLI's runtime parser is authoritative for this pipeline.
+- Removed only the unsupported `attractiveness` setting from the recipe. Other fields are retained pending the next pinned-CLI validation result. No generated model or visual test exists from the failed run.
+- Godot CI and Android ARM64 APK workflows for the same parent commit were still running at the time of this correction; check their exact run conclusions before reporting.
+- Immediate parent checkpoint base: 07561db5f94aa8dfdc2c7238646acddc9611bc9e.
