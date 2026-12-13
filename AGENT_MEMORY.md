@@ -847,3 +847,11 @@
 - Added a Mobile/Vulkan rendered preview step to `.github/workflows/hero-character.yml`; its next run should upload `hero-candidate-preview.png` and a preview log alongside the generated model archive. Preview is visual inspection evidence, not a device GPU test.
 - Prior run `49111920013` generation succeeded but Godot CI and Android build were cancelled by the subsequent continuity commit. Rerun project and APK checks against the latest HEAD after the candidate preview workflow finishes.
 - Immediate parent checkpoint base: 0b678b88b8df21d9d49ed2cb353e3090c796dbab.
+
+
+## Hero Vulkan preview workflow correction — 2026-12-13
+- Parent development HEAD: 7185cdf6f798fc118bfbfcc6f75b2a38c8c951e4.
+- First preview attempt in run 49117796282 correctly imported the model (1 mesh node, 18 surfaces, 132,180 triangles, 69 bones, 28 clips) but the preview step ran after the validation step had deleted its temporary `assets/characters/qa_candidate` copy. The preview therefore could not load the GLB; this was a workflow ordering/cleanup issue, not a model import failure.
+- Updated preview step to recopy the generated GLB from `build/hero-candidate` before launching Godot and moved `Camera3D.look_at()` until after the camera enters the scene tree. Next generator run must confirm screenshot and preview PASS.
+- Candidate remains quarantined and unintegrated. The model still requires actual skeleton alias/animation retarget validation before any production switch.
+- Immediate parent checkpoint base: 7185cdf6f798fc118bfbfcc6f75b2a38c8c951e4.
