@@ -276,7 +276,7 @@ func _finish_review() -> void:
 		and altitude_gain <= MAX_CAPTURE_ALTITUDE_GAIN \
 		and horizontal_displacement >= 20.0 \
 		and absf(maximum_camera_fov - CAPTURE_CAMERA_FOV) <= 0.5 \
-		and maximum_camera_distance <= CAPTURE_CAMERA_MAX_DISTANCE + 0.01
+		and maximum_camera_distance <= CAPTURE_CAMERA_MAX_DISTANCE + 0.01 \
 		and hero_screen_visibility_passed \
 		and cumulative_route_distance >= MIN_ROUTE_DISTANCE \
 		and cumulative_heading_change >= MIN_HEADING_CHANGE \

@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 41a79cebc53385987d30c3a8ff6dd1a9132c6487
+- Memory checkpoint base SHA: 5b67945b2727e50d9e70869f9a107f76fd17ef00
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -718,3 +718,10 @@
 - Current Vulkan gameplay CI also exposed a separate hosted-runner limitation: boss-campaign capture exceeded the 180-second process timeout under llvmpipe; its failure was timeout exit 124, not a gameplay assertion. Do not report the full Vulkan QA matrix green until this is resolved or a supported capture runtime is used.
 - APK from the parent commit 41a79cebc53385987d30c3a8ff6dd1a9132c6487 was exported successfully for Android ARM64; no physical Fold 8 runtime test has been performed.
 - Immediate parent checkpoint base: 41a79cebc53385987d30c3a8ff6dd1a9132c6487.
+
+
+## Flight capture parse correction — 2026-12-13
+- Parent development HEAD: 5b67945b2727e50d9e70869f9a107f76fd17ef00.
+- The first exact-HEAD flight capture exposed a GDScript parse error at the newly extended route gate: the camera-distance continuation line lacked a trailing backslash. General project import/headless QA did not load this capture-only script and therefore did not catch it.
+- Corrected the continuation only. No gameplay or renderer settings changed. The previous capture process timed out after the script parse error; no visibility result was produced. Re-run exact-HEAD Vulkan flight capture and inspect its actual log/filmstrip before claiming success.
+- Immediate parent checkpoint base: 5b67945b2727e50d9e70869f9a107f76fd17ef00.
