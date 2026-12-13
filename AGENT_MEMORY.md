@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 79f287351968cade4d75e44959a93dcec2cef13a
+- Memory checkpoint base SHA: dc07c8b6a38d0861b5e6f57b8bf7c247b819c64a
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -734,3 +734,12 @@
 - Reduced only `CAPTURE_FLIGHT_SPEED` from 10.8 to 10.4 m/s to keep the QA flight path inside the district. Production flight speed and normal gameplay remain unchanged. Re-run the strict Vulkan capture and verify all route and screen-visibility gates.
 - APK exported successfully from 79f287351968cade4d75e44959a93dcec2cef13a; it uses the Mobile renderer setting and Android ARM64. No physical Fold 8 test has been performed.
 - Immediate parent checkpoint base: 79f287351968cade4d75e44959a93dcec2cef13a.
+
+
+## Vulkan capture timeout allowance — 2026-12-13
+- Parent development HEAD: dc07c8b6a38d0861b5e6f57b8bf7c247b819c64a.
+- The dc07c8b flight capture ran on explicit Godot Mobile/Vulkan and bound all 74 visible hero meshes. Its partial log showed the expected runtime renderer and the hero visibility script, but the 180-second process timeout interrupted the 286-frame movie before final route metrics could be emitted.
+- Increased only the hosted rendered-capture process timeout from 180 to 360 seconds. The workflow still requires the explicit Vulkan renderer log, rejects OpenGL fallback, and keeps the same hero screen-visibility and 72 m district-radius assertions. No gameplay or renderer settings changed.
+- Re-run the latest development HEAD to obtain complete route metrics and footage; do not treat the partial dc07c8b capture as a route pass.
+- The 79f2873 Android ARM64 debug APK is verified and uses the Mobile renderer project setting. Its gameplay runtime is identical to the latest QA-only capture-speed/timeout changes; physical Fold 8 Vulkan execution remains unverified.
+- Immediate parent checkpoint base: dc07c8b6a38d0861b5e6f57b8bf7c247b819c64a.

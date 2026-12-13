@@ -321,7 +321,7 @@ jobs:
             FFMPEG_LOG="$ffmpeg_log" \
             bash -euo pipefail -c '
               export LIBGL_ALWAYS_SOFTWARE=1
-              timeout 180s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
+              timeout 360s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
                 --rendering-method mobile --rendering-driver vulkan \
                 --windowed --resolution 1280x720 \
                 --write-movie "$AVI_PATH" --fixed-fps 30 --disable-vsync --quit-after "$QUIT_AFTER_FRAMES" \
