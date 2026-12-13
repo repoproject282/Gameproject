@@ -774,3 +774,10 @@
 - CI workflow run 49100912194 concurrently ran Godot CI; its memory continuity audit failed because the run was pinned to commit 2e0cd40 before the corresponding AGENT_MEMORY checkpoint was committed. It reported checkpoint dc07c8b6a38d0861b5e6f57b8bf7c247b819c64a vs first parent 9614419c41a1c72c57c031cce59f457e1b279c77. The audit is stale relative to the subsequent memory checkpoint ee2e0aff19602ce64428b32335a6c3de28a8f1b1; re-run on a fresh commit to confirm continuity.
 - Android ARM64 workflow 49100912174 was cancelled during SDK setup because the push-triggered workflows overlapped; no APK was produced by that run. No physical Fold 8 testing is claimed. Candidate generation itself completed successfully.
 - Immediate parent checkpoint base: ee2e0aff19602ce64428b32335a6c3de28a8f1b1.
+
+
+## Godot importer validation added for Ara3D candidate — 2026-12-13
+- Added a pre-artifact Godot 4.7.2 import validation step to `.github/workflows/hero-character.yml`. It imports the generated GLB into a temporary QA asset path and checks the imported Skeleton3D, MeshInstance3D surfaces, triangle count, bone count and imported AnimationPlayer clip count before artifact upload.
+- The temporary candidate asset and inspection script are removed from the CI workspace after validation; this does not yet commit or replace the production hero asset.
+- This test is designed to catch importer incompatibility early. It is not a visual/pose retarget test, not a gameplay integration, and not a physical Android test.
+- Immediate parent checkpoint base: 9a5c22afe2bf3964ea8264c43ba8fb3ce210b615.

@@ -72,6 +72,63 @@ jobs:
           test -n "$(find build/hero-candidate -type f -name '*.zip' -print -quit)"
           find build/hero-candidate -maxdepth 2 -type f -printf '%p %s bytes\n' | sort
 
+      - name: Validate candidate with the Godot 4.7.2 importer
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets/characters/qa_candidate
+          cp build/hero-candidate/The_Soldier.glb assets/characters/qa_candidate/The_Soldier.glb
+          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
+          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          test -x "$binary" || chmod +x "$binary"
+          version="$($binary --headless --version)"
+          echo "Godot importer: $version"
+          [[ "$version" == 4.7.2.stable* ]]
+          "$binary" --headless --editor --path "$GITHUB_WORKSPACE" --import
+          cat > "$GITHUB_WORKSPACE/inspect_hero_candidate.gd" <<'GDSCRIPT'
+          extends SceneTree
+          func _initialize() -> void:
+              var packed := load("res://assets/characters/qa_candidate/The_Soldier.glb") as PackedScene
+              if packed == null:
+                  push_error("HERO_CANDIDATE_IMPORT=FAIL|PACKED_SCENE_MISSING")
+                  quit(1)
+                  return
+              var instance := packed.instantiate()
+              root.add_child(instance)
+              var skeletons := instance.find_children("*", "Skeleton3D", true, false)
+              var meshes := instance.find_children("*", "MeshInstance3D", true, false)
+              var players := instance.find_children("*", "AnimationPlayer", true, false)
+              var surfaces := 0
+              var triangles := 0
+              for value in meshes:
+                  var mesh_instance := value as MeshInstance3D
+                  if mesh_instance == null or mesh_instance.mesh == null:
+                      continue
+                  for surface_index in range(mesh_instance.mesh.get_surface_count()):
+                      surfaces += 1
+                      var arrays := mesh_instance.mesh.surface_get_arrays(surface_index)
+                      var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+                      var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+                      triangles += int(indices.size() / 3) if not indices.is_empty() else int(vertices.size() / 3)
+              var bones := 0
+              if not skeletons.is_empty():
+                  bones = (skeletons[0] as Skeleton3D).get_bone_count()
+              var clips := 0
+              for value in players:
+                  clips += (value as AnimationPlayer).get_animation_list().size()
+              print("HERO_CANDIDATE_GODOT_IMPORT=PASS|MESH_NODES=%d|SURFACES=%d|TRIANGLES=%d|BONES=%d|ANIMATION_CLIPS=%d" % [meshes.size(), surfaces, triangles, bones, clips])
+              if skeletons.is_empty() or meshes.is_empty() or surfaces < 3 or triangles < 12000 or bones < 60 or clips < 100:
+                  push_error("HERO_CANDIDATE_GODOT_IMPORT=FAIL|CONTRACT_MISMATCH")
+                  quit(1)
+                  return
+              quit(0)
+          GDSCRIPT
+          "$binary" --headless --path "$GITHUB_WORKSPACE" --script "$GITHUB_WORKSPACE/inspect_hero_candidate.gd"
+          rm -f inspect_hero_candidate.gd
+          rm -rf assets/characters/qa_candidate
+
       - name: Upload generated candidate for skeleton and visual review
         uses: actions/upload-artifact@v4
         with:
