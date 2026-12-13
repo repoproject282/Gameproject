@@ -37,11 +37,6 @@
         "color": "#101A2C",
         "color2": "#B3293D"
       },
-      "combat_boots": {
-        "pattern": "solid",
-        "color": "#101522",
-        "color2": "#B3293D"
-      },
       "arm_guards": {
         "pattern": "solid",
         "color": "#17345F",
