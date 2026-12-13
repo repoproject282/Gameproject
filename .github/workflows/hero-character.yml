@@ -136,6 +136,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p assets/characters/qa_candidate
+          candidate_glb="$(find build/hero-candidate -type f -name '*.glb' -print -quit)"
+          test -n "$candidate_glb"
+          cp "$candidate_glb" assets/characters/qa_candidate/Invincible_Hero.glb
           sudo apt-get update
           sudo apt-get install -y xvfb mesa-vulkan-drivers vulkan-tools libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
           cat > inspect_hero_preview.gd <<'GDSCRIPT'
@@ -171,8 +175,8 @@ jobs:
               camera.current = true
               camera.fov = 34.0
               camera.position = Vector3(0.0, 1.18, 6.4)
-              camera.look_at(Vector3(0.0, 1.14, 0.0), Vector3.UP)
               world.add_child(camera)
+              camera.look_at(Vector3(0.0, 1.14, 0.0), Vector3.UP)
               var actor := packed.instantiate() as Node3D
               if actor == null:
                   push_error("HERO_CANDIDATE_PREVIEW=FAIL|INSTANCE_FAILED")
