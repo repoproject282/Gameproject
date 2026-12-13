@@ -1,0 +1,77 @@
+name: Generate Hero Character Asset
+
+on:
+  workflow_dispatch:
+    inputs:
+      detail:
+        description: Character mesh detail
+        type: choice
+        required: true
+        default: high
+        options:
+          - high
+          - medium
+      animations:
+        description: Ara3D animation groups or clips
+        type: string
+        required: true
+        default: locomotion,combat,jump
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hero-character-generation
+  cancel-in-progress: false
+
+env:
+  ARA3D_VERSION: 0.9.0
+  ARA3D_CACHE: ${{ github.workspace }}/.ara3d-cache
+
+jobs:
+  generate:
+    name: Generate and package rigged hero
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout development source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cache Ara3D character data
+        uses: actions/cache@v4
+        with:
+          path: .ara3d-cache
+          key: ara3d-data-${{ env.ARA3D_VERSION }}
+
+      - name: Generate high-detail GLB and licensed ZIP
+        env:
+          DETAIL: ${{ inputs.detail }}
+          ANIMATIONS: ${{ inputs.animations }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/hero-candidate
+          npx --yes "ara3d@${ARA3D_VERSION}" export \
+            --preset "The Soldier" \
+            --detail "${DETAIL}" \
+            --formats glb,zip \
+            --animations "${ANIMATIONS}" \
+            --out build/hero-candidate
+          test -n "$(find build/hero-candidate -type f -name '*.glb' -print -quit)"
+          test -n "$(find build/hero-candidate -type f -name '*.zip' -print -quit)"
+          find build/hero-candidate -maxdepth 2 -type f -printf '%p %s bytes\n' | sort
+
+      - name: Upload generated candidate for skeleton and visual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-hero-candidate-${{ github.sha }}
+          path: build/hero-candidate/
+          if-no-files-found: error
+          retention-days: 14
