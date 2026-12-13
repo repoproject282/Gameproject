@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 1644c0d9dcbf9acc06073ce3d59596646617ec7a
+- Memory checkpoint base SHA: 41a79cebc53385987d30c3a8ff6dd1a9132c6487
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -707,3 +707,14 @@
 - Updated the rendered gameplay capture workflow so every capture matrix entry (flight, combat, boss, world, character, UI, save, controller) explicitly launches with `--rendering-method mobile --rendering-driver vulkan`, installs Mesa Vulkan software drivers/tools, and fails if the runtime log does not prove Forward Mobile Vulkan or shows an OpenGL fallback. The Compatibility-vs-Mobile/Vulkan A/B job remains as an intentional diagnostic comparison, not a gameplay capture pass.
 - This CI Vulkan run uses Linux llvmpipe software Vulkan. It validates renderer selection and rendered gameplay execution, not Adreno performance or physical Galaxy Z Fold 8 behaviour. Physical-device validation remains outstanding.
 - Immediate parent checkpoint base: 1644c0d9dcbf9acc06073ce3d59596646617ec7a.
+
+
+## Vulkan flight visibility capture gate — 2026-12-13
+- Parent development HEAD: 41a79cebc53385987d30c3a8ff6dd1a9132c6487.
+- Verified strict rendered flight capture from this parent: Godot 4.7.2 log begins `Vulkan 1.4.354 - Forward Mobile`; device is Mesa llvmpipe software Vulkan, not an Adreno GPU or physical Fold 8.
+- Inspected the 1280x720 flight MP4 and filmstrip. The skinned hero is present, but the camera's 90-degree flight FOV and 6.4 m capture boom leave the hero too small in several frames; collision escape places the camera close to building façades and parts of the view are visually crowded. The prior mesh-count assertion did not prove screen-space visibility.
+- Updated only the QA traversal choreography to lock a capture-only 70-degree FOV and 5.2 m maximum camera boom, count visible hero mesh instances at bind, and sample screen framing plus camera-to-torso line of sight at 10 Hz. The route assertion now requires at least 40 samples, at least 90% clear/in-frame/readable samples, and a minimum projected hero height ratio of 0.22.
+- Added `FLIGHT_HERO_SCREEN_VISIBILITY=PASS` as a required CI marker. Production flight speed, live camera tuning, renderer settings, character rig and gameplay logic are untouched by this capture-only change.
+- Current Vulkan gameplay CI also exposed a separate hosted-runner limitation: boss-campaign capture exceeded the 180-second process timeout under llvmpipe; its failure was timeout exit 124, not a gameplay assertion. Do not report the full Vulkan QA matrix green until this is resolved or a supported capture runtime is used.
+- APK from the parent commit 41a79cebc53385987d30c3a8ff6dd1a9132c6487 was exported successfully for Android ARM64; no physical Fold 8 runtime test has been performed.
+- Immediate parent checkpoint base: 41a79cebc53385987d30c3a8ff6dd1a9132c6487.

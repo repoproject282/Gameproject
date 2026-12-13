@@ -173,6 +173,7 @@ jobs:
             fail_marker: "CLIP_A_FLIGHT_ROUTE=FAIL"
             required_markers: |
               CLIP_A_MOVEMENT_CHECK=PASS
+              FLIGHT_HERO_SCREEN_VISIBILITY=PASS
             video_check: true
           - capture_name: combat
             mode: --capture-combat-clip

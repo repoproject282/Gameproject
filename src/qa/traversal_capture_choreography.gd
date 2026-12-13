@@ -21,8 +21,13 @@ const MAX_DISTRICT_RADIUS := 72.0
 const MIN_CAPTURE_ALTITUDE_GAIN := 18.0
 const MAX_CAPTURE_ALTITUDE_GAIN := 40.0
 const CAPTURE_CAMERA_PITCH_DEGREES := -24.0
-const CAPTURE_CAMERA_MAX_DISTANCE := 6.4
+const CAPTURE_CAMERA_FOV := 70.0
+const CAPTURE_CAMERA_MAX_DISTANCE := 5.2
 const MIN_CAMERA_PRESENTATION_DISTANCE := 2.0
+const HERO_MODEL_HEIGHT := 2.28
+const MIN_HERO_SCREEN_HEIGHT_RATIO := 0.22
+const MIN_HERO_VISIBLE_SAMPLE_RATIO := 0.90
+const HERO_VISIBILITY_SAMPLE_INTERVAL := 0.10
 
 var hero: CharacterBody3D
 var hero_camera: Camera3D
@@ -41,6 +46,12 @@ var maximum_horizontal_speed := 0.0
 var maximum_boost_speed := 0.0
 var maximum_camera_fov := 0.0
 var maximum_camera_distance := 0.0
+var visibility_sample_elapsed := 0.0
+var hero_visibility_sample_count := 0
+var hero_visible_sample_count := 0
+var hero_occluded_sample_count := 0
+var hero_min_screen_height_ratio := INF
+var hero_visible_mesh_count := 0
 var flight_seen := false
 var boost_seen := false
 var dive_seen := false
@@ -71,6 +82,18 @@ func _bind_capture_hero() -> void:
 		push_error("TraversalCaptureChoreography could not bind the live hero.")
 		return
 	hero_camera = hero.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+	hero_visible_mesh_count = 0
+	for mesh_value in hero.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := mesh_value as MeshInstance3D
+		if mesh_instance != null and mesh_instance.mesh != null and mesh_instance.is_visible_in_tree():
+			hero_visible_mesh_count += 1
+	print("FLIGHT_HERO_MODEL_BINDING=%s|VISIBLE_MESHES=%d" % [
+		"PASS" if hero_visible_mesh_count >= 20 else "FAIL",
+		hero_visible_mesh_count
+	])
+	if hero_visible_mesh_count < 20:
+		push_error("Flight capture could not bind enough visible hero model meshes.")
+		return
 	camera_director = get_tree().get_first_node_in_group("flight_camera_director") as Node
 	if camera_director == null or not camera_director.has_method("set_capture_camera_max_distance") or not camera_director.has_method("clear_capture_camera_max_distance"):
 		push_error("TraversalCaptureChoreography could not bind the flight camera collision director.")
@@ -126,8 +149,14 @@ func _process(delta: float) -> void:
 	# Run after FlightCameraDirector so this diagnostic view stays engaged with the skyline.
 	if hero_camera != null and is_instance_valid(hero_camera):
 		hero_camera.rotation.x = deg_to_rad(CAPTURE_CAMERA_PITCH_DEGREES)
+		# Capture-only zoom makes the hero readable without changing production camera tuning.
+		hero_camera.fov = CAPTURE_CAMERA_FOV
 		# Measure the collision-resolved camera; never overwrite its safe position here.
 		maximum_camera_distance = maxf(maximum_camera_distance, hero_camera.position.length())
+	visibility_sample_elapsed += delta
+	if visibility_sample_elapsed >= HERO_VISIBILITY_SAMPLE_INTERVAL:
+		visibility_sample_elapsed = 0.0
+		_sample_hero_screen_visibility()
 	var current_position := hero.global_position
 	var horizontal_step := Vector2(
 		current_position.x - previous_position.x,
@@ -160,6 +189,33 @@ func _process(delta: float) -> void:
 	if elapsed >= REVIEW_TIME:
 		_finish_review()
 
+func _sample_hero_screen_visibility() -> void:
+	if hero == null or not is_instance_valid(hero) or hero_camera == null or not is_instance_valid(hero_camera):
+		return
+	var target_position := hero.global_position + Vector3.UP * 1.15
+	var viewport_rect := hero_camera.get_viewport().get_visible_rect()
+	var safe_rect := Rect2(viewport_rect.position + viewport_rect.size * 0.10, viewport_rect.size * 0.80)
+	var screen_position := hero_camera.unproject_position(target_position)
+	var in_safe_frame := not hero_camera.is_position_behind(target_position) and safe_rect.has_point(screen_position)
+	var camera_distance := hero_camera.global_position.distance_to(target_position)
+	var fov_radians := deg_to_rad(maxf(hero_camera.fov, 1.0))
+	var screen_height_ratio := 2.0 * atan(HERO_MODEL_HEIGHT / (2.0 * maxf(camera_distance, 0.01))) / fov_radians
+	var line_of_sight_clear := true
+	var world := hero.get_world_3d()
+	if world != null:
+		var query := PhysicsRayQueryParameters3D.create(hero_camera.global_position, target_position)
+		query.collision_mask = 1
+		query.exclude = [hero.get_rid()]
+		query.hit_from_inside = true
+		line_of_sight_clear = world.direct_space_state.intersect_ray(query).is_empty()
+	hero_visibility_sample_count += 1
+	if not line_of_sight_clear:
+		hero_occluded_sample_count += 1
+	if in_safe_frame and line_of_sight_clear and screen_height_ratio >= MIN_HERO_SCREEN_HEIGHT_RATIO:
+		hero_visible_sample_count += 1
+		hero_min_screen_height_ratio = minf(hero_min_screen_height_ratio, screen_height_ratio)
+
+
 func _finish_review() -> void:
 	if review_finished:
 		return
@@ -176,6 +232,16 @@ func _finish_review() -> void:
 		hero.global_position.z - start_position.z
 	).length()
 	var altitude_gain := maximum_altitude - start_position.y
+	var hero_visible_sample_ratio := float(hero_visible_sample_count) / maxf(float(hero_visibility_sample_count), 1.0)
+	var hero_minimum_screen_height := hero_min_screen_height_ratio if is_finite(hero_min_screen_height_ratio) else 0.0
+	var hero_screen_visibility_passed := hero_visibility_sample_count >= 40 \
+		and hero_visible_sample_ratio >= MIN_HERO_VISIBLE_SAMPLE_RATIO \
+		and hero_minimum_screen_height >= MIN_HERO_SCREEN_HEIGHT_RATIO
+	print("FLIGHT_HERO_SCREEN_VISIBILITY=%s|SAMPLES=%d|VISIBLE=%d|VISIBLE_RATIO=%.3f|OCCLUDED=%d|MIN_HEIGHT_RATIO=%.3f|FOV=%.1f" % [
+		"PASS" if hero_screen_visibility_passed else "FAIL",
+		hero_visibility_sample_count, hero_visible_sample_count, hero_visible_sample_ratio,
+		hero_occluded_sample_count, hero_minimum_screen_height, hero_camera.fov if hero_camera != null else 0.0
+	])
 	var camera_telemetry: Dictionary = camera_director.call("get_collision_telemetry") if camera_director != null and is_instance_valid(camera_director) and camera_director.has_method("get_collision_telemetry") else {}
 	var camera_order_passed := bool(camera_telemetry.get("priority_order_valid", false))
 	var camera_query_count := int(camera_telemetry.get("query_count", 0))
@@ -209,8 +275,9 @@ func _finish_review() -> void:
 		and altitude_gain >= MIN_CAPTURE_ALTITUDE_GAIN \
 		and altitude_gain <= MAX_CAPTURE_ALTITUDE_GAIN \
 		and horizontal_displacement >= 20.0 \
-		and maximum_camera_fov >= 85.0 \
-		and maximum_camera_distance <= CAPTURE_CAMERA_MAX_DISTANCE + 0.01 \
+		and absf(maximum_camera_fov - CAPTURE_CAMERA_FOV) <= 0.5 \
+		and maximum_camera_distance <= CAPTURE_CAMERA_MAX_DISTANCE + 0.01
+		and hero_screen_visibility_passed \
 		and cumulative_route_distance >= MIN_ROUTE_DISTANCE \
 		and cumulative_heading_change >= MIN_HEADING_CHANGE \
 		and maximum_city_radius <= MAX_DISTRICT_RADIUS \
