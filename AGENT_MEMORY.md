@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 5b67945b2727e50d9e70869f9a107f76fd17ef00
+- Memory checkpoint base SHA: 79f287351968cade4d75e44959a93dcec2cef13a
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -725,3 +725,12 @@
 - The first exact-HEAD flight capture exposed a GDScript parse error at the newly extended route gate: the camera-distance continuation line lacked a trailing backslash. General project import/headless QA did not load this capture-only script and therefore did not catch it.
 - Corrected the continuation only. No gameplay or renderer settings changed. The previous capture process timed out after the script parse error; no visibility result was produced. Re-run exact-HEAD Vulkan flight capture and inspect its actual log/filmstrip before claiming success.
 - Immediate parent checkpoint base: 5b67945b2727e50d9e70869f9a107f76fd17ef00.
+
+
+## Vulkan flight framing result and route trim — 2026-12-13
+- Parent development HEAD: 79f287351968cade4d75e44959a93dcec2cef13a.
+- The strict Mobile/Vulkan flight capture parsed and rendered. New on-screen visibility gate passed: 88/88 samples visible (100%), zero line-of-sight occlusions, minimum projected hero height ratio 0.343, capture FOV 70 degrees. The actual filmstrip confirms the hero remains visible and substantially larger than in the previous clip.
+- Flight route still failed only the district-radius guard: 73.88 m against the 72 m limit. Other route metrics passed: maximum speed 24.39 m/s, boost speed 24.39 m/s, altitude gain 29.06 m, path distance 161.33 m, heading change 6.44 radians. The tighter camera framing changed the camera-follow basis and thus the capture-only route.
+- Reduced only `CAPTURE_FLIGHT_SPEED` from 10.8 to 10.4 m/s to keep the QA flight path inside the district. Production flight speed and normal gameplay remain unchanged. Re-run the strict Vulkan capture and verify all route and screen-visibility gates.
+- APK exported successfully from 79f287351968cade4d75e44959a93dcec2cef13a; it uses the Mobile renderer setting and Android ARM64. No physical Fold 8 test has been performed.
+- Immediate parent checkpoint base: 79f287351968cade4d75e44959a93dcec2cef13a.
