@@ -23,7 +23,6 @@
     "shoes": "combat_boots",
     "accessories": [
       "arm_guards",
-      null,
       "utility_belt"
     ],
     "garmentStyles": {
