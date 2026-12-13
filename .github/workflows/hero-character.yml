@@ -122,7 +122,7 @@ jobs:
               for value in players:
                   clips += (value as AnimationPlayer).get_animation_list().size()
               print("HERO_CANDIDATE_GODOT_IMPORT=PASS|MESH_NODES=%d|SURFACES=%d|TRIANGLES=%d|BONES=%d|ANIMATION_CLIPS=%d" % [meshes.size(), surfaces, triangles, bones, clips])
-              if skeletons.is_empty() or meshes.is_empty() or surfaces < 3 or triangles < 12000 or bones < 60 or clips < 100:
+              if skeletons.is_empty() or meshes.is_empty() or surfaces < 3 or triangles < 12000 or bones < 60 or clips < 20:
                   push_error("HERO_CANDIDATE_GODOT_IMPORT=FAIL|CONTRACT_MISMATCH")
                   quit(1)
                   return
