@@ -836,3 +836,14 @@
 - Exact-head project QA and Mobile/Vulkan capture passed on parent 60dc5b6907b045725335f3fe117bd6b1f568072f (12/12 jobs); Android ARM64 debug APK build passed. These are CI/software-renderer results, not physical Fold 8 GPU/performance verification.
 - Workflow correction commit: 50f01d1ae721f8c3a3836fdf3247cb979d00a5c0. Next action: inspect the rerun candidate artifact and perform actual animation/skeleton visual QA.
 - Immediate parent checkpoint base: 50f01d1ae721f8c3a3836fdf3247cb979d00a5c0.
+
+
+## Generated hero candidate asset and visual-review pipeline — 2026-12-13
+- Parent development HEAD: 0b678b88b8df21d9d49ed2cb353e3090c796dbab.
+- Successful generation run 49111920013 produced artifact 16675446877 (38.6 MB): `Invincible_Hero.glb` (14.9 MB), separate licensed archive (26.7 MB), 22 embedded textures. Godot 4.7.2 importer validation passed after lowering the clip-count contract to 20; generated output is 226 cm tall, 132,180 triangles, 18 surfaces, one skinned mesh node, one 69-bone skeleton and 28 clips.
+- Exact clip names include Walk, Run, Walk backwards, Strafe left/right, Punch, Low punch, Fighting stance, Punch combo, Front kick, Roundhouse kick, Block (unarmed), several hit reactions, sword actions and Jump. Ara3D rig JSON says +Y up, faces +Z, Mixamo bone names. Key mapping candidates: Hips (root/pelvis), Spine, Spine1, Spine2 (spine_03), Neck (neck_01), Head, Left/RightShoulder, Arm, ForeArm, Hand, UpLeg, Leg, Foot. Need verify with Godot's imported Skeleton3D and actual animation playback.
+- Existing production integration script currently expects >=3 MeshInstance3D nodes and canonical bone names such as root/pelvis/spine_03/clavicle_l; candidate currently imports as one mesh node with 18 surfaces and Mixamo-style names. It also expects a named `SuperHero_Male` body mesh and builds additional outline/armour geometry. Do not simply swap the GLB: implement a deliberate compatibility adapter, preserve a safe fallback, and reassess the mobile triangle budget (candidate already has 132,180 triangles before outlines/extra armour).
+- Candidate is NOT committed into production assets and NOT activated. Keep current production hero/fallback unchanged until skeleton aliases, surface skin weights, orientation, scale, material appearance, animation playback and rendered gameplay movement are proven.
+- Added a Mobile/Vulkan rendered preview step to `.github/workflows/hero-character.yml`; its next run should upload `hero-candidate-preview.png` and a preview log alongside the generated model archive. Preview is visual inspection evidence, not a device GPU test.
+- Prior run `49111920013` generation succeeded but Godot CI and Android build were cancelled by the subsequent continuity commit. Rerun project and APK checks against the latest HEAD after the candidate preview workflow finishes.
+- Immediate parent checkpoint base: 0b678b88b8df21d9d49ed2cb353e3090c796dbab.
