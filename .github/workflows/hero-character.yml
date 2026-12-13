@@ -6,6 +6,7 @@ on:
       - development
     paths:
       - .github/workflows/hero-character.yml
+      - tools/character_generation/**
   workflow_dispatch:
     inputs:
       detail:
@@ -57,13 +58,13 @@ jobs:
 
       - name: Generate high-detail GLB and licensed ZIP
         env:
-          DETAIL: ${{ inputs.detail }}
-          ANIMATIONS: ${{ inputs.animations }}
+          DETAIL: ${{ inputs.detail || 'high' }}
+          ANIMATIONS: ${{ inputs.animations || 'locomotion,combat,jump' }}
         run: |
           set -euo pipefail
           mkdir -p build/hero-candidate
           npx --yes "ara3d@${ARA3D_VERSION}" export \
-            --preset "The Soldier" \
+            --params tools/character_generation/invincible_hero.ara-character.json \
             --detail "${DETAIL}" \
             --formats glb,zip \
             --animations "${ANIMATIONS}" \
@@ -77,7 +78,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p assets/characters/qa_candidate
-          cp build/hero-candidate/The_Soldier.glb assets/characters/qa_candidate/The_Soldier.glb
+          candidate_glb="$(find build/hero-candidate -type f -name '*.glb' -print -quit)"
+          test -n "$candidate_glb"
+          cp "$candidate_glb" assets/characters/qa_candidate/Invincible_Hero.glb
           archive="Godot_v4.7.2-stable_linux.x86_64.zip"
           curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
@@ -90,7 +93,7 @@ jobs:
           cat > "$GITHUB_WORKSPACE/inspect_hero_candidate.gd" <<'GDSCRIPT'
           extends SceneTree
           func _initialize() -> void:
-              var packed := load("res://assets/characters/qa_candidate/The_Soldier.glb") as PackedScene
+              var packed := load("res://assets/characters/qa_candidate/Invincible_Hero.glb") as PackedScene
               if packed == null:
                   push_error("HERO_CANDIDATE_IMPORT=FAIL|PACKED_SCENE_MISSING")
                   quit(1)

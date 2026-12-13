@@ -1,0 +1,70 @@
+{
+  "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+  "kind": "ara-character",
+  "version": 1,
+  "preset": "Athletic man",
+  "params": {
+    "name": "Invincible Hero",
+    "seed": 28260413,
+    "ageYears": 29,
+    "muscle": 0.9,
+    "weight": 0.54,
+    "height": 0.84,
+    "proportions": 0.78,
+    "attractiveness": 0.68,
+    "skin": "auto",
+    "eyes": "deepblue",
+    "hair": "short02",
+    "hairColor": "#17191E",
+    "facialHair": "none",
+    "expression": "determined",
+    "outfit": "none",
+    "top": "techwear_jacket",
+    "bottom": "techwear_pants",
+    "shoes": "combat_boots",
+    "accessories": [
+      "arm_guards",
+      "gloves",
+      "utility_belt"
+    ],
+    "garmentStyles": {
+      "techwear_jacket": {
+        "pattern": "solid",
+        "color": "#17345F",
+        "color2": "#B3293D"
+      },
+      "techwear_pants": {
+        "pattern": "solid",
+        "color": "#101A2C",
+        "color2": "#B3293D"
+      },
+      "combat_boots": {
+        "pattern": "solid",
+        "color": "#101522",
+        "color2": "#B3293D"
+      },
+      "arm_guards": {
+        "pattern": "solid",
+        "color": "#17345F",
+        "color2": "#B3293D"
+      },
+      "gloves": {
+        "pattern": "solid",
+        "color": "#101522",
+        "color2": "#B3293D"
+      },
+      "utility_belt": {
+        "pattern": "solid",
+        "color": "#101522",
+        "color2": "#B3293D"
+      }
+    },
+    "detail": "high",
+    "rig": "game",
+    "faceBones": true,
+    "restPose": "A",
+    "animations": true,
+    "faceShapes": true,
+    "speechShapes": false
+  }
+}

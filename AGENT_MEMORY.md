@@ -781,3 +781,12 @@
 - The temporary candidate asset and inspection script are removed from the CI workspace after validation; this does not yet commit or replace the production hero asset.
 - This test is designed to catch importer incompatibility early. It is not a visual/pose retarget test, not a gameplay integration, and not a physical Android test.
 - Immediate parent checkpoint base: 9a5c22afe2bf3964ea8264c43ba8fb3ce210b615.
+
+
+## Original custom hero generation configuration — 2026-12-13
+- Parent development HEAD: 76f57f873522a6db6c99feb9c25befe4dbd1869b.
+- Added `tools/character_generation/invincible_hero.ara-character.json`, a deterministic Ara3D character recipe based on the Athletic man base, with a muscular adult build, dark short hair, determined expression, dark navy/red fitted techwear pieces, arm guards, gloves and boots. It requests high detail, the 65-bone game rig, A-pose, face bones/shapes and animation export. This is an original visual-development candidate, not a final approved costume.
+- Updated `.github/workflows/hero-character.yml` to generate from the committed recipe rather than the generic Soldier preset; it discovers the generated GLB by file search, copies it to a stable temporary QA filename, and preserves Godot 4.7.2 importer checks. Push triggers now include recipe changes. Push-event defaults for detail and animation groups are explicit.
+- The selected Ara3D generator schema describes high detail as approximately 100–120k triangles and the game rig as 65 Mixamo-named bones. Existing game scripts still expect project-specific Quaternius bone names, so this generated character remains quarantined as a candidate until a correct retarget/adapter and actual rendered visual QA are completed.
+- Ara3D CLI 0.9.0 is pinned. The recipe is deterministic (seed 28260413). The workflow build will validate mesh/skeleton/clip counts and Godot import before uploading the candidate artifact. It does not yet replace the production hero or claim visual/animation compatibility.
+- Immediate parent checkpoint base: 76f57f873522a6db6c99feb9c25befe4dbd1869b.
