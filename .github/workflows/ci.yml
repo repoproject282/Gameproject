@@ -246,7 +246,8 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y ffmpeg xvfb libgl1-mesa-dri libglx-mesa0 libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
+          sudo apt-get install -y ffmpeg xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers vulkan-tools libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
+          vulkaninfo --summary | tee "$RUNNER_TEMP/rendered-capture-vulkan-summary.txt"
 
       - name: Install Godot 4.7.2
         shell: bash
@@ -320,9 +321,21 @@ jobs:
             bash -euo pipefail -c '
               export LIBGL_ALWAYS_SOFTWARE=1
               timeout 180s "$GODOT_BIN" --path "$GITHUB_WORKSPACE" \
+                --rendering-method mobile --rendering-driver vulkan \
                 --windowed --resolution 1280x720 \
                 --write-movie "$AVI_PATH" --fixed-fps 30 --disable-vsync --quit-after "$QUIT_AFTER_FRAMES" \
                 -- "$CAPTURE_MODE" > "$LOG_PATH" 2>&1
+
+              if ! grep -Eq "^Vulkan [0-9].*Forward Mobile" "$LOG_PATH"; then
+                cat "$LOG_PATH"
+                echo "Capture did not start on the Godot Mobile renderer with Vulkan."
+                exit 1
+              fi
+              if grep -Eq "switching to OpenGL|OpenGL API" "$LOG_PATH"; then
+                cat "$LOG_PATH"
+                echo "Vulkan fallback detected; refusing to accept this capture."
+                exit 1
+              fi
 
               if grep -Fq "$FAIL_MARKER" "$LOG_PATH"; then
                 cat "$LOG_PATH"
@@ -387,6 +400,7 @@ jobs:
           echo "### Rendered capture — ${CAPTURE_NAME}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Exact commit: ${GITHUB_SHA}" >> "$GITHUB_STEP_SUMMARY"
           echo "- Required gameplay markers: PASS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Renderer: Godot Mobile + Vulkan (runtime log asserted; fallback rejected)" >> "$GITHUB_STEP_SUMMARY"
           echo "- Video content QA: ${VIDEO_CHECK}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload ${{ matrix.capture_name }} evidence
