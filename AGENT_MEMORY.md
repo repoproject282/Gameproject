@@ -757,3 +757,9 @@
 ## Hero generation workflow portability correction — 2026-12-13
 - Follow-up commit 39a7392105c96f22da9254676e5d4470f83ea8e4 removed setup-node's npm dependency-cache option from `.github/workflows/hero-character.yml`; this workflow uses npx directly and does not need a package-lock.json. Ara3D's own character-data cache remains enabled.
 - No asset generation was triggered by this workflow-file correction. Immediate parent checkpoint base: 39a7392105c96f22da9254676e5d4470f83ea8e4.
+
+
+## Automatic hero candidate run trigger — 2026-12-13
+- Workflow commit 2e0cd40a75f1f4044947a84c8a5af8329961c08e adds a narrowly scoped push trigger for changes to `.github/workflows/hero-character.yml` on development, retaining manual dispatch. The workflow-definition update itself triggers a candidate build; unrelated source changes and AGENT_MEMORY updates do not.
+- Default generator settings remain high detail and locomotion/combat/jump. The generated asset remains an unapproved candidate until skeleton, licence, animation, materials and Godot visual checks pass.
+- Immediate parent checkpoint base: 2e0cd40a75f1f4044947a84c8a5af8329961c08e.
