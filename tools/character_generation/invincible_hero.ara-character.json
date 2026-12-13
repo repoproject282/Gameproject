@@ -23,7 +23,7 @@
     "shoes": "combat_boots",
     "accessories": [
       "arm_guards",
-      "gloves",
+      null,
       "utility_belt"
     ],
     "garmentStyles": {
@@ -38,17 +38,12 @@
         "color2": "#B3293D"
       },
       "arm_guards": {
-        "pattern": "solid",
+        "pattern": "leather",
         "color": "#17345F",
         "color2": "#B3293D"
       },
-      "gloves": {
-        "pattern": "solid",
-        "color": "#101522",
-        "color2": "#B3293D"
-      },
       "utility_belt": {
-        "pattern": "solid",
+        "pattern": "leather",
         "color": "#101522",
         "color2": "#B3293D"
       }

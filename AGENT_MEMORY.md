@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 56421510540a767f076a669a251cb01b0993fa38
+- Memory checkpoint base SHA: 091ff1e85d161736250886e705fa8f4af1b2657f
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -813,3 +813,10 @@
 - The pinned Ara3D CLI 0.28.0 accepted the custom character settings up to garment-style validation, then rejected `combat_boots` as a garment-style key. The shoe itself remains a valid `shoes: combat_boots` selection; only its unsupported `garmentStyles.combat_boots` override was removed. All other custom costume overrides remain for validation.
 - The generator run 49110039416 failed before GLB generation; no candidate artifact exists from that run.
 - Immediate parent checkpoint base: 56421510540a767f076a669a251cb01b0993fa38.
+
+
+## Ara3D garment material validation correction — 2026-12-13
+- Parent development HEAD: 091ff1e85d161736250886e705fa8f4af1b2657f.
+- Ara3D 0.28.0 accepted the custom hero's body, hair and main garment IDs, then rejected the arm-guard pattern: that garment permits `leather`, not `solid`. Updated arm guards and utility belt to their supported leather pattern, removed the unverified gloves accessory/style entry, and retained the navy/red techwear jacket and trousers plus combat boots. No production hero files changed.
+- Generator run 49110086361 failed at style validation before asset generation. Re-run the recipe on the new development commit; inspect any further schema rejection rather than bypassing validation.
+- Immediate parent checkpoint base: 091ff1e85d161736250886e705fa8f4af1b2657f.
