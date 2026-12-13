@@ -855,3 +855,11 @@
 - Updated preview step to recopy the generated GLB from `build/hero-candidate` before launching Godot and moved `Camera3D.look_at()` until after the camera enters the scene tree. Next generator run must confirm screenshot and preview PASS.
 - Candidate remains quarantined and unintegrated. The model still requires actual skeleton alias/animation retarget validation before any production switch.
 - Immediate parent checkpoint base: 7185cdf6f798fc118bfbfcc6f75b2a38c8c951e4.
+
+
+## Candidate preview import-cache correction — 2026-12-13
+- Parent development HEAD: 6d91713265b17a333cbf19c10d84a5075550e3d0.
+- Vulkan preview attempt run 49117938054 reached Godot Mobile + Vulkan on llvmpipe and validated the candidate import, but failed because the preview step copied the GLB after the project import scan; ResourceLoader therefore had no imported resource for that new path.
+- Updated the preview step to run Godot 4.7.2 editor import immediately after copying the candidate GLB, before launching the rendered preview. The preview should now test the real imported resource. This remains software Vulkan, not a physical device test.
+- Candidate is still quarantined and production hero remains unchanged.
+- Immediate parent checkpoint base: 6d91713265b17a333cbf19c10d84a5075550e3d0.
