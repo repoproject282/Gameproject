@@ -1,6 +1,11 @@
 name: Generate Hero Character Asset
 
 on:
+  push:
+    branches:
+      - development
+    paths:
+      - .github/workflows/hero-character.yml
   workflow_dispatch:
     inputs:
       detail:
