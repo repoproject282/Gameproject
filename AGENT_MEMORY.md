@@ -752,3 +752,8 @@
 - This is a candidate-generation and inspection stage only. It does not replace the current in-game hero. Inspect the generated GLB skeleton, bind pose, mesh statistics, materials, animation tracks and ZIP licence before adapting `scripts/rigged_hero_visual.gd` or promoting the asset. Existing Mixamo-style Ara3D bone names may not match the project's required bone names.
 - No model has yet been generated or imported, and no new gameplay/Android/physical-device test is claimed. Trigger the workflow on development, inspect its artifact, then perform targeted Godot retargeting and rendered character review.
 - Immediate parent checkpoint base: c917f18d0001d6469f50ed291a77d4a7bacbf693.
+
+
+## Hero generation workflow portability correction — 2026-12-13
+- Follow-up commit 39a7392105c96f22da9254676e5d4470f83ea8e4 removed setup-node's npm dependency-cache option from `.github/workflows/hero-character.yml`; this workflow uses npx directly and does not need a package-lock.json. Ara3D's own character-data cache remains enabled.
+- No asset generation was triggered by this workflow-file correction. Immediate parent checkpoint base: 39a7392105c96f22da9254676e5d4470f83ea8e4.
