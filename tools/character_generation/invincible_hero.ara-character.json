@@ -64,6 +64,7 @@
     "restPose": "A",
     "animations": true,
     "faceShapes": true,
-    "speechShapes": false
+    "speechShapes": false,
+    "attractiveness": 0.68
   }
 }

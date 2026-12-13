@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 6be6f10a24d5027dae42e5dae95834208e43cb5a
+- Memory checkpoint base SHA: 16dc7701ad31fb6d7c2fc1385ab97df453aa2206
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -798,3 +798,11 @@
 - Removed only the unsupported `attractiveness` setting from the recipe. Other fields are retained pending the next pinned-CLI validation result. No generated model or visual test exists from the failed run.
 - Godot CI and Android ARM64 APK workflows for the same parent commit were still running at the time of this correction; check their exact run conclusions before reporting.
 - Immediate parent checkpoint base: 07561db5f94aa8dfdc2c7238646acddc9611bc9e.
+
+
+## Ara3D CLI version alignment — 2026-12-13
+- Parent development HEAD: 16dc7701ad31fb6d7c2fc1385ab97df453aa2206.
+- The 0.9.0 generator failed on the recipe's `attractiveness` field because its runtime schema predates that parameter; the current published character schema and current CLI support it. Upgraded the generator pin from 0.9.0 to 0.28.0 (an exact pinned release, not a floating latest tag) so the workflow uses the schema matching the recipe. The deterministic hero recipe restores the attractiveness value.
+- The CLI generation failure did not produce an asset. The Android ARM64 build at parent 07561db succeeded; the broader Godot CI was still running and must be checked separately.
+- Next gate is the 0.28.0 build, importer validation, then inspection of the candidate's skeleton, mesh, materials and animation tracks. Do not promote it to the production hero until retargeted in-game capture passes.
+- Immediate parent checkpoint base: 16dc7701ad31fb6d7c2fc1385ab97df453aa2206.
