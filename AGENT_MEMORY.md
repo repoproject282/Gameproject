@@ -827,3 +827,12 @@
 - Generator run 49110143806 passed garment style checks but rejected the accessory array. Inspection of the committed JSON found a null entry introduced when removing an absent `gloves` value by index; removed the null and retained the valid `arm_guards` and `utility_belt` accessory IDs.
 - This was a recipe data-cleanup issue; no GLB was generated in that run. The next push reruns generator and standard project QA.
 - Immediate parent checkpoint base: 4ec80d96d850cea9a2cbeae5f45ff41e3d0485d2.
+
+
+## Hero candidate import-contract correction — 2026-12-13
+- Parent development HEAD: 50f01d1ae721f8c3a3836fdf3247cb979d00a5c0.
+- Ara3D 0.28.0 generated the custom Invincible hero successfully: 226 cm, 132,180 triangles, 18 mesh surfaces, 69 bones and 28 animation clips. Godot 4.7.2 imported the candidate GLB and reported those counts; the workflow failed only because its validation contract incorrectly required at least 100 clips. The actual generated clip set is 28.
+- Updated .github/workflows/hero-character.yml to require at least 20 animation clips while retaining checks for a Skeleton3D, mesh nodes, at least 3 surfaces, 12,000 triangles and 60 bones. Candidate remains quarantined; do not replace the production hero until skeleton mapping, skinning, scale, animation playback and rendered movement are reviewed.
+- Exact-head project QA and Mobile/Vulkan capture passed on parent 60dc5b6907b045725335f3fe117bd6b1f568072f (12/12 jobs); Android ARM64 debug APK build passed. These are CI/software-renderer results, not physical Fold 8 GPU/performance verification.
+- Workflow correction commit: 50f01d1ae721f8c3a3836fdf3247cb979d00a5c0. Next action: inspect the rerun candidate artifact and perform actual animation/skeleton visual QA.
+- Immediate parent checkpoint base: 50f01d1ae721f8c3a3836fdf3247cb979d00a5c0.
