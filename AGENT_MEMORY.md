@@ -743,3 +743,12 @@
 - Re-run the latest development HEAD to obtain complete route metrics and footage; do not treat the partial dc07c8b capture as a route pass.
 - The 79f2873 Android ARM64 debug APK is verified and uses the Mobile renderer project setting. Its gameplay runtime is identical to the latest QA-only capture-speed/timeout changes; physical Fold 8 Vulkan execution remains unverified.
 - Immediate parent checkpoint base: dc07c8b6a38d0861b5e6f57b8bf7c247b819c64a.
+
+
+## Reproducible hero candidate generation — 2026-12-13
+- User explicitly removed the 30 KB restriction for AGENT_MEMORY.md; retain the 200 KB ceiling and all other repository safeguards.
+- Added `.github/workflows/hero-character.yml` on development in commit c917f18d0001d6469f50ed291a77d4a7bacbf693 (immediate parent 0fe393fb6bf1018efd1f17f3403f7818904203d9).
+- The manually dispatched workflow pins Ara3D CLI 0.9.0, caches its character data, generates a high-detail (default) rigged GLB plus licensed ZIP from the deterministic `The Soldier` preset, includes selected animation groups (default `locomotion,combat,jump`), and uploads a 14-day artifact tied to the exact commit SHA.
+- This is a candidate-generation and inspection stage only. It does not replace the current in-game hero. Inspect the generated GLB skeleton, bind pose, mesh statistics, materials, animation tracks and ZIP licence before adapting `scripts/rigged_hero_visual.gd` or promoting the asset. Existing Mixamo-style Ara3D bone names may not match the project's required bone names.
+- No model has yet been generated or imported, and no new gameplay/Android/physical-device test is claimed. Trigger the workflow on development, inspect its artifact, then perform targeted Godot retargeting and rendered character review.
+- Immediate parent checkpoint base: c917f18d0001d6469f50ed291a77d4a7bacbf693.
