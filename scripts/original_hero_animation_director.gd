@@ -1,5 +1,5 @@
 extends Node
-## Original state-driven humanoid animation for Invincible's validated Quaternius skeleton.
+## Original state-driven humanoid animation for validated project and Mixamo-style humanoid skeletons.
 ## The director owns every animated bone after configuration; it never accumulates pose offsets.
 
 enum MotionState {
@@ -13,6 +13,7 @@ const BONE_NAMES: Array[String] = [
 	"clavicle_r", "upperarm_r", "lowerarm_r", "hand_r",
 	"thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"
 ]
+const BONE_COMPATIBILITY = preload("res://scripts/hero_skeleton_compatibility.gd")
 const RESPONSE := 15.0
 const MAX_DELTA := 0.05
 const LANDING_DURATION := 0.28
@@ -49,7 +50,7 @@ func configure(hero: CharacterBody3D, skeleton: Skeleton3D) -> bool:
 	_base_rotations.clear()
 	_base_positions.clear()
 	for bone_name in BONE_NAMES:
-		var bone_index := _skeleton.find_bone(bone_name)
+		var bone_index := BONE_COMPATIBILITY.resolve_bone_index(_skeleton, bone_name)
 		if bone_index < 0:
 			push_warning("Original hero animation rejected: required bone missing: " + bone_name)
 			_hero = null
