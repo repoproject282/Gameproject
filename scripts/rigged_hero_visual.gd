@@ -1,5 +1,5 @@
 extends Node3D
-## Skinned Quaternius hero integration with original comic-book armour and state-driven pose support.
+## Skinned humanoid hero integration with original comic-book armour and state-driven pose support.
 ## The source mesh is CC0, has 65 weighted bones and remains under the project's mobile triangle ceiling.
 ## The separate animation library is deliberately held until its rest transforms are retargeted.
 
@@ -8,6 +8,7 @@ const COMIC_TOON_SHADER: Shader = preload("res://materials/comic_toon.gdshader")
 const COMIC_OUTLINE_SHADER: Shader = preload("res://materials/comic_outline.gdshader")
 const HERO_FABRIC_ALBEDO: Texture2D = preload("res://materials/textures/hero_fabric_albedo.svg")
 const HERO_FABRIC_NORMAL: Texture2D = preload("res://materials/textures/hero_fabric_normal.svg")
+const BONE_COMPATIBILITY = preload("res://scripts/hero_skeleton_compatibility.gd")
 const TARGET_MODEL_HEIGHT := 2.28
 const MAX_MOBILE_TRIANGLES := 180000
 const MIN_WEIGHTED_VERTICES := 8000
@@ -204,14 +205,11 @@ func _inspect_meshes_and_skin_weights() -> int:
 	return mesh_total
 
 func _required_bones_present() -> bool:
-	for bone_name in REQUIRED_BONES:
-		if _skeleton.find_bone(bone_name) < 0:
-			return false
-	return true
+	return BONE_COMPATIBILITY.missing_bones(_skeleton, REQUIRED_BONES).is_empty()
 
 func _cache_bone_indices_and_rest_pose() -> void:
 	for bone_name in REQUIRED_BONES:
-		var bone_index := _skeleton.find_bone(bone_name)
+		var bone_index := BONE_COMPATIBILITY.resolve_bone_index(_skeleton, bone_name)
 		_bone_indices[bone_name] = bone_index
 		_base_pose_rotations[bone_index] = _skeleton.get_bone_pose_rotation(bone_index)
 	_skeleton.force_update_all_bone_transforms()
@@ -421,13 +419,13 @@ func _make_sphere_mesh(radius: float, height: float, radial_segments: int, rings
 	return mesh
 
 func _add_armour_piece(bone_name: String, piece_name: String, mesh: Mesh, piece_position: Vector3, piece_rotation_degrees: Vector3, piece_scale: Vector3, role: String) -> void:
-	var bone_index := _skeleton.find_bone(bone_name)
+	var bone_index := BONE_COMPATIBILITY.resolve_bone_index(_skeleton, bone_name)
 	if bone_index < 0:
 		push_error("Rigged hero armour cannot resolve attachment bone: " + bone_name)
 		return
 	var attachment := BoneAttachment3D.new()
 	attachment.name = piece_name + "_BoneAttachment"
-	attachment.bone_name = bone_name
+	attachment.bone_name = _skeleton.get_bone_name(bone_index)
 	_skeleton.add_child(attachment)
 
 	var outline := MeshInstance3D.new()
