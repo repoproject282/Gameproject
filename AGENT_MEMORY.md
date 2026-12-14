@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 4ec80d96d850cea9a2cbeae5f45ff41e3d0485d2
+- Memory checkpoint base SHA: a856950f11ccff118b699df3663d6a8e65760ce9
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -863,3 +863,13 @@
 - Updated the preview step to run Godot 4.7.2 editor import immediately after copying the candidate GLB, before launching the rendered preview. The preview should now test the real imported resource. This remains software Vulkan, not a physical device test.
 - Candidate is still quarantined and production hero remains unchanged.
 - Immediate parent checkpoint base: 6d91713265b17a333cbf19c10d84a5075550e3d0.
+
+
+## Generated hero preview verification — 2026-12-14
+- Candidate generation/validation and Mobile/Vulkan preview completed successfully in hero workflow run 49118087355 on source commit 6d91713265b17a333cbf19c10d84a5075550e3d0. Artifact 16678081841 contains the GLB, animation archive, textures, import metadata, preview PNG and log.
+- Godot 4.7.2 reported `Vulkan 1.4.354 - Forward Mobile - llvmpipe`; preview marker `HERO_CANDIDATE_PREVIEW=PASS`. This is software Vulkan on CI, not physical Adreno/Fold 8 validation.
+- Manually inspected the preview: the candidate is visible with textured blue suit, hair, face and accessories, but the current framing clips the lower legs/feet and the neutral pose is not a gameplay/animation review. Improve framing and add pose/animation captures before sign-off.
+- Candidate remains quarantined. Its GLB has one skinned mesh node with 18 material surfaces, 132,180 triangles and a 69-joint Mixamo-style skeleton (`Hips`, `Spine`, `Spine1`, `Spine2`, `LeftArm`, etc.). Existing rig integration expects multiple mesh nodes/surfaces and canonical names; do not promote until a targeted compatibility adapter, skin-weight checks, triangle-budget strategy, pose probe and real animation playback all pass.
+- Exact-head Godot QA run 49118103504: 11 jobs passed; only the memory continuity audit failed because the canonical first-line checkpoint marker still pointed to 4ec80d96d850cea9a2cbeae5f45ff41e3d0485d2 instead of first parent 6d91713265b17a333cbf19c10d84a5075550e3d0. Android ARM64 debug export run 49118103486 succeeded. Re-run the audit after this memory-only repair.
+- Preview artifact log confirms Mobile/Vulkan renderer selection, but llvmpipe is a software renderer; no device performance conclusion is supported.
+- Immediate parent checkpoint base: a856950f11ccff118b699df3663d6a8e65760ce9.
