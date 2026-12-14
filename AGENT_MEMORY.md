@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 9cc07cbe33fdea2c1f0ddc20c69c5610e852af83
+- Memory checkpoint base SHA: c4528504115c6b249cb3b1557e298c312636f576
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -883,3 +883,14 @@
 - Manually inspected hero-candidate-preview.png. The lower legs/feet are clipped. The current preview script positions the actor at y=-1.14 while aiming the camera at y=+1.14; replace these hard-coded offsets with bounds-derived framing. The current preview is neutral-pose only; add actual Walk, Punch combo and Jump animation captures before visual approval.
 - Next milestone: improve the candidate preview/animation QA, implement a tested Mixamo-to-game bone compatibility adapter and candidate-specific mobile geometry budget, then validate the six required character views and actual gameplay animation before replacing the production hero. Keep the procedural fallback intact until every gate passes.
 - Immediate parent checkpoint base: 9cc07cbe33fdea2c1f0ddc20c69c5610e852af83.
+
+
+## Humanoid skeleton compatibility adapter — 2026-12-14
+- Parent development HEAD before implementation: cb185d566af551a7a33b826a580f3ff6d0e01527.
+- Added `scripts/hero_skeleton_compatibility.gd`, a shared semantic bone resolver. Existing canonical project names remain first-choice; Mixamo aliases map Hips to both root/pelvis, Spine2 to spine_03, Neck/Head, Left/RightShoulder, Arm, ForeArm, Hand, UpLeg, Leg and Foot to the corresponding gameplay semantics.
+- Integrated the resolver into `scripts/rigged_hero_visual.gd` for required-bone checks, rest-pose caching and bone-attached armour; BoneAttachment3D now receives the actual imported bone name. Integrated the same resolver into `scripts/original_hero_animation_director.gd` so gameplay pose control can target either supported rig naming convention.
+- Added `qa/hero_skeleton_compatibility_test.gd` to test synthetic Mixamo-style and existing canonical skeletons and inspect the generated GLB's real Skeleton3D, semantic aliases, skinned surfaces, triangle count and AnimationPlayer clip count.
+- Updated protected `.github/workflows/hero-character.yml` (prior explicit user permission to change project files applies) to run this QA after Godot 4.7.2 imports the generated candidate and to trigger on adapter/integration/test changes. Candidate generation run 49396425616, full Godot CI run 49396425651 and Android ARM64 build run 49396425727 were in progress at checkpoint time; inspect their final conclusions before claiming pass/fail.
+- This is an adapter foundation, not candidate activation. Candidate still has one MeshInstance3D with 18 surfaces and 132,180 body triangles; current production integration still requires multiple mesh nodes and a duplicated full-body outline plus armour that exceeds the mobile triangle ceiling. The production Quaternius path and procedural fallback remain in place. Do not promote candidate until geometry budgeting, pose/animation playback, visual framing and in-game movement QA pass.
+- No physical Samsung Galaxy Z Fold 8 test or GPU performance claim has been made.
+- Immediate parent checkpoint base: c4528504115c6b249cb3b1557e298c312636f576.
