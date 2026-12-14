@@ -89,7 +89,7 @@ func _render_previews() -> void:
 		clip_player.play(actual_clip)
 		clip_player.seek(animation.length * 0.35, true)
 		clip_player.pause()
-		var safe_name := target_clip.to_lower().replace(" ", "-")
+		var safe_name: String = str(target_clip).to_lower().replace(" ", "-")
 		var clip_saved: bool = await _capture(safe_name)
 		if not clip_saved:
 			quit(1)
