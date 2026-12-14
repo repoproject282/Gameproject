@@ -1,0 +1,135 @@
+extends SceneTree
+
+const CANDIDATE_PATH := "res://assets/characters/qa_candidate/Invincible_Hero.glb"
+const CAPTURE_DIRECTORY := "res://build"
+const TARGET_CLIPS := ["Walk", "Punch combo", "Jump"]
+
+func _initialize() -> void:
+	call_deferred("_render_previews")
+
+func _render_previews() -> void:
+	var packed := load(CANDIDATE_PATH) as PackedScene
+	if packed == null:
+		push_error("HERO_CANDIDATE_PREVIEW=FAIL|PACKED_SCENE_MISSING")
+		quit(1)
+		return
+	var world := Node3D.new()
+	root.add_child(world)
+	var environment_node := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.055, 0.075, 0.11)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.72, 0.78, 0.9)
+	environment.ambient_light_energy = 0.8
+	environment_node.environment = environment
+	world.add_child(environment_node)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-32.0, -28.0, 0.0)
+	key.light_energy = 2.0
+	world.add_child(key)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-12.0, 145.0, 0.0)
+	fill.light_energy = 0.7
+	world.add_child(fill)
+	var actor := packed.instantiate() as Node3D
+	if actor == null:
+		push_error("HERO_CANDIDATE_PREVIEW=FAIL|INSTANCE_FAILED")
+		quit(1)
+		return
+	world.add_child(actor)
+	await process_frame
+	var bounds_state := {"has_bounds": false, "bounds": AABB()}
+	_accumulate_bounds(actor, bounds_state)
+	if not bool(bounds_state["has_bounds"]):
+		push_error("HERO_CANDIDATE_PREVIEW=FAIL|NO_RENDERABLE_BOUNDS")
+		quit(1)
+		return
+	var bounds: AABB = bounds_state["bounds"]
+	var center := bounds.get_center()
+	var camera := Camera3D.new()
+	camera.current = true
+	camera.fov = 34.0
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	world.add_child(camera)
+	var viewport_size := Vector2(900.0, 900.0)
+	var aspect := viewport_size.x / maxf(viewport_size.y, 1.0)
+	var half_fov_tangent := tan(deg_to_rad(camera.fov * 0.5))
+	var vertical_distance := bounds.size.y * 0.5 / maxf(half_fov_tangent, 0.001)
+	var horizontal_distance := bounds.size.x * 0.5 / maxf(half_fov_tangent * aspect, 0.001)
+	var camera_distance := maxf(vertical_distance, horizontal_distance) * 1.28 + bounds.size.z * 0.5
+	camera.position = center + Vector3(0.0, 0.0, camera_distance)
+	camera.look_at(center, Vector3.UP)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CAPTURE_DIRECTORY))
+	var neutral_saved: bool = await _capture("neutral")
+	if not neutral_saved:
+		quit(1)
+		return
+	var players := actor.find_children("*", "AnimationPlayer", true, false)
+	var captured_clips: Array[String] = []
+	for target_clip in TARGET_CLIPS:
+		var clip_player: AnimationPlayer
+		var actual_clip := ""
+		for player_value in players:
+			var player := player_value as AnimationPlayer
+			if player == null:
+				continue
+			for clip_name in player.get_animation_list():
+				if str(clip_name).to_lower() == target_clip.to_lower():
+					clip_player = player
+					actual_clip = str(clip_name)
+					break
+			if clip_player != null:
+				break
+		if clip_player == null:
+			push_error("HERO_CANDIDATE_PREVIEW=FAIL|MISSING_CLIP=%s" % target_clip)
+			quit(1)
+			return
+		var animation := clip_player.get_animation(actual_clip)
+		clip_player.play(actual_clip)
+		clip_player.seek(animation.length * 0.35, true)
+		clip_player.pause()
+		var safe_name := target_clip.to_lower().replace(" ", "-")
+		var clip_saved: bool = await _capture(safe_name)
+		if not clip_saved:
+			quit(1)
+			return
+		captured_clips.append(target_clip)
+	print("HERO_CANDIDATE_PREVIEW=PASS|BOUNDS_DERIVED=YES|CAPTURE=neutral")
+	print("HERO_CANDIDATE_ANIMATION_PREVIEW=PASS|CLIPS=%s" % str(captured_clips))
+	quit(0)
+
+func _accumulate_bounds(node: Node, state: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance := node as MeshInstance3D
+		if mesh_instance.mesh != null:
+			var local_bounds := mesh_instance.mesh.get_aabb()
+			for corner_index in range(8):
+				var corner := local_bounds.position
+				if corner_index % 2 == 1:
+					corner.x += local_bounds.size.x
+				if int(corner_index / 2) % 2 == 1:
+					corner.y += local_bounds.size.y
+				if int(corner_index / 4) % 2 == 1:
+					corner.z += local_bounds.size.z
+				var point := mesh_instance.global_transform * corner
+				if not bool(state["has_bounds"]):
+					state["bounds"] = AABB(point, Vector3.ZERO)
+					state["has_bounds"] = true
+				else:
+					var current: AABB = state["bounds"]
+					state["bounds"] = current.expand(point)
+	for child in node.get_children():
+		_accumulate_bounds(child, state)
+
+func _capture(label: String) -> bool:
+	for frame in range(4):
+		await process_frame
+	var image := root.get_viewport().get_texture().get_image()
+	var output_path := ProjectSettings.globalize_path("%s/hero-candidate-preview-%s.png" % [CAPTURE_DIRECTORY, label])
+	var error := image.save_png(output_path)
+	if error != OK:
+		push_error("HERO_CANDIDATE_PREVIEW=FAIL|PNG_WRITE_ERROR=%d|CAPTURE=%s" % [error, label])
+		return false
+	print("HERO_CANDIDATE_PREVIEW_CAPTURE=PASS|LABEL=%s|PATH=%s" % [label, output_path])
+	return true
