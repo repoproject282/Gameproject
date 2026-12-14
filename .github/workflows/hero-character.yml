@@ -7,6 +7,10 @@ on:
     paths:
       - .github/workflows/hero-character.yml
       - tools/character_generation/**
+      - scripts/hero_skeleton_compatibility.gd
+      - scripts/rigged_hero_visual.gd
+      - scripts/original_hero_animation_director.gd
+      - qa/hero_skeleton_compatibility_test.gd
   workflow_dispatch:
     inputs:
       detail:
@@ -129,6 +133,7 @@ jobs:
               quit(0)
           GDSCRIPT
           "$binary" --headless --path "$GITHUB_WORKSPACE" --script "$GITHUB_WORKSPACE/inspect_hero_candidate.gd"
+          "$binary" --headless --path "$GITHUB_WORKSPACE" --script "res://qa/hero_skeleton_compatibility_test.gd"
           rm -f inspect_hero_candidate.gd
           rm -rf assets/characters/qa_candidate
 
