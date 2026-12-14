@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: c4528504115c6b249cb3b1557e298c312636f576
+- Memory checkpoint base SHA: 1317463c190fbe03f7a0bcae142cba48cbb6a21c
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -894,3 +894,13 @@
 - This is an adapter foundation, not candidate activation. Candidate still has one MeshInstance3D with 18 surfaces and 132,180 body triangles; current production integration still requires multiple mesh nodes and a duplicated full-body outline plus armour that exceeds the mobile triangle ceiling. The production Quaternius path and procedural fallback remain in place. Do not promote candidate until geometry budgeting, pose/animation playback, visual framing and in-game movement QA pass.
 - No physical Samsung Galaxy Z Fold 8 test or GPU performance claim has been made.
 - Immediate parent checkpoint base: c4528504115c6b249cb3b1557e298c312636f576.
+
+
+## Bounds-fitted animated hero preview — 2026-12-14
+- Parent development HEAD: c4528504115c6b249cb3b1557e298c312636f576.
+- Added `qa/hero_candidate_visual_preview.gd`. It derives character bounds from all imported MeshInstance3D AABBs and their global transforms, fits the camera to the full bounds instead of hard-coded actor/camera Y offsets, and saves neutral, Walk, Punch combo and Jump pose PNG captures from the imported AnimationPlayer.
+- Updated `.github/workflows/hero-character.yml` to use the reusable preview script, require all four capture files and both preview success markers, and upload the PNG set. This replaces the previous fixed camera framing that clipped the lower legs and the neutral-only capture.
+- The preview is a CI Mobile/Vulkan software-rendered visual artifact; it does not establish physical Adreno rendering or Fold 8 performance.
+- The new preview script was committed at 1317463c190fbe03f7a0bcae142cba48cbb6a21c. Exact-head Godot CI and Android ARM64 build runs 49396712483 and 49396712430 were pending at the time of this checkpoint. Candidate generation workflow rerun should be checked separately because it is path-filtered.
+- The compatibility adapter, candidate preview and production hero remain separate: no model replacement has been performed. The production hero and procedural fallback remain active until the candidate passes geometry budget, rig deformation, animation and in-game visual gates.
+- Immediate parent checkpoint base: 1317463c190fbe03f7a0bcae142cba48cbb6a21c.
