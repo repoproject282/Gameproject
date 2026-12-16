@@ -1,0 +1,4 @@
+[submodule "Unreal/Plugins/SGSR"]
+	path = Unreal/Plugins/SGSR
+	url = https://github.com/SnapdragonGameStudios/snapdragon-game-plugins-for-unreal-engine.git
+	branch = SGSR_UE5

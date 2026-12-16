@@ -912,3 +912,11 @@
 - Previous adapter QA remains independently verified: the actual generated candidate passed all semantic bone aliases, 18/18 weighted surfaces, 132,180 triangles, 69 bones and 28 clips in run 49396425616.
 - The preview pipeline still needs a successful rerun after this parse correction; do not claim animation captures or visual framing are verified until the four PNGs and both success markers are produced.
 - Immediate parent checkpoint base: 97446131f2364fcbc83d640061bbef091e173b8c.
+
+
+## Qualcomm SGSR 2 Unreal integration — 2026-12-16
+- Parent development HEAD: 89af0a26bebd18747cc793043a8ef09e8d721d55.
+- Added Qualcomm Snapdragon Game Super Resolution as a pinned Git submodule at Unreal/Plugins/SGSR, upstream repository snapdragon-game-plugins-for-unreal-engine, branch SGSR_UE5, exact upstream commit ad8304a5c25fa55405c9dcddb5795f9ef9db1d05. This preserves upstream source/licensing and avoids copying vendor files.
+- Enabled the SGSR plugin in Unreal/Invincible.uproject. Updated the Unreal CI workflow to check out recursive submodules on hosted and self-hosted build jobs, trigger on reimagined/visual-foundation as well as development, and validate the SGSR descriptor and project enablement.
+- SGSR is an upscaling plugin, not Nanite. Plugin source presence and descriptor checks do not prove Unreal compilation, Android packaging, runtime image quality, or Fold 8 performance. Those remain pending a provisioned UE 5.8 runner and physical device.
+- Immediate parent checkpoint base: 89af0a26bebd18747cc793043a8ef09e8d721d55.

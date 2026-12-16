@@ -2,7 +2,7 @@ name: Unreal Engine 5.8 — Validation, Android Build & Capture
 
 on:
   push:
-    branches: [development]
+    branches: [development, reimagined/visual-foundation]
     paths:
       - "Unreal/**"
       - ".github/workflows/unreal-ci.yml"
@@ -28,6 +28,8 @@ jobs:
     steps:
       - name: Check out development revision
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -40,6 +42,7 @@ jobs:
 
           project_path = Path("Unreal/Invincible.uproject")
           plugin_path = Path("Unreal/Plugins/InvincibleTelemetry/InvincibleTelemetry.uplugin")
+          sgsr_path = Path("Unreal/Plugins/SGSR/SGSR.uplugin")
           build_path = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/InvincibleTelemetry.Build.cs")
           hero_header = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/Public/InvincibleHeroCharacter.h")
           hero_source = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/Private/InvincibleHeroCharacter.cpp")
@@ -55,6 +58,13 @@ jobs:
                   raise SystemExit(f"Required Unreal project file is missing: {path}")
 
           project = json.loads(project_path.read_text(encoding="utf-8"))
+          if not sgsr_path.is_file():
+              raise SystemExit("Pinned Qualcomm SGSR submodule is missing; checkout must use submodules: recursive.")
+          sgsr = json.loads(sgsr_path.read_text(encoding="utf-8"))
+          if not any(item.get("Name") == "SGSR" and item.get("Enabled") for item in project.get("Plugins", [])):
+              raise SystemExit("Qualcomm SGSR must be enabled in Invincible.uproject.")
+          if not any(item.get("Name") == "SGSR" for item in sgsr.get("Modules", [])):
+              raise SystemExit("Qualcomm SGSR descriptor has no SGSR runtime module.")
           plugin = json.loads(plugin_path.read_text(encoding="utf-8"))
           if project.get("EngineAssociation") != "5.8":
               raise SystemExit("Unreal project EngineAssociation must remain 5.8.")
@@ -67,7 +77,7 @@ jobs:
               if dependency not in build_rules:
                   raise SystemExit(f"Plugin build rules are missing dependency {dependency}.")
 
-          print("PASS: Unreal 5.8 descriptor, telemetry plugin, hero source and build dependencies are present.")
+          print("PASS: Unreal 5.8 descriptor, Qualcomm SGSR, telemetry plugin, hero source and build dependencies are present.")
           if not any(item.get("Name") == "Invincible" and item.get("Type") == "Runtime" for item in project.get("Modules", [])):
               raise SystemExit("The native Invincible game module must be registered in Invincible.uproject.")
           print("PASS: Native game/editor targets, game module and flight GameMode are present.")
@@ -105,6 +115,8 @@ jobs:
     steps:
       - name: Check out development revision
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Verify provisioned Unreal and Android toolchain
         shell: bash
         run: |
