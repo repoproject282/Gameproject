@@ -42,7 +42,7 @@ jobs:
 
           project_path = Path("Unreal/Invincible.uproject")
           plugin_path = Path("Unreal/Plugins/InvincibleTelemetry/InvincibleTelemetry.uplugin")
-          sgsr_path = Path("Unreal/Plugins/SGSR/SGSR.uplugin")
+          sgsr_path = Path("Unreal/Plugins/SGSR/SGSR/SGSR.uplugin")
           build_path = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/InvincibleTelemetry.Build.cs")
           hero_header = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/Public/InvincibleHeroCharacter.h")
           hero_source = Path("Unreal/Plugins/InvincibleTelemetry/Source/InvincibleTelemetry/Private/InvincibleHeroCharacter.cpp")

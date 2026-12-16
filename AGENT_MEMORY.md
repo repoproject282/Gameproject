@@ -920,3 +920,11 @@
 - Enabled the SGSR plugin in Unreal/Invincible.uproject. Updated the Unreal CI workflow to check out recursive submodules on hosted and self-hosted build jobs, trigger on reimagined/visual-foundation as well as development, and validate the SGSR descriptor and project enablement.
 - SGSR is an upscaling plugin, not Nanite. Plugin source presence and descriptor checks do not prove Unreal compilation, Android packaging, runtime image quality, or Fold 8 performance. Those remain pending a provisioned UE 5.8 runner and physical device.
 - Immediate parent checkpoint base: 89af0a26bebd18747cc793043a8ef09e8d721d55.
+
+ 
+## Qualcomm SGSR submodule path correction — 2026-12-16
+- Parent development HEAD: 3a0736c04efb0f9722c082791a24a8e226d82b56.
+- First source-validation run 49936233126 fetched the pinned Qualcomm submodule successfully, but the descriptor check expected Unreal/Plugins/SGSR/SGSR.uplugin. The upstream repository has an outer repository root and an inner SGSR plugin folder, so the correct descriptor path is Unreal/Plugins/SGSR/SGSR/SGSR.uplugin.
+- Corrected only the workflow validation path. The submodule pointer, upstream commit, project enablement and workflow checkout configuration are unchanged.
+- The source-validation run failed at this path check before Unreal compilation; it is not evidence of a plugin compile failure.
+- Immediate parent checkpoint base: 3a0736c04efb0f9722c082791a24a8e226d82b56.
