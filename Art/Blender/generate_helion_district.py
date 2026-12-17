@@ -120,6 +120,7 @@ def main():
     meshes=[o for o in c.objects if o.type=="MESH"]
     for obj in meshes: obj.select_set(True)
     if meshes: bpy.context.view_layer.objects.active=meshes[0]
+    bpy.ops.render.render(write_still=True)
     bpy.ops.export_scene.fbx(filepath=str(OUTPUT/"Helion_District.fbx"),use_selection=True,apply_unit_scale=True,bake_space_transform=False,mesh_smooth_type="FACE")
     bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT/"Helion_District.blend"))
     print("HELION_DISTRICT_GENERATION=COMPLETE")
