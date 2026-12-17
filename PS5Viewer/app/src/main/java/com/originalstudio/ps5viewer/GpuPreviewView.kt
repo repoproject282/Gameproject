@@ -38,6 +38,7 @@ class GpuPreviewView(
     @Volatile private var videoWidth = 1920
     @Volatile private var videoHeight = 1080
     @Volatile private var sharpen = 0.18f
+    @Volatile private var demoMode = true
     private val transform = FloatArray(16)
     private var lastRateTime = 0L
     private var renderedFrames = 0
@@ -67,6 +68,12 @@ class GpuPreviewView(
         requestRender()
     }
 
+    fun setDemoMode(enabled: Boolean) {
+        demoMode = enabled
+        renderMode = if (enabled) RENDERMODE_CONTINUOUSLY else RENDERMODE_WHEN_DIRTY
+        requestRender()
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         oesTexture = createExternalTexture()
@@ -90,16 +97,19 @@ class GpuPreviewView(
 
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-        val texture = surfaceTexture ?: return
-        if (framePending.compareAndSet(true, false)) {
-            try {
-                texture.updateTexImage()
-                texture.getTransformMatrix(transform)
-            } catch (_: RuntimeException) {
+        val demo = demoMode
+        if (!demo) {
+            val texture = surfaceTexture ?: return
+            if (framePending.compareAndSet(true, false)) {
+                try {
+                    texture.updateTexImage()
+                    texture.getTransformMatrix(transform)
+                } catch (_: RuntimeException) {
+                    return
+                }
+            } else if (renderedFrames == 0) {
                 return
             }
-        } else if (renderedFrames == 0) {
-            return
         }
         val videoAspect = videoWidth.toFloat() / videoHeight.coerceAtLeast(1)
         val viewAspect = surfaceWidth.toFloat() / surfaceHeight
@@ -129,6 +139,9 @@ class GpuPreviewView(
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(program, "uTexMatrix"), 1, false, transform, 0)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uTexel"), 1f / videoWidth, 1f / videoHeight)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uSharpen"), sharpen)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uDemo"), if (demo) 1f else 0f)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uTime"),
+            android.os.SystemClock.elapsedRealtime() / 1000f)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(texCoord)
@@ -201,8 +214,10 @@ class GpuPreviewView(
             attribute vec2 aTexCoord;
             uniform mat4 uTexMatrix;
             varying vec2 vTexCoord;
+            varying vec2 vUv;
             void main() {
                 gl_Position = aPosition;
+                vUv = aTexCoord;
                 vTexCoord = (uTexMatrix * vec4(aTexCoord, 0.0, 1.0)).xy;
             }
         """
@@ -212,15 +227,69 @@ class GpuPreviewView(
             uniform samplerExternalOES uTexture;
             uniform vec2 uTexel;
             uniform float uSharpen;
+            uniform float uDemo;
+            uniform float uTime;
             varying vec2 vTexCoord;
+            varying vec2 vUv;
+
+            float hash(float n) { return fract(sin(n) * 43758.5453123); }
+
+            vec3 demoScene(vec2 uv, float time) {
+                vec3 sky = mix(vec3(0.025, 0.055, 0.12), vec3(0.34, 0.12, 0.20),
+                    smoothstep(0.05, 0.95, uv.y));
+                float sun = 1.0 - smoothstep(0.035, 0.085,
+                    length((uv - vec2(0.77, 0.72)) * vec2(1.0, 1.5)));
+                sky += vec3(1.0, 0.34, 0.12) * sun * 0.8;
+
+                float horizon = 0.43;
+                float cell = floor(uv.x * 30.0);
+                float localX = fract(uv.x * 30.0);
+                float randomHeight = 0.10 + hash(cell + 4.0) * 0.31;
+                float buildingTop = horizon + randomHeight;
+                float building = step(horizon, uv.y) * step(uv.y, buildingTop);
+                float windowX = step(0.18, localX) * (1.0 - step(0.82, localX));
+                float windowY = step(0.12, fract((uv.y - horizon) * 34.0));
+                float lit = step(0.48, hash(cell * 7.0 + floor((uv.y - horizon) * 34.0)));
+                vec3 city = mix(vec3(0.025, 0.035, 0.065), vec3(0.95, 0.43, 0.18),
+                    windowX * windowY * lit * 0.8);
+                sky = mix(sky, city, building);
+
+                float roadHalf = 0.035 + max(0.0, horizon - uv.y) * 1.34;
+                float road = step(abs(uv.x - 0.5), roadHalf) * step(uv.y, horizon);
+                float depth = max(0.0, horizon - uv.y);
+                float roadGlow = 0.5 + 0.5 * sin(depth * 95.0 + time * 2.2);
+                vec3 asphalt = vec3(0.025, 0.035, 0.052) + roadGlow * 0.012;
+                float laneX = abs(uv.x - 0.5);
+                float lane = 1.0 - smoothstep(0.008, 0.018,
+                    abs(laneX - roadHalf * 0.34));
+                float dash = step(0.76, fract(depth * 18.0 + time * 1.8));
+                float laneMark = lane * dash * step(0.0, depth);
+                float edge = 1.0 - smoothstep(0.006, 0.016, abs(laneX - roadHalf * 0.91));
+                asphalt += vec3(0.08, 0.42, 0.72) * edge * 0.8;
+                asphalt += vec3(0.72, 0.82, 0.95) * laneMark * 0.9;
+                sky = mix(sky, asphalt, road);
+
+                float scan = 0.985 + 0.015 * sin(uv.y * 720.0);
+                vec3 color = sky * scan;
+                color += vec3(0.02, 0.12, 0.22) *
+                    (1.0 - smoothstep(0.0, 0.55, abs(uv.x - 0.5))) *
+                    (1.0 - smoothstep(0.0, 0.18, abs(uv.y - 0.42)));
+                return clamp(color, 0.0, 1.0);
+            }
+
             void main() {
-                vec4 center = texture2D(uTexture, vTexCoord);
-                vec3 around = texture2D(uTexture, vTexCoord + vec2(uTexel.x, 0.0)).rgb
-                    + texture2D(uTexture, vTexCoord - vec2(uTexel.x, 0.0)).rgb
-                    + texture2D(uTexture, vTexCoord + vec2(0.0, uTexel.y)).rgb
-                    + texture2D(uTexture, vTexCoord - vec2(0.0, uTexel.y)).rgb;
-                vec3 sharpened = center.rgb * (1.0 + 4.0 * uSharpen) - around * uSharpen;
-                gl_FragColor = vec4(clamp(sharpened, 0.0, 1.0), center.a);
+                if (uDemo > 0.5) {
+                    vec3 demo = demoScene(vUv, uTime);
+                    gl_FragColor = vec4(demo, 1.0);
+                } else {
+                    vec4 center = texture2D(uTexture, vTexCoord);
+                    vec3 around = texture2D(uTexture, vTexCoord + vec2(uTexel.x, 0.0)).rgb
+                        + texture2D(uTexture, vTexCoord - vec2(uTexel.x, 0.0)).rgb
+                        + texture2D(uTexture, vTexCoord + vec2(0.0, uTexel.y)).rgb
+                        + texture2D(uTexture, vTexCoord - vec2(0.0, uTexel.y)).rgb;
+                    vec3 sharpened = center.rgb * (1.0 + 4.0 * uSharpen) - around * uSharpen;
+                    gl_FragColor = vec4(clamp(sharpened, 0.0, 1.0), center.a);
+                }
             }
         """
     }
