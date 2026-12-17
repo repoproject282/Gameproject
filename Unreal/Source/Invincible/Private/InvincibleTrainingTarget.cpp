@@ -43,7 +43,7 @@ float AInvincibleTrainingTarget::TakeDamage(
     AController* EventInstigator,
     AActor* DamageCauser)
 {
-    if (DamageAmount <= 0.0f || IsActorHidden())
+    if (DamageAmount <= 0.0f || Health <= 0.0f)
     {
         return 0.0f;
     }

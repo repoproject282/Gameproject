@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 339722e818b66ef25a9151fbdf224574181ec430
+- Memory checkpoint base SHA: af0a0986cf494ca79ec65f6983a1c384914ddd53
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -954,3 +954,7 @@
 - This is a temporary combat test target, not a production enemy: no AI, skeletal animation, hit reaction animation, material feedback, drops, navigation or campaign encounter logic.
 - The target/game-mode source is implemented but not UE-compiled. Existing source-validation workflow is not a C++ compiler. Remote UE 5.8 build/package/capture remains gated behind workflow_dispatch and a self-hosted runner with UE 5.8, Android SDK/NDK and GPU capture tools.
 - Exact parent checkpoint: `339722e818b66ef25a9151fbdf224574181ec430`.
+
+## 2026-12-17 — Training target header safety
+- Added the explicit TimerManager header for the FTimerHandle member and used health state rather than relying on an actor hidden-state query when rejecting damage to defeated targets.
+- Source-only correction; UE compile remains unverified.
