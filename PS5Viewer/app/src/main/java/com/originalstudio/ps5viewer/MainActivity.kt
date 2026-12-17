@@ -198,9 +198,6 @@ class MainActivity : Activity() {
     }
 
     private fun openUvc(device: UsbDevice) {
-        demoMode = false
-        if (::preview.isInitialized) preview.setDemoMode(false)
-        if (::demoButton.isInitialized) demoButton.text = "Demo: OFF"
         currentDeviceId = device.deviceId
         showStatus("Opening capture card", "Reading the card's supported resolutions and frame rates.")
         worker.execute {
@@ -225,6 +222,9 @@ class MainActivity : Activity() {
                     }
                     connection = conn
                     camera = uvc
+                    demoMode = false
+                    preview.setDemoMode(false)
+                    demoButton.text = "Demo: OFF"
                     modes = foundModes.sortedWith(compareByDescending<StreamMode> { it.width * it.height }.thenByDescending { it.fps })
                     if (modes.isEmpty()) {
                         closeUvc()
@@ -329,6 +329,9 @@ class MainActivity : Activity() {
         outputSurface = null
         currentDeviceId = -1
         modes = emptyList()
+        demoMode = true
+        if (::preview.isInitialized) preview.setDemoMode(true)
+        if (::demoButton.isInitialized) demoButton.text = "Demo: ON"
         worker.execute {
             try { oldCamera?.stop(); oldCamera?.close() } catch (_: Exception) {}
             try { oldConnection?.close() } catch (_: Exception) {}
