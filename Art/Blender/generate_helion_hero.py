@@ -230,6 +230,9 @@ def main():
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = str(OUTPUT / "Helion_Hero_Review.png")
 
+    # Render a genuine review image before export; it is not a gameplay capture.
+    bpy.ops.render.render(write_still=True)
+
     # Export only the high-detail mesh and armature. Keep the LOD and review rig in the .blend.
     bpy.ops.object.select_all(action="DESELECT")
     hero.select_set(True)
