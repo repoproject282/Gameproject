@@ -88,6 +88,8 @@ def build_rig():
 
 def make_animation(rig, name, frames):
     bpy.context.view_layer.objects.active = rig
+    rig.animation_data_create()
+    rig.animation_data.action = bpy.data.actions.new(name=name)
     bpy.ops.object.mode_set(mode="POSE")
     for frame, poses in frames:
         bpy.context.scene.frame_set(frame)
