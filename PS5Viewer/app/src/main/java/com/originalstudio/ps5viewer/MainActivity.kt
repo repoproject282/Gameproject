@@ -1,48 +1,73 @@
 package com.originalstudio.ps5viewer
+
+import android.Manifest
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.SurfaceTexture
 import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.mikimn.droiduvc.StreamMode
+import com.mikimn.droiduvc.UvcCamera
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
-class MainActivity : Activity() {
-    private lateinit var usbManager: UsbManager
+class MainActivity : Activity(), TextureView.SurfaceTextureListener {
+    private lateinit var usb: UsbManager
+    private lateinit var preview: TextureView
     private lateinit var status: TextView
-    private lateinit var details: TextView
-    private lateinit var modeLabel: TextView
-    private val prefs by lazy { getSharedPreferences("viewer", MODE_PRIVATE) }
-    private val modes = listOf("1080p · 120 FPS", "1080p · 60 FPS", "1440p · 60 FPS", "4K · 30 FPS")
-    private var selectedMode = 0
-    private val permissionAction by lazy { "$packageName.USB_PERMISSION" }
+    private lateinit var detail: TextView
+    private lateinit var modeText: TextView
+    private lateinit var worker: ExecutorService
+    private val main = Handler(Looper.getMainLooper())
+    private val permissionAction get() = packageName + ".USB_PERMISSION"
+    @Volatile private var camera: UvcCamera? = null
+    @Volatile private var connection: UsbDeviceConnection? = null
+    @Volatile private var outputSurface: Surface? = null
+    private var modes: List<StreamMode> = emptyList()
+    private var modeIndex = 0
+    private var currentDeviceId = -1
+    private var frameCount = 0
+    private var fpsWindowStart = 0L
 
-    private val usbReceiver = object : BroadcastReceiver() {
+    private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 permissionAction -> {
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     @Suppress("DEPRECATION")
                     val device = intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
-                    if (granted && device != null) showDevice(device, "USB permission granted")
-                    else setStatus("USB permission denied", "Allow access to the capture card to continue.")
+                    if (granted && device != null) openUvc(device)
+                    else showStatus("USB permission denied", "Allow access to the capture card in Android.")
                 }
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
+                UsbManager.ACTION_USB_DEVICE_ATTACHED -> scanUsb()
+                UsbManager.ACTION_USB_DEVICE_DETACHED -> {
                     @Suppress("DEPRECATION")
                     val device = intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
-                    if (device != null && isVideoDevice(device)) requestUsbPermission(device) else scanDevices()
+                    if (device == null || device.deviceId == currentDeviceId) {
+                        closeUvc()
+                        showStatus("Capture card disconnected", "Connect a USB-C UVC HDMI capture card.")
+                    }
                 }
-                UsbManager.ACTION_USB_DEVICE_DETACHED ->
-                    setStatus("Capture card disconnected", "Connect your USB-C HDMI capture card.")
             }
         }
     }
@@ -50,83 +75,217 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        enterImmersive()
-        usbManager = getSystemService(USB_SERVICE) as UsbManager
-        selectedMode = prefs.getInt("mode", 0).coerceIn(modes.indices)
+        immersive()
+        usb = getSystemService(USB_SERVICE) as UsbManager
+        worker = Executors.newSingleThreadExecutor()
         buildUi()
         val filter = IntentFilter().apply {
             addAction(permissionAction)
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbReceiver, filter, RECEIVER_NOT_EXPORTED)
-        else { @Suppress("DEPRECATION") registerReceiver(usbReceiver, filter) }
-        scanDevices()
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, RECEIVER_NOT_EXPORTED)
+        else {
+            @Suppress("DEPRECATION")
+            registerReceiver(receiver, filter)
+        }
+        scanUsb()
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
+        val root = FrameLayout(this).apply { setBackgroundColor(0xFF05070B.toInt()) }
+        preview = TextureView(this).also { it.surfaceTextureListener = this }
+        root.addView(preview, FrameLayout.LayoutParams(-1, -1))
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(32, 24, 32, 24)
-            setBackgroundColor(0xFF080B12.toInt())
+            setPadding(18, 10, 18, 10)
+            setBackgroundColor(0xCC080D17.toInt())
         }
-        fun label(value: String, size: Float, color: Int, bold: Boolean = false) =
-            TextView(this).apply {
-                text = value; textSize = size; setTextColor(color); gravity = Gravity.CENTER
-                if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding(8, 8, 8, 8)
-            }
-        root.addView(label("PS5 VIEWER", 27f, 0xFFFFFFFF.toInt(), true))
-        status = label("Waiting for capture card", 20f, 0xFF75B9FF.toInt(), true)
-        root.addView(status)
-        details = label("Connect a USB-C UVC HDMI capture card.", 14f, 0xFFB7C0D0.toInt())
-        root.addView(details)
-        modeLabel = label("", 15f, 0xFFFFFFFF.toInt(), true)
-        root.addView(modeLabel)
-        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        controls.addView(Button(this).apply { text = "◀"; setOnClickListener { selectMode(selectedMode - 1) } })
-        controls.addView(Button(this).apply { text = "▶"; setOnClickListener { selectMode(selectedMode + 1) } })
-        root.addView(controls)
-        root.addView(label("Selected mode is a preference, not a confirmed card capability.", 11f, 0xFF78869A.toInt()))
+        panel.addView(text("PS5 VIEWER", 19f, 0xFFFFFFFF.toInt(), true))
+        status = text("Waiting for capture card", 16f, 0xFF79BDFF.toInt(), true)
+        detail = text("Connect a USB-C UVC HDMI capture card.", 12f, 0xFFD0D8E5.toInt())
+        modeText = text("Capture modes appear after connection.", 12f, 0xFFFFFFFF.toInt())
+        panel.addView(status)
+        panel.addView(detail)
+        panel.addView(modeText)
+        val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        buttons.addView(Button(this).apply { text = "Previous"; setOnClickListener { changeMode(-1) } })
+        buttons.addView(Button(this).apply { text = "Next"; setOnClickListener { changeMode(1) } })
+        panel.addView(buttons)
+        root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(root)
-        updateModeLabel()
     }
 
-    private fun selectMode(index: Int) {
-        selectedMode = (index + modes.size) % modes.size
-        prefs.edit().putInt("mode", selectedMode).apply()
-        updateModeLabel()
-    }
-    private fun updateModeLabel() { modeLabel.text = "Capture preference:  ${modes[selectedMode]}" }
-    private fun isVideoDevice(device: UsbDevice): Boolean =
-        (0 until device.interfaceCount).any { device.getInterface(it).interfaceClass == 14 } || device.deviceClass == 14
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
+        TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+            gravity = Gravity.CENTER
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(8, 5, 8, 5)
+        }
 
-    private fun scanDevices() {
-        val device = usbManager.deviceList.values.firstOrNull { isVideoDevice(it) }
-        if (device == null) setStatus("Waiting for capture card", "No USB video-class device detected.")
-        else if (usbManager.hasPermission(device)) showDevice(device, "Capture card detected")
-        else requestUsbPermission(device)
-    }
-
-    private fun requestUsbPermission(device: UsbDevice) {
-        setStatus("USB permission required", "Android will ask whether PS5 Viewer can access this device.")
-        val intent = PendingIntent.getBroadcast(this, 0, Intent(permissionAction).setPackage(packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-        usbManager.requestPermission(device, intent)
-    }
-
-    private fun showDevice(device: UsbDevice, message: String) {
-        setStatus(message, "USB video device: ${device.manufacturerName ?: "Unknown"} ${device.productName ?: ""}\n" +
-            "USB device ${device.deviceId} · ${device.vendorId.toString(16)}:${device.productId.toString(16)}\n" +
-            "Display refresh: ${windowManager.defaultDisplay.refreshRate.toInt()} Hz\n" +
-            "Preview engine is not connected yet — HDMI video is not being displayed.")
-    }
-    private fun setStatus(title: String, body: String) {
+    private fun showStatus(title: String, message: String) {
         if (!::status.isInitialized) return
-        status.text = title; details.text = body
+        status.text = title
+        detail.text = message
     }
-    private fun enterImmersive() {
+
+    private fun scanUsb() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 101)
+            showStatus("Camera permission required", "Android requires this permission for USB UVC capture.")
+            return
+        }
+        val device = usb.deviceList.values.firstOrNull { d ->
+            (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == 14 }
+        }
+        if (device == null) {
+            if (camera == null) showStatus("Waiting for capture card", "No USB Video Class device detected.")
+            return
+        }
+        if (camera != null && currentDeviceId == device.deviceId) return
+        if (usb.hasPermission(device)) openUvc(device) else {
+            showStatus("USB permission required", "Android will ask to allow access to this capture card.")
+            val pi = PendingIntent.getBroadcast(this, 0, Intent(permissionAction).setPackage(packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            usb.requestPermission(device, pi)
+        }
+    }
+
+    private fun openUvc(device: UsbDevice) {
+        currentDeviceId = device.deviceId
+        showStatus("Opening capture card", "Reading the card's supported resolutions and frame rates.")
+        worker.execute {
+            var conn: UsbDeviceConnection? = null
+            var uvc: UvcCamera? = null
+            try {
+                conn = usb.openDevice(device) ?: error("Android could not open the USB device.")
+                uvc = UvcCamera.open(conn.fileDescriptor)
+                val foundModes = uvc.supportedModes()
+                val product = uvc.info.product ?: device.productName ?: "USB video device"
+                main.post {
+                    if (isFinishing || currentDeviceId != device.deviceId) {
+                        worker.execute { uvc.close(); conn.close() }
+                        return@post
+                    }
+                    connection = conn
+                    camera = uvc
+                    modes = foundModes.sortedWith(compareByDescending<StreamMode> { it.width * it.height }.thenByDescending { it.fps })
+                    if (modes.isEmpty()) {
+                        showStatus("No renderable modes", "This card exposes no supported MJPEG or YUYV stream modes.")
+                        return@post
+                    }
+                    val savedW = getPreferences(MODE_PRIVATE).getInt("w", 1920)
+                    val savedH = getPreferences(MODE_PRIVATE).getInt("h", 1080)
+                    val savedF = getPreferences(MODE_PRIVATE).getInt("f", 120)
+                    modeIndex = modes.indexOfFirst { it.width == savedW && it.height == savedH && it.fps == savedF }
+                    if (modeIndex < 0) {
+                        val hd = modes.indices.filter { modes[it].width == 1920 && modes[it].height == 1080 }
+                        modeIndex = if (hd.isNotEmpty()) hd.maxByOrNull { modes[it].fps }!! else 0
+                    }
+                    updateModeText()
+                    showStatus("Capture card ready", product + " · " + modes.size + " modes found")
+                    startStream()
+                }
+            } catch (e: Exception) {
+                try { uvc?.close() } catch (_: Exception) {}
+                try { conn?.close() } catch (_: Exception) {}
+                main.post {
+                    if (currentDeviceId == device.deviceId) {
+                        currentDeviceId = -1
+                        showStatus("Could not open capture card", e.message ?: "UVC initialisation failed.")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun updateModeText() {
+        if (modes.isEmpty()) return
+        val m = modes[modeIndex]
+        modeText.text = "Mode " + (modeIndex + 1) + "/" + modes.size + ": " +
+            m.width + "×" + m.height + " @ " + m.fps + " FPS · " + m.format
+    }
+
+    private fun changeMode(delta: Int) {
+        if (modes.isEmpty()) return
+        modeIndex = (modeIndex + delta + modes.size) % modes.size
+        val m = modes[modeIndex]
+        getPreferences(MODE_PRIVATE).edit().putInt("w", m.width).putInt("h", m.height).putInt("f", m.fps).apply()
+        updateModeText()
+        startStream()
+    }
+
+    private fun startStream() {
+        val active = camera ?: return
+        val texture = preview.surfaceTexture ?: return
+        val selected = modes.getOrNull(modeIndex) ?: return
+        val target = outputSurface ?: Surface(texture).also { outputSurface = it }
+        showStatus("Starting live preview", "Requesting " + selected.width + "×" + selected.height + " @ " + selected.fps + " FPS.")
+        worker.execute {
+            try {
+                active.stop()
+                val actual = active.start(target, selected)
+                main.post {
+                    showStatus("LIVE PREVIEW", "Negotiated input: " + actual.width + "×" + actual.height +
+                        " @ " + actual.fps + " FPS · " + actual.format + ". Measuring received frames…")
+                }
+            } catch (e: Exception) {
+                main.post { showStatus("Preview could not start", e.message ?: "The selected mode was rejected.") }
+            }
+        }
+    }
+
+    private fun closeUvc() {
+        val oldCamera = camera
+        val oldConnection = connection
+        val oldSurface = outputSurface
+        camera = null
+        connection = null
+        outputSurface = null
+        currentDeviceId = -1
+        modes = emptyList()
+        worker.execute {
+            try { oldCamera?.stop(); oldCamera?.close() } catch (_: Exception) {}
+            try { oldConnection?.close() } catch (_: Exception) {}
+            oldSurface?.release()
+        }
+    }
+
+    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = startStream()
+    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
+    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+        val active = camera
+        try { worker.submit { active?.stop() }.get() } catch (_: Exception) {}
+        outputSurface?.release()
+        outputSurface = null
+        return true
+    }
+    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+        frameCount++
+        val now = SystemClock.elapsedRealtime()
+        if (fpsWindowStart == 0L) fpsWindowStart = now
+        if (now - fpsWindowStart >= 1000L) {
+            val fps = frameCount * 1000L / (now - fpsWindowStart)
+            frameCount = 0
+            fpsWindowStart = now
+            detail.text = "Measured preview updates: " + fps + " FPS · Display: " +
+                windowManager.defaultDisplay.refreshRate.toInt() + " Hz"
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == 101) {
+            if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) scanUsb()
+            else showStatus("Camera permission denied", "Grant permission to use a USB UVC capture card.")
+        }
+    }
+
+    private fun immersive() {
         @Suppress("DEPRECATION")
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
@@ -134,11 +293,16 @@ class MainActivity : Activity() {
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) enterImmersive()
+        if (hasFocus) immersive()
     }
-    override fun onResume() { super.onResume(); if (::usbManager.isInitialized) scanDevices() }
+    override fun onResume() {
+        super.onResume()
+        if (::usb.isInitialized) scanUsb()
+    }
     override fun onDestroy() {
-        try { unregisterReceiver(usbReceiver) } catch (_: IllegalArgumentException) { }
+        try { unregisterReceiver(receiver) } catch (_: IllegalArgumentException) {}
+        closeUvc()
+        worker.shutdown()
         super.onDestroy()
     }
 }
