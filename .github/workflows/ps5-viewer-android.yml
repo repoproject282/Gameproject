@@ -85,6 +85,14 @@ jobs:
       - name: Build Chiaki-ng Android debug APK
         working-directory: PS5Viewer/chiaki-ng/android
         run: gradle --no-daemon --stacktrace assembleDebug
+      - name: Sign and verify Chiaki-ng debug APK
+        shell: bash
+        run: |
+          APK="PS5Viewer/chiaki-ng/android/app/build/outputs/apk/debug/app-debug.apk"
+          KEYSTORE="$RUNNER_TEMP/chiaki-debug.keystore"
+          keytool -genkeypair -v -keystore "$KEYSTORE" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools/35.0.0/apksigner" sign --ks "$KEYSTORE" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android "$APK"
+          "${ANDROID_HOME:-${ANDROID_SDK_ROOT}}/build-tools/35.0.0/apksigner" verify --verbose "$APK"
       - name: Upload Chiaki-ng Android APK
         uses: actions/upload-artifact@v4
         with:
