@@ -190,8 +190,24 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
                     val savedF = getPreferences(MODE_PRIVATE).getInt("f", 120)
                     modeIndex = modes.indexOfFirst { it.width == savedW && it.height == savedH && it.fps == savedF }
                     if (modeIndex < 0) {
-                        val hd = modes.indices.filter { modes[it].width == 1920 && modes[it].height == 1080 }
-                        modeIndex = if (hd.isNotEmpty()) hd.maxByOrNull { modes[it].fps }!! else 0
+                        // Prefer the requested 1440p60-class experience, then 1080p120.
+                        // These are preferences only: the device's enumerated modes remain authoritative.
+                        modeIndex = modes.indexOfFirst {
+                            it.width >= 2560 && it.height >= 1440 && it.fps >= 60
+                        }
+                        if (modeIndex < 0) {
+                            modeIndex = modes.indexOfFirst {
+                                it.width >= 1920 && it.height >= 1080 && it.fps >= 120
+                            }
+                        }
+                        if (modeIndex < 0) {
+                            val hd = modes.indices.filter {
+                                modes[it].width >= 1920 && modes[it].height >= 1080
+                            }
+                            modeIndex = if (hd.isNotEmpty()) hd.maxByOrNull {
+                                modes[it].fps.toLong() * modes[it].width * modes[it].height
+                            }!! else 0
+                        }
                     }
                     updateModeText()
                     showStatus("Capture card ready", product + " · " + modes.size + " modes found")
