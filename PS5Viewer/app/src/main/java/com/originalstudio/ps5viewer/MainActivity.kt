@@ -288,7 +288,6 @@ class MainActivity : Activity() {
         ++streamGeneration
         val oldCamera = camera
         val oldConnection = connection
-        val oldSurface = outputSurface
         camera = null
         connection = null
         outputSurface = null
@@ -297,7 +296,6 @@ class MainActivity : Activity() {
         worker.execute {
             try { oldCamera?.stop(); oldCamera?.close() } catch (_: Exception) {}
             try { oldConnection?.close() } catch (_: Exception) {}
-            oldSurface?.release()
         }
     }
 
@@ -327,7 +325,10 @@ class MainActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
-        if (::preview.isInitialized) preview.onResume()
+        if (::preview.isInitialized) {
+            preview.onResume()
+            outputSurface = preview.inputSurface
+        }
         if (::usb.isInitialized) scanUsb()
     }
     override fun onDestroy() {
