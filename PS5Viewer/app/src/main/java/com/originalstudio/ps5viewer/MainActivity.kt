@@ -60,7 +60,7 @@ class MainActivity : Activity() {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(usbReceiver, filter, RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") registerReceiver(usbReceiver, filter)
+        else { @Suppress("DEPRECATION") registerReceiver(usbReceiver, filter) }
         scanDevices()
     }
 
@@ -98,7 +98,7 @@ class MainActivity : Activity() {
         prefs.edit().putInt("mode", selectedMode).apply()
         updateModeLabel()
     }
-    private fun updateModeLabel() { modeLabel.text = "Capture preference:  \${modes[selectedMode]}" }
+    private fun updateModeLabel() { modeLabel.text = "Capture preference:  ${modes[selectedMode]}" }
     private fun isVideoDevice(device: UsbDevice): Boolean =
         (0 until device.interfaceCount).any { device.getInterface(it).interfaceClass == 14 } || device.deviceClass == 14
 
@@ -117,9 +117,9 @@ class MainActivity : Activity() {
     }
 
     private fun showDevice(device: UsbDevice, message: String) {
-        setStatus(message, "USB video device: \${device.manufacturerName ?: "Unknown"} \${device.productName ?: ""}\\n" +
-            "USB device \${device.deviceId} · \${device.vendorId.toString(16)}:\${device.productId.toString(16)}\\n" +
-            "Display refresh: \${windowManager.defaultDisplay.refreshRate.toInt()} Hz\\n" +
+        setStatus(message, "USB video device: ${device.manufacturerName ?: "Unknown"} ${device.productName ?: ""}\n" +
+            "USB device ${device.deviceId} · ${device.vendorId.toString(16)}:${device.productId.toString(16)}\n" +
+            "Display refresh: ${windowManager.defaultDisplay.refreshRate.toInt()} Hz\n" +
             "Preview engine is not connected yet — HDMI video is not being displayed.")
     }
     private fun setStatus(title: String, body: String) {
