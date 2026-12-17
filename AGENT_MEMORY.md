@@ -943,3 +943,6 @@
 - Added native light/heavy melee input actions to the existing hero Enhanced Input mapping (mouse and gamepad), forward sphere-sweep hit detection against pawn collision, generic damage dispatch, character launch / physics impulse knockback, attack cooldowns, a three-step light-chain counter, and telemetry hit/miss events.
 - This is a first gameplay-system foundation only: no enemy AI/health implementation, animation montage, hit VFX/audio, target lock, combo timing presentation, or dedicated mobile attack buttons yet. The Android default virtual joysticks do not themselves expose attack buttons.
 - Source validation does not compile C++; UE 5.8 build and Android package remain blocked by the skipped remote self-hosted runner. Combat is implemented but uncompiled and not visually/device verified.
+
+## 2026-12-17 — Melee include dependency correction
+- Added the explicit `GameFramework/DamageType.h` include required by the new `UDamageType::StaticClass()` call in the native melee implementation. This is a source-level dependency correction; compilation remains unverified without the UE 5.8 runner.
