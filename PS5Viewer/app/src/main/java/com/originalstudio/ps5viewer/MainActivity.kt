@@ -119,7 +119,7 @@ class MainActivity : Activity() {
         panel.addView(detail)
         panel.addView(modeText)
         panel.addView(Button(this).apply {
-            text = "Remote Play · No capture card"
+            text = "PS Remote Play · No capture card"
             setOnClickListener { openRemotePlay() }
         })
         val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -148,18 +148,18 @@ class MainActivity : Activity() {
     }
 
     private fun openRemotePlay() {
-        val launchIntent = packageManager.getLaunchIntentForPackage("com.metallic.chiaki")
+        val launchIntent = packageManager.getLaunchIntentForPackage("com.playstation.remoteplay")
         if (launchIntent != null) {
-            showStatus("Opening Remote Play", "Starting the installed Chiaki-ng client. Pair your DualSense with the phone.")
+            showStatus("Opening PS Remote Play", "Pair your DualSense with the phone, then connect to your PS5.")
             launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(launchIntent)
         } else {
-            showStatus("Remote Play client needed", "Install the official Chiaki-ng Android app, then return here and tap Remote Play.")
+            showStatus("PS Remote Play needed", "Install Sony PS Remote Play from Google Play, then return here and tap this button.")
             try {
                 startActivity(Intent(Intent.ACTION_VIEW,
-                    android.net.Uri.parse("https://github.com/chiaki-ng/chiaki-ng/releases")))
+                    android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.playstation.remoteplay")))
             } catch (_: Exception) {
-                showStatus("Could not open download page", "Visit github.com/chiaki-ng/chiaki-ng/releases to find the official Android build.")
+                showStatus("Could not open download page", "Open Google Play and search for PS Remote Play.")
             }
         }
     }
