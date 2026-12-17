@@ -81,7 +81,7 @@ def main():
         raise RuntimeError("Invincible C++ classes are unavailable. Compile the project first.")
 
     hero_blueprint = create_blueprint("BP_HelionPlayer", CONTENT_HERO, character_class)
-    hero_cdo = unreal.get_default_object(hero_blueprint.generated_class())
+    hero_cdo = unreal.get_default_object(hero_blueprint.generated_class)
     hero_component = hero_cdo.get_editor_property("mesh")
     hero_component.set_editor_property("skeletal_mesh", hero_mesh)
     hero_component.set_editor_property("relative_location", unreal.Vector(0, 0, -96))
@@ -89,14 +89,14 @@ def main():
     unreal.EditorAssetLibrary.save_loaded_asset(hero_blueprint)
 
     mode_blueprint = create_blueprint("BP_HelionGameMode", "/Game/Blueprints", game_mode_class)
-    mode_cdo = unreal.get_default_object(mode_blueprint.generated_class())
-    mode_cdo.set_editor_property("default_pawn_class", hero_blueprint.generated_class())
+    mode_cdo = unreal.get_default_object(mode_blueprint.generated_class)
+    mode_cdo.set_editor_property("default_pawn_class", hero_blueprint.generated_class)
     unreal.EditorAssetLibrary.save_loaded_asset(mode_blueprint)
 
     if not unreal.EditorLevelLibrary.new_level(MAP_PATH):
         raise RuntimeError("Could not create map " + MAP_PATH)
     world = unreal.EditorLevelLibrary.get_editor_world()
-    world.get_world_settings().set_editor_property("default_game_mode", mode_blueprint.generated_class())
+    world.get_world_settings().set_editor_property("default_game_mode", mode_blueprint.generated_class)
 
     # Imported meshes share one authored coordinate system and are placed at the origin.
     for mesh in city_meshes:
