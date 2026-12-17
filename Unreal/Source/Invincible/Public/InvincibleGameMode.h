@@ -4,7 +4,7 @@
 #include "GameFramework/GameModeBase.h"
 #include "InvincibleGameMode.generated.h"
 
-/** Minimal native game mode for the first playable flight test slice. */
+/** Native game mode for the first playable flight-and-combat test slice. */
 UCLASS(Blueprintable)
 class INVINCIBLE_API AInvincibleGameMode : public AGameModeBase
 {
@@ -12,4 +12,8 @@ class INVINCIBLE_API AInvincibleGameMode : public AGameModeBase
 
 public:
     AInvincibleGameMode();
+    virtual void BeginPlay() override;
+
+private:
+    void SpawnCombatTrainingTargets();
 };
