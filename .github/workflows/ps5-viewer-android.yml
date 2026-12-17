@@ -1,0 +1,41 @@
+name: PS5 Viewer Android APK
+on:
+  push:
+    branches: [ps5-viewer]
+    paths:
+      - 'PS5Viewer/**'
+      - '.github/workflows/ps5-viewer-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ps5-viewer-apk-\${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: PS5Viewer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps5-viewer-debug-apk
+          path: PS5Viewer/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
