@@ -133,16 +133,16 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
     }
 
     private fun scanUsb() {
-        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.CAMERA), 101)
-            showStatus("Camera permission required", "Android requires this permission for USB UVC capture.")
-            return
-        }
         val device = usb.deviceList.values.firstOrNull { d ->
             (0 until d.interfaceCount).any { d.getInterface(it).interfaceClass == 14 }
         }
         if (device == null) {
             if (camera == null) showStatus("Waiting for capture card", "No USB Video Class device detected.")
+            return
+        }
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 101)
+            showStatus("USB video permission required", "Android requires its camera permission to access this USB capture card. The phone's built-in cameras are not used.")
             return
         }
         if (camera != null && currentDeviceId == device.deviceId) return
