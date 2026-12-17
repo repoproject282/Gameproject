@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: d00507accd2d115155fda00e8106f53cb3c4666f
+- Memory checkpoint base SHA: 27175bf244cff4cd17f69cca029f7aafba72c673
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -945,3 +945,11 @@
 - This is a generation pipeline, not proof that the Blender script has run. The current execution environment has neither Blender nor Unreal Engine installed; no .blend, FBX, render, Unreal import or compiled build has been produced. Automatic weights, topology, polygon count and animation deformation remain unverified.
 - Intended run command: `blender --background --python Art/Blender/generate_helion_hero.py`. Output paths are `Art/Generated/Helion_Hero.blend`, `Helion_Hero.fbx`, and review PNG.
 - Immediate parent checkpoint base: d00507accd2d115155fda00e8106f53cb3c4666f.
+
+
+## First original city district generator — 2026-12-17
+- Added `Art/Blender/generate_helion_district.py`, an editable Blender scene generator for a 3x3 urban district. It creates connected asphalt streets, curb/sidewalk masses, lane and crosswalk markings, nine variable-height towers with podiums, window bays, facade bands, corner piers, rooftop plant, streetlights, trees and traffic, then combines geometry by material and exports FBX plus BLEND.
+- Initial source commit a01890a65d1da333dd74020f496c61f715b8127f. Follow-up removes redundant repeated tower corner geometry: 27175bf244cff4cd17f69cca029f7aafba72c673.
+- Added explicit InputCore key definitions to the Unreal character implementation at ce48cd2eb05eeea569eb3af4f9457783268774fa.
+- This is an authored environment generation pipeline, not a generated/visually approved city asset. Blender is not installed in this execution environment, so the script has not been run; no BLEND/FBX/render or Unreal import exists. City collisions, streaming, lighting, draw calls and mobile LODs are unverified.
+- Immediate parent checkpoint base: 27175bf244cff4cd17f69cca029f7aafba72c673.
