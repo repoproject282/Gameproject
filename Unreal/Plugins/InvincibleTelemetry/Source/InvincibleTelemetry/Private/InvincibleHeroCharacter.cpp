@@ -181,13 +181,21 @@ void AInvincibleHeroCharacter::EnsureRuntimeInput()
     auto& GamepadDescend = RuntimeMappingContext->MapKey(LiftAction, EKeys::Gamepad_FaceButton_Right);
     GamepadDescend.Modifiers.Add(NewObject<UInputModifierNegate>(RuntimeMappingContext));
 
+    // DualSense and other standard Android gamepads use Unreal's generic Gamepad keys.
     RuntimeMappingContext->MapKey(PitchAction, EKeys::MouseY);
     RuntimeMappingContext->MapKey(PitchAction, EKeys::Gamepad_RightStick_Up);
+    auto& GamepadPitchDown = RuntimeMappingContext->MapKey(PitchAction, EKeys::Gamepad_RightStick_Down);
+    GamepadPitchDown.Modifiers.Add(NewObject<UInputModifierNegate>(RuntimeMappingContext));
     RuntimeMappingContext->MapKey(YawAction, EKeys::MouseX);
     RuntimeMappingContext->MapKey(YawAction, EKeys::Gamepad_RightStick_Right);
+    auto& GamepadYawLeft = RuntimeMappingContext->MapKey(YawAction, EKeys::Gamepad_RightStick_Left);
+    GamepadYawLeft.Modifiers.Add(NewObject<UInputModifierNegate>(RuntimeMappingContext));
+
     RuntimeMappingContext->MapKey(BoostAction, EKeys::LeftShift);
+    RuntimeMappingContext->MapKey(BoostAction, EKeys::Gamepad_RightTrigger);
     RuntimeMappingContext->MapKey(BoostAction, EKeys::Gamepad_RightShoulder);
     RuntimeMappingContext->MapKey(BrakeAction, EKeys::LeftAlt);
+    RuntimeMappingContext->MapKey(BrakeAction, EKeys::Gamepad_LeftTrigger);
     RuntimeMappingContext->MapKey(BrakeAction, EKeys::Gamepad_LeftShoulder);
     RuntimeMappingContext->MapKey(LightAttackAction, EKeys::LeftMouseButton);
     RuntimeMappingContext->MapKey(LightAttackAction, EKeys::Gamepad_FaceButton_Left);

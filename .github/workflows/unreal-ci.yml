@@ -59,8 +59,22 @@ jobs:
                   raise SystemExit(f"Required Unreal project file is missing: {path}")
 
           input_settings = input_path.read_text(encoding="utf-8")
-          if "DefaultVirtualJoysticks.DefaultVirtualJoysticks" not in input_settings or "bAlwaysShowTouchInterface=True" not in input_settings:
-              raise SystemExit("Android touch controls must use the built-in virtual joystick interface.")
+          if "DefaultTouchInterface=None" not in input_settings or "bAlwaysShowTouchInterface=False" not in input_settings:
+              raise SystemExit("Android virtual touch controls must be disabled for the controller-first build.")
+          hero_controls = hero_source.read_text(encoding="utf-8")
+          required_gamepad_keys = (
+              "Gamepad_LeftStick_Up", "Gamepad_LeftStick_Down",
+              "Gamepad_LeftStick_Left", "Gamepad_LeftStick_Right",
+              "Gamepad_RightStick_Up", "Gamepad_RightStick_Down",
+              "Gamepad_RightStick_Left", "Gamepad_RightStick_Right",
+              "Gamepad_RightTrigger", "Gamepad_LeftTrigger",
+              "Gamepad_FaceButton_Left", "Gamepad_FaceButton_Top",
+              "Gamepad_FaceButton_Bottom", "Gamepad_FaceButton_Right",
+          )
+          missing_gamepad_keys = [key for key in required_gamepad_keys if key not in hero_controls]
+          if missing_gamepad_keys:
+              raise SystemExit(f"DualSense-compatible gamepad mappings are incomplete: {missing_gamepad_keys}")
+          print("PASS: Android touch overlay disabled; full generic gamepad movement, camera, flight and combat bindings are present.")
           project = json.loads(project_path.read_text(encoding="utf-8"))
           if not sgsr_path.is_file():
               raise SystemExit("Pinned Qualcomm SGSR submodule is missing; checkout must use submodules: recursive.")

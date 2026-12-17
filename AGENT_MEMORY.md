@@ -962,3 +962,12 @@
 ## 2026-12-17 — Light combo timing and scaling
 - Added a 0.90-second continuation window for the three-step light chain; step two scales damage to 1.20x and step three to 1.55x. A heavy attack resets the chain.
 - Removed the unused melee sweep return-value local. These are gameplay-source changes, not compile/runtime evidence.
+
+
+## 2026-12-17 — DualSense-first Android controls
+- Parent development HEAD: `01035a916db5730808afaf9b45cac9bf1abe4800`; changes are on `reimagined/visual-foundation` only. Main remains untouched.
+- Replaced the Android default virtual joystick overlay with `DefaultTouchInterface=None` and `bAlwaysShowTouchInterface=False`; the intended Android play method is a paired PS5 DualSense controller, not touchscreen controls.
+- Expanded the existing Unreal Enhanced Input gamepad mappings: left stick steers/accelerates, right stick controls pitch/yaw in all four directions, Cross lifts, Circle descends, R2 boosts, L2 brakes, Square performs light attack and Triangle performs heavy attack. R1/L1 remain alternate boost/brake bindings. Keyboard/mouse mappings are retained for development.
+- The mappings use Unreal's generic Gamepad key namespace so Android's supported DualSense Bluetooth/USB input path can feed the same actions. This is source/config implementation, not proof of successful pairing, button translation, vibration, or gameplay on a physical DualSense/Fold 8.
+- Updated Unreal source validation to reject re-enabled touch overlays and require the expected generic gamepad keys. Source validation is expected to run on this commit; C++ compilation and Android packaging still require the gated UE 5.8 runner.
+- Immediate parent checkpoint base: `01035a916db5730808afaf9b45cac9bf1abe4800`.
