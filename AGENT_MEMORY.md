@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 97446131f2364fcbc83d640061bbef091e173b8c
+- Memory checkpoint base SHA: 972d7146fc735ebed97f456220df346674411d4d
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -912,3 +912,12 @@
 - Previous adapter QA remains independently verified: the actual generated candidate passed all semantic bone aliases, 18/18 weighted surfaces, 132,180 triangles, 69 bones and 28 clips in run 49396425616.
 - The preview pipeline still needs a successful rerun after this parse correction; do not claim animation captures or visual framing are verified until the four PNGs and both success markers are produced.
 - Immediate parent checkpoint base: 97446131f2364fcbc83d640061bbef091e173b8c.
+
+
+## Unreal Engine branch foundation — 2026-12-17
+- User explicitly approved creating a separate Unreal branch while preserving the existing Godot project and main.
+- Created branch `unreal-development` from live `development` at 89af0a26bebd18747cc793043a8ef09e8d721d55. Initial branch comparison was identical (0 ahead/behind); main untouched.
+- Added `Invincible.uproject` (EngineAssociation 5.8, Runtime module Invincible, EnhancedInput enabled) and `Config/DefaultEngine.ini` (Android ARM64, Vulkan, mobile renderer baseline, package com.originalstudio.superherogame).
+- These are project configuration files only. No Unreal C++ module, character, map, Blender asset, compiled build or APK exists yet. No Unreal Engine editor/compiler or licensed build environment has been run in this session.
+- UE 5.8 is available, but Epic announced UE 5.9 on 2026-12-10. User explicitly requested UE 5.8 subject to verification; retain 5.8 for this branch unless compatibility tests justify a deliberate version change. Sources: Epic UE 5.9 release announcement and UE 5.8 release announcement.
+- Immediate parent checkpoint base: 972d7146fc735ebed97f456220df346674411d4d.
