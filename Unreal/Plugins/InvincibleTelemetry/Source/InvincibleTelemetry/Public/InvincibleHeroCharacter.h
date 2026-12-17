@@ -93,6 +93,9 @@ private:
     void OnBoostEnded(const FInputActionValue& Value);
     void OnBrakeStarted(const FInputActionValue& Value);
     void OnBrakeEnded(const FInputActionValue& Value);
+    void OnLightAttackStarted(const FInputActionValue& Value);
+    void OnHeavyAttackStarted(const FInputActionValue& Value);
+    void ExecuteMeleeAttack(bool bHeavyAttack);
 
     UPROPERTY(Transient)
     TObjectPtr<UInputMappingContext> RuntimeMappingContext;
@@ -118,6 +121,12 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UInputAction> BrakeAction;
 
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> LightAttackAction;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UInputAction> HeavyAttackAction;
+
     EInvincibleFlightState FlightState = EInvincibleFlightState::Hover;
     FRotator BaseMeshRelativeRotation = FRotator::ZeroRotator;
     float ForwardInput = 0.0f;
@@ -131,6 +140,9 @@ private:
     float BoostCameraLagSeconds = 0.0f;
     float LastActorYaw = 0.0f;
     float CurrentBankDegrees = 0.0f;
+    float NextLightAttackSeconds = 0.0f;
+    float NextHeavyAttackSeconds = 0.0f;
+    uint8 LightComboStep = 0;
     bool bBoostHeld = false;
     bool bBrakeHeld = false;
     bool bInputMappingInstalled = false;

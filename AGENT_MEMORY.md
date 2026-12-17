@@ -936,3 +936,10 @@
 - Added Unreal's built-in `DefaultVirtualJoysticks` touch interface in `Unreal/Config/DefaultInput.ini`, with always-visible touch controls. This maps Android touch joysticks onto the existing gamepad axes already consumed by the hero's Enhanced Input flight mapping; it does not yet add custom on-screen boost/brake buttons or prove touch behavior on a device.
 - Extended Unreal source validation to require the mobile touch configuration. Status: implemented, source-check pending; not yet compiled or visually/device verified.
 - Next: validate this configuration in CI, then continue building combat and world content. Do not claim an APK or Fold 8 test until a real UE 5.8 Android build and device run are recorded.
+
+
+## 2026-12-17 — First native melee combat pass
+- Branch `reimagined/visual-foundation`, base HEAD `42089b2e672de36a9eef4e0e39497bb40f639680`; Android touch flight input validation passed at commit `42089b2e672de36a9eef4e0e39497bb40f639680`.
+- Added native light/heavy melee input actions to the existing hero Enhanced Input mapping (mouse and gamepad), forward sphere-sweep hit detection against pawn collision, generic damage dispatch, character launch / physics impulse knockback, attack cooldowns, a three-step light-chain counter, and telemetry hit/miss events.
+- This is a first gameplay-system foundation only: no enemy AI/health implementation, animation montage, hit VFX/audio, target lock, combo timing presentation, or dedicated mobile attack buttons yet. The Android default virtual joysticks do not themselves expose attack buttons.
+- Source validation does not compile C++; UE 5.8 build and Android package remain blocked by the skipped remote self-hosted runner. Combat is implemented but uncompiled and not visually/device verified.

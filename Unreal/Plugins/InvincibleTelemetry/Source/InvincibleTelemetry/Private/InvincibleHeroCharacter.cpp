@@ -6,6 +6,9 @@
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "GameFramework/Character.h"
+#include "Components/PrimitiveComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputAction.h"
 #include "InputMappingContext.h"
@@ -122,6 +125,8 @@ void AInvincibleHeroCharacter::SetupPlayerInputComponent(UInputComponent* Player
     EnhancedInput->BindAction(BrakeAction, ETriggerEvent::Started, this, &AInvincibleHeroCharacter::OnBrakeStarted);
     EnhancedInput->BindAction(BrakeAction, ETriggerEvent::Completed, this, &AInvincibleHeroCharacter::OnBrakeEnded);
     EnhancedInput->BindAction(BrakeAction, ETriggerEvent::Canceled, this, &AInvincibleHeroCharacter::OnBrakeEnded);
+    EnhancedInput->BindAction(LightAttackAction, ETriggerEvent::Started, this, &AInvincibleHeroCharacter::OnLightAttackStarted);
+    EnhancedInput->BindAction(HeavyAttackAction, ETriggerEvent::Started, this, &AInvincibleHeroCharacter::OnHeavyAttackStarted);
     InstallInputMapping();
 }
 
@@ -153,6 +158,8 @@ void AInvincibleHeroCharacter::EnsureRuntimeInput()
     YawAction = MakeAction(TEXT("FlightYaw"), EInputActionValueType::Axis1D);
     BoostAction = MakeAction(TEXT("FlightBoost"), EInputActionValueType::Boolean);
     BrakeAction = MakeAction(TEXT("FlightBrake"), EInputActionValueType::Boolean);
+    LightAttackAction = MakeAction(TEXT("CombatLightAttack"), EInputActionValueType::Boolean);
+    HeavyAttackAction = MakeAction(TEXT("CombatHeavyAttack"), EInputActionValueType::Boolean);
 
     RuntimeMappingContext->MapKey(ForwardAction, EKeys::W);
     RuntimeMappingContext->MapKey(ForwardAction, EKeys::Gamepad_LeftStick_Up);
@@ -181,6 +188,10 @@ void AInvincibleHeroCharacter::EnsureRuntimeInput()
     RuntimeMappingContext->MapKey(BoostAction, EKeys::Gamepad_RightShoulder);
     RuntimeMappingContext->MapKey(BrakeAction, EKeys::LeftAlt);
     RuntimeMappingContext->MapKey(BrakeAction, EKeys::Gamepad_LeftShoulder);
+    RuntimeMappingContext->MapKey(LightAttackAction, EKeys::LeftMouseButton);
+    RuntimeMappingContext->MapKey(LightAttackAction, EKeys::Gamepad_FaceButton_Left);
+    RuntimeMappingContext->MapKey(HeavyAttackAction, EKeys::RightMouseButton);
+    RuntimeMappingContext->MapKey(HeavyAttackAction, EKeys::Gamepad_FaceButton_Top);
 }
 
 void AInvincibleHeroCharacter::InstallInputMapping()
@@ -432,3 +443,104 @@ void AInvincibleHeroCharacter::OnBoostStarted(const FInputActionValue& Value) { 
 void AInvincibleHeroCharacter::OnBoostEnded(const FInputActionValue& Value) { bBoostHeld = false; }
 void AInvincibleHeroCharacter::OnBrakeStarted(const FInputActionValue& Value) { bBrakeHeld = true; }
 void AInvincibleHeroCharacter::OnBrakeEnded(const FInputActionValue& Value) { bBrakeHeld = false; }
+
+void AInvincibleHeroCharacter::OnLightAttackStarted(const FInputActionValue& Value)
+{
+    ExecuteMeleeAttack(false);
+}
+
+void AInvincibleHeroCharacter::OnHeavyAttackStarted(const FInputActionValue& Value)
+{
+    ExecuteMeleeAttack(true);
+}
+
+void AInvincibleHeroCharacter::ExecuteMeleeAttack(bool bHeavyAttack)
+{
+    UWorld* World = GetWorld();
+    if (!World)
+    {
+        return;
+    }
+
+    const double Now = World->GetTimeSeconds();
+    float& NextAllowedTime = bHeavyAttack ? NextHeavyAttackSeconds : NextLightAttackSeconds;
+    if (Now < NextAllowedTime)
+    {
+        return;
+    }
+
+    const float Damage = bHeavyAttack ? 38.0f : 16.0f;
+    const float Reach = bHeavyAttack ? 285.0f : 215.0f;
+    const float Radius = bHeavyAttack ? 92.0f : 68.0f;
+    const float Cooldown = bHeavyAttack ? 0.78f : 0.32f;
+    NextAllowedTime = Now + Cooldown;
+
+    if (!bHeavyAttack)
+    {
+        LightComboStep = static_cast<uint8>((LightComboStep % 3) + 1);
+    }
+    else
+    {
+        LightComboStep = 0;
+    }
+
+    const FVector Start = GetActorLocation() + FVector::UpVector * 35.0f;
+    const FVector End = Start + GetActorForwardVector() * Reach;
+    FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(InvincibleMeleeAttack), false, this);
+    QueryParams.AddIgnoredActor(this);
+
+    TArray<FHitResult> Hits;
+    const bool bHitSomething = World->SweepMultiByChannel(
+        Hits, Start, End, FQuat::Identity, ECC_Pawn,
+        FCollisionShape::MakeSphere(Radius), QueryParams);
+
+    bool bAppliedDamage = false;
+    TSet<AActor*> DamagedActors;
+    for (const FHitResult& Hit : Hits)
+    {
+        AActor* Target = Hit.GetActor();
+        if (!IsValid(Target) || DamagedActors.Contains(Target))
+        {
+            continue;
+        }
+        DamagedActors.Add(Target);
+
+        UGameplayStatics::ApplyDamage(
+            Target, Damage, GetController(), this, UDamageType::StaticClass());
+
+        const FVector KnockbackDirection =
+            (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal();
+        if (ACharacter* TargetCharacter = Cast<ACharacter>(Target))
+        {
+            const float HorizontalForce = bHeavyAttack ? 1050.0f : 420.0f;
+            const float VerticalForce = bHeavyAttack ? 360.0f : 110.0f;
+            TargetCharacter->LaunchCharacter(
+                KnockbackDirection * HorizontalForce + FVector::UpVector * VerticalForce,
+                true, true);
+        }
+        else if (UPrimitiveComponent* RootPrimitive = Cast<UPrimitiveComponent>(Target->GetRootComponent()))
+        {
+            if (RootPrimitive->IsSimulatingPhysics())
+            {
+                RootPrimitive->AddImpulse(
+                    KnockbackDirection * (bHeavyAttack ? 85000.0f : 30000.0f), NAME_None, true);
+            }
+        }
+
+        bAppliedDamage = true;
+        if (UInvincibleTelemetrySubsystem* Telemetry = World->GetSubsystem<UInvincibleTelemetrySubsystem>())
+        {
+            Telemetry->RecordEvent(
+                bHeavyAttack ? FName(TEXT("combat_heavy_hit")) : FName(TEXT("combat_light_hit")),
+                this, Target);
+        }
+    }
+
+    if (UInvincibleTelemetrySubsystem* Telemetry = World->GetSubsystem<UInvincibleTelemetrySubsystem>())
+    {
+        const FName EventName = bHeavyAttack
+            ? (bAppliedDamage ? FName(TEXT("combat_heavy_attack_hit")) : FName(TEXT("combat_heavy_attack_miss")))
+            : (bAppliedDamage ? FName(TEXT("combat_light_attack_hit")) : FName(TEXT("combat_light_attack_miss")));
+        Telemetry->RecordEvent(EventName, this, nullptr);
+    }
+}
