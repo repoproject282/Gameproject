@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 27175bf244cff4cd17f69cca029f7aafba72c673
+- Memory checkpoint base SHA: f570eec2ec90066e6b4aebc361b04f9b16a7cea5
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -953,3 +953,9 @@
 - Added explicit InputCore key definitions to the Unreal character implementation at ce48cd2eb05eeea569eb3af4f9457783268774fa.
 - This is an authored environment generation pipeline, not a generated/visually approved city asset. Blender is not installed in this execution environment, so the script has not been run; no BLEND/FBX/render or Unreal import exists. City collisions, streaming, lighting, draw calls and mobile LODs are unverified.
 - Immediate parent checkpoint base: 27175bf244cff4cd17f69cca029f7aafba72c673.
+
+
+## Unreal Editor target — 2026-12-17
+- Added `Source/InvincibleEditor.Target.cs` so the project has an explicit Editor target alongside the game target. Commit f570eec2ec90066e6b4aebc361b04f9b16a7cea5.
+- No UnrealBuildTool validation has been run; target-rule compatibility remains pending an installed UE 5.8 toolchain.
+- Immediate parent checkpoint base: f570eec2ec90066e6b4aebc361b04f9b16a7cea5.
