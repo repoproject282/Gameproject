@@ -1,19 +1,28 @@
 # PS5 Viewer
 
-Android USB capture viewer for Samsung Galaxy Z Fold 8.
+Android USB HDMI-capture viewer, initially targeting the Samsung Galaxy Z Fold 8.
 
-## Initial milestone
+## Implemented in source
 
-- Landscape immersive interface and keep-screen-awake behaviour.
-- USB Video Class device detection, attach/detach reporting and Android USB permission request.
-- Remembers preferred modes: 1080p120, 1080p60, 1440p60 and 4K30.
-- Shows Fold display refresh rate.
-- GitHub Actions debug APK build on pushes to `ps5-viewer` and manual dispatch.
+- Native Android fullscreen landscape viewer; keeps the screen awake.
+- USB Video Class (UVC) detection and Android camera/USB permission flow.
+- Integrates `io.github.mikimn:droiduvc:0.2.1` for native UVC streaming.
+- Enumerates the capture card's renderable MJPEG/YUYV stream modes.
+- Requests a selected mode and displays the mode actually negotiated by the library.
+- Cycles through the modes the connected device actually reports; remembers the last selected resolution and FPS.
+- Counts TextureView preview updates and reports the observed preview-update rate separately from the Fold display refresh rate.
+- GitHub Actions builds and uploads a debug APK on pushes to `ps5-viewer` and manual dispatch.
 
-**Not implemented yet:** UVC stream opening and live HDMI preview. The mode selector is only a preference; no mode is claimed to work until the capture card's actual formats and frame intervals are enumerated and measured. GPU upscaling/sharpening is a later milestone, after the preview pipeline is stable.
+## Not yet verified
+
+- No physical capture card has been connected to this build in the development environment.
+- 1080p120, 1440p60 and 4K30 are not guaranteed; only modes enumerated by the attached device are offered.
+- TextureView update rate is not a substitute for a hardware capture timestamp or proof of true source FPS.
+- GPU upscaling/sharpening, denoising and neural enhancement are not implemented yet.
+- Fold 8 latency, sustained FPS, heat and power use have not been measured.
 
 ## Build
 
-JDK 17 and Gradle 8.13: `gradle :app:assembleDebug`.
+The GitHub Actions workflow uses JDK 17 and Gradle 8.13. The debug APK is uploaded as the `ps5-viewer-debug-apk` workflow artifact.
 
-Debug package: `com.originalstudio.ps5viewer.debug`.
+Debug application ID: `com.originalstudio.ps5viewer.debug`.
