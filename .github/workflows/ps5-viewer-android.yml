@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ps5-viewer-apk-\${{ github.ref }}
+  group: ps5-viewer-apk-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   build:
