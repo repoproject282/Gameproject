@@ -928,3 +928,11 @@
 - Corrected only the workflow validation path. The submodule pointer, upstream commit, project enablement and workflow checkout configuration are unchanged.
 - The source-validation run failed at this path check before Unreal compilation; it is not evidence of a plugin compile failure.
 - Immediate parent checkpoint base: 3a0736c04efb0f9722c082791a24a8e226d82b56.
+
+
+## 2026-12-17 — Android touch flight controls
+- Confirmed Unreal branch `reimagined/visual-foundation` at base commit `c58a35d487043f61a65029aa6bf72d5011f35132`; main remains untouched.
+- Qualcomm SGSR source validation now passes at `c58a35d487043f61a65029aa6bf72d5011f35132`. The remote UE 5.8 build/package/capture job was skipped because it is gated behind manual dispatch and a provisioned self-hosted Unreal/Android/GPU runner.
+- Added Unreal's built-in `DefaultVirtualJoysticks` touch interface in `Unreal/Config/DefaultInput.ini`, with always-visible touch controls. This maps Android touch joysticks onto the existing gamepad axes already consumed by the hero's Enhanced Input flight mapping; it does not yet add custom on-screen boost/brake buttons or prove touch behavior on a device.
+- Extended Unreal source validation to require the mobile touch configuration. Status: implemented, source-check pending; not yet compiled or visually/device verified.
+- Next: validate this configuration in CI, then continue building combat and world content. Do not claim an APK or Fold 8 test until a real UE 5.8 Android build and device run are recorded.

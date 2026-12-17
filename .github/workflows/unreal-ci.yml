@@ -40,6 +40,7 @@ jobs:
           import json
           from pathlib import Path
 
+          input_path = Path("Unreal/Config/DefaultInput.ini")
           project_path = Path("Unreal/Invincible.uproject")
           plugin_path = Path("Unreal/Plugins/InvincibleTelemetry/InvincibleTelemetry.uplugin")
           sgsr_path = Path("Unreal/Plugins/SGSR/SGSR/SGSR.uplugin")
@@ -53,10 +54,13 @@ jobs:
           game_module = Path("Unreal/Source/Invincible/Invincible.Build.cs")
           game_mode = Path("Unreal/Source/Invincible/Private/InvincibleGameMode.cpp")
 
-          for path in (project_path, plugin_path, build_path, hero_header, hero_source, capture_tool, map_generator, game_target, editor_target, game_module, game_mode):
+          for path in (input_path, project_path, plugin_path, build_path, hero_header, hero_source, capture_tool, map_generator, game_target, editor_target, game_module, game_mode):
               if not path.is_file():
                   raise SystemExit(f"Required Unreal project file is missing: {path}")
 
+          input_settings = input_path.read_text(encoding="utf-8")
+          if "DefaultVirtualJoysticks.DefaultVirtualJoysticks" not in input_settings or "bAlwaysShowTouchInterface=True" not in input_settings:
+              raise SystemExit("Android touch controls must use the built-in virtual joystick interface.")
           project = json.loads(project_path.read_text(encoding="utf-8"))
           if not sgsr_path.is_file():
               raise SystemExit("Pinned Qualcomm SGSR submodule is missing; checkout must use submodules: recursive.")
