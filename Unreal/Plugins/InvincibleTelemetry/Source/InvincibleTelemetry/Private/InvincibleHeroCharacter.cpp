@@ -166,6 +166,8 @@ void AInvincibleHeroCharacter::EnsureRuntimeInput()
     RuntimeMappingContext->MapKey(ForwardAction, EKeys::Gamepad_LeftStick_Up);
     auto& Backward = RuntimeMappingContext->MapKey(ForwardAction, EKeys::S);
     Backward.Modifiers.Add(NewObject<UInputModifierNegate>(RuntimeMappingContext));
+    auto& GamepadBackward = RuntimeMappingContext->MapKey(ForwardAction, EKeys::Gamepad_LeftStick_Down);
+    GamepadBackward.Modifiers.Add(NewObject<UInputModifierNegate>(RuntimeMappingContext));
 
     RuntimeMappingContext->MapKey(StrafeAction, EKeys::D);
     RuntimeMappingContext->MapKey(StrafeAction, EKeys::Gamepad_LeftStick_Right);

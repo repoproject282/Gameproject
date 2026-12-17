@@ -971,3 +971,9 @@
 - The mappings use Unreal's generic Gamepad key namespace so Android's supported DualSense Bluetooth/USB input path can feed the same actions. This is source/config implementation, not proof of successful pairing, button translation, vibration, or gameplay on a physical DualSense/Fold 8.
 - Updated Unreal source validation to reject re-enabled touch overlays and require the expected generic gamepad keys. Source validation is expected to run on this commit; C++ compilation and Android packaging still require the gated UE 5.8 runner.
 - Immediate parent checkpoint base: `01035a916db5730808afaf9b45cac9bf1abe4800`.
+
+
+## 2026-12-17 — DualSense stick-direction validation correction
+- The first controller-source validation run (`50022760195`) correctly caught that the forward action had an explicit gamepad up mapping but no explicit down key. Added the negative `Gamepad_LeftStick_Down` mapping so forward/backward are both represented in source and validation.
+- The initial run failed at the new source-validation assertion only; it did not run C++ compilation or Android packaging. Re-run exact-head validation after this correction.
+- Immediate parent checkpoint base: `3b69ddd0d426491ecb52a77b08407526d9b1889f`.
