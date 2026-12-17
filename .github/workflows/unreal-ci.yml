@@ -74,7 +74,9 @@ jobs:
           missing_gamepad_keys = [key for key in required_gamepad_keys if key not in hero_controls]
           if missing_gamepad_keys:
               raise SystemExit(f"DualSense-compatible gamepad mappings are incomplete: {missing_gamepad_keys}")
-          print("PASS: Android touch overlay disabled; full generic gamepad movement, camera, flight and combat bindings are present.")
+          if "PlayDynamicForceFeedback(" not in hero_controls or "EDynamicForceFeedbackAction::Start" not in hero_controls:
+              raise SystemExit("Combat hit feedback must trigger generic controller rumble.")
+          print("PASS: Android touch overlay disabled; DualSense-compatible controls and combat rumble feedback are present.")
           project = json.loads(project_path.read_text(encoding="utf-8"))
           if not sgsr_path.is_file():
               raise SystemExit("Pinned Qualcomm SGSR submodule is missing; checkout must use submodules: recursive.")

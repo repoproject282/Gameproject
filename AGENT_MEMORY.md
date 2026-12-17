@@ -977,3 +977,11 @@
 - The first controller-source validation run (`50022760195`) correctly caught that the forward action had an explicit gamepad up mapping but no explicit down key. Added the negative `Gamepad_LeftStick_Down` mapping so forward/backward are both represented in source and validation.
 - The initial run failed at the new source-validation assertion only; it did not run C++ compilation or Android packaging. Re-run exact-head validation after this correction.
 - Immediate parent checkpoint base: `3b69ddd0d426491ecb52a77b08407526d9b1889f`.
+
+
+## 2026-12-17 — Controller combat rumble
+- Parent development HEAD: `5d989aa63d1fdd2aab74da6c1385301048ccf6ec`; changes remain on `reimagined/visual-foundation`.
+- Added native Unreal dynamic force-feedback pulses when melee attacks successfully damage a target. Light hits use a short, lighter pulse; heavy hits use a stronger, longer pulse. Misses do not rumble.
+- Uses Unreal's generic PlayerController force-feedback API, so the engine can route supported rumble to connected gamepads. This is not a claim of DualSense adaptive-trigger or advanced haptic support; Android controller/OS/device testing remains required.
+- Extended source validation to require the hit-rumble call and action mode. C++ compile and Android runtime remain unverified pending the remote UE 5.8 runner.
+- Immediate parent checkpoint base: `5d989aa63d1fdd2aab74da6c1385301048ccf6ec`.

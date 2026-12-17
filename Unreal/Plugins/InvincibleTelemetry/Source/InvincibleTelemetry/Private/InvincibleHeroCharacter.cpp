@@ -554,6 +554,21 @@ void AInvincibleHeroCharacter::ExecuteMeleeAttack(bool bHeavyAttack)
         }
     }
 
+    if (bAppliedDamage)
+    {
+        // Generic force feedback provides a controller rumble fallback on Android gamepads.
+        // Stronger, longer feedback makes heavy hits feel distinct from light combo hits.
+        if (APlayerController* PlayerController = Cast<APlayerController>(GetController()))
+        {
+            const float RumbleIntensity = bHeavyAttack ? 0.85f : 0.38f;
+            const float RumbleDuration = bHeavyAttack ? 0.20f : 0.09f;
+            PlayerController->PlayDynamicForceFeedback(
+                RumbleIntensity, RumbleDuration,
+                true, true, true, true,
+                EDynamicForceFeedbackAction::Start, 0);
+        }
+    }
+
     if (UInvincibleTelemetrySubsystem* Telemetry = World->GetSubsystem<UInvincibleTelemetrySubsystem>())
     {
         const FName EventName = bHeavyAttack
