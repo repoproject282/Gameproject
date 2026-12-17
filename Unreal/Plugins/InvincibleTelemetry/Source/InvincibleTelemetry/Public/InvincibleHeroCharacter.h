@@ -141,6 +141,7 @@ private:
     float LastActorYaw = 0.0f;
     float CurrentBankDegrees = 0.0f;
     float NextLightAttackSeconds = 0.0f;
+    double LastLightAttackSeconds = -1.0;
     float NextHeavyAttackSeconds = 0.0f;
     uint8 LightComboStep = 0;
     bool bBoostHeld = false;

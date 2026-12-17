@@ -470,7 +470,7 @@ void AInvincibleHeroCharacter::ExecuteMeleeAttack(bool bHeavyAttack)
         return;
     }
 
-    const float Damage = bHeavyAttack ? 38.0f : 16.0f;
+    float Damage = bHeavyAttack ? 38.0f : 16.0f;
     const float Reach = bHeavyAttack ? 285.0f : 215.0f;
     const float Radius = bHeavyAttack ? 92.0f : 68.0f;
     const float Cooldown = bHeavyAttack ? 0.78f : 0.32f;
@@ -478,11 +478,18 @@ void AInvincibleHeroCharacter::ExecuteMeleeAttack(bool bHeavyAttack)
 
     if (!bHeavyAttack)
     {
+        if (LastLightAttackSeconds < 0.0 || Now - LastLightAttackSeconds > 0.90)
+        {
+            LightComboStep = 0;
+        }
         LightComboStep = static_cast<uint8>((LightComboStep % 3) + 1);
+        LastLightAttackSeconds = Now;
+        Damage *= LightComboStep == 3 ? 1.55f : (LightComboStep == 2 ? 1.20f : 1.0f);
     }
     else
     {
         LightComboStep = 0;
+        LastLightAttackSeconds = -1.0;
     }
 
     const FVector Start = GetActorLocation() + FVector::UpVector * 35.0f;
@@ -491,7 +498,7 @@ void AInvincibleHeroCharacter::ExecuteMeleeAttack(bool bHeavyAttack)
     QueryParams.AddIgnoredActor(this);
 
     TArray<FHitResult> Hits;
-    const bool bHitSomething = World->SweepMultiByChannel(
+    World->SweepMultiByChannel(
         Hits, Start, End, FQuat::Identity, ECC_Pawn,
         FCollisionShape::MakeSphere(Radius), QueryParams);
 
