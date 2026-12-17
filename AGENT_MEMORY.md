@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: cf40d50a00da8fd7f2051b66724f8fa3329a0098
+- Memory checkpoint base SHA: 768cf0bb51d4dd7709bd54b66c457db965948edd
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -928,3 +928,12 @@
 - Exact commit sequence: f240b24ff55f8888220f2f09edfe9e2fc4cd4f83 (target), 95f6094fb89e246c3b68f3787d94f3f6009273aa (module rules), cf40d50a00da8fd7f2051b66724f8fa3329a0098 (module entry).
 - These C++ files have not been compiled by UnrealBuildTool. Build validation remains blocked pending an actual UE 5.8 installation/build environment.
 - Immediate parent checkpoint base: cf40d50a00da8fd7f2051b66724f8fa3329a0098.
+
+
+## Superhero movement and Enhanced Input implementation — 2026-12-17
+- Added `Source/Invincible/InvincibleCharacter.h` and `.cpp`. The original C++ character owns a spring-arm follow camera, ground movement tuning, runtime Enhanced Input mapping context, DualSense-compatible generic gamepad bindings, flight toggle, vertical flight controls, boost and speed-reactive camera FOV.
+- Added `AInvincibleGameMode` in the same header/implementation and set it as GlobalDefaultGameMode in `Config/DefaultEngine.ini`.
+- Source commits: 2dc20b6f3d7de009ca0af9bbe31730b5bad813a0 (header), f30cfad610ead031467dde0a29067e715298bb41 (movement/flight implementation), 768cf0bb51d4dd7709bd54b66c457db965948edd (default game mode configuration).
+- Status: implemented in source, NOT compiled or runtime tested. The current character still uses Unreal's default character mesh/appearance; no original production hero mesh, animation set, city map, missions or combat implementation has been created yet.
+- Enhanced Input actions are created at runtime; verify API compatibility and actual DualSense button/axis mapping in an Unreal 5.8 build before marking controller support verified.
+- Immediate parent checkpoint base: 768cf0bb51d4dd7709bd54b66c457db965948edd.
