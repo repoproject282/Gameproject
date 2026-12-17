@@ -86,9 +86,10 @@ def main():
             for bay in range(7):
               py=y-d*0.42+bay*(d*0.84/6); key="warm" if (idx+floor+bay+3)%17==0 else "glass"
               b[key].box((x+side*(w*0.5+0.035),py,z),(0.07,d*0.075,2.15))
-            b["dark"].box((x+side*(w*0.5-0.6),y,0.2+h*0.5),(1.2,d+1,h))
-            b["dark"].box((x,y+side*(d*0.5-0.6),0.2+h*0.5),(w+1,1.2,h))
           b["concrete"].box((x,y,z-fh*0.48),(w+0.35,d+0.35,0.18))
+        for side in (-1,1):
+          b["dark"].box((x+side*(w*0.5-0.6),y,0.2+h*0.5),(1.2,d+1,h))
+          b["dark"].box((x,y+side*(d*0.5-0.6),0.2+h*0.5),(w+1,1.2,h))
         b["concrete"].box((x,y,0.2+h+0.6),(w+1.5,d+1.5,1.2))
         b["dark"].box((x+8,y-5,0.2+h+2.3),(18,14,3.4)); b["metal"].box((x-12,y+8,0.2+h+1.8),(10,8,2.4))
         b["cobalt"].box((x,y-d*0.5-0.18,6.2),(12,0.25,2.0))
