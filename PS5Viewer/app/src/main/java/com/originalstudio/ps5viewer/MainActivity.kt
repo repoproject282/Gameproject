@@ -159,11 +159,18 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
         currentDeviceId = device.deviceId
         showStatus("Opening capture card", "Reading the card's supported resolutions and frame rates.")
         worker.execute {
-            var conn: UsbDeviceConnection? = null
-            var uvc: UvcCamera? = null
+            val conn = usb.openDevice(device) ?: run {
+                main.post { showStatus("Could not open capture card", "Android refused the USB connection.") }
+                return@execute
+            }
+            val uvc = try {
+                UvcCamera.open(conn.fileDescriptor)
+            } catch (e: Exception) {
+                conn.close()
+                main.post { showStatus("Could not initialise UVC", e.message ?: "UVC initialisation failed.") }
+                return@execute
+            }
             try {
-                conn = usb.openDevice(device) ?: error("Android could not open the USB device.")
-                uvc = UvcCamera.open(conn.fileDescriptor)
                 val foundModes = uvc.supportedModes()
                 val product = uvc.info.product ?: device.productName ?: "USB video device"
                 main.post {
@@ -191,8 +198,8 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
                     startStream()
                 }
             } catch (e: Exception) {
-                try { uvc?.close() } catch (_: Exception) {}
-                try { conn?.close() } catch (_: Exception) {}
+                try { uvc.close() } catch (_: Exception) {}
+                try { conn.close() } catch (_: Exception) {}
                 main.post {
                     if (currentDeviceId == device.deviceId) {
                         currentDeviceId = -1
