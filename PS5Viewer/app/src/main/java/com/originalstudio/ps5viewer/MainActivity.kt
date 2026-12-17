@@ -118,6 +118,10 @@ class MainActivity : Activity() {
         panel.addView(status)
         panel.addView(detail)
         panel.addView(modeText)
+        panel.addView(Button(this).apply {
+            text = "Remote Play · No capture card"
+            setOnClickListener { openRemotePlay() }
+        })
         val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER }
         buttons.addView(Button(this).apply { text = "Previous"; setOnClickListener { changeMode(-1) } })
         buttons.addView(Button(this).apply { text = "Next"; setOnClickListener { changeMode(1) } })
@@ -141,6 +145,23 @@ class MainActivity : Activity() {
         modeText.text = "Demo scene · 16:9 preview pipeline"
         root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(root)
+    }
+
+    private fun openRemotePlay() {
+        val launchIntent = packageManager.getLaunchIntentForPackage("com.metallic.chiaki")
+        if (launchIntent != null) {
+            showStatus("Opening Remote Play", "Starting the installed Chiaki-ng client. Pair your DualSense with the phone.")
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launchIntent)
+        } else {
+            showStatus("Remote Play client needed", "Install the official Chiaki-ng Android app, then return here and tap Remote Play.")
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW,
+                    android.net.Uri.parse("https://github.com/chiaki-ng/chiaki-ng/releases")))
+            } catch (_: Exception) {
+                showStatus("Could not open download page", "Visit github.com/chiaki-ng/chiaki-ng/releases to find the official Android build.")
+            }
+        }
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false) =
