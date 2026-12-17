@@ -48,6 +48,7 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
     private var currentDeviceId = -1
     private var frameCount = 0
     private var fpsWindowStart = 0L
+    @Volatile private var streamGeneration = 0L
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -243,6 +244,7 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
     }
 
     private fun startStream() {
+        val generation = ++streamGeneration
         val active = camera ?: return
         val texture = preview.surfaceTexture ?: return
         val selected = modes.getOrNull(modeIndex) ?: return
@@ -250,19 +252,31 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
         showStatus("Starting live preview", "Requesting " + selected.width + "×" + selected.height + " @ " + selected.fps + " FPS.")
         worker.execute {
             try {
+                if (generation != streamGeneration || camera !== active) return@execute
                 active.stop()
+                if (generation != streamGeneration || camera !== active) return@execute
                 val actual = active.start(target, selected)
+                if (generation != streamGeneration || camera !== active) {
+                    try { active.stop() } catch (_: Exception) {}
+                    return@execute
+                }
                 main.post {
-                    showStatus("LIVE PREVIEW", "Negotiated input: " + actual.width + "×" + actual.height +
-                        " @ " + actual.fps + " FPS · " + actual.format + ". Measuring received frames…")
+                    if (generation == streamGeneration && camera === active) {
+                        showStatus("LIVE PREVIEW", "Negotiated input: " + actual.width + "×" + actual.height +
+                            " @ " + actual.fps + " FPS · " + actual.format + ". Measuring received frames…")
+                    }
                 }
             } catch (e: Exception) {
-                main.post { showStatus("Preview could not start", e.message ?: "The selected mode was rejected.") }
+                main.post {
+                    if (generation == streamGeneration && camera === active)
+                        showStatus("Preview could not start", e.message ?: "The selected mode was rejected.")
+                }
             }
         }
     }
 
     private fun closeUvc() {
+        ++streamGeneration
         val oldCamera = camera
         val oldConnection = connection
         val oldSurface = outputSurface
@@ -281,6 +295,7 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = startStream()
     override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
     override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+        ++streamGeneration
         val active = camera
         try { worker.submit { active?.stop() }.get() } catch (_: Exception) {}
         outputSurface?.release()
