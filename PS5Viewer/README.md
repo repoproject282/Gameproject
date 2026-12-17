@@ -13,6 +13,7 @@ Android USB HDMI-capture viewer, initially targeting the Samsung Galaxy Z Fold 8
 - Uses an OpenGL ES 2 external-texture pipeline: UVC frames arrive through a SurfaceTexture and are rendered on the GLSurfaceView GL thread.
 - Preserves the input aspect ratio with letterboxing and applies an adjustable five-sample sharpening filter (toggle in the preview controls).
 - Reports measured GPU-rendered preview update cadence separately from the Fold display refresh rate.
+- Keeps the GL-owned input Surface separate from USB camera teardown so the preview surface can be reused when the Activity resumes.
 - GitHub Actions builds and uploads a debug APK on pushes to `ps5-viewer` and manual dispatch.
 
 ## Not yet verified
