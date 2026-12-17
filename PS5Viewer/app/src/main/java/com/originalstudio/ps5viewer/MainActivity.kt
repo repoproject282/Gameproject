@@ -89,7 +89,6 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
             @Suppress("DEPRECATION")
             registerReceiver(receiver, filter)
         }
-        scanUsb()
     }
 
     private fun buildUi() {
@@ -182,7 +181,8 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
                     camera = uvc
                     modes = foundModes.sortedWith(compareByDescending<StreamMode> { it.width * it.height }.thenByDescending { it.fps })
                     if (modes.isEmpty()) {
-                        showStatus("No renderable modes", "This card exposes no supported MJPEG or YUYV stream modes.")
+                        closeUvc()
+                        showStatus("No renderable modes", "This card exposes no supported MJPEG or YUYV stream modes. Try a UVC-compatible capture card.")
                         return@post
                     }
                     val savedW = getPreferences(MODE_PRIVATE).getInt("w", 1920)
