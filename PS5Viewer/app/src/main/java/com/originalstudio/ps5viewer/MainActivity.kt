@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.SurfaceTexture
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
@@ -16,10 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.view.Gravity
-import android.view.Surface
-import android.view.TextureView
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -31,9 +27,9 @@ import com.mikimn.droiduvc.UvcCamera
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-class MainActivity : Activity(), TextureView.SurfaceTextureListener {
+class MainActivity : Activity() {
     private lateinit var usb: UsbManager
-    private lateinit var preview: TextureView
+    private lateinit var preview: GpuPreviewView
     private lateinit var status: TextView
     private lateinit var detail: TextView
     private lateinit var modeText: TextView
@@ -46,8 +42,6 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
     private var modes: List<StreamMode> = emptyList()
     private var modeIndex = 0
     private var currentDeviceId = -1
-    private var frameCount = 0
-    private var fpsWindowStart = 0L
     @Volatile private var streamGeneration = 0L
 
     private val receiver = object : BroadcastReceiver() {
@@ -94,7 +88,13 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
 
     private fun buildUi() {
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF05070B.toInt()) }
-        preview = TextureView(this).also { it.surfaceTextureListener = this }
+        preview = GpuPreviewView(this, { surface ->
+            outputSurface = surface
+            startStream()
+        }, { fps ->
+            detail.text = "GPU-rendered preview: " + fps + " FPS · Display: " +
+                windowManager.defaultDisplay.refreshRate.toInt() + " Hz"
+        })
         root.addView(preview, FrameLayout.LayoutParams(-1, -1))
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -112,6 +112,15 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
         val buttons = LinearLayout(this).apply { gravity = Gravity.CENTER }
         buttons.addView(Button(this).apply { text = "Previous"; setOnClickListener { changeMode(-1) } })
         buttons.addView(Button(this).apply { text = "Next"; setOnClickListener { changeMode(1) } })
+        var sharpenEnabled = true
+        buttons.addView(Button(this).apply {
+            text = "Sharpen: ON"
+            setOnClickListener {
+                sharpenEnabled = !sharpenEnabled
+                text = if (sharpenEnabled) "Sharpen: ON" else "Sharpen: OFF"
+                preview.setSharpening(sharpenEnabled)
+            }
+        })
         panel.addView(buttons)
         root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(root)
@@ -246,10 +255,10 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
     private fun startStream() {
         val generation = ++streamGeneration
         val active = camera ?: return
-        val texture = preview.surfaceTexture ?: return
+        val target = outputSurface ?: return
         val selected = modes.getOrNull(modeIndex) ?: return
-        val target = outputSurface ?: Surface(texture).also { outputSurface = it }
-        showStatus("Starting live preview", "Requesting " + selected.width + "×" + selected.height + " @ " + selected.fps + " FPS.")
+        preview.setVideoSize(selected.width, selected.height)
+        showStatus("Starting GPU preview", "Requesting " + selected.width + "×" + selected.height + " @ " + selected.fps + " FPS with adjustable sharpening.")
         worker.execute {
             try {
                 if (generation != streamGeneration || camera !== active) return@execute
@@ -292,28 +301,6 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
         }
     }
 
-    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) = startStream()
-    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
-    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-        ++streamGeneration
-        val active = camera
-        try { worker.submit { active?.stop() }.get() } catch (_: Exception) {}
-        outputSurface?.release()
-        outputSurface = null
-        return true
-    }
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
-        frameCount++
-        val now = SystemClock.elapsedRealtime()
-        if (fpsWindowStart == 0L) fpsWindowStart = now
-        if (now - fpsWindowStart >= 1000L) {
-            val fps = frameCount * 1000L / (now - fpsWindowStart)
-            frameCount = 0
-            fpsWindowStart = now
-            detail.text = "Measured preview updates: " + fps + " FPS · Display: " +
-                windowManager.defaultDisplay.refreshRate.toInt() + " Hz"
-        }
-    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
@@ -333,13 +320,20 @@ class MainActivity : Activity(), TextureView.SurfaceTextureListener {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) immersive()
     }
+    override fun onPause() {
+        closeUvc()
+        preview.onPause()
+        super.onPause()
+    }
     override fun onResume() {
         super.onResume()
+        if (::preview.isInitialized) preview.onResume()
         if (::usb.isInitialized) scanUsb()
     }
     override fun onDestroy() {
         try { unregisterReceiver(receiver) } catch (_: IllegalArgumentException) {}
         closeUvc()
+        preview.onPause()
         worker.shutdown()
         super.onDestroy()
     }
