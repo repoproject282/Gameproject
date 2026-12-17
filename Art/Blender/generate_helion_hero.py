@@ -1,0 +1,250 @@
+"""Generate the original Helion hero asset for the Invincible project.
+
+Run with:
+  blender --background --python Art/Blender/generate_helion_hero.py
+
+Outputs:
+  Art/Generated/Helion_Hero.blend
+  Art/Generated/Helion_Hero.fbx
+
+This generator creates an original stylized-realistic superhero mesh, PBR
+materials, a deform rig, two starter actions and a decimated LOD. The output
+must still pass visual, deformation, topology and in-engine mobile QA.
+"""
+from pathlib import Path
+import bpy
+import math
+from mathutils import Vector
+
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / "Art" / "Generated"
+OUTPUT.mkdir(parents=True, exist_ok=True)
+
+def clear_scene():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials, bpy.data.armatures):
+        for block in list(datablocks):
+            if block.users == 0:
+                datablocks.remove(block)
+
+def make_material(name, color, metallic=0.0, roughness=0.45):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+    bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Roughness"].default_value = roughness
+    return mat
+
+def ellipsoid(name, location, scale, material, rotation=(0.0, 0.0, 0.0), segments=48, rings=32):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.scale = scale
+    obj.rotation_euler = rotation
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    obj.data.materials.append(material)
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+def add_bone(arm, name, head, tail, parent=None, connected=False):
+    bone = arm.edit_bones.new(name)
+    bone.head = head
+    bone.tail = tail
+    bone.parent = parent
+    bone.use_connect = connected
+    return bone
+
+def build_rig():
+    arm_data = bpy.data.armatures.new("Helion_Rig")
+    arm_obj = bpy.data.objects.new("Helion_Rig", arm_data)
+    bpy.context.collection.objects.link(arm_obj)
+    bpy.context.view_layer.objects.active = arm_obj
+    arm_obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+
+    root = add_bone(arm_data, "root", (0, 0, 0.02), (0, 0, 0.82))
+    pelvis = add_bone(arm_data, "pelvis", (0, 0, 0.82), (0, 0, 1.02), root)
+    spine = add_bone(arm_data, "spine_01", (0, 0, 1.02), (0, 0, 1.22), pelvis)
+    chest = add_bone(arm_data, "spine_02", (0, 0, 1.22), (0, 0, 1.48), spine)
+    neck = add_bone(arm_data, "neck", (0, 0, 1.48), (0, 0, 1.64), chest)
+    add_bone(arm_data, "head", (0, 0, 1.64), (0, 0, 1.94), neck)
+
+    for side, sign in (("L", 1), ("R", -1)):
+        clav = add_bone(arm_data, f"clavicle_{side}", (0, 0, 1.42), (sign * 0.34, 0, 1.42), chest)
+        upper = add_bone(arm_data, f"upperarm_{side}", (sign * 0.34, 0, 1.42), (sign * 0.49, 0, 1.10), clav)
+        lower = add_bone(arm_data, f"lowerarm_{side}", (sign * 0.49, 0, 1.10), (sign * 0.55, 0, 0.80), upper)
+        add_bone(arm_data, f"hand_{side}", (sign * 0.55, 0, 0.80), (sign * 0.56, 0, 0.62), lower)
+        thigh = add_bone(arm_data, f"thigh_{side}", (sign * 0.15, 0, 0.86), (sign * 0.16, 0, 0.49), pelvis)
+        calf = add_bone(arm_data, f"calf_{side}", (sign * 0.16, 0, 0.49), (sign * 0.16, 0, 0.14), thigh)
+        add_bone(arm_data, f"foot_{side}", (sign * 0.16, 0, 0.14), (sign * 0.16, -0.18, 0.08), calf)
+
+    bpy.ops.object.mode_set(mode="OBJECT")
+    arm_obj.show_in_front = True
+    return arm_obj
+
+def make_animation(rig, name, frames):
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="POSE")
+    for frame, poses in frames:
+        bpy.context.scene.frame_set(frame)
+        for bone_name, rotation in poses.items():
+            bone = rig.pose.bones.get(bone_name)
+            if bone:
+                bone.rotation_mode = "XYZ"
+                bone.rotation_euler = rotation
+                bone.keyframe_insert(data_path="rotation_euler", frame=frame, group=bone_name)
+    if rig.animation_data and rig.animation_data.action:
+        rig.animation_data.action.name = name
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+def main():
+    clear_scene()
+    navy = make_material("Suit | Midnight Navy", (0.018, 0.045, 0.105), 0.28, 0.34)
+    blue = make_material("Suit | Cobalt Panels", (0.035, 0.19, 0.42), 0.32, 0.30)
+    red = make_material("Accent | Signal Red", (0.58, 0.045, 0.065), 0.18, 0.38)
+    graphite = make_material("Armour | Graphite", (0.055, 0.075, 0.10), 0.62, 0.28)
+    skin = make_material("Skin | Warm Neutral", (0.42, 0.24, 0.17), 0.0, 0.52)
+    dark = make_material("Hair | Carbon", (0.012, 0.016, 0.022), 0.0, 0.72)
+
+    parts = []
+    # Core anatomy and torso armour.
+    parts += [ellipsoid("Pelvis", (0, 0, 0.86), (0.25, 0.17, 0.20), navy)]
+    parts += [ellipsoid("Abdomen", (0, 0, 1.08), (0.245, 0.16, 0.27), navy)]
+    parts += [ellipsoid("Chest", (0, 0, 1.34), (0.35, 0.205, 0.30), navy)]
+    parts += [ellipsoid("Chest_Cobalt_Inset", (0, -0.194, 1.34), (0.245, 0.028, 0.205), blue)]
+    parts += [ellipsoid("Upper_Chest_Armour", (0, -0.205, 1.48), (0.27, 0.035, 0.105), graphite)]
+    parts += [ellipsoid("Neck", (0, 0, 1.57), (0.105, 0.105, 0.15), skin)]
+    parts += [ellipsoid("Head", (0, -0.005, 1.78), (0.155, 0.15, 0.205), skin, segments=64, rings=48)]
+    parts += [ellipsoid("Hair_Cap", (0, 0.005, 1.91), (0.16, 0.15, 0.095), dark)]
+    parts += [ellipsoid("Jawline", (0, -0.075, 1.70), (0.118, 0.09, 0.085), skin)]
+
+    # Original split-comet chest insignia, built as a raised two-part relief.
+    parts += [ellipsoid("Crest_Left", (-0.035, -0.232, 1.39), (0.035, 0.014, 0.095), red, rotation=(0, -0.22, -0.18), segments=32, rings=20)]
+    parts += [ellipsoid("Crest_Right", (0.045, -0.232, 1.34), (0.028, 0.014, 0.075), red, rotation=(0, 0.28, 0.18), segments=32, rings=20)]
+
+    # Shoulder shells, arms, gauntlets and hands.
+    for side, s in (("L", -1), ("R", 1)):
+        parts += [ellipsoid(f"Shoulder_{side}", (s*0.37, 0, 1.42), (0.16, 0.17, 0.17), blue)]
+        parts += [ellipsoid(f"UpperArm_{side}", (s*0.445, 0, 1.20), (0.12, 0.13, 0.235), navy, rotation=(0, s*0.10, 0))]
+        parts += [ellipsoid(f"Forearm_{side}", (s*0.52, -0.005, 0.94), (0.105, 0.115, 0.205), navy, rotation=(0, s*0.08, 0))]
+        parts += [ellipsoid(f"Gauntlet_{side}", (s*0.535, -0.015, 0.82), (0.11, 0.12, 0.09), graphite)]
+        parts += [ellipsoid(f"Hand_{side}", (s*0.55, -0.005, 0.70), (0.085, 0.07, 0.11), skin)]
+
+    # Legs, knee protection and boots.
+    for side, s in (("L", -1), ("R", 1)):
+        parts += [ellipsoid(f"Thigh_{side}", (s*0.15, 0, 0.58), (0.145, 0.155, 0.30), navy)]
+        parts += [ellipsoid(f"Knee_{side}", (s*0.155, -0.012, 0.37), (0.12, 0.145, 0.105), graphite)]
+        parts += [ellipsoid(f"Calf_{side}", (s*0.16, 0, 0.205), (0.11, 0.125, 0.20), blue)]
+        parts += [ellipsoid(f"Boot_{side}", (s*0.16, -0.055, 0.075), (0.13, 0.22, 0.105), graphite)]
+        parts += [ellipsoid(f"Boot_Accent_{side}", (s*0.16, -0.19, 0.105), (0.105, 0.025, 0.035), red)]
+
+    # Belt and segmented waist details.
+    parts += [ellipsoid("Utility_Belt", (0, -0.005, 0.91), (0.265, 0.18, 0.045), graphite)]
+    parts += [ellipsoid("Belt_Core", (0, -0.185, 0.91), (0.055, 0.018, 0.045), red)]
+
+    # Join the sculpted components into one weighted mesh while preserving material slots.
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    hero = bpy.context.object
+    hero.name = "Helion_Hero_High"
+    hero.data.name = "Helion_Hero_Mesh"
+    for poly in hero.data.polygons:
+        poly.use_smooth = True
+
+    # Smart UVs are deliberately generated here; texture painting and authored maps remain a later art pass.
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(island_margin=0.012)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    rig = build_rig()
+    bpy.ops.object.select_all(action="DESELECT")
+    hero.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    try:
+        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    except RuntimeError as exc:
+        print("WARNING: automatic weights need manual review:", exc)
+        hero.parent = rig
+        hero.modifiers.new("Helion_Armature", "ARMATURE").object = rig
+
+    # A lightweight LOD is included for in-editor review; verify its deformation after import.
+    lod = hero.copy()
+    lod.data = hero.data.copy()
+    lod.name = "Helion_Hero_LOD1"
+    bpy.context.collection.objects.link(lod)
+    decimate = lod.modifiers.new("LOD1_Decimate", "DECIMATE")
+    decimate.ratio = 0.45
+    lod.hide_render = True
+    lod.hide_viewport = True
+
+    make_animation(rig, "Helion_Idle", [
+        (1, {"spine_01": (0.0, 0.0, 0.0), "spine_02": (0.0, 0.0, 0.0)}),
+        (24, {"spine_01": (0.018, 0.0, 0.0), "spine_02": (-0.012, 0.0, 0.0)}),
+        (48, {"spine_01": (0.0, 0.0, 0.0), "spine_02": (0.0, 0.0, 0.0)})
+    ])
+    make_animation(rig, "Helion_Flight", [
+        (1, {"upperarm_L": (0.0, 0.0, -0.85), "upperarm_R": (0.0, 0.0, 0.85),
+             "thigh_L": (0.15, 0.0, 0.0), "thigh_R": (0.15, 0.0, 0.0)}),
+        (24, {"upperarm_L": (0.0, 0.0, -0.95), "upperarm_R": (0.0, 0.0, 0.95),
+              "thigh_L": (0.12, 0.0, 0.0), "thigh_R": (0.12, 0.0, 0.0)})
+    ])
+
+    # Neutral studio setup for the first review render.
+    bpy.ops.object.camera_add(location=(3.2, -5.8, 1.25))
+    camera = bpy.context.object
+    camera.name = "Hero_Review_Camera"
+    direction = Vector((0, 0, 0.98)) - camera.location
+    camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 58
+    bpy.context.scene.camera = camera
+
+    for name, location, energy, size in (
+        ("Key", (3.5, -4.0, 4.0), 950, 4.0),
+        ("Fill", (-3.0, -2.0, 2.5), 500, 3.0),
+        ("Rim", (0.5, 3.0, 3.5), 1200, 2.5)
+    ):
+        bpy.ops.object.light_add(type="AREA", location=location)
+        light = bpy.context.object
+        light.name = name
+        light.data.energy = energy
+        light.data.shape = "DISK"
+        light.data.size = size
+        light.rotation_euler = (Vector((0, 0, 1.0)) - light.location).to_track_quat("-Z", "Y").to_euler()
+
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x = 1200
+    scene.render.resolution_y = 1600
+    scene.render.resolution_percentage = 100
+    scene.render.image_settings.file_format = "PNG"
+    scene.render.filepath = str(OUTPUT / "Helion_Hero_Review.png")
+
+    # Export only the high-detail mesh and armature. Keep the LOD and review rig in the .blend.
+    bpy.ops.object.select_all(action="DESELECT")
+    hero.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.export_scene.fbx(
+        filepath=str(OUTPUT / "Helion_Hero.fbx"),
+        use_selection=True,
+        apply_unit_scale=True,
+        bake_space_transform=False,
+        add_leaf_bones=False,
+        use_armature_deform_only=True,
+        mesh_smooth_type="FACE"
+    )
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUTPUT / "Helion_Hero.blend"))
+    print("HELION_HERO_GENERATION=COMPLETE")
+    print("NOTE: Generated geometry, rig weights and animation quality require visual QA.")
+
+if __name__ == "__main__":
+    main()
