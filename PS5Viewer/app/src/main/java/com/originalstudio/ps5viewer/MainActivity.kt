@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var detail: TextView
     private lateinit var modeText: TextView
+    private lateinit var demoButton: Button
     private lateinit var worker: ExecutorService
     private val main = Handler(Looper.getMainLooper())
     private val permissionAction get() = packageName + ".USB_PERMISSION"
@@ -43,6 +44,7 @@ class MainActivity : Activity() {
     private var modes: List<StreamMode> = emptyList()
     private var modeIndex = 0
     private var currentDeviceId = -1
+    @Volatile private var demoMode = true
     @Volatile private var streamGeneration = 0L
 
     private val receiver = object : BroadcastReceiver() {
@@ -91,11 +93,17 @@ class MainActivity : Activity() {
         val root = FrameLayout(this).apply { setBackgroundColor(0xFF05070B.toInt()) }
         preview = GpuPreviewView(this, { surface ->
             outputSurface = surface
-            startStream()
+            if (!demoMode) startStream()
         }, { fps ->
-            detail.text = "GPU-rendered preview: " + fps + " FPS · Display: " +
-                windowManager.defaultDisplay.refreshRate.toInt() + " Hz"
+            detail.text = if (demoMode) {
+                "SIMULATED GPU DEMO · " + fps + " render FPS · Display: " +
+                    windowManager.defaultDisplay.refreshRate.toInt() + " Hz"
+            } else {
+                "GPU-rendered preview: " + fps + " FPS · Display: " +
+                    windowManager.defaultDisplay.refreshRate.toInt() + " Hz"
+            }
         })
+        preview.setDemoMode(true)
         root.addView(preview, FrameLayout.LayoutParams(-1, -1))
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -122,7 +130,15 @@ class MainActivity : Activity() {
                 preview.setSharpening(sharpenEnabled)
             }
         })
+        demoButton = Button(this).apply {
+            text = "Demo: ON"
+            setOnClickListener { toggleDemoMode() }
+        }
+        buttons.addView(demoButton)
         panel.addView(buttons)
+        status.text = "DEMO MODE · SIMULATED SIGNAL"
+        detail.text = "Animated GPU test scene — not a live PS5 feed."
+        modeText.text = "Demo scene · 16:9 preview pipeline"
         root.addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(root)
     }
@@ -141,6 +157,22 @@ class MainActivity : Activity() {
         if (!::status.isInitialized) return
         status.text = title
         detail.text = message
+    }
+
+    private fun toggleDemoMode() {
+        demoMode = !demoMode
+        preview.setDemoMode(demoMode)
+        demoButton.text = if (demoMode) "Demo: ON" else "Demo: OFF"
+        if (demoMode) {
+            worker.execute { try { camera?.stop() } catch (_: Exception) {} }
+            showStatus("DEMO MODE · SIMULATED SIGNAL",
+                "Animated GPU test scene — not a live PS5 feed. Connect a capture card for HDMI input.")
+        } else if (camera != null) {
+            showStatus("Switching to live HDMI", "Restarting the selected UVC capture mode.")
+            startStream()
+        } else {
+            showStatus("Demo paused", "Connect a USB-C UVC HDMI capture card to show a live PS5 picture.")
+        }
     }
 
     private fun scanUsb() {
@@ -166,6 +198,9 @@ class MainActivity : Activity() {
     }
 
     private fun openUvc(device: UsbDevice) {
+        demoMode = false
+        if (::preview.isInitialized) preview.setDemoMode(false)
+        if (::demoButton.isInitialized) demoButton.text = "Demo: OFF"
         currentDeviceId = device.deviceId
         showStatus("Opening capture card", "Reading the card's supported resolutions and frame rates.")
         worker.execute {
