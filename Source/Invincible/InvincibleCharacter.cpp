@@ -10,6 +10,7 @@
 #include "InputAction.h"
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
+#include "InputCoreTypes.h"
 #include "Engine/LocalPlayer.h"
 
 AInvincibleCharacter::AInvincibleCharacter()
