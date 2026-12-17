@@ -20,7 +20,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 972d7146fc735ebed97f456220df346674411d4d
+- Memory checkpoint base SHA: cf40d50a00da8fd7f2051b66724f8fa3329a0098
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -921,3 +921,10 @@
 - These are project configuration files only. No Unreal C++ module, character, map, Blender asset, compiled build or APK exists yet. No Unreal Engine editor/compiler or licensed build environment has been run in this session.
 - UE 5.8 is available, but Epic announced UE 5.9 on 2026-12-10. User explicitly requested UE 5.8 subject to verification; retain 5.8 for this branch unless compatibility tests justify a deliberate version change. Sources: Epic UE 5.9 release announcement and UE 5.8 release announcement.
 - Immediate parent checkpoint base: 972d7146fc735ebed97f456220df346674411d4d.
+
+
+## Unreal C++ module foundation — 2026-12-17
+- Added `Source/Invincible.Target.cs` as the Android-capable game target entry, `Source/Invincible/Invincible.Build.cs` with Core/CoreUObject/Engine/InputCore/EnhancedInput dependencies, and `Source/Invincible/Invincible.cpp` as the primary game module.
+- Exact commit sequence: f240b24ff55f8888220f2f09edfe9e2fc4cd4f83 (target), 95f6094fb89e246c3b68f3787d94f3f6009273aa (module rules), cf40d50a00da8fd7f2051b66724f8fa3329a0098 (module entry).
+- These C++ files have not been compiled by UnrealBuildTool. Build validation remains blocked pending an actual UE 5.8 installation/build environment.
+- Immediate parent checkpoint base: cf40d50a00da8fd7f2051b66724f8fa3329a0098.
