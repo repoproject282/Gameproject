@@ -74,6 +74,14 @@ func _render_previews() -> void:
 		for clip_name in listed_player.get_animation_list():
 			available_clips.append(str(clip_name))
 	print("HERO_CANDIDATE_AVAILABLE_CLIPS=%s" % JSON.stringify(available_clips))
+	var combo_aliases: Array[String] = _clip_aliases("Punch combo")
+	var combo_clip_score := _clip_match_score("Punch combo (jab_ cross_ hook)", "Punch combo", combo_aliases)
+	var short_punch_score := _clip_match_score("Punch", "Punch combo", combo_aliases)
+	if combo_clip_score <= short_punch_score:
+		push_error("HERO_CANDIDATE_CLIP_MATCHER_TEST=FAIL|COMBO=%d|PUNCH=%d" % [combo_clip_score, short_punch_score])
+		quit(1)
+		return
+	print("HERO_CANDIDATE_CLIP_MATCHER_TEST=PASS|COMBO=%d|PUNCH=%d" % [combo_clip_score, short_punch_score])
 	var captured_clips: Array[String] = []
 	for target_clip in TARGET_CLIPS:
 		var clip_player: AnimationPlayer
@@ -85,24 +93,20 @@ func _render_previews() -> void:
 			if player == null:
 				continue
 			for clip_name in player.get_animation_list():
-				var normalized := str(clip_name).to_lower().replace("_", " ").replace("-", " ")
-				for alias in aliases:
-					var score := 0
-					if normalized == alias:
-						score = 100
-					elif normalized.begins_with(alias):
-						score = 80
-					elif normalized.contains(alias):
-						score = 50
-					if score > best_score:
-						best_score = score
-						clip_player = player
-						actual_clip = str(clip_name)
+				var score := _clip_match_score(str(clip_name), str(target_clip), aliases)
+				if score > best_score:
+					best_score = score
+					clip_player = player
+					actual_clip = str(clip_name)
 		if clip_player == null:
 			push_error("HERO_CANDIDATE_PREVIEW=FAIL|MISSING_CLIP=%s|AVAILABLE=%s" % [target_clip, JSON.stringify(available_clips)])
 			quit(1)
 			return
-		print("HERO_CANDIDATE_CLIP_MATCH=%s|ACTUAL=%s" % [target_clip, actual_clip])
+		if target_clip == "Punch combo" and not _normalize_clip_name(actual_clip).begins_with("punch combo"):
+			push_error("HERO_CANDIDATE_PREVIEW=FAIL|SEMANTIC_CLIP_MISMATCH=%s|EXPECTED=Punch combo" % actual_clip)
+			quit(1)
+			return
+		print("HERO_CANDIDATE_CLIP_MATCH=%s|ACTUAL=%s|SCORE=%d" % [target_clip, actual_clip, best_score])
 		var animation := clip_player.get_animation(actual_clip)
 		clip_player.play(actual_clip)
 		clip_player.seek(animation.length * 0.35, true)
@@ -151,6 +155,32 @@ func _capture(label: String) -> bool:
 		return false
 	print("HERO_CANDIDATE_PREVIEW_CAPTURE=PASS|LABEL=%s|PATH=%s" % [label, output_path])
 	return true
+
+func _normalize_clip_name(value: String) -> String:
+	var normalized := value.to_lower().replace("_", " ").replace("-", " ").strip_edges()
+	while normalized.contains("  "):
+		normalized = normalized.replace("  ", " ")
+	return normalized
+
+func _clip_match_score(clip_name: String, target_clip: String, aliases: Array[String]) -> int:
+	var normalized := _normalize_clip_name(clip_name)
+	var target := _normalize_clip_name(target_clip)
+	if normalized == target:
+		return 1000
+	if normalized.begins_with(target):
+		return 900
+	if normalized.contains(target):
+		return 800
+	var best_score := 0
+	for alias_value in aliases:
+		var alias := _normalize_clip_name(alias_value)
+		if normalized == alias:
+			best_score = maxi(best_score, 300)
+		elif normalized.begins_with(alias):
+			best_score = maxi(best_score, 200)
+		elif normalized.contains(alias):
+			best_score = maxi(best_score, 100)
+	return best_score
 
 func _clip_aliases(target_clip: String) -> Array[String]:
 	match target_clip.to_lower():

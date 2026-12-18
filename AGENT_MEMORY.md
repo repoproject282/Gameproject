@@ -1,6 +1,7 @@
 # INVINCIBLE — Agent Continuity Memory
 
 ## Godot 4.8 Android build and visual QA — 2026-12-18
+- Candidate-preview QA review found the broad `Punch` alias winning over the intended `Punch combo (jab, cross, hook)` clip. `qa/hero_candidate_visual_preview.gd` now ranks exact/full-target phrase matches above fallback aliases and asserts that the combo preview selects a clip beginning with `Punch combo`. The generated 132,180-triangle, 69-bone candidate is technically importable but is NOT integrated: its reviewed blue techwear appearance is not yet an approved original premium superhero design. Candidate ZIP lists 28 clips and 22 embedded textures; animation licence terms should be checked clip-by-clip before use.
 - Follow-up safety fix: required-bone validation explicitly checks the 18 mandatory humanoid bones by name; optional spine_01/spine_02 entries no longer inflate the required-bone count or reject a valid rig.
 - Animation polish in this checkpoint: state-driven torso motion is distributed across optional `spine_01` and `spine_02` bones when present, with a safe `spine_03` fallback. This improves pose articulation without enabling the mismatched 43-clip library; imported clip retargeting remains blocked pending rest-pose/deformation validation.
 - Godot 4.8.0 import/parse and live-scene self-tests passed on source 721546665d569394ce0ac06f944be7a9a76db8a8: 163/163 assertions. Android ARM64 debug APK export succeeded on that exact source; artifact 17187623536 (40,300,496-byte rebuild bundle), APK 36,133,091 bytes, SHA-256 32ae942e9438b1b4534ac31ace6fe61a857aaeafa2546701f6bbe4a3db946d46. Package com.originalstudio.superherogame, ABI arm64-v8a. This was produced by GitHub Actions hosted Linux, not built or installed on the user's phone; physical Fold 8 launch remains unverified.
@@ -28,7 +29,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 96cdd3706afaf598b56ae984504ca113f4d2e357
+- Memory checkpoint base SHA: af350f01abbd83f298d9d3d3968590cc6763ef6f
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
