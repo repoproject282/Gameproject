@@ -66,25 +66,39 @@ func _render_previews() -> void:
 		quit(1)
 		return
 	var players := actor.find_children("*", "AnimationPlayer", true, false)
+	var available_clips: Array[String] = []
+	for player_value in players:
+		var listed_player := player_value as AnimationPlayer
+		if listed_player == null:
+			continue
+		for clip_name in listed_player.get_animation_list():
+			available_clips.append(str(clip_name))
+	print("HERO_CANDIDATE_AVAILABLE_CLIPS=%s" % JSON.stringify(available_clips))
 	var captured_clips: Array[String] = []
 	for target_clip in TARGET_CLIPS:
 		var clip_player: AnimationPlayer
 		var actual_clip := ""
+		var aliases: Array[String] = _clip_aliases(str(target_clip))
 		for player_value in players:
 			var player := player_value as AnimationPlayer
 			if player == null:
 				continue
 			for clip_name in player.get_animation_list():
-				if str(clip_name).to_lower() == target_clip.to_lower():
-					clip_player = player
-					actual_clip = str(clip_name)
+				var normalized := str(clip_name).to_lower().replace("_", " ").replace("-", " ")
+				for alias in aliases:
+					if normalized.contains(alias):
+						clip_player = player
+						actual_clip = str(clip_name)
+						break
+				if clip_player != null:
 					break
 			if clip_player != null:
 				break
 		if clip_player == null:
-			push_error("HERO_CANDIDATE_PREVIEW=FAIL|MISSING_CLIP=%s" % target_clip)
+			push_error("HERO_CANDIDATE_PREVIEW=FAIL|MISSING_CLIP=%s|AVAILABLE=%s" % [target_clip, JSON.stringify(available_clips)])
 			quit(1)
 			return
+		print("HERO_CANDIDATE_CLIP_MATCH=%s|ACTUAL=%s" % [target_clip, actual_clip])
 		var animation := clip_player.get_animation(actual_clip)
 		clip_player.play(actual_clip)
 		clip_player.seek(animation.length * 0.35, true)
@@ -133,3 +147,13 @@ func _capture(label: String) -> bool:
 		return false
 	print("HERO_CANDIDATE_PREVIEW_CAPTURE=PASS|LABEL=%s|PATH=%s" % [label, output_path])
 	return true
+
+func _clip_aliases(target_clip: String) -> Array[String]:
+	match target_clip.to_lower():
+		"walk":
+			return ["walk", "locomotion"]
+		"punch combo":
+			return ["punch", "combat", "attack", "strike"]
+		"jump":
+			return ["jump", "leap"]
+	return [target_clip.to_lower()]
