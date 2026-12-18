@@ -115,11 +115,30 @@ func _ready() -> void:
 	_button(root, "RAGE", "rage_finisher", Vector2(-112, -382), false, Vector2(82, 58))
 	_button(root, "ABILITY", "ability_cycle", Vector2(-20, -382), false, Vector2(82, 58))
 	_button(root, "USE POWER", "activate_ability", Vector2(-20, -184), false, Vector2(92, 58))
+	var status_panel := Panel.new()
+	status_panel.name = "GameplayStatusPanel"
+	status_panel.position = Vector2(12.0, 12.0)
+	status_panel.clip_contents = true
+	status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var status_style := StyleBoxFlat.new()
+	status_style.bg_color = Color(0.008, 0.016, 0.030, 0.92)
+	status_style.border_color = Color(0.16, 0.62, 0.86, 0.82)
+	status_style.set_border_width_all(1)
+	status_style.set_corner_radius_all(6)
+	status_panel.add_theme_stylebox_override("panel", status_style)
+	root.add_child(status_panel)
 	status_label = Label.new()
-	status_label.position = Vector2(18, 14)
-	status_label.add_theme_font_size_override("font_size", 18)
+	status_label.name = "GameplayStatusText"
+	status_label.position = Vector2(8.0, 6.0)
+	status_label.add_theme_font_size_override("font_size", 14)
 	status_label.add_theme_color_override("font_color", Color(0.86, 0.93, 1.0))
-	root.add_child(status_label)
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.clip_text = true
+	status_panel.add_child(status_label)
+	var status_viewport := get_viewport()
+	if status_viewport != null and not status_viewport.size_changed.is_connected(_refresh_status_layout):
+		status_viewport.size_changed.connect(_refresh_status_layout)
+	_refresh_status_layout()
 	_add_world_buttons(root)
 	_add_global_travel_ui(root)
 	_add_regional_map_ui(root)
@@ -150,6 +169,16 @@ func _ready() -> void:
 	_refresh_progression_panel()
 
 	# Keep a lightweight periodic checkpoint; file I/O happens only once per minute.
+func _refresh_status_layout() -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var panel_width := minf(460.0, maxf(180.0, viewport_size.x - 24.0))
+	var panel_height := minf(150.0, maxf(84.0, viewport_size.y * 0.18))
+	var panel := get_node_or_null("GameplayStatusPanel") as Panel
+	if panel == null or status_label == null:
+		return
+	panel.size = Vector2(panel_width, panel_height)
+	status_label.size = Vector2(panel_width - 16.0, panel_height - 12.0)
+
 func _process(delta: float) -> void:
 	autosave_timer += delta
 	if autosave_timer >= AUTOSAVE_INTERVAL:
