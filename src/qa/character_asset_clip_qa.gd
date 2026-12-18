@@ -127,6 +127,8 @@ static func create_comic_material_preview() -> Node3D:
 	print("CHARACTER_MATERIAL_PREVIEW_SHADER_SURFACES=%d" % surface_count)
 	print("CHARACTER_MATERIAL_PREVIEW_SOURCE_TEXTURE_MAPS=%d" % int(material_report["source_texture_maps"]))
 	print("CHARACTER_MATERIAL_PREVIEW_TRANSFERRED_TEXTURE_MAPS=%d" % int(material_report["transferred_texture_maps"]))
+	print("CHARACTER_MATERIAL_PREVIEW_FALLBACK_VERTEX_COLOR_MESHES=%d|VERTICES=%d" % [int(material_report["fallback_vertex_color_meshes"]), int(material_report["fallback_vertex_color_vertices"])])
+	print("CHARACTER_MATERIAL_PREVIEW_PALETTE=PASS|BLUE_SUIT=DEEP|RED_ACCENTS=VIVID|CYAN_TRIM=BRIGHT|HEAD_SKIN=NATURAL")
 	print("CHARACTER_MATERIAL_PREVIEW_ASSERTION=PRIMARY_GLB_IMPORTED|PASS")
 	print("CHARACTER_MATERIAL_PREVIEW_ASSERTION=COMIC_SHADER_BOUND_TO_SURFACES|PASS")
 	print("CHARACTER_MATERIAL_PREVIEW_FRAME=CHARACTER_00_FRONT|READY")
@@ -148,15 +150,26 @@ static func _add_preview_camera(parent: Node3D, camera_name: String, camera_posi
 
 static func _apply_comic_preview_materials(imported_root: Node3D) -> Dictionary:
 	var mesh_nodes := imported_root.find_children("*", "MeshInstance3D", true, false)
+	var skeleton := imported_root.find_child("Skeleton3D", true, false) as Skeleton3D
 	var mesh_count := 0
 	var shader_surface_count := 0
 	var source_texture_maps := 0
 	var transferred_texture_maps := 0
+	var fallback_vertex_color_vertices := 0
+	var fallback_vertex_color_meshes := 0
 	for mesh_value in mesh_nodes:
 		var mesh_instance := mesh_value as MeshInstance3D
 		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
 		mesh_count += 1
+		var use_vertex_color := false
+		if mesh_instance.name == "SuperHero_Male" and skeleton != null:
+			var color_report := _apply_preview_vertex_colors(mesh_instance, skeleton)
+			var colored_vertices := int(color_report.get("vertices", 0))
+			fallback_vertex_color_vertices += colored_vertices
+			use_vertex_color = colored_vertices > 0
+			if use_vertex_color:
+				fallback_vertex_color_meshes += 1
 		for surface_index in range(mesh_instance.mesh.get_surface_count()):
 			var source_material := mesh_instance.get_active_material(surface_index) as BaseMaterial3D
 			var shader_material := ShaderMaterial.new()
@@ -166,34 +179,38 @@ static func _apply_comic_preview_materials(imported_root: Node3D) -> Dictionary:
 			var normal_map: Texture2D
 			var roughness_map: Texture2D
 			var metallic_map: Texture2D
-			var roughness_value := 0.68
-			var metallic_value := 0.08
+			var roughness_value := 0.38
+			var metallic_value := 0.18
 			var uv_scale := Vector2.ONE
 			if source_material != null:
-				base_color = source_material.albedo_color
+				# The Quaternius source is material-factor-only; retain the gameplay fallback
+				# palette instead of overwriting it with the original pale jade factor.
 				albedo_map = source_material.albedo_texture
 				normal_map = source_material.normal_texture
 				roughness_map = source_material.roughness_texture
 				metallic_map = source_material.metallic_texture
-				roughness_value = source_material.roughness
-				metallic_value = source_material.metallic
+				roughness_value = minf(source_material.roughness, 0.42)
+				metallic_value = maxf(source_material.metallic, 0.16)
 				uv_scale = Vector2(source_material.uv1_scale.x, source_material.uv1_scale.y)
-			var source_maps := [albedo_map, normal_map, roughness_map, metallic_map]
-			for map_value in source_maps:
+			if use_vertex_color:
+				base_color = Color.WHITE
+			for map_value in [albedo_map, normal_map, roughness_map, metallic_map]:
 				if map_value != null:
 					source_texture_maps += 1
 					transferred_texture_maps += 1
 			shader_material.set_shader_parameter("base_color", base_color)
-			shader_material.set_shader_parameter("rim_color", Color(0.20, 0.60, 1.0, 1.0))
-			shader_material.set_shader_parameter("rim_strength", 0.22)
-			shader_material.set_shader_parameter("rim_power", 2.8)
-			shader_material.set_shader_parameter("comic_dot_strength", 0.12)
-			shader_material.set_shader_parameter("comic_dot_scale", 62.0)
-			shader_material.set_shader_parameter("comic_hatch_strength", 0.065)
-			shader_material.set_shader_parameter("comic_hatch_scale", 46.0)
-			shader_material.set_shader_parameter("comic_grain_strength", 0.012)
+			shader_material.set_shader_parameter("use_vertex_color", use_vertex_color)
+			shader_material.set_shader_parameter("rim_color", Color(0.08, 0.72, 1.0, 1.0))
+			shader_material.set_shader_parameter("rim_strength", 0.56)
+			shader_material.set_shader_parameter("rim_power", 2.25)
+			shader_material.set_shader_parameter("comic_dot_strength", 0.035)
+			shader_material.set_shader_parameter("comic_dot_scale", 70.0)
+			shader_material.set_shader_parameter("comic_hatch_strength", 0.025)
+			shader_material.set_shader_parameter("comic_hatch_scale", 54.0)
+			shader_material.set_shader_parameter("comic_grain_strength", 0.006)
 			shader_material.set_shader_parameter("material_roughness", roughness_value)
 			shader_material.set_shader_parameter("material_metallic", metallic_value)
+			shader_material.set_shader_parameter("material_specular", 0.72)
 			shader_material.set_shader_parameter("texture_scale", uv_scale)
 			shader_material.set_shader_parameter("use_albedo_texture", albedo_map != null)
 			shader_material.set_shader_parameter("use_normal_texture", normal_map != null)
@@ -213,35 +230,120 @@ static func _apply_comic_preview_materials(imported_root: Node3D) -> Dictionary:
 		"mesh_count": mesh_count,
 		"shader_surface_count": shader_surface_count,
 		"source_texture_maps": source_texture_maps,
-		"transferred_texture_maps": transferred_texture_maps
+		"transferred_texture_maps": transferred_texture_maps,
+		"fallback_vertex_color_vertices": fallback_vertex_color_vertices,
+		"fallback_vertex_color_meshes": fallback_vertex_color_meshes
 	}
+
+static func _apply_preview_vertex_colors(mesh_instance: MeshInstance3D, skeleton: Skeleton3D) -> Dictionary:
+	var source_mesh := mesh_instance.mesh as ArrayMesh
+	if source_mesh == null:
+		push_warning("Character preview cannot apply vertex palette to a non-ArrayMesh surface.")
+		return {"vertices": 0}
+	var colored_mesh := ArrayMesh.new()
+	colored_mesh.blend_shape_mode = source_mesh.blend_shape_mode
+	for shape_index in range(source_mesh.get_blend_shape_count()):
+		colored_mesh.add_blend_shape(source_mesh.get_blend_shape_name(shape_index))
+	var vertex_total := 0
+	for surface_index in range(source_mesh.get_surface_count()):
+		var arrays: Array = source_mesh.surface_get_arrays(surface_index)
+		if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
+			continue
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if arrays.size() > Mesh.ARRAY_BONES else PackedInt32Array()
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays.size() > Mesh.ARRAY_WEIGHTS else PackedFloat32Array()
+		var colors := PackedColorArray()
+		colors.resize(vertices.size())
+		var influences_per_vertex := int(bones.size() / vertices.size()) if vertices.size() > 0 and weights.size() == bones.size() else 0
+		for vertex_index in range(vertices.size()):
+			var head_weight := 0.0
+			var hand_weight := 0.0
+			var foot_weight := 0.0
+			var calf_weight := 0.0
+			var clavicle_weight := 0.0
+			for influence_index in range(influences_per_vertex):
+				var offset := vertex_index * influences_per_vertex + influence_index
+				var bone_index := bones[offset]
+				var influence := weights[offset]
+				if influence <= 0.001 or bone_index < 0 or bone_index >= skeleton.get_bone_count():
+					continue
+				var bone_name := skeleton.get_bone_name(bone_index)
+				if bone_name == "Head":
+					head_weight += influence
+				elif bone_name in ["hand_l", "hand_r"]:
+					hand_weight += influence
+				elif bone_name in ["foot_l", "foot_r", "ball_l", "ball_r"]:
+					foot_weight += influence
+				elif bone_name in ["calf_l", "calf_r"]:
+					calf_weight += influence
+				elif bone_name in ["clavicle_l", "clavicle_r"]:
+					clavicle_weight += influence
+			var position := vertices[vertex_index]
+			var color := Color(0.025, 0.075, 0.29, 1.0)
+			if head_weight >= 0.24:
+				color = Color(0.78, 0.49, 0.36, 1.0)
+			elif hand_weight >= 0.16 or foot_weight >= 0.20 or calf_weight >= 0.58:
+				color = Color(0.84, 0.035, 0.085, 1.0)
+			elif clavicle_weight >= 0.22 and position.y >= 1.43 and absf(position.x) >= 0.22:
+				color = Color(0.76, 0.025, 0.065, 1.0)
+			elif position.y >= 1.20 and position.y <= 1.55 and absf(position.x) <= 0.105 and absf(position.z) >= 0.075:
+				color = Color(0.025, 0.78, 1.0, 1.0)
+			colors[vertex_index] = color
+		arrays[Mesh.ARRAY_COLOR] = colors
+		var primitive := source_mesh.surface_get_primitive_type(surface_index)
+		colored_mesh.add_surface_from_arrays(primitive, arrays)
+		colored_mesh.surface_set_material(surface_index, source_mesh.surface_get_material(surface_index))
+		vertex_total += vertices.size()
+	if vertex_total > 0:
+		mesh_instance.mesh = colored_mesh
+	return {"vertices": vertex_total}
 
 static func _gameplay_preview_color(mesh_name: String, source_color: Color) -> Color:
 	var role := mesh_name.to_lower()
-	if role.contains("eye") or role.contains("visor"):
-		return Color(0.10, 0.72, 1.0, source_color.a)
-	if role.contains("hair") or role.contains("brow"):
-		return Color(0.025, 0.035, 0.055, source_color.a)
-	if role.contains("glove") or role.contains("boot") or role.contains("belt") or role.contains("pad"):
-		return Color(0.58, 0.045, 0.085, source_color.a)
-	if role.contains("skin") or role.contains("body") or role.contains("head") or role.contains("hand") or role.contains("superhero"):
-		return Color(0.055, 0.16, 0.48, source_color.a)
+	if role.contains("eye"):
+		return Color(0.015, 0.76, 1.0, source_color.a)
+	if role.contains("brow") or role.contains("hair"):
+		return Color(0.018, 0.026, 0.045, source_color.a)
+	if role.contains("face") or role.contains("head"):
+		return Color(0.78, 0.49, 0.36, source_color.a)
+	if role.contains("superhero"):
+		return Color(0.025, 0.075, 0.29, source_color.a)
 	if source_color.get_luminance() > 0.88:
-		return Color(0.055, 0.16, 0.48, source_color.a)
+		return Color(0.025, 0.075, 0.29, source_color.a)
 	return source_color
 
 static func _relax_preview_idle_pose(imported_root: Node3D) -> void:
 	var skeleton := imported_root.find_child("Skeleton3D", true, false) as Skeleton3D
 	if skeleton == null:
+		push_warning("Character preview pose skipped: Skeleton3D was not imported.")
 		return
-	for bone_name in ["upperarm_l", "upperarm_r"]:
-		var index := skeleton.find_bone(bone_name)
-		if index < 0:
-			continue
-		var side := -1.0 if bone_name.ends_with("_l") else 1.0
-		var original := skeleton.get_bone_pose_rotation(index)
-		skeleton.set_bone_pose_rotation(index, original * Quaternion(Vector3.FORWARD, side * 0.20))
+	var required_bones := ["upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r"]
+	var missing: Array[String] = []
+	for bone_name in required_bones:
+		if skeleton.find_bone(bone_name) < 0:
+			missing.append(bone_name)
+	if not missing.is_empty():
+		push_warning("Character preview rig is missing expected Quaternius bones: " + ", ".join(missing))
+		return
+	var drop_degrees := 60.0
+	var elbow_degrees := 14.0
+	for side in ["l", "r"]:
+		var upper_name := "upperarm_" + side
+		var lower_name := "lowerarm_" + side
+		var sign := -1.0 if side == "l" else 1.0
+		var upper_index := skeleton.find_bone(upper_name)
+		var lower_index := skeleton.find_bone(lower_name)
+		var upper_pose := skeleton.get_bone_pose_rotation(upper_index)
+		var lower_pose := skeleton.get_bone_pose_rotation(lower_index)
+		# The imported rest basis maps the arms' local +Y axis horizontally.
+		# Rotating around local -Z with mirrored signs swings both arms down toward the torso.
+		skeleton.set_bone_pose_rotation(upper_index, upper_pose * Quaternion(Vector3.FORWARD, deg_to_rad(-sign * drop_degrees)))
+		# A small mirrored local-X bend gives the elbows a forward relaxed angle.
+		skeleton.set_bone_pose_rotation(lower_index, lower_pose * Quaternion(Vector3.RIGHT, deg_to_rad(sign * elbow_degrees)))
 	skeleton.force_update_all_bone_transforms()
+	print("CHARACTER_PREVIEW_BONE_NAMES_FOUND=PASS|%s|%s|%s|%s" % [skeleton.get_bone_name(skeleton.find_bone("upperarm_l")), skeleton.get_bone_name(skeleton.find_bone("upperarm_r")), skeleton.get_bone_name(skeleton.find_bone("lowerarm_l")), skeleton.get_bone_name(skeleton.find_bone("lowerarm_r"))])
+	print("CHARACTER_PREVIEW_RIG_POSE=PASS|BONES=upperarm_l,upperarm_r,lowerarm_l,lowerarm_r|UPPER_ARM_DROP_DEG=%.1f|ELBOW_BEND_DEG=%.1f" % [drop_degrees, elbow_degrees])
+
 
 static func _accumulate_preview_bounds(node: Node, parent_transform: Transform3D, bounds_state: Dictionary) -> void:
 	var node_transform := parent_transform

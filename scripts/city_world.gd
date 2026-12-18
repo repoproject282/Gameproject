@@ -198,15 +198,12 @@ func _build_distant_horizon() -> void:
 		node.multimesh = multi
 		node.custom_aabb = AABB(Vector3(-650.0, 0.0, -650.0), Vector3(1300.0, 150.0, 1300.0))
 		add_child(node)
-	var facade := StandardMaterial3D.new()
-	facade.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	facade.vertex_color_use_as_albedo = true
-	facade.albedo_color = Color(0.12, 0.16, 0.23)
-	facade.roughness = 0.36
-	facade.metallic = 0.22
-	facade.emission_enabled = true
-	facade.emission = Color(0.18, 0.105, 0.052)
-	facade.emission_energy_multiplier = 0.12
+	var facade := ShaderMaterial.new()
+	facade.shader = preload("res://materials/distant_skyline_windows.gdshader")
+	facade.set_shader_parameter("window_grid", Vector2(6.0, 18.0))
+	facade.set_shader_parameter("window_emission_energy", 1.65)
+	facade.set_shader_parameter("window_fill", 0.68)
+	facade.set_shader_parameter("glass_roughness", 0.34)
 	for child in get_children():
 		if child is MultiMeshInstance3D and child.name.begins_with("Distant_City_Tier_"):
 			child.material_override = facade
@@ -238,8 +235,9 @@ func _set_skyline_tiers(batches: Array[MultiMesh], index: int, origin: Vector3, 
 	var mid := Transform3D(Basis.from_scale(mid_size), origin + Vector3(0.0, dimensions.y * 0.80, 0.0))
 	var crown_size := Vector3(dimensions.x * 0.52, dimensions.y * 0.13, dimensions.z * 0.56)
 	var crown := Transform3D(Basis.from_scale(crown_size), origin + Vector3(0.0, dimensions.y * 0.975, 0.0))
-	var tint := Color(0.19, 0.135, 0.105) if seed % 5 == 0 else Color(0.055, 0.105, 0.17)
-	tint *= 0.82 + float(seed % 7) * 0.035
+	# Moderate instance tints preserve visible dark-glass colour variation in the window shader.
+	var tint := Color(1.0, 0.70, 0.46) if seed % 5 == 0 else Color(0.62, 0.80, 1.0)
+	tint *= 0.88 + float(seed % 7) * 0.035
 	batches[0].set_instance_transform(index, base)
 	batches[1].set_instance_transform(index, mid)
 	batches[2].set_instance_transform(index, crown)

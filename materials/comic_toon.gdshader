@@ -5,6 +5,7 @@ uniform vec4 base_color : source_color = vec4(0.12, 0.32, 0.82, 1.0);
 uniform vec4 rim_color : source_color = vec4(0.20, 0.62, 1.0, 1.0);
 uniform float rim_strength : hint_range(0.0, 1.0) = 0.16;
 uniform float texture_strength : hint_range(0.0, 1.0) = 1.0;
+uniform bool use_vertex_color = false;
 uniform float comic_dot_strength : hint_range(0.0, 0.28) = 0.12;
 uniform float comic_dot_scale : hint_range(8.0, 128.0) = 54.0;
 uniform float comic_dot_angle : hint_range(-3.14159, 3.14159) = 0.785398;
@@ -36,7 +37,8 @@ void fragment() {
 	float distance_detail_weight = mix(0.30, 1.0, detail_fade);
 	vec3 sampled_texel = use_albedo_texture ? texture(albedo_texture, tiled_uv).rgb : vec3(1.0);
 	vec3 texel = mix(vec3(1.0), sampled_texel, texture_strength);
-	vec3 material_tint = base_color.rgb * texel;
+	vec3 vertex_tint = use_vertex_color ? COLOR.rgb : vec3(1.0);
+	vec3 material_tint = base_color.rgb * texel * vertex_tint;
 	float material_luminance = dot(material_tint, vec3(0.2126, 0.7152, 0.0722));
 	float shadow_tone = 1.0 - smoothstep(comic_shadow_threshold, comic_shadow_threshold + comic_shadow_softness, material_luminance);
 
