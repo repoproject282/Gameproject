@@ -22,29 +22,59 @@
     "bottom": "techwear_pants",
     "shoes": "combat_boots",
     "accessories": [
+      "leather_armor",
       "arm_guards",
-      "utility_belt"
+      "utility_belt",
+      "visor",
+      "neon_accents",
+      "sport_gloves",
+      "face_mask"
     ],
     "garmentStyles": {
       "techwear_jacket": {
-        "pattern": "solid",
-        "color": "#17345F",
-        "color2": "#B3293D"
+        "pattern": "techwear",
+        "color": "#102F5D",
+        "color2": "#26D1E7"
       },
       "techwear_pants": {
-        "pattern": "solid",
-        "color": "#101A2C",
-        "color2": "#B3293D"
+        "pattern": "techwear",
+        "color": "#09172D",
+        "color2": "#26D1E7"
+      },
+      "leather_armor": {
+        "pattern": "leather",
+        "color": "#0A1D3B",
+        "color2": "#C42D4A"
       },
       "arm_guards": {
         "pattern": "leather",
-        "color": "#17345F",
-        "color2": "#B3293D"
+        "color": "#113C70",
+        "color2": "#26D1E7"
       },
       "utility_belt": {
         "pattern": "leather",
-        "color": "#101522",
-        "color2": "#B3293D"
+        "color": "#080F20",
+        "color2": "#C42D4A"
+      },
+      "visor": {
+        "pattern": "solid",
+        "color": "#101A2C",
+        "color2": "#26D1E7"
+      },
+      "neon_accents": {
+        "pattern": "solid",
+        "color": "#26D1E7",
+        "color2": "#C42D4A"
+      },
+      "sport_gloves": {
+        "pattern": "leather",
+        "color": "#09172D",
+        "color2": "#26D1E7"
+      },
+      "face_mask": {
+        "pattern": "techwear",
+        "color": "#08162F",
+        "color2": "#26D1E7"
       }
     },
     "detail": "high",
