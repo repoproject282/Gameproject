@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: c53eb63b24155e87e8b028d2cac0c7e7123d5eed
+- Memory checkpoint base SHA: 28578a9af4e2230cc8cde577459c518d1481de91
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1065,3 +1065,12 @@
 - Promotion commit: `c53eb63b24155e87e8b028d2cac0c7e7123d5eed`. The production Quaternius hero GLB `assets/characters/quaternius_superhero_male_cc0.glb` remains unchanged at legacy blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; generated preview was not substituted for the production hero.
 - The asset builder's GITHUB_TOKEN push did not start the normal CI/APK workflows. This memory-only checkpoint commit is intended to trigger exact-HEAD `ci.yml` and `android-apk.yml` validation with all eight promoted assets present.
 - `_build_high_detail_armour()` remains disabled.
+
+
+## Boost VFX, distant skyline and QA HUD visual correction — 2026-12-18
+- Visual-fix source commit: 28578a9af4e2230cc8cde577459c518d1481de91 (parent e37806f4c5f229a109bd36fcafff8f83d1e5172d). Changed only `scripts/hero_controller.gd`, `scripts/city_world.gd`, `scripts/environment_art_direction.gd` and `src/qa/qa_telemetry_overlay.gd`.
+- Rebuilt the boost emitter as one 24-particle world-space stream with a 64x64 radial GradientTexture2D, additive billboard material, smooth alpha ramp and a 1.0-to-0.0 lifetime scale curve. Ready telemetry now reports stream count, per-stream count, total count and world-space mode.
+- Extended the city ground skirt to 1400m x 1400m and added one 48-instance MultiMesh ring of distant box-silhouette buildings at approximately 520m. Fog density/depth/sky-affect settings now blend the far city into the procedural sky.
+- Increased QA telemetry panel background opacity to 0.985 to prevent underlying HUD text from bleeding through the review panels; gameplay touch-control layout was not changed.
+- No production hero GLB was modified. Preserve `assets/characters/quaternius_superhero_male_cc0.glb` legacy blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`. `_build_high_detail_armour()` remains disabled.
+- Godot import/parse, rendered captures, CI and Android ARM64 export must be checked on the follow-up runs; this source commit alone is not visual or Fold 8 runtime sign-off.
