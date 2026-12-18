@@ -10,6 +10,7 @@
 - 81d9ad968cac52ad24ad7120f08cb5b2c7a4acff — Batch 3 Tasks 1–2: moved the campaign card below the emergency HUD; added hero animation configuration success/failure diagnostics with bound bone indices; added flight body pitch and stronger arm tuck. This commit combined the two already-applied tasks.
 - 2f0af449f03c85eefe86373cc534e64de80b8a22 — set flight arm tuck to 1.05 normally and 1.20 while boosting, matching the requested targets; retained existing skeleton compatibility checks.
 - e7e6056572a313e5928363e1f104888f91b4d807 — added explicit comic-toon role base colors and mesh/surface layout diagnostics in the rigged hero; added a non-colliding 320m × 320m asphalt city ground skirt. The Quaternius GLB has three mesh nodes with one surface/material primitive each and one shared source material; no separate skin surface exists.
+- fa4f9ca89bfb38cdabaf2f8c9b6025038f0b6147 — corrected the Quaternius upper-arm pose axis: flight tuck now uses mirrored Z rotation while retaining the small X pitch and existing thigh X flexion; non-flying idle/ground poses receive a neutral mirrored Z arm drop (1.22 rad) to avoid the default T-pose. Kept BONE_NAMES, pelvis/spine pose logic and skeleton compatibility checks unchanged. The rendered-capture validator's `VISIBLE_MESHES=4` failure is a QA threshold mismatch after the 35 high-detail armour attachments were removed; do not re-enable `_build_high_detail_armour()` to satisfy that stale mesh-count expectation.
 
 - 2026-12-18 hero suit-detail pass: added paired flank/clavicle/core panels plus bilateral upper-arm, thigh and shin armour/seam layers to the existing procedural hero enhancer. Uses existing toon materials, damage-reactive material registration and paired outline helper; no imported rig or animation library enabled. CI/render review pending; not visually approved and no Fold 8 performance claim.
 
@@ -46,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: e7e6056572a313e5928363e1f104888f91b4d807
+- Memory checkpoint base SHA: fa4f9ca89bfb38cdabaf2f8c9b6025038f0b6147
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
