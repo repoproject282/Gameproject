@@ -109,7 +109,7 @@ void UInvincibleMobileControls::AddActionButton(UCanvasPanel* Canvas, const FTex
     Button->SetContent(Text);
 
     UCanvasPanelSlot* Slot = Canvas->AddChildToCanvas(Button);
-    Slot->SetAnchors(FAnchors(1.0f, 1.0f));
+    Slot->SetAnchors(FAnchors(FVector2D(1.0f, 1.0f), FVector2D(1.0f, 1.0f)));
     Slot->SetAlignment(FVector2D(1.0f, 1.0f));
     Slot->SetPosition(FVector2D(-28.0f, -28.0f - VerticalOffset));
     Slot->SetSize(FVector2D(132.0f, 62.0f));
