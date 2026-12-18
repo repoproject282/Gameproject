@@ -50,8 +50,30 @@ jobs:
       - name: Commit generated assets to development
         if: success()
         run: |
+          mkdir -p /tmp/promoted_assets
+          cp -- assets/textures/generated/asphalt_road_albedo.png /tmp/promoted_assets/asphalt_road_albedo.png
+          cp -- assets/textures/generated/city_plaza_albedo.png /tmp/promoted_assets/city_plaza_albedo.png
+          cp -- assets/textures/generated/skyscraper_facade_albedo.png /tmp/promoted_assets/skyscraper_facade_albedo.png
+          cp -- assets/textures/generated/skyscraper_facade_emission.png /tmp/promoted_assets/skyscraper_facade_emission.png
+          cp -- assets/props/generated/rooftop_ac_unit.glb /tmp/promoted_assets/rooftop_ac_unit.glb
+          cp -- assets/props/generated/streetlamp_modern.glb /tmp/promoted_assets/streetlamp_modern.glb
+          cp -- assets/props/generated/response_beacon.glb /tmp/promoted_assets/response_beacon.glb
+          cp -- assets/characters/hero_multimaterial_preview.glb /tmp/promoted_assets/hero_multimaterial_preview.glb
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin development
+          git reset --hard origin/development
+
+          install -D /tmp/promoted_assets/asphalt_road_albedo.png assets/textures/generated/asphalt_road_albedo.png
+          install -D /tmp/promoted_assets/city_plaza_albedo.png assets/textures/generated/city_plaza_albedo.png
+          install -D /tmp/promoted_assets/skyscraper_facade_albedo.png assets/textures/generated/skyscraper_facade_albedo.png
+          install -D /tmp/promoted_assets/skyscraper_facade_emission.png assets/textures/generated/skyscraper_facade_emission.png
+          install -D /tmp/promoted_assets/rooftop_ac_unit.glb assets/props/generated/rooftop_ac_unit.glb
+          install -D /tmp/promoted_assets/streetlamp_modern.glb assets/props/generated/streetlamp_modern.glb
+          install -D /tmp/promoted_assets/response_beacon.glb assets/props/generated/response_beacon.glb
+          install -D /tmp/promoted_assets/hero_multimaterial_preview.glb assets/characters/hero_multimaterial_preview.glb
+
           git add -- \
             assets/textures/generated/asphalt_road_albedo.png \
             assets/textures/generated/city_plaza_albedo.png \
@@ -63,11 +85,10 @@ jobs:
             assets/characters/hero_multimaterial_preview.glb
           if git diff --cached --quiet; then
             echo "No generated asset changes to promote."
-            exit 0
+          else
+            git commit -m "Promote generated city textures, props, and hero preview"
+            git push origin HEAD:development
           fi
-          git commit -m "Promote generated city textures, props, and hero preview"
-          git pull --rebase --autostash origin development
-          git push origin HEAD:development
       - name: Upload generated review bundle
         uses: actions/upload-artifact@v4
         with:
