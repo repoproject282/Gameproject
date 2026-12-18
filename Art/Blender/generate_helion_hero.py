@@ -105,20 +105,20 @@ def make_animation(rig, name, frames):
 
 def main():
     clear_scene()
-    navy = make_material("Suit | Midnight Navy", (0.018, 0.045, 0.105), 0.28, 0.34)
-    blue = make_material("Suit | Cobalt Panels", (0.035, 0.19, 0.42), 0.32, 0.30)
+    navy = make_material("Suit | Midnight Navy", (0.018, 0.045, 0.105), 0.16, 0.48)
+    blue = make_material("Suit | Cobalt Panels", (0.035, 0.19, 0.42), 0.18, 0.43)
     red = make_material("Accent | Signal Red", (0.58, 0.045, 0.065), 0.18, 0.38)
-    graphite = make_material("Armour | Graphite", (0.055, 0.075, 0.10), 0.62, 0.28)
+    graphite = make_material("Armour | Graphite", (0.055, 0.075, 0.10), 0.38, 0.42)
     skin = make_material("Skin | Warm Neutral", (0.42, 0.24, 0.17), 0.0, 0.52)
     dark = make_material("Hair | Carbon", (0.012, 0.016, 0.022), 0.0, 0.72)
 
     parts = []
     # Core anatomy and torso armour.
     parts += [ellipsoid("Pelvis", (0, 0, 0.86), (0.25, 0.17, 0.20), navy)]
-    parts += [ellipsoid("Abdomen", (0, 0, 1.08), (0.245, 0.16, 0.27), navy)]
-    parts += [ellipsoid("Chest", (0, 0, 1.34), (0.35, 0.205, 0.30), navy)]
-    parts += [ellipsoid("Chest_Cobalt_Inset", (0, -0.194, 1.34), (0.245, 0.028, 0.205), blue)]
-    parts += [ellipsoid("Upper_Chest_Armour", (0, -0.205, 1.48), (0.27, 0.035, 0.105), graphite)]
+    parts += [ellipsoid("Abdomen", (0, 0, 1.08), (0.235, 0.15, 0.255), navy)]
+    parts += [ellipsoid("Chest", (0, 0, 1.34), (0.335, 0.19, 0.285), navy)]
+    parts += [ellipsoid("Chest_Cobalt_Inset", (0, -0.194, 1.34), (0.205, 0.014, 0.165), blue)]
+    parts += [ellipsoid("Upper_Chest_Armour", (0, -0.205, 1.48), (0.225, 0.018, 0.065), graphite)]
     parts += [ellipsoid("Neck", (0, 0, 1.57), (0.105, 0.105, 0.15), skin)]
     parts += [ellipsoid("Head", (0, -0.005, 1.78), (0.155, 0.15, 0.205), skin, segments=64, rings=48)]
     parts += [ellipsoid("Hair_Cap", (0, 0.005, 1.91), (0.16, 0.15, 0.095), dark)]
@@ -149,8 +149,8 @@ def main():
 
     # Shoulder shells, arms, gauntlets and hands.
     for side, s in (("L", -1), ("R", 1)):
-        parts += [ellipsoid(f"Shoulder_{side}", (s*0.37, 0, 1.42), (0.16, 0.17, 0.17), blue)]
-        parts += [ellipsoid(f"UpperArm_{side}", (s*0.445, 0, 1.20), (0.12, 0.13, 0.235), navy, rotation=(0, s*0.10, 0))]
+        parts += [ellipsoid(f"Shoulder_{side}", (s*0.37, 0, 1.42), (0.125, 0.145, 0.13), blue)]
+        parts += [ellipsoid(f"UpperArm_{side}", (s*0.445, 0, 1.20), (0.105, 0.115, 0.225), navy, rotation=(0, s*0.10, 0))]
         parts += [ellipsoid(f"Forearm_{side}", (s*0.52, -0.005, 0.94), (0.105, 0.115, 0.205), navy, rotation=(0, s*0.08, 0))]
         parts += [ellipsoid(f"Gauntlet_{side}", (s*0.535, -0.015, 0.82), (0.11, 0.12, 0.09), graphite)]
         parts += [ellipsoid(f"Hand_{side}", (s*0.55, -0.005, 0.70), (0.085, 0.07, 0.11), skin)]
