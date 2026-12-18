@@ -1,6 +1,7 @@
 # INVINCIBLE — Agent Continuity Memory
 
 ## Godot 4.8 Android build and visual QA — 2026-12-18
+- Animation polish in this checkpoint: state-driven torso motion is distributed across optional `spine_01` and `spine_02` bones when present, with a safe `spine_03` fallback. This improves pose articulation without enabling the mismatched 43-clip library; imported clip retargeting remains blocked pending rest-pose/deformation validation.
 - Godot 4.8.0 import/parse and live-scene self-tests passed on source 721546665d569394ce0ac06f944be7a9a76db8a8: 163/163 assertions. Android ARM64 debug APK export succeeded on that exact source; artifact 17187623536 (40,300,496-byte rebuild bundle), APK 36,133,091 bytes, SHA-256 32ae942e9438b1b4534ac31ace6fe61a857aaeafa2546701f6bbe4a3db946d46. Package com.originalstudio.superherogame, ABI arm64-v8a. This was produced by GitHub Actions hosted Linux, not built or installed on the user's phone; physical Fold 8 launch remains unverified.
 - Explicit Mobile/Vulkan capture job passed on Linux llvmpipe software rendering. Filmstrip review shows the base blue mannequin in T-pose with no convincing finished suit; this is a visual defect, not an approved final hero or device Vulkan benchmark. The capture report is technical render evidence only.
 - Hero candidate workflow initially failed because it required exact clip labels. Preview tooling now resolves aliases and logs actual clip names. First alias run selected Low punch rather than the more appropriate Punch combo clip; update scoring to prefer exact/prefix semantic matches before broad substring matches.
@@ -26,7 +27,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: a6ec84bdf10f27ad545be4db41b93ada72786280
+- Memory checkpoint base SHA: 1e23b576f78589c21635e0d6aa4212f63ba28fa2
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.

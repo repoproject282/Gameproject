@@ -13,6 +13,7 @@ const BONE_NAMES: Array[String] = [
 	"clavicle_r", "upperarm_r", "lowerarm_r", "hand_r",
 	"thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"
 ]
+const OPTIONAL_SPINE_BONES: Array[String] = ["spine_01", "spine_02"]
 const BONE_COMPATIBILITY = preload("res://scripts/hero_skeleton_compatibility.gd")
 const RESPONSE := 15.0
 const MAX_DELTA := 0.05
@@ -49,6 +50,12 @@ func configure(hero: CharacterBody3D, skeleton: Skeleton3D) -> bool:
 	_bone_indices.clear()
 	_base_rotations.clear()
 	_base_positions.clear()
+	for bone_name in OPTIONAL_SPINE_BONES:
+		var optional_index := BONE_COMPATIBILITY.resolve_bone_index(_skeleton, bone_name)
+		if optional_index >= 0:
+			_bone_indices[bone_name] = optional_index
+			_base_rotations[bone_name] = _skeleton.get_bone_pose_rotation(optional_index)
+			_base_positions[bone_name] = _skeleton.get_bone_pose_position(optional_index)
 	for bone_name in BONE_NAMES:
 		var bone_index := BONE_COMPATIBILITY.resolve_bone_index(_skeleton, bone_name)
 		if bone_index < 0:
@@ -65,7 +72,7 @@ func configure(hero: CharacterBody3D, skeleton: Skeleton3D) -> bool:
 	if not _configured:
 		return false
 	_register_qa()
-	print("ORIGINAL_HERO_ANIMATION=READY|BONES=%d|STATES=13|BASELINE_RELATIVE=YES|PROCESS_PRIORITY=%d" % [_bone_indices.size(), process_priority])
+	print("ORIGINAL_HERO_ANIMATION=READY|BONES=%d|OPTIONAL_SPINE_BONES=%d|STATES=13|BASELINE_RELATIVE=YES|PROCESS_PRIORITY=%d" % [BONE_NAMES.size(), _optional_spine_bone_count(), process_priority])
 	return true
 
 func _process(delta: float) -> void:
@@ -222,7 +229,7 @@ func _process(delta: float) -> void:
 
 	var pose_blend := (1.0 - exp(-RESPONSE * safe_delta)) * transition_weight
 	_apply_rotation("pelvis", pelvis_pose, pose_blend)
-	_apply_rotation("spine_03", spine_pose, pose_blend)
+	_apply_spine_pose(spine_pose, pose_blend)
 	_apply_rotation("neck_01", neck_pose, pose_blend)
 	_apply_rotation("Head", head_pose, pose_blend)
 	_apply_rotation("clavicle_l", Vector3(0.0, 0.0, gait * 0.035), pose_blend)
@@ -246,6 +253,29 @@ func _process(delta: float) -> void:
 	_pose_frames += 1
 	if _pose_frames == 30:
 		print("ORIGINAL_HERO_ANIMATION_PROFILE=ACTIVE|STATE=%d|POSE_FRAMES=%d|BASELINE_RELATIVE=YES" % [state, _pose_frames])
+
+func _apply_spine_pose(offset: Vector3, blend: float) -> void:
+	var has_upper := _bone_indices.has("spine_01")
+	var has_middle := _bone_indices.has("spine_02")
+	if has_upper and has_middle:
+		_apply_rotation("spine_01", offset * 0.24, blend)
+		_apply_rotation("spine_02", offset * 0.32, blend)
+		_apply_rotation("spine_03", offset * 0.44, blend)
+	elif has_middle:
+		_apply_rotation("spine_02", offset * 0.35, blend)
+		_apply_rotation("spine_03", offset * 0.65, blend)
+	elif has_upper:
+		_apply_rotation("spine_01", offset * 0.35, blend)
+		_apply_rotation("spine_03", offset * 0.65, blend)
+	else:
+		_apply_rotation("spine_03", offset, blend)
+
+func _optional_spine_bone_count() -> int:
+	var count := 0
+	for bone_name in OPTIONAL_SPINE_BONES:
+		if _bone_indices.has(bone_name):
+			count += 1
+	return count
 
 func _apply_rotation(bone_name: String, offset: Vector3, blend: float) -> void:
 	var bone_index := int(_bone_indices[bone_name])
@@ -282,6 +312,11 @@ func _register_qa() -> void:
 		return
 	runner.call("_check", "original_hero_animation_bound", _configured and _skeleton != null, "Original state-driven animation is bound only to the validated weighted skeleton")
 	runner.call("_check", "original_hero_animation_bone_coverage", _bone_indices.size() == BONE_NAMES.size(), "All 18 humanoid pose bones have cached rest rotations and positions")
+	var optional_spine_valid := _optional_spine_bone_count() <= OPTIONAL_SPINE_BONES.size()
+	for optional_name in OPTIONAL_SPINE_BONES:
+		if _bone_indices.has(optional_name):
+			optional_spine_valid = optional_spine_valid and _base_rotations.has(optional_name) and _base_positions.has(optional_name)
+	runner.call("_check", "original_hero_animation_optional_spine", optional_spine_valid, "Available upper and middle spine bones are cached and distributed without making them required")
 	var base := Quaternion.from_euler(Vector3(0.12, -0.08, 0.03))
 	var offset := Vector3(-0.42, 0.16, 0.28)
 	var target := base * Quaternion.from_euler(offset)
