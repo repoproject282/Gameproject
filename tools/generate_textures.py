@@ -18,7 +18,7 @@ fac=np.empty((N,N,3),np.float32); fac[:]=(24,43,61); fac[lit]=(173,111,62); fac[
 fac+=(np.sin(xf*4*np.pi+np.sin(yf*2*np.pi)*.4)*3+noise(32,6)+noise(128,2))[...,None]; save("skyscraper_facade_albedo.png",fac)
 emi=np.zeros_like(fac); emi[lit&~cool]=(92,40,12); emi[cool]=(12,62,84); emi[mull]=0; save("skyscraper_facade_emission.png",emi*.72)
 grain=noise(128,12)+noise(256,5)+rng.normal(0,2,(N,N)); base=35+grain; road=np.stack((base*.83,base*.91,base),-1)
-dash=(np.abs(x-N//2)<2)&((y%96)<48); road[dash]=(202,164,91); edge=(np.abs(x-38)<2)|(np.abs(x-(N-38))<2); road[edge]=(130,132,126); save("asphalt_road_albedo.png",road)
+dash=(np.abs(x-N//2)<2)&((y%128)<64); road[dash]=(202,164,91); edge=(np.abs(x-38)<2)|(np.abs(x-(N-38))<2); road[edge]=(130,132,126); save("asphalt_road_albedo.png",road)
 tx=(x+((y//64)%2)*32)%64; joint=(tx<3)|(y%64<3); v=67+noise(48,7)+noise(192,2.5); plaza=np.stack((v,v+6,v+15),-1); plaza[joint]=(29,36,46); save("city_plaza_albedo.png",plaza)
 for p in sorted(OUT.glob("*.png")):
  im=Image.open(p)
