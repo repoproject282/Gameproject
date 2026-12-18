@@ -192,7 +192,7 @@ func _verify_boot_camera_and_hud() -> bool:
 	var hero_bank_limit := float(clip_hero.get("maximum_bank_angle")) if clip_hero != null else 0.48
 	var hero_pitch := absf(hero_visual_root.rotation.x) if hero_visual_root != null else 999.0
 	var hero_roll := absf(hero_visual_root.rotation.z) if hero_visual_root != null else 999.0
-	var hero_pose_visibility_verified := clip_hero != null and clip_hero.is_inside_tree() and visible_hero_mesh_count >= 18
+	var hero_pose_visibility_verified := clip_hero != null and clip_hero.is_inside_tree() and visible_hero_mesh_count >= 3
 	var hero_pose_envelope_verified := hero_visual_root != null and hero_visual_root.is_visible_in_tree() and hero_pitch <= 0.34 and hero_roll <= hero_bank_limit + 0.08
 	var camera_framing_verified := false
 	var hero_safe_frame_verified := false

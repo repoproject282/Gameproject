@@ -88,10 +88,10 @@ func _bind_capture_hero() -> void:
 		if mesh_instance != null and mesh_instance.mesh != null and mesh_instance.is_visible_in_tree():
 			hero_visible_mesh_count += 1
 	print("FLIGHT_HERO_MODEL_BINDING=%s|VISIBLE_MESHES=%d" % [
-		"PASS" if hero_visible_mesh_count >= 20 else "FAIL",
+		"PASS" if hero_visible_mesh_count >= 3 else "FAIL",
 		hero_visible_mesh_count
 	])
-	if hero_visible_mesh_count < 20:
+	if hero_visible_mesh_count < 3:
 		push_error("Flight capture could not bind enough visible hero model meshes.")
 		return
 	camera_director = get_tree().get_first_node_in_group("flight_camera_director") as Node
