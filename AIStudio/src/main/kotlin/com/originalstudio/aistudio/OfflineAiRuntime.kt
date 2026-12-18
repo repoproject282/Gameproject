@@ -33,11 +33,9 @@ class OfflineAiRuntime(context: Context) {
             return CheckResult("Unavailable", false, 0, "AI runtime requires a 64-bit ARM Android device.")
         }
         return try {
-            val qnnLibrary = File(appContext.applicationInfo.nativeLibraryDir, "libonnxruntime_providers_qnn.so")
-            if (!qnnLibrary.isFile) {
+            if (!ensureQnnRegistered()) {
                 return CheckResult(environment.version, false, 0, "ONNX Runtime loaded, but the Qualcomm QNN provider library is missing from this APK.")
             }
-            environment.registerExecutionProviderLibrary(QNN_REGISTRATION_NAME, qnnLibrary.absolutePath)
             val devices = environment.epDevices
             val qnnDevices = devices.filter { it.epName == QNN_EP_NAME }
             val npuCount = qnnDevices.count { it.device.type == OrtHardwareDevice.OrtHardwareDeviceType.NPU }
@@ -57,9 +55,7 @@ class OfflineAiRuntime(context: Context) {
         require(modelFile.isFile && modelFile.extension.equals("onnx", ignoreCase = true)) {
             "Choose a valid ONNX model file."
         }
-        val qnnLibrary = File(appContext.applicationInfo.nativeLibraryDir, "libonnxruntime_providers_qnn.so")
-        require(qnnLibrary.isFile) { "Qualcomm QNN provider is not packaged in this app." }
-        environment.registerExecutionProviderLibrary(QNN_REGISTRATION_NAME, qnnLibrary.absolutePath)
+        require(ensureQnnRegistered()) { "Qualcomm QNN provider is not packaged in this app." }
         val npuDevices: List<OrtEpDevice> = environment.epDevices.filter {
             it.epName == QNN_EP_NAME && it.device.type == OrtHardwareDevice.OrtHardwareDeviceType.NPU
         }
@@ -79,6 +75,18 @@ class OfflineAiRuntime(context: Context) {
         }
     }
 
+    private fun ensureQnnRegistered(): Boolean {
+        val qnnLibrary = File(appContext.applicationInfo.nativeLibraryDir, "libonnxruntime_providers_qnn.so")
+        if (!qnnLibrary.isFile) return false
+        synchronized(registrationLock) {
+            if (!qnnRegistered) {
+                environment.registerExecutionProviderLibrary(QNN_REGISTRATION_NAME, qnnLibrary.absolutePath)
+                qnnRegistered = true
+            }
+        }
+        return true
+    }
+
     @Synchronized
     fun closeModel() {
         activeSession?.close()
@@ -88,6 +96,8 @@ class OfflineAiRuntime(context: Context) {
     }
 
     companion object {
+        private val registrationLock = Any()
+        @Volatile private var qnnRegistered = false
         private const val QNN_REGISTRATION_NAME = "AIStudioQNN"
         private const val QNN_EP_NAME = "QNNExecutionProvider"
     }
