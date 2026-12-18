@@ -307,8 +307,20 @@ def main():
     scene.render.image_settings.file_format = "PNG"
     scene.render.filepath = str(OUTPUT / "Helion_Hero_Review.png")
 
-    # Render a genuine review image before export; it is not a gameplay capture.
-    bpy.ops.render.render(write_still=True)
+    # Render genuine multi-angle review images before export; these are asset QA,
+    # not gameplay captures. Front/side/back views expose silhouette and proportion
+    # defects that a single three-quarter render can hide.
+    review_views = (
+        ("Helion_Hero_Review.png", (0.0, -5.8, 1.05)),
+        ("Helion_Hero_Review_Side.png", (5.8, 0.0, 1.05)),
+        ("Helion_Hero_Review_Back.png", (0.0, 5.8, 1.05)),
+    )
+    for filename, camera_location in review_views:
+        camera.location = camera_location
+        direction = Vector((0, 0, 0.98)) - camera.location
+        camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        scene.render.filepath = str(OUTPUT / filename)
+        bpy.ops.render.render(write_still=True)
 
     # Export only the high-detail mesh and armature. Keep the LOD and review rig in the .blend.
     bpy.ops.object.select_all(action="DESELECT")
