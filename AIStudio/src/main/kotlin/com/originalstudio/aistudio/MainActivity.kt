@@ -315,7 +315,7 @@ class MainActivity : Activity() {
             val row = IntArray(current.width)
             var hasPaintedPixel = false
             for (y in 0 until current.height) {
-                current.getPixels(row, 0, current.width, y, 1)
+                current.getPixels(row, 0, current.width, 0, y, current.width, 1)
                 if (row.any { Color.alpha(it) != 0 }) {
                     hasPaintedPixel = true
                     break
