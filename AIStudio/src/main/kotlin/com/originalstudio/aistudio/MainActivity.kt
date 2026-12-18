@@ -21,6 +21,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -267,6 +268,12 @@ class MainActivity : Activity() {
                             if (!mask.compress(Bitmap.CompressFormat.PNG, 100, output)) throw IllegalStateException("Could not encode selection mask")
                         }
                     } finally { mask.recycle() }
+                    val thumbnail = imageCanvas.thumbnailCopy()
+                    try {
+                        File(folder, "thumbnail.jpg").outputStream().use { output ->
+                            if (!thumbnail.compress(Bitmap.CompressFormat.JPEG, 82, output)) throw IllegalStateException("Could not create project thumbnail")
+                        }
+                    } finally { thumbnail.recycle() }
                     val meta = JSONObject().put("id", id).put("name", name)
                         .put("photoUri", uri.toString()).put("prompt", prompt.text.toString())
                         .put("maskWidth", imageCanvas.imageWidth()).put("maskHeight", imageCanvas.imageHeight())
@@ -293,11 +300,21 @@ class MainActivity : Activity() {
             try {
                 val meta = JSONObject(File(folder, "project.json").readText())
                 val name = meta.optString("name", "Untitled edit")
-                val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 14, 0, 14) }
-                row.addView(TextView(this).apply { text = name; textSize = 17f; setTextColor(Color.WHITE) })
-                row.addView(TextView(this).apply { text = "Saved on this device"; textSize = 11f; setTextColor(Color.GRAY) })
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 14, 0, 14); gravity = Gravity.CENTER_VERTICAL }
+                val thumbFile = File(folder, "thumbnail.jpg")
+                val preview = ImageView(this).apply {
+                    if (thumbFile.isFile) setImageBitmap(BitmapFactory.decodeFile(thumbFile.absolutePath))
+                    else setImageResource(android.R.drawable.ic_menu_gallery)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    layoutParams = LinearLayout.LayoutParams((104 * resources.displayMetrics.density).toInt(), (88 * resources.displayMetrics.density).toInt())
+                }
+                row.addView(preview)
+                val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 0, 0, 0); layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
+                details.addView(TextView(this).apply { text = name; textSize = 16f; setTextColor(Color.WHITE) })
+                details.addView(TextView(this).apply { text = "Saved locally"; textSize = 11f; setTextColor(Color.GRAY) })
                 val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 actions.addView(actionButton("Open") { openSavedProject(folder) }, weightedParams())
+                actions.addView(actionButton("Rename") { renameSavedProject(folder, name) }, weightedParams())
                 actions.addView(actionButton("Delete") {
                     AlertDialog.Builder(this@MainActivity).setTitle("Delete $name?")
                         .setMessage("This permanently deletes this saved project from this device.")
@@ -305,11 +322,32 @@ class MainActivity : Activity() {
                             folder.deleteRecursively(); showSavedProjects()
                         }.show()
                 }, weightedParams())
-                row.addView(actions); list.addView(row)
+                details.addView(actions); row.addView(details); list.addView(row)
             } catch (_: Exception) { }
         }
         page.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(page)
+    }
+
+    private fun renameSavedProject(folder: File, currentName: String) {
+        val field = EditText(this).apply { setText(currentName); setSelection(text.length); hint = "Project name" }
+        AlertDialog.Builder(this).setTitle("Rename project").setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val nextName = field.text.toString().trim()
+                if (nextName.isBlank()) {
+                    Toast.makeText(this, "A project name is required", Toast.LENGTH_SHORT).show()
+                } else try {
+                    val file = File(folder, "project.json")
+                    val meta = JSONObject(file.readText()).put("name", nextName)
+                    val temp = File(folder, "project.json.tmp")
+                    temp.writeText(meta.toString())
+                    if (!temp.renameTo(file)) throw IllegalStateException("Could not update project name")
+                    showSavedProjects()
+                } catch (error: Exception) {
+                    Toast.makeText(this, "Rename failed: ${error.localizedMessage ?: "unknown error"}", Toast.LENGTH_LONG).show()
+                }
+            }.show()
     }
 
     private fun openSavedProject(folder: File) {
@@ -467,6 +505,11 @@ class MainActivity : Activity() {
         }
 
         fun hasImage() = bitmap != null
+        fun thumbnailCopy(): Bitmap {
+            val source = bitmap ?: throw IllegalStateException("No photo is open")
+            val scale = minOf(1f, 480f / maxOf(source.width, source.height))
+            return Bitmap.createScaledBitmap(source, (source.width * scale).toInt().coerceAtLeast(1), (source.height * scale).toInt().coerceAtLeast(1), true)
+        }
         fun imageWidth() = bitmap?.width ?: 0
         fun imageHeight() = bitmap?.height ?: 0
         fun zoom() = zoomFactor
