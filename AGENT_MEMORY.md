@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: dd75e1b4742ea09829b85dae057bf51ca4bcf364
+- Memory checkpoint base SHA: bdbab41e7d97c9f03acc6569f9816403042e637b
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1161,3 +1161,11 @@
 - Canonical first-parent checkpoint corrected from the stale \`1e4b98969d573d487359d6f9e84d2982f0bd2000\` to the exact source commit \`dd75e1b4742ea09829b85dae057bf51ca4bcf364\`. This memory-only commit must have \`dd75e1b4742ea09829b85dae057bf51ca4bcf364\` as its immediate first parent to satisfy \`scripts/ci/audit_agent_memory.py\`.
 - Preserved the protected source asset \`assets/characters/quaternius_superhero_male_cc0.glb\` at legacy blob SHA \`b3fd79533fdb9fcedd077744f7e120920eb6cc97\`; \`_build_high_detail_armour()\` remains disabled. No workflow files, main branch, or protected hero asset were modified.
 - CI and Android ARM64 export/rendered review are pending on the new memory checkpoint push. No physical Fold 8 validation is claimed.
+
+
+## Preview pose GDScript type-check follow-up — 2026-12-18
+- Source correction commit: \`bdbab41e7d97c9f03acc6569f9816403042e637b\` (parent \`5733b8e8e37867cffadd848490aafaa6759bc2b2\`). Changed only \`src/qa/character_asset_clip_qa.gd\`.
+- Exact-head Mobile/Vulkan preview attempt exposed a static GDScript type inference error in the pose loop: the loop variable was Variant, so Godot could not infer \`upper_name\` and \`lower_name\` when concatenating bone prefixes. Converted the loop value explicitly to a String and annotated the derived names/sign value.
+- This is a compile-only correction. The prior run failed before calling \`create_comic_material_preview()\`; therefore palette, skin-weight fallback, and visible pose still require a fresh rendered capture. Runtime bone names identified from the protected GLB remain \`upperarm_l\`, \`upperarm_r\`, \`lowerarm_l\`, and \`lowerarm_r\`.
+- Updated the canonical checkpoint to the exact immediate first parent source commit \`bdbab41e7d97c9f03acc6569f9816403042e637b\`. This memory-only commit must have \`bdbab41e7d97c9f03acc6569f9816403042e637b\` as its first parent.
+- Protected Quaternius asset SHA remains \`b3fd79533fdb9fcedd077744f7e120920eb6cc97\`; \`_build_high_detail_armour()\` remains disabled. No workflow files or main branch were changed.
