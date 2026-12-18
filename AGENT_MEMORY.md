@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: b5f7304c75283eff773bb02aba1732b0e118a8ad
+- Memory checkpoint base SHA: c53eb63b24155e87e8b028d2cac0c7e7123d5eed
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1058,3 +1058,10 @@
 - Parent development commit: b5f7304c75283eff773bb02aba1732b0e118a8ad. Replaced the asset promotion rebase flow with a temporary staging reset: copy only the eight allowlisted generated files into /tmp/promoted_assets, fetch origin/development, hard-reset to origin/development, restore only those eight files, stage only those paths, skip an empty staged diff, otherwise commit and push HEAD:development without force.
 - The production hero GLB is excluded from the copy, restore and git-add allowlists; it must never be overwritten by generated preview output.
 - Preserve the Quaternius legacy blob SHA b3fd79533fdb9fcedd077744f7e120920eb6cc97. _build_high_detail_armour() remains disabled.
+
+## Generated city assets promoted to development — 2026-12-18
+- Asset generation and promotion workflow run 50300794277 completed successfully. Its generated review bundle is artifact 17228552730 (736,593 bytes).
+- All eight approved outputs are now committed on development: `assets/textures/generated/asphalt_road_albedo.png`, `assets/textures/generated/city_plaza_albedo.png`, `assets/textures/generated/skyscraper_facade_albedo.png`, `assets/textures/generated/skyscraper_facade_emission.png` (four 512x512 PNG textures); `assets/props/generated/rooftop_ac_unit.glb`, `assets/props/generated/streetlamp_modern.glb`, `assets/props/generated/response_beacon.glb` (three generated props); and `assets/characters/hero_multimaterial_preview.glb` (separate preview only).
+- Promotion commit: `c53eb63b24155e87e8b028d2cac0c7e7123d5eed`. The production Quaternius hero GLB `assets/characters/quaternius_superhero_male_cc0.glb` remains unchanged at legacy blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; generated preview was not substituted for the production hero.
+- The asset builder's GITHUB_TOKEN push did not start the normal CI/APK workflows. This memory-only checkpoint commit is intended to trigger exact-HEAD `ci.yml` and `android-apk.yml` validation with all eight promoted assets present.
+- `_build_high_detail_armour()` remains disabled.
