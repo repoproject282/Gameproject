@@ -88,6 +88,14 @@ class OfflineAiRuntime(context: Context) {
     }
 
     @Synchronized
+    fun inspectModel(modelFile: File): String {
+        val session = openQnnModel(modelFile)
+        val inputs = session.inputInfo.entries.joinToString(separator = "\\n") { "${it.key}: ${it.value.info}" }
+        val outputs = session.outputInfo.entries.joinToString(separator = "\\n") { "${it.key}: ${it.value.info}" }
+        return "LaMa ONNX model opened with a QNN NPU session. CPU fallback may handle unsupported operators.\\nInputs:\\n$inputs\\nOutputs:\\n$outputs\\nNo image inference has been run yet."
+    }
+
+    @Synchronized
     fun closeModel() {
         activeSession?.close()
         activeSession = null
