@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: be311af50dd070790f99bcd10560fe45c8a6863c
+- Memory checkpoint base SHA: f6c2912ea8b3d784f4e6d161fd754ed02410783a
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1040,3 +1040,10 @@
 
 - Follow-up material wiring fix: generated facade albedo/emission maps are assigned after the shared surface-profile helper so the helper cannot overwrite them; road and plaza maps remain scoped to the road/plaza surfaces. This fix is included before asset workflow validation.
 - Texture tiling refinement: asphalt dash cadence now repeats every 128 pixels, exactly dividing the 512px texture, so the lane-marking pattern also wraps seamlessly at the vertical image edge.
+
+
+## Generated city asset promotion and MultiMesh integration — 2026-12-18
+- Parent development commit: f6c2912ea8b3d784f4e6d161fd754ed02410783a. Added a contents:write GitHub Actions promotion step after asset validation; it stages only the four generated PNGs, three city-prop GLBs and separate hero_multimaterial_preview.glb, skips empty commits, and rebases development before pushing. The production hero GLB is excluded.
+- Wired scripts/city_world.gd to load generated props only when ResourceLoader.exists() succeeds, extract the first MeshInstance3D mesh from each PackedScene, and render each asset category in one MultiMeshInstance3D batch. Planned placements: rooftop AC 8, avenue streetlamps 12, district response beacons 5. Missing/unreadable props safely skip their batch.
+- Asset source artifact 17226718190 (run 50297398073) validation: hero preview 65 bones / 14,398 triangles; rooftop_ac_unit 152 triangles; streetlamp_modern 124 triangles; response_beacon 124 triangles; all four 512x512 PNG textures generated. These are source artifact validation counts, not post-import runtime measurements.
+- Preserve Quaternius legacy Git blob SHA b3fd79533fdb9fcedd077744f7e120920eb6cc97. _build_high_detail_armour() remains disabled. Fold 8 visual/performance verification is pending.
