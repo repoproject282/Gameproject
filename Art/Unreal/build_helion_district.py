@@ -21,7 +21,8 @@ HERO_FBX = GENERATED / "Helion_Hero.fbx"
 CITY_FBX = GENERATED / "Helion_District.fbx"
 CONTENT_HERO = "/Game/Characters/Helion"
 CONTENT_CITY = "/Game/World/HelionDistrict"
-MAP_PATH = "/Game/Maps/HelionDistrict"
+# Keep the generated district on the project-configured startup map so packaged builds load it.
+MAP_PATH = "/Game/Maps/FlightTest"
 
 def require_file(path):
     if not path.is_file():
