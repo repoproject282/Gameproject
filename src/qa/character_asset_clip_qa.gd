@@ -254,6 +254,10 @@ static func _apply_preview_vertex_colors(mesh_instance: MeshInstance3D, skeleton
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays.size() > Mesh.ARRAY_WEIGHTS else PackedFloat32Array()
 		var colors := PackedColorArray()
 		colors.resize(vertices.size())
+		var skin_vertices := 0
+		var red_vertices := 0
+		var cyan_vertices := 0
+		var blue_vertices := 0
 		var influences_per_vertex := int(bones.size() / vertices.size()) if vertices.size() > 0 and weights.size() == bones.size() else 0
 		for vertex_index in range(vertices.size()):
 			var head_weight := 0.0
@@ -280,14 +284,22 @@ static func _apply_preview_vertex_colors(mesh_instance: MeshInstance3D, skeleton
 					clavicle_weight += influence
 			var position := vertices[vertex_index]
 			var color := Color(0.025, 0.075, 0.29, 1.0)
-			if head_weight >= 0.24:
-				color = Color(0.78, 0.49, 0.36, 1.0)
+			if head_weight >= 0.08 or position.y >= 1.62:
+				# The GLB face/head vertices reach y=1.81; this geometric fallback
+				# keeps skin colour correct even if an importer remaps skin joint order.
+				color = Color(0.82, 0.47, 0.33, 1.0)
+				skin_vertices += 1
 			elif hand_weight >= 0.16 or foot_weight >= 0.20 or calf_weight >= 0.58:
 				color = Color(0.84, 0.035, 0.085, 1.0)
+				red_vertices += 1
 			elif clavicle_weight >= 0.22 and position.y >= 1.43 and absf(position.x) >= 0.22:
 				color = Color(0.76, 0.025, 0.065, 1.0)
+				red_vertices += 1
 			elif position.y >= 1.20 and position.y <= 1.55 and absf(position.x) <= 0.105 and absf(position.z) >= 0.075:
 				color = Color(0.025, 0.78, 1.0, 1.0)
+				cyan_vertices += 1
+			else:
+				blue_vertices += 1
 			colors[vertex_index] = color
 		arrays[Mesh.ARRAY_COLOR] = colors
 		var primitive := source_mesh.surface_get_primitive_type(surface_index)
@@ -296,7 +308,8 @@ static func _apply_preview_vertex_colors(mesh_instance: MeshInstance3D, skeleton
 		vertex_total += vertices.size()
 	if vertex_total > 0:
 		mesh_instance.mesh = colored_mesh
-	return {"vertices": vertex_total}
+	print("CHARACTER_PREVIEW_VERTEX_PALETTE_COUNTS=SKIN:%d|RED:%d|CYAN:%d|BLUE:%d" % [skin_vertices, red_vertices, cyan_vertices, blue_vertices])
+	return {"vertices": vertex_total, "skin_vertices": skin_vertices, "red_vertices": red_vertices, "cyan_vertices": cyan_vertices, "blue_vertices": blue_vertices}
 
 static func _gameplay_preview_color(mesh_name: String, source_color: Color) -> Color:
 	var role := mesh_name.to_lower()
