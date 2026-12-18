@@ -223,7 +223,7 @@ def main():
         light.rotation_euler = (Vector((0, 0, 1.0)) - light.location).to_track_quat("-Z", "Y").to_euler()
 
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_x = 1200
     scene.render.resolution_y = 1600
     scene.render.resolution_percentage = 100
