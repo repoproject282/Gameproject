@@ -128,9 +128,8 @@ def main():
     scene.view_settings.look="AgX - Medium High Contrast"
     scene.view_settings.exposure=2.0
     scene.view_settings.gamma=1.0
-    scene.eevee.use_gtao=True
-    scene.eevee.gtao_distance=3.0
-    scene.eevee.gtao_factor=1.18
+    # Blender 5.2 Eevee Next no longer exposes the legacy GTAO scene properties.
+    # Keep the brighter daylight and ambient lighting without deprecated settings.
     scene.render.image_settings.file_format="PNG"; scene.render.filepath=str(OUTPUT/"Helion_District_Review.png"); scene.world.color=(0.12,0.14,0.18)
     bpy.ops.object.select_all(action="DESELECT")
     meshes=[o for o in c.objects if o.type=="MESH"]
