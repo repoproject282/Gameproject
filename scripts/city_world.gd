@@ -9,9 +9,9 @@ const MODKIT_CRATE_STACK: PackedScene = preload("res://assets/modkit/SM_Crate_St
 const MODKIT_DEBRIS_SCATTER: PackedScene = preload("res://assets/modkit/SM_Debris_Scatter.glb")
 
 const BUILDING_PALETTE: Array[Color] = [
-	Color(0.30, 0.39, 0.52), Color(0.58, 0.31, 0.23),
-	Color(0.25, 0.43, 0.45), Color(0.43, 0.32, 0.52),
-	Color(0.62, 0.52, 0.36), Color(0.27, 0.42, 0.32)
+	Color(0.26, 0.32, 0.42), Color(0.46, 0.28, 0.23),
+	Color(0.23, 0.35, 0.38), Color(0.35, 0.29, 0.42),
+	Color(0.50, 0.43, 0.32), Color(0.24, 0.34, 0.28)
 ]
 const LANDMARKS: Array[Dictionary] = [
 	{"id":"civic_spire","name":"Civic Spire","position":Vector3(-42, 0, -42), "kind":"DISTRICT LANDMARK"},
@@ -155,7 +155,7 @@ func _remaining_mission_hostiles() -> int:
 	return remaining
 
 func _build_roads() -> void:
-	var road_material := _material(Color(0.72, 0.76, 0.84), false, "asphalt")
+	var road_material := _material(Color(0.18, 0.20, 0.24), false, "asphalt")
 	var marking_material := _material(Color(0.95, 0.78, 0.30), false, "paint")
 	for offset in [-64.0, -32.0, 0.0, 32.0, 64.0]:
 		_add_box("Road_EW_%s" % str(offset), Vector3(180, 0.08, 12), Vector3(0, 0.035, offset), road_material, false)
@@ -163,7 +163,7 @@ func _build_roads() -> void:
 		for lane in [-1.8, 1.8]:
 			_add_box("LaneMark_EW", Vector3(180, 0.025, 0.12), Vector3(0, 0.09, offset + lane), marking_material, false)
 			_add_box("LaneMark_NS", Vector3(0.12, 0.025, 180), Vector3(offset + lane, 0.09, 0), marking_material, false)
-	var plaza_material := _material(Color(0.72, 0.76, 0.82), false, "pavers")
+	var plaza_material := _material(Color(0.36, 0.39, 0.44), false, "pavers")
 	_add_box("Helix_Plaza_Paving", Vector3(22, 0.12, 22), Vector3(42, 0.12, -42), plaza_material, false)
 
 func _build_street_lights() -> void:
@@ -311,28 +311,22 @@ func _build_city_blocks() -> void:
 func _add_city_tower(seed: int, x: float, z: float, width: float, height: float, depth: float, shell_material: StandardMaterial3D) -> void:
 	var podium := MeshInstance3D.new()
 	podium.name = "District_Tower_Podium_%02d" % seed
-	var podium_mesh := CylinderMesh.new()
-	podium_mesh.top_radius = 0.96
-	podium_mesh.bottom_radius = 1.0
-	podium_mesh.height = 1.8
-	podium_mesh.radial_segments = 12
+	var podium_mesh := BoxMesh.new()
+	podium_mesh.size = Vector3(width * 1.08, 2.2, depth * 1.08)
 	podium.mesh = podium_mesh
-	podium.scale = Vector3(width * 0.52, 1.0, depth * 0.52)
-	podium.position = Vector3(x, 0.9, z)
+	podium.scale = Vector3.ONE
+	podium.position = Vector3(x, 1.1, z)
 	podium.material_override = shell_material
 	podium.add_to_group("comic_toon_surfaces")
 	add_child(podium)
 
 	var tower := MeshInstance3D.new()
 	tower.name = "District_TaperedTower_%02d" % seed
-	var tower_mesh := CylinderMesh.new()
-	tower_mesh.top_radius = 0.88 if seed % 3 == 0 else 0.94
-	tower_mesh.bottom_radius = 1.0
-	tower_mesh.height = height - 1.8
-	tower_mesh.radial_segments = 12
+	var tower_mesh := BoxMesh.new()
+	tower_mesh.size = Vector3(width, height - 2.2, depth)
 	tower.mesh = tower_mesh
-	tower.scale = Vector3(width * 0.5, 1.0, depth * 0.5)
-	tower.position = Vector3(x, height * 0.5 + 0.9, z)
+	tower.scale = Vector3.ONE
+	tower.position = Vector3(x, (height - 2.2) * 0.5 + 2.2, z)
 	tower.material_override = shell_material
 	tower.add_to_group("comic_toon_surfaces")
 	add_child(tower)
@@ -340,42 +334,35 @@ func _add_city_tower(seed: int, x: float, z: float, width: float, height: float,
 	var collision := StaticBody3D.new()
 	collision.name = "District_Tower_%02d_Collision" % seed
 	var collision_shape := CollisionShape3D.new()
-	var cylinder := CylinderShape3D.new()
-	cylinder.radius = maxf(width, depth) * 0.51
-	cylinder.height = height
-	collision_shape.shape = cylinder
+	var box := BoxShape3D.new()
+	box.size = Vector3(width, height, depth)
+	collision_shape.shape = box
 	collision.add_child(collision_shape)
 	collision.position = Vector3(x, height * 0.5, z)
 	add_child(collision)
 
-	# A stepped crown and a thin luminous roof ring break the repetitive skyline.
+	# A stepped crown and thin architectural cornice finish the skyline.
 	var crown_height := clampf(height * 0.13, 3.2, 5.2)
 	var crown := MeshInstance3D.new()
 	crown.name = "District_Tower_Crown_%02d" % seed
-	var crown_mesh := CylinderMesh.new()
-	crown_mesh.top_radius = 0.72
-	crown_mesh.bottom_radius = 0.91
-	crown_mesh.height = crown_height
-	crown_mesh.radial_segments = 12
+	var crown_mesh := BoxMesh.new()
+	crown_mesh.size = Vector3(width * 0.72, crown_height, depth * 0.72)
 	crown.mesh = crown_mesh
-	crown.scale = Vector3(width * 0.45, 1.0, depth * 0.45)
-	crown.position = Vector3(x, height + crown_height * 0.5 - 0.22, z)
+	crown.scale = Vector3.ONE
+	crown.position = Vector3(x, height + crown_height * 0.5 - 0.1, z)
 	crown.material_override = _material(shell_material.albedo_color.lightened(0.13), false, "metal")
 	crown.add_to_group("comic_toon_surfaces")
 	add_child(crown)
 
 	var crown_ring := MeshInstance3D.new()
 	crown_ring.name = "District_Tower_CrownRing_%02d" % seed
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 0.90
-	ring_mesh.outer_radius = 1.0
-	ring_mesh.rings = 12
-	ring_mesh.ring_segments = 24
+	var ring_mesh := BoxMesh.new()
+	ring_mesh.size = Vector3(width * 0.78, 0.35, depth * 0.78)
 	crown_ring.mesh = ring_mesh
-	crown_ring.scale = Vector3(width * 0.44, depth * 0.44, 1.0)
-	crown_ring.rotation_degrees.x = 90.0
-	crown_ring.position = Vector3(x, height + 0.12, z)
-	crown_ring.material_override = _material(BUILDING_PALETTE[seed % BUILDING_PALETTE.size()].lightened(0.32), true, "metal")
+	crown_ring.scale = Vector3.ONE
+	crown_ring.rotation_degrees = Vector3.ZERO
+	crown_ring.position = Vector3(x, height + 0.18, z)
+	crown_ring.material_override = _material(BUILDING_PALETTE[seed % BUILDING_PALETTE.size()].lightened(0.18), false, "metal")
 	crown_ring.add_to_group("comic_toon_surfaces")
 	add_child(crown_ring)
 
