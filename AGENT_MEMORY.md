@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: fa4f9ca89bfb38cdabaf2f8c9b6025038f0b6147
+- Memory checkpoint base SHA: ae0ec0ace5acd8909d64de11849058e33d50b29e
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1019,3 +1019,11 @@
 - No production source or asset file was changed because the existing CC0 GLB and runtime integration already passed the exact-parent Godot 4.8 checks. No other backlog task was started. `TASK_BACKLOG.md` was not edited because Markdown documentation other than `AGENT_MEMORY.md` is protected by `AGENTS.md`.
 - Exact remaining work within Task #1: obtain and review neutral front/side/back and deformation evidence for this integrated GLB; do not start Task #2 until that visual review is complete.
 - Memory checkpoint base SHA: 2639ef7c94ff3008b1425df35ccba811d67b63b6
+
+
+## Hero visibility QA mesh-count threshold correction — 2026-12-18
+- Parent development HEAD: ae0ec0ace5acd8909d64de11849058e33d50b29e.
+- Updated `src/qa/traversal_capture_choreography.gd` so the flight hero visibility gate passes at `hero_visible_mesh_count >= 3` and fails below 3; updated `src/qa/clip_director.gd` so `visible_hero_mesh_count >= 3` is sufficient for the clip hero pose visibility gate.
+- This matches the accepted clean Quaternius hero structure: three skinned mesh nodes plus one outline mesh (four visible meshes total). The gates use three as the minimum because the outline is supplementary; no armour pieces need to be restored. `_build_high_detail_armour()` remains disabled and must not be re-enabled to satisfy a QA threshold.
+- Preserved the Quaternius source asset legacy Git blob SHA acknowledgement: `b3fd79533fdb9fcedd077744f7e120920eb6cc97`.
+- No other QA thresholds, visual assertions, or production runtime code were changed in this batch.
