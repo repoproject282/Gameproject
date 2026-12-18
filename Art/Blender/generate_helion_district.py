@@ -75,24 +75,41 @@ def main():
     centres=[-120,0,120]; heights=[9,13,17,11,15,10,18,12,14]
     for ix,x in enumerate(centres):
       for iy,y in enumerate(centres):
-        idx=ix*3+iy; floors=heights[idx]; fh=3.35; h=floors*fh; w=62 if idx%2 else 68; d=66 if idx%3 else 72
-        b["concrete"].box((x,y,2.4),(w+5,d+5,4.4)); b["facade"].box((x,y,0.2+h*0.5),(w,d,h)); b["dark"].box((x,y,2.3),(w+0.5,d+0.5,4.2))
+        idx=ix*3+iy; floors=heights[idx]; fh=3.35; h=floors*fh
+        # Vary each tower's footprint and facade rhythm so the skyline is not nine copies.
+        w=54+(idx%3)*7; d=57+((idx+1)%3)*7
+        facade="facade" if idx%3 else "concrete"
+        b["concrete"].box((x,y,2.4),(w+5,d+5,4.4))
+        b[facade].box((x,y,0.2+h*0.5),(w,d,h))
+        b["dark"].box((x,y,2.3),(w+0.5,d+0.5,4.2))
+        bay_count=5+(idx%4)
         for floor in range(floors):
           z=4.4+floor*fh+fh*0.52
           for side in (-1,1):
-            for bay in range(7):
-              px=x-w*0.42+bay*(w*0.84/6); key="warm" if (idx+floor+bay)%13==0 else "glass"
-              b[key].box((px,y+side*(d*0.5+0.035),z),(w*0.075,0.07,2.15))
-            for bay in range(7):
-              py=y-d*0.42+bay*(d*0.84/6); key="warm" if (idx+floor+bay+3)%17==0 else "glass"
-              b[key].box((x+side*(w*0.5+0.035),py,z),(0.07,d*0.075,2.15))
+            for bay in range(bay_count):
+              px=x-w*0.42+bay*(w*0.84/max(1,bay_count-1)); key="warm" if (idx+floor+bay)%13==0 else "glass"
+              b[key].box((px,y+side*(d*0.5+0.035),z),(w*0.72/bay_count,0.07,2.15))
+            for bay in range(bay_count):
+              py=y-d*0.42+bay*(d*0.84/max(1,bay_count-1)); key="warm" if (idx+floor+bay+3)%17==0 else "glass"
+              b[key].box((x+side*(w*0.5+0.035),py,z),(0.07,d*0.72/bay_count,2.15))
           b["concrete"].box((x,y,z-fh*0.48),(w+0.35,d+0.35,0.18))
+        # Distinct vertical fins and facade bands add scale and break up flat window grids.
+        fin_count=3+(idx%3)
+        for fin in range(fin_count):
+          fx=x-w*0.43+fin*(w*0.86/max(1,fin_count-1))
+          b["dark"].box((fx,y-d*0.5-0.09,0.2+h*0.5),(0.42,0.22,h))
+          b["dark"].box((fx,y+d*0.5+0.09,0.2+h*0.5),(0.42,0.22,h))
         for side in (-1,1):
           b["dark"].box((x+side*(w*0.5-0.6),y,0.2+h*0.5),(1.2,d+1,h))
           b["dark"].box((x,y+side*(d*0.5-0.6),0.2+h*0.5),(w+1,1.2,h))
+        # Rooftop plant is intentionally different on every tower.
         b["concrete"].box((x,y,0.2+h+0.6),(w+1.5,d+1.5,1.2))
-        b["dark"].box((x+8,y-5,0.2+h+2.3),(18,14,3.4)); b["metal"].box((x-12,y+8,0.2+h+1.8),(10,8,2.4))
-        b["cobalt"].box((x,y-d*0.5-0.18,6.2),(12,0.25,2.0))
+        plant_w=12+(idx%3)*4; plant_d=9+((idx+1)%3)*3
+        b["dark"].box((x+8,y-5,0.2+h+2.3),(plant_w,plant_d,3.4))
+        b["metal"].box((x-12,y+8,0.2+h+1.8),(8+(idx%2)*4,7,2.4))
+        if idx%3==1:
+          b["concrete"].box((x,y,0.2+h-5),(w+1,d+1,0.65))
+        b["cobalt"].box((x,y-d*0.5-0.18,6.2),(9+(idx%3)*3,0.25,2.0))
 
     # Pedestrian realm, lighting, trees and benches/bins.
     for road in roads:
