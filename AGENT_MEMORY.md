@@ -918,3 +918,10 @@
 - Previous adapter QA remains independently verified: the actual generated candidate passed all semantic bone aliases, 18/18 weighted surfaces, 132,180 triangles, 69 bones and 28 clips in run 49396425616.
 - The preview pipeline still needs a successful rerun after this parse correction; do not claim animation captures or visual framing are verified until the four PNGs and both success markers are produced.
 - Immediate parent checkpoint base: 97446131f2364fcbc83d640061bbef091e173b8c.
+
+
+## Responsive campaign dialogue panel — 2026-12-18
+- Parent development HEAD: 0f3b7e28dc7fcc0c8feb1093f22416735f2df2e1.
+- Replaced the opening campaign dialogue's fixed 560×300 panel placement with a viewport-derived centered layout (up to 560×260), smaller dialogue typography and a shorter text area. The layout is refreshed on viewport resize and also when the HUD is first built.
+- Added `qa/campaign_ui_layout_test.gd` covering 1536×972, 915×412 and 360×800 viewport profiles; it verifies the panel and dialogue bounds remain positive and the panel remains within the viewport.
+- Scope is limited to `scripts/touch_hud.gd`, the focused QA test and this checkpoint. This does not yet fix the clipped combat-button cluster or prove the screenshot's overlapping character models; those require separate targeted investigations.

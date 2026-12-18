@@ -132,6 +132,7 @@ func _ready() -> void:
 	if root_viewport != null and not root_viewport.size_changed.is_connected(_refresh_skin_preview_layout):
 		root_viewport.size_changed.connect(_refresh_skin_preview_layout)
 	_refresh_skin_preview_layout()
+	_refresh_campaign_panel_layout()
 	_cache_progression_base_stats()
 	_load_game_profile(false)
 	var campaign_node := get_tree().get_first_node_in_group("campaign_director")
@@ -272,8 +273,8 @@ func _accept_side_contract() -> void:
 func _add_campaign_ui(parent: Control) -> void:
 	campaign_panel = PanelContainer.new()
 	campaign_panel.name = "CampaignCutscenePanel"
-	campaign_panel.position = Vector2(290, 110)
-	campaign_panel.custom_minimum_size = Vector2(560, 300)
+	campaign_panel.position = Vector2.ZERO
+	campaign_panel.custom_minimum_size = Vector2(560, 240)
 	campaign_panel.visible = false
 	parent.add_child(campaign_panel)
 	var column := VBoxContainer.new()
@@ -287,8 +288,8 @@ func _add_campaign_ui(parent: Control) -> void:
 	column.add_child(campaign_subtitle_label)
 	campaign_dialogue_label = Label.new()
 	campaign_dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	campaign_dialogue_label.custom_minimum_size = Vector2(520, 150)
-	campaign_dialogue_label.add_theme_font_size_override("font_size", 20)
+	campaign_dialogue_label.custom_minimum_size = Vector2(500, 104)
+	campaign_dialogue_label.add_theme_font_size_override("font_size", 18)
 	column.add_child(campaign_dialogue_label)
 	campaign_continue_button = Button.new()
 	campaign_continue_button.text = "CONTINUE"
@@ -1092,8 +1093,36 @@ func _is_progression_viewport_bounds_checkable(viewport_size: Vector2) -> bool:
 	var panel_size: Vector2 = layout["panel_size"]
 	return viewport_size.x >= panel_size.x + 36.0 and viewport_size.y >= panel_size.y + 88.0
 
+func _get_campaign_panel_layout(viewport_size: Vector2) -> Dictionary:
+	var panel_width := minf(560.0, maxf(180.0, viewport_size.x - 32.0))
+	var panel_height := clampf(viewport_size.y * 0.34, 168.0, 260.0)
+	var panel_position := Vector2((viewport_size.x - panel_width) * 0.5, maxf(64.0, viewport_size.y * 0.08))
+	return {
+		"position": panel_position,
+		"size": Vector2(panel_width, panel_height),
+		"dialogue_size": Vector2(maxf(140.0, panel_width - 48.0), maxf(72.0, panel_height - 128.0))
+	}
+
+
+func _refresh_campaign_panel_layout(viewport_size: Vector2 = Vector2.ZERO) -> void:
+	if campaign_panel == null or not is_instance_valid(campaign_panel):
+		return
+	var available_size := viewport_size
+	if available_size == Vector2.ZERO:
+		var root_viewport := get_viewport()
+		if root_viewport == null:
+			return
+		available_size = root_viewport.get_visible_rect().size
+	var layout := _get_campaign_panel_layout(available_size)
+	campaign_panel.position = layout["position"]
+	campaign_panel.custom_minimum_size = layout["size"]
+	campaign_panel.size = layout["size"]
+	if campaign_dialogue_label != null:
+		campaign_dialogue_label.custom_minimum_size = layout["dialogue_size"]
+
+
 func _refresh_skin_preview_layout() -> void:
-	if (skin_panel == null or skin_preview_viewport == null) and progression_panel == null:
+	if (skin_panel == null or skin_preview_viewport == null) and progression_panel == null and campaign_panel == null:
 		return
 	var root_viewport: Viewport = get_viewport()
 	if root_viewport == null:
@@ -1111,6 +1140,8 @@ func _refresh_skin_preview_layout() -> void:
 		if preview_container != null:
 			preview_container.custom_minimum_size = Vector2(preview_size)
 			preview_container.size = Vector2(preview_size)
+	if campaign_panel != null:
+		_refresh_campaign_panel_layout(available_size)
 	if progression_panel != null:
 		var progression_layout := _get_progression_panel_layout(available_size)
 		var progression_panel_size: Vector2 = progression_layout["panel_size"]
