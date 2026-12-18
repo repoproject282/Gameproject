@@ -34,7 +34,7 @@ android {
 }
 
 dependencies {
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.29.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.30.0")
     implementation("com.qualcomm.qti:qnn-runtime:2.51.0")
     implementation("com.qualcomm.qti:onnxruntime-android-qnn:2.7.0")
 }
