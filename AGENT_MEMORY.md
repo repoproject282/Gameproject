@@ -1088,4 +1088,11 @@
 ## Gameplay status HUD clipping follow-up — 2026-12-18
 - Additional source commit: 389b309717ec56fd95987f1fb26e5282b553a621 (parent 5a8ac64890086eb68fcf4235ddbe3e306cb90edc). Updated only `scripts/touch_hud.gd`.
 - Moved the gameplay status/campaign summary label, including the operations progress fraction (for example 0/6), inside a clipped responsive dark panel. The label now wraps smartly, uses a bounded font size, and its panel/label dimensions recalculate on viewport resize.
-- Final canonical checkpoint points to this source commit. No physical Fold 8 validation is claimed; exact-head CI and Android export are pending.
+- Canonical checkpoint advanced to the subsequent targeted boost-particle material fix commit `0e6c9c3289fcd146a9eecc62e7b178733871173e`. No physical Fold 8 validation is claimed; exact-head CI and Android export are pending.
+
+
+## Boost particle square-edge correction — 2026-12-18
+- Source fix commit: `0e6c9c3289fcd146a9eecc62e7b178733871173e` (parent `dd1fb90176bb759180694ffd7047d1c3382aa88f`); changed only `scripts/hero_controller.gd`.
+- Audit confirmed the boost draw pass was already a `QuadMesh`, not a box/prism, and its `StandardMaterial3D` was assigned to the mesh surface. The previous radial mask did not reach fully transparent alpha until offset 0.72, and culling was left at its default. Tightened the radial alpha cutoff to 0.65, explicitly disabled culling, and assigned the same configured material to the GPUParticles3D material override as well as the QuadMesh surface. Removed independent material emission so the additive glow cannot contribute outside the texture's alpha mask.
+- The old HeroVisualEnhancer CPUParticles boost emitter remains removed. No second hero-specific boost trail/aura mesh emitter was found in the audited hero VFX scripts. Generic pooled ribbon-trail support remains available for unrelated effects and was not changed.
+- Preserve Quaternius legacy blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; `_build_high_detail_armour()` remains disabled. CI and Android APK runs are triggered by the following memory checkpoint push; rendered appearance and Fold 8 validation remain pending.
