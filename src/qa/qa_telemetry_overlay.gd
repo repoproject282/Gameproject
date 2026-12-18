@@ -30,8 +30,10 @@ var _property_cache: Dictionary = {}
 var _elapsed := 0.0
 var _clip_origin := Vector3.ZERO
 var _active := false
+var _modal_suppressed := false
 
 func _ready() -> void:
+	add_to_group("modal_suppressible_overlay")
 	set_process(false)
 	var args := OS.get_cmdline_user_args()
 	var capture_flags: Array[String] = [
@@ -54,6 +56,9 @@ func _activate_for_capture() -> void:
 		push_error("QA telemetry overlay requested, but no player CharacterBody3D exists.")
 		return
 	_clip_origin = _hero.global_position
+	var game_hud := get_tree().get_first_node_in_group("game_hud")
+	var modal_backdrop := game_hud.get("modal_backdrop") as Control if game_hud != null else null
+	_modal_suppressed = modal_backdrop != null and modal_backdrop.visible
 	_history.resize(HISTORY_SAMPLES)
 	_history_valid.resize(HISTORY_SAMPLES)
 	_history_valid.fill(0)
@@ -69,10 +74,12 @@ func _activate_for_capture() -> void:
 	_line_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_gizmos.material_override = _line_material
 	add_child(_gizmos)
+	_gizmos.visible = not _modal_suppressed
 
 	_hud = CanvasLayer.new()
 	_hud.name = "QATelemetryHUD"
 	_hud.layer = 120
+	_hud.visible = not _modal_suppressed
 	add_child(_hud)
 	_left_panel = _make_panel(Color(0.18, 0.82, 0.48, 0.92))
 	_right_panel = _make_panel(Color(0.10, 0.72, 0.92, 0.92))
@@ -91,7 +98,7 @@ func _activate_for_capture() -> void:
 	_layout_hud()
 	get_viewport().size_changed.connect(_layout_hud)
 	_active = true
-	set_process(true)
+	set_process(not _modal_suppressed)
 	print("QA_TELEMETRY_OVERLAY=ENABLED|GLES3_IMMEDIATE_MESH|CAPTURE_ANNOTATIONS")
 
 func _make_label(font_size: int, color: Color) -> Label:
@@ -138,8 +145,18 @@ func _layout_hud() -> void:
 	_footer.size = Vector2(maxf(134.0, size.x - 36.0), 26.0)
 	_hero_tag.size = Vector2(170.0, 24.0)
 
+func set_modal_suppressed(suppressed: bool) -> void:
+	_modal_suppressed = suppressed
+	visible = not suppressed
+	if _hud != null and is_instance_valid(_hud):
+		_hud.visible = not suppressed
+	if _gizmos != null and is_instance_valid(_gizmos):
+		_gizmos.visible = not suppressed
+	set_process(_active and not suppressed)
+
+
 func _process(delta: float) -> void:
-	if not _active or _hero == null or not is_instance_valid(_hero):
+	if _modal_suppressed or not _active or _hero == null or not is_instance_valid(_hero):
 		return
 	_elapsed += delta
 	_frame_index += 1

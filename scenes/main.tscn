@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="Script" path="res://src/qa/workflow_qa_dispatch.gd" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/field_map_layout_director.gd" id="5"]
 [ext_resource type="Script" path="res://src/qa/traversal_capture_choreography.gd" id="6"]
 [ext_resource type="Script" path="res://scripts/opening_encounter_layout_director.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/gameplay_presentation_guard.gd" id="8"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1")
@@ -28,3 +29,6 @@ script = ExtResource("6")
 
 [node name="OpeningEncounterLayoutDirector" type="Node" parent="."]
 script = ExtResource("7")
+
+[node name="GameplayPresentationGuard" type="Node" parent="."]
+script = ExtResource("8")
