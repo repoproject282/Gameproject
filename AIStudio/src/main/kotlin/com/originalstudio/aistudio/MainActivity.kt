@@ -193,13 +193,8 @@ class MainActivity : Activity() {
             48
         ))
 
-        root.addView(actionButton("Generate edit") {
-            Toast.makeText(
-                this,
-                "Generative AI is not connected yet. Your original photo remains unchanged.",
-                Toast.LENGTH_LONG
-            ).show()
-            status.text = "Selection ready • Offline generative model integration is pending"
+        root.addView(actionButton("Remove object / fill selection") {
+            runLocalInpainting()
         }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             54
@@ -222,6 +217,46 @@ class MainActivity : Activity() {
             runOnUiThread {
                 status.text = result.message
                 Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun runLocalInpainting() {
+        if (!imageCanvas.hasImage()) {
+            status.text = "Open a photo before running inpainting"
+            return
+        }
+        val modelFile = File(filesDir, "models/lama_dilated.onnx")
+        if (!modelFile.isFile) {
+            status.text = "Install the LaMa ONNX model before using offline object removal"
+            return
+        }
+        val source = imageCanvas.photoCopy()
+        val selection = imageCanvas.maskCopy()
+        if (selection == null) {
+            source.recycle()
+            status.text = "Paint the area you want removed first"
+            return
+        }
+        status.text = "Running LaMa inpainting locally • preparing 512 × 512 input…"
+        Thread {
+            var result: Bitmap? = null
+            var failure: String? = null
+            try {
+                result = OfflineAiRuntime(this).runLaMaInpainting(modelFile, source, selection)
+            } catch (error: Exception) {
+                failure = error.localizedMessage ?: error.javaClass.simpleName
+            } finally {
+                source.recycle()
+                selection.recycle()
+            }
+            runOnUiThread {
+                if (result != null) {
+                    imageCanvas.setBitmap(result!!)
+                    status.text = "Object removal completed locally • selection cleared • inspect the result"
+                } else {
+                    status.text = "Offline inpainting failed: ${failure ?: "unknown error"}"
+                }
             }
         }.start()
     }
