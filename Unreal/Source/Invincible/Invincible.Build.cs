@@ -12,6 +12,7 @@ public class Invincible : ModuleRules
             "Engine",
             "InputCore",
             "EnhancedInput",
+            "UMG",
             "InvincibleTelemetry"
         });
     }
