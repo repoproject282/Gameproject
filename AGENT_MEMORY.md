@@ -26,7 +26,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 6a8d49faeb55f441be353de621b516344ff6a280
+- Memory checkpoint base SHA: 0b50dd824f4c2956c7496b2c9c55847877e486f3
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -925,3 +925,8 @@
 - Replaced the opening campaign dialogue's fixed 560×300 panel placement with a viewport-derived centered layout (up to 560×260), smaller dialogue typography and a shorter text area. The layout is refreshed on viewport resize and also when the HUD is first built.
 - Added `qa/campaign_ui_layout_test.gd` covering 1536×972, 915×412 and 360×800 viewport profiles; it verifies the panel and dialogue bounds remain positive and the panel remains within the viewport.
 - Scope is limited to `scripts/touch_hud.gd`, the focused QA test and this checkpoint. This does not yet fix the clipped combat-button cluster or prove the screenshot's overlapping character models; those require separate targeted investigations.
+
+
+## Memory audit checkpoint correction — 2026-12-18
+- The first exact-head CI attempt for responsive campaign UI commit 0b50dd824f4c2956c7496b2c9c55847877e486f3 correctly rejected a stale canonical checkpoint marker (it still referenced 6a8d49faeb55f441be353de621b516344ff6a280). Updated the marker to the actual first parent of this memory repair commit, 0b50dd824f4c2956c7496b2c9c55847877e486f3; rerun the audit on the resulting head.
+- The Android ARM64 export and gameplay/headless jobs are running for the UI change. No physical device test has been performed.
