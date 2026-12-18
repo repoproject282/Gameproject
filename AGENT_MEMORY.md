@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: bdbab41e7d97c9f03acc6569f9816403042e637b
+- Memory checkpoint base SHA: 233d5eeaff9c851773b91fcf777f7afe018fa2a2
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1169,3 +1169,11 @@
 - This is a compile-only correction. The prior run failed before calling \`create_comic_material_preview()\`; therefore palette, skin-weight fallback, and visible pose still require a fresh rendered capture. Runtime bone names identified from the protected GLB remain \`upperarm_l\`, \`upperarm_r\`, \`lowerarm_l\`, and \`lowerarm_r\`.
 - Updated the canonical checkpoint to the exact immediate first parent source commit \`bdbab41e7d97c9f03acc6569f9816403042e637b\`. This memory-only commit must have \`bdbab41e7d97c9f03acc6569f9816403042e637b\` as its first parent.
 - Protected Quaternius asset SHA remains \`b3fd79533fdb9fcedd077744f7e120920eb6cc97\`; \`_build_high_detail_armour()\` remains disabled. No workflow files or main branch were changed.
+
+
+## Isolated preview head-skin fallback refinement — 2026-12-18
+- Source commit: \`233d5eeaff9c851773b91fcf777f7afe018fa2a2\` (parent \`94f8515c143cba114ea630b01e2edc144dafb436\`). Changed only \`src/qa/character_asset_clip_qa.gd\`.
+- Reviewed the new Mobile/Vulkan capture: deep-blue suit, red glove/boot accents, cyan chest panel and 60-degree lowered arms with 14-degree elbow bends were visible; the head still read too cool/pale. Added a geometric head-region fallback at local mesh height y >= 1.62 alongside the Head bone-weight test, with a warmer natural-skin tint, and per-palette vertex counts for skin/red/cyan/blue diagnostic evidence.
+- Exact Quaternius joint names remain verified as \`upperarm_l/r\` and \`lowerarm_l/r\`. The 60-degree/14-degree preview pose is isolated to the QA preview; gameplay flight/combat animation paths are unaffected.
+- Canonical \`Memory checkpoint base SHA\` now equals this source commit. The following memory-only commit must have \`233d5eeaff9c851773b91fcf777f7afe018fa2a2\` as its immediate first parent.
+- Protected character asset legacy blob SHA remains \`b3fd79533fdb9fcedd077744f7e120920eb6cc97\`; no workflow file or main branch was changed. Rendered verification of the warmer head fallback is pending.
