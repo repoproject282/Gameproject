@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 389b309717ec56fd95987f1fb26e5282b553a621
+- Memory checkpoint base SHA: 15ddde851d1671666dac0a0fa96eb2ee95cb3f94
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1103,4 +1103,4 @@
 - Flight-tree, resilience-tree, suit-mod and armour-vault screens now use an opaque dark styled panel, a full-screen dimmed modal backdrop, centered safe-area placement, and hide all other HUD controls/panels while open. Prior visibility is restored when the modal closes.
 - Distant skyline MultiMesh increased from 48 to 56 instances; eight taller silhouettes now sit behind the north/south ends of the main avenue to close the central horizon corridor.
 - Preserved `assets/characters/quaternius_superhero_male_cc0.glb` at blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`. `_build_high_detail_armour()` remains disabled. No workflow files or `main` branch changes.
-- Canonical source checkpoint: `445b13784d3c0e2d7d7c7f0f2443cb98aed11c89`. Exact-head CI and Android ARM64 export/rendered capture validation are pending; no visual sign-off or physical Fold 8 validation is claimed.
+- Canonical source checkpoint: `15ddde851d1671666dac0a0fa96eb2ee95cb3f94`. Exact-head CI and Android ARM64 export/rendered capture validation are pending; no visual sign-off or physical Fold 8 validation is claimed.
