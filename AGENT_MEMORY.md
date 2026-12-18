@@ -1,4 +1,13 @@
 # INVINCIBLE — Agent Continuity Memory
+
+## Legacy Unavailable Commit References
+- b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
+
+## Recent development commits — 2026-12-18
+- 28ee50d — clean rigged-hero integration and sky/lighting overhaul.
+- 7a7a493 — stepped box skyline architecture and darkened road materials.
+- c494fd4 — touch HUD movement-pad positioning and button-styling fix.
+
 - 2026-12-18 hero suit-detail pass: added paired flank/clavicle/core panels plus bilateral upper-arm, thigh and shin armour/seam layers to the existing procedural hero enhancer. Uses existing toon materials, damage-reactive material registration and paired outline helper; no imported rig or animation library enabled. CI/render review pending; not visually approved and no Fold 8 performance claim.
 
 ## Godot 4.8 Android build and visual QA — 2026-12-18
@@ -34,7 +43,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: f69c4256881d23590563603fc4f4a0ae281c757c
+- Memory checkpoint base SHA: c494fd43a26c661bc8ebf74f2d74223faf2b1370
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
