@@ -5,6 +5,8 @@ on:
     branches: [unreal-development]
     paths:
       - "Unreal/**"
+      - "Art/Blender/**"
+      - "Art/Unreal/**"
       - ".github/workflows/unreal-ci.yml"
   workflow_dispatch:
     inputs:
@@ -49,8 +51,12 @@ jobs:
           editor_target = Path("Unreal/Source/InvincibleEditor.Target.cs")
           game_module = Path("Unreal/Source/Invincible/Invincible.Build.cs")
           game_mode = Path("Unreal/Source/Invincible/Private/InvincibleGameMode.cpp")
+          blender_hero = Path("Art/Blender/generate_helion_hero.py")
+          blender_city = Path("Art/Blender/generate_helion_district.py")
+          unreal_importer = Path("Art/Unreal/build_helion_district.py")
+          engine_config = Path("Unreal/Config/DefaultEngine.ini")
 
-          for path in (project_path, plugin_path, build_path, hero_header, hero_source, capture_tool, map_generator, game_target, editor_target, game_module, game_mode):
+          for path in (project_path, plugin_path, build_path, hero_header, hero_source, capture_tool, map_generator, game_target, editor_target, game_module, game_mode, blender_hero, blender_city, unreal_importer, engine_config):
               if not path.is_file():
                   raise SystemExit(f"Required Unreal project file is missing: {path}")
 
@@ -71,10 +77,16 @@ jobs:
           if not any(item.get("Name") == "Invincible" and item.get("Type") == "Runtime" for item in project.get("Modules", [])):
               raise SystemExit("The native Invincible game module must be registered in Invincible.uproject.")
           print("PASS: Native game/editor targets, game module and flight GameMode are present.")
-          print("INFO: The remote editor step generates the FlightTest map before packaging and capture.")
+          android_config = engine_config.read_text(encoding="utf-8")
+          if "PackageName=com.originalstudio.superherogame" not in android_config:
+              raise SystemExit("Android package identity is missing or incorrect.")
+          if "bBuildForArm64=True" not in android_config or "bSupportsVulkan=True" not in android_config:
+              raise SystemExit("Android ARM64/Vulkan settings are missing.")
+          print("PASS: Android package identity, ARM64 and Vulkan settings are present.")
+          print("INFO: The remote editor step generates and imports the Helion hero and district.")
       - name: Validate capture runner and telemetry acceptance tests
         run: |
-          python -m py_compile Unreal/Tools/Capture/capture_review.py Unreal/Tools/Capture/test_capture_review.py Unreal/Tools/Map/generate_flight_test_map.py Unreal/Tools/Character/generate_hero_asset.py
+          python -m py_compile Unreal/Tools/Capture/capture_review.py Unreal/Tools/Capture/test_capture_review.py Unreal/Tools/Map/generate_flight_test_map.py Unreal/Tools/Character/generate_hero_asset.py Art/Blender/generate_helion_hero.py Art/Blender/generate_helion_district.py Art/Unreal/build_helion_district.py
           python -m unittest discover -s Unreal/Tools/Capture -p 'test_*.py' -v
           python Unreal/Tools/Capture/capture_review.py --help
       - name: Upload source-validation record
@@ -116,6 +128,8 @@ jobs:
           test -x "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/RunUAT.sh"
           command -v ffmpeg
           command -v ffprobe
+          command -v blender
+          blender --version
           command -v Xvfb
           python3 --version
           echo "Unreal root: $UNREAL_ENGINE_ROOT"
@@ -132,28 +146,46 @@ jobs:
             Unreal/Source/Invincible/Private/InvincibleGameMode.cpp; do
             test -f "$required" || { echo "::error::Required native game source is missing: $required"; exit 1; }
           done
+      - name: Generate original Helion hero and district assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p Art/Generated
+          blender --background --factory-startup --python Art/Blender/generate_helion_hero.py
+          blender --background --factory-startup --python Art/Blender/generate_helion_district.py
+          for asset in Art/Generated/Helion_Hero.blend Art/Generated/Helion_Hero.fbx Art/Generated/Helion_Hero_Review.png Art/Generated/Helion_District.blend Art/Generated/Helion_District.fbx Art/Generated/Helion_District_Review.png; do
+            test -s "$asset" || { echo "::error::Blender did not produce required asset: $asset"; exit 1; }
+          done
+          echo "HELION_BLENDER_ASSETS=PASS"
       - name: Build Unreal editor target
         shell: bash
         run: |
           set -euo pipefail
           "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/Linux/Build.sh" InvincibleEditor Linux Development "$GITHUB_WORKSPACE/Unreal/Invincible.uproject" -WaitMutex
-      - name: Generate the playable flight-test map
+      - name: Import Helion assets and assemble configured startup map
         shell: bash
         run: |
           set -euo pipefail
           EDITOR_CMD="$UNREAL_ENGINE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd"
           test -x "$EDITOR_CMD" || { echo "::error::UnrealEditor-Cmd is missing from the configured engine installation."; exit 1; }
-          "$EDITOR_CMD" "$GITHUB_WORKSPACE/Unreal/Invincible.uproject" \\
-            -run=pythonscript \\
-            -script="$GITHUB_WORKSPACE/Unreal/Tools/Map/generate_flight_test_map.py" \\
+          "$EDITOR_CMD" "$GITHUB_WORKSPACE/Unreal/Invincible.uproject" \
+            -run=pythonscript \
+            -script="$GITHUB_WORKSPACE/Art/Unreal/build_helion_district.py" \
             -unattended -nop4 -nosplash -NullRHI
-      - name: Verify generated startup map
+      - name: Verify imported hero, district and startup map
         shell: bash
         run: |
           set -euo pipefail
           find Unreal/Content -type f -name 'FlightTest.umap' -print -quit | grep -q . || {
-            echo "::error::The Unreal editor map-generation script did not create FlightTest.umap."; exit 1;
+            echo "::error::Helion importer did not create the configured FlightTest.umap."; exit 1;
           }
+          find Unreal/Content/Characters/Helion -type f -name '*.uasset' -print -quit | grep -q . || {
+            echo "::error::Imported Helion character assets are missing."; exit 1;
+          }
+          find Unreal/Content/World/HelionDistrict -type f -name '*.uasset' -print -quit | grep -q . || {
+            echo "::error::Imported Helion district assets are missing."; exit 1;
+          }
+          echo "HELION_UNREAL_IMPORT=PASS"
       - name: Build Unreal game target
         shell: bash
         run: |
