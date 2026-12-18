@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 1e4b98969d573d487359d6f9e84d2982f0bd2000
+- Memory checkpoint base SHA: dd75e1b4742ea09829b85dae057bf51ca4bcf364
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1150,3 +1150,14 @@
 - No workflow files were changed. No rendered screenshot, Android export, physical Fold 8 test, or measured shadow-quality verification is claimed by this source commit. Exact-head CI and Android APK validation must be reviewed.
 - Protected production character asset was not included in the source tree changes. Its required legacy blob identity remains \`b3fd79533fdb9fcedd077744f7e120920eb6cc97\`; \`_build_high_detail_armour()\` remains disabled.
 - Canonical source checkpoint for this memory update: \`0a0bdcb2a99c25d88d12ecf996bd1ba7410c37e6\`.
+
+
+## Character preview palette/pose and distant skyline windows correction — 2026-12-18
+- Source commit: \`dd75e1b4742ea09829b85dae057bf51ca4bcf364\` (parent \`9b60fa74dfe34fae98398460973a8afc3010ee92\`). Changed four targeted files: \`src/qa/character_asset_clip_qa.gd\`, \`scripts/city_world.gd\`, \`materials/comic_toon.gdshader\`, and new \`materials/distant_skyline_windows.gdshader\`.
+- Inspected the protected Quaternius GLB's actual glTF skin joint list. Exact upper/lower arm joint names are \`upperarm_l\`, \`upperarm_r\`, \`lowerarm_l\`, and \`lowerarm_r\`; other palette-driving joints include \`Head\`, \`hand_l/r\`, \`foot_l/r\`, \`ball_l/r\`, \`calf_l/r\`, and \`clavicle_l/r\`.
+- The isolated preview builds a per-vertex fallback palette from the imported mesh's skin weights: deep blue body, vivid red hands/boots/shoulders, cyan chest trim, and natural head skin. It no longer overwrites this palette with the source material's pale jade albedo factor. Comic shader preview materials use the vertex tint, stronger cyan rim light, higher specular response and lower roughness. The source GLB contains no albedo/normal/roughness/metallic texture maps; preview palette is supplied via vertex colors and is explicitly logged as such.
+- Preview pose applies a mirrored 60-degree downward upper-arm rotation and 14-degree elbow bend to the verified exact joint names. Runtime capture must confirm the visible pose; no visual pass is claimed from source inspection alone.
+- Retained the 56 logical skyline towers, three tier instances per tower and eight avenue endcaps. New Mobile-compatible shader draws a randomized warm/cool window grid with stronger emissive output; instance tint now uses brighter cool-glass and warm facade variants.
+- Canonical first-parent checkpoint corrected from the stale \`1e4b98969d573d487359d6f9e84d2982f0bd2000\` to the exact source commit \`dd75e1b4742ea09829b85dae057bf51ca4bcf364\`. This memory-only commit must have \`dd75e1b4742ea09829b85dae057bf51ca4bcf364\` as its immediate first parent to satisfy \`scripts/ci/audit_agent_memory.py\`.
+- Preserved the protected source asset \`assets/characters/quaternius_superhero_male_cc0.glb\` at legacy blob SHA \`b3fd79533fdb9fcedd077744f7e120920eb6cc97\`; \`_build_high_detail_armour()\` remains disabled. No workflow files, main branch, or protected hero asset were modified.
+- CI and Android ARM64 export/rendered review are pending on the new memory checkpoint push. No physical Fold 8 validation is claimed.
