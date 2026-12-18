@@ -201,6 +201,24 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
         }
 
+    private fun decodeWorkingImage(uri: Uri): Pair<Bitmap, Boolean> {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: throw IllegalStateException("Could not read selected image")
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw IllegalArgumentException("Unsupported or invalid image")
+        }
+        var sample = 1
+        while (bounds.outWidth.toLong() / sample * (bounds.outHeight.toLong() / sample) > MAX_WORKING_PIXELS ||
+            bounds.outWidth / sample > MAX_WORKING_DIMENSION || bounds.outHeight / sample > MAX_WORKING_DIMENSION) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val decoded = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+            ?: throw IllegalStateException("Image decoding failed")
+        return Pair(decoded, sample > 1)
+    }
+
     private fun openPhoto() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -232,13 +250,15 @@ class MainActivity : Activity() {
             REQUEST_IMAGE -> {
                 try {
                     contentResolver.openInputStream(uri)?.use { stream ->
-                        val bitmap = BitmapFactory.decodeStream(stream)
-                        if (bitmap == null) {
-                            status.text = "Could not decode this image"
-                            return
-                        }
+                        // Bounds and sampled decode are performed with separate streams below.
+                        stream.close()
+                        val (bitmap, downsampled) = decodeWorkingImage(uri)
                         imageCanvas.setBitmap(bitmap)
-                        status.text = "Photo loaded locally • ${bitmap.width} × ${bitmap.height}"
+                        status.text = if (downsampled) {
+                            "Working copy loaded • ${bitmap.width} × ${bitmap.height} • reduced for memory safety"
+                        } else {
+                            "Photo loaded locally • ${bitmap.width} × ${bitmap.height}"
+                        }
                     }
                 } catch (error: Exception) {
                     status.text = "Unable to open image: ${error.localizedMessage ?: "unknown error"}"
@@ -271,6 +291,8 @@ class MainActivity : Activity() {
     private companion object {
         const val REQUEST_IMAGE = 4102
         const val REQUEST_EXPORT_MASK = 4103
+        const val MAX_WORKING_PIXELS = 4_000_000L
+        const val MAX_WORKING_DIMENSION = 4096
     }
 
     private inner class ImageCanvas : View(this@MainActivity) {
@@ -529,7 +551,7 @@ class MainActivity : Activity() {
         }
 
         private companion object {
-            const val MAX_UNDO_STEPS = 12
+            const val MAX_UNDO_STEPS = 2
         }
     }
 }
