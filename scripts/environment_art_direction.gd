@@ -38,8 +38,8 @@ static func ensure_sky(root: Node3D) -> void:
 		environment.fog_enabled = true
 		environment.fog_light_color = Color(0.58, 0.66, 0.78)
 		environment.fog_light_energy = 0.48
-		environment.fog_density = 0.0010
-		environment.fog_sky_affect = 0.35
+		environment.fog_density = 0.00135
+		environment.fog_sky_affect = 0.58
 		environment.glow_enabled = true
 		environment.glow_intensity = 0.14
 		environment.glow_bloom = 0.04

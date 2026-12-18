@@ -89,6 +89,40 @@ func _ready() -> void:
 	camera.fov = 76
 	camera.current = true
 	camera_pivot.add_child(camera)
+	_create_boost_trails()
+
+func _create_boost_trails() -> void:
+	var trails := GPUParticles3D.new()
+	trails.name = "BoostSpeedTrails"
+	trails.amount = 24
+	trails.lifetime = 0.34
+	trails.emitting = false
+	trails.position = Vector3(0.0, 1.25, 0.42)
+	trails.local_coords = true
+	var process := ParticleProcessMaterial.new()
+	process.direction = Vector3(0.0, 0.0, 1.0)
+	process.spread = 9.0
+	process.initial_velocity_min = 7.0
+	process.initial_velocity_max = 13.0
+	process.gravity = Vector3.ZERO
+	process.scale_min = 0.55
+	process.scale_max = 1.15
+	process.color = Color(0.18, 0.72, 1.0, 0.42)
+	trails.process_material = process
+	var streak := QuadMesh.new()
+	streak.size = Vector2(0.045, 0.62)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	material.albedo_color = Color(0.18, 0.72, 1.0, 0.42)
+	material.emission_enabled = true
+	material.emission = Color(0.08, 0.48, 1.0)
+	material.emission_energy_multiplier = 0.55
+	streak.material = material
+	trails.draw_pass_1 = streak
+	add_child(trails)
 
 func _build_hero_visual() -> void:
 	# Original hero identity: cobalt flight suit, crimson armour accents,
@@ -284,6 +318,9 @@ func _process(delta: float) -> void:
 	if skin_effect_root != null:
 		skin_effect_root.rotation.y += delta * skin_effect_spin
 	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	var boost_trails := get_node_or_null("BoostSpeedTrails") as GPUParticles3D
+	if boost_trails != null:
+		boost_trails.emitting = flying and boost_active
 	var movement_ratio := clampf(horizontal_speed / maxf(ground_speed, 0.01), 0.0, 1.0)
 	var stride := sin(animation_clock * 11.0) * movement_ratio * 24.0
 	combat_pose_timer = maxf(0.0, combat_pose_timer - delta)

@@ -158,6 +158,9 @@ func _build_roads() -> void:
 	var ground_material := _material(Color(0.095, 0.11, 0.14), false, "asphalt")
 	_add_box("Distant_City_Ground_Skirt", Vector3(320.0, 0.6, 320.0), Vector3(0.0, -0.30, 0.0), ground_material, false)
 	var road_material := _material(Color(0.18, 0.20, 0.24), false, "asphalt")
+	var generated_road := "res://assets/textures/generated/asphalt_road_albedo.png"
+	if ResourceLoader.exists(generated_road):
+		road_material.albedo_texture = load(generated_road)
 	var marking_material := _material(Color(0.95, 0.78, 0.30), false, "paint")
 	for offset in [-64.0, -32.0, 0.0, 32.0, 64.0]:
 		_add_box("Road_EW_%s" % str(offset), Vector3(180, 0.08, 12), Vector3(0, 0.035, offset), road_material, false)
@@ -166,6 +169,9 @@ func _build_roads() -> void:
 			_add_box("LaneMark_EW", Vector3(180, 0.025, 0.12), Vector3(0, 0.09, offset + lane), marking_material, false)
 			_add_box("LaneMark_NS", Vector3(0.12, 0.025, 180), Vector3(offset + lane, 0.09, 0), marking_material, false)
 	var plaza_material := _material(Color(0.36, 0.39, 0.44), false, "pavers")
+	var generated_plaza := "res://assets/textures/generated/city_plaza_albedo.png"
+	if ResourceLoader.exists(generated_plaza):
+		plaza_material.albedo_texture = load(generated_plaza)
 	_add_box("Helix_Plaza_Paving", Vector3(22, 0.12, 22), Vector3(42, 0.12, -42), plaza_material, false)
 
 func _build_street_lights() -> void:
@@ -556,12 +562,22 @@ func _material(color: Color, emissive: bool = false, texture_kind: String = "con
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	material.uv1_scale = Vector3(3.0, 3.0, 1.0)
 	if texture_kind == "asphalt":
-		material.albedo_texture = load("res://materials/textures/asphalt_albedo.svg")
+		var generated_road := "res://assets/textures/generated/asphalt_road_albedo.png"
+		material.albedo_texture = load(generated_road) if ResourceLoader.exists(generated_road) else load("res://materials/textures/asphalt_albedo.svg")
 		material.normal_enabled = true
 		material.normal_texture = load("res://materials/textures/asphalt_normal.svg")
 		material.normal_scale = 0.32
 	elif texture_kind == "concrete":
 		material.albedo_texture = load("res://materials/textures/concrete_albedo.svg")
+	elif texture_kind == "glass":
+		var facade := "res://assets/textures/generated/skyscraper_facade_albedo.png"
+		if ResourceLoader.exists(facade):
+			material.albedo_texture = load(facade)
+			var emission_mask := "res://assets/textures/generated/skyscraper_facade_emission.png"
+			if ResourceLoader.exists(emission_mask):
+				material.emission_enabled = true
+				material.emission = Color(0.72, 0.56, 0.38)
+				material.emission_texture = load(emission_mask)
 		material.normal_enabled = true
 		material.normal_texture = load("res://materials/textures/concrete_normal.svg")
 		material.normal_scale = 0.24

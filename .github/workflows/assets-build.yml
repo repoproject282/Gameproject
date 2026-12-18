@@ -1,0 +1,53 @@
+name: Procedural 3D Asset Builder
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-assets:
+    name: Generate textures and Blender assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout development
+        uses: actions/checkout@v4
+        with:
+          ref: development
+          lfs: true
+      - name: Install Blender and texture dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pil python3-numpy
+      - name: Generate seamless city textures
+        run: python3 tools/generate_textures.py
+      - name: Generate hero preview and city props
+        run: blender --background --python tools/blender/build_assets.py
+      - name: Validate outputs and re-import hero preview
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [
+            "assets/textures/generated/skyscraper_facade_albedo.png",
+            "assets/textures/generated/skyscraper_facade_emission.png",
+            "assets/textures/generated/asphalt_road_albedo.png",
+            "assets/textures/generated/city_plaza_albedo.png",
+            "assets/characters/hero_multimaterial_preview.glb",
+            "assets/props/generated/rooftop_ac_unit.glb",
+            "assets/props/generated/streetlamp_modern.glb",
+            "assets/props/generated/response_beacon.glb",
+          ]
+          missing = [p for p in files if not Path(p).is_file() or Path(p).stat().st_size == 0]
+          if missing: raise SystemExit("Missing generated assets: " + ", ".join(missing))
+          print("GENERATED_ASSET_VALIDATION=PASS|FILES=%d" % len(files))
+          PY
+          blender --background --python tools/blender/validate_assets.py
+      - name: Upload generated review bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-generated-assets-review-${{ github.sha }}
+          path: |
+            assets/textures/generated/*.png
+            assets/characters/hero_multimaterial_preview.glb
+            assets/props/generated/*.glb
+          if-no-files-found: error
+          retention-days: 30
