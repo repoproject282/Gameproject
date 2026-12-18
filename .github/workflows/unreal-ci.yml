@@ -256,9 +256,12 @@ jobs:
           "$UNREAL_ENGINE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" BuildCookRun \
             -project="$GITHUB_WORKSPACE/Unreal/Invincible.uproject" \
             -noP4 -platform=Android -clientconfig=Development \
-            -build -cook -stage -pak -archive \
+            -build -cook -stage -pak -package -archive \
             -archivedirectory="$GITHUB_WORKSPACE/artifacts/android" \
             -unattended -utf8output
+          APK_PATH="$(find "$GITHUB_WORKSPACE/artifacts/android" -type f -name '*.apk' -print -quit)"
+          test -n "$APK_PATH" || { echo "::error::Android packaging completed without producing an APK."; exit 1; }
+          echo "ANDROID_APK=$(realpath "$APK_PATH")"
       - name: Capture actual rendered gameplay and synchronized telemetry
         shell: bash
         run: |
