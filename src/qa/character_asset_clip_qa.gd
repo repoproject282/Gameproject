@@ -328,9 +328,10 @@ static func _relax_preview_idle_pose(imported_root: Node3D) -> void:
 	var drop_degrees := 60.0
 	var elbow_degrees := 14.0
 	for side in ["l", "r"]:
-		var upper_name := "upperarm_" + side
-		var lower_name := "lowerarm_" + side
-		var sign := -1.0 if side == "l" else 1.0
+		var side_name: String = str(side)
+		var upper_name: String = "upperarm_" + side_name
+		var lower_name: String = "lowerarm_" + side_name
+		var sign: float = -1.0 if side_name == "l" else 1.0
 		var upper_index := skeleton.find_bone(upper_name)
 		var lower_index := skeleton.find_bone(lower_name)
 		var upper_pose := skeleton.get_bone_pose_rotation(upper_index)
