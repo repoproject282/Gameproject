@@ -18,10 +18,10 @@ static func ensure_sky(root: Node3D) -> void:
 	if configure_environment:
 		var sky_material := ProceduralSkyMaterial.new()
 		sky_material.sky_top_color = Color(0.14, 0.30, 0.58)
-		sky_material.sky_horizon_color = Color(0.76, 0.72, 0.68)
+		sky_material.sky_horizon_color = Color(0.58, 0.66, 0.78)
 		sky_material.sky_curve = 0.22
 		sky_material.ground_bottom_color = Color(0.12, 0.14, 0.18)
-		sky_material.ground_horizon_color = Color(0.38, 0.40, 0.46)
+		sky_material.ground_horizon_color = Color(0.58, 0.66, 0.78)
 		sky_material.ground_curve = 0.18
 		sky_material.sun_angle_max = 22.0
 		sky_material.sun_curve = 0.10
@@ -36,11 +36,11 @@ static func ensure_sky(root: Node3D) -> void:
 		environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 		environment.tonemap_exposure = 0.98
 		environment.fog_enabled = true
-		environment.fog_light_color = Color(0.58, 0.66, 0.78)
+		environment.fog_light_color = sky_material.sky_horizon_color
 		environment.fog_light_energy = 0.48
 		environment.fog_density = 0.00105
 		environment.fog_depth_begin = 140.0
-		environment.fog_depth_end = 1120.0
+		environment.fog_depth_end = 520.0
 		environment.fog_sky_affect = 0.82
 		environment.glow_enabled = true
 		environment.glow_intensity = 0.14

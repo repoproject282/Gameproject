@@ -160,7 +160,7 @@ func _remaining_mission_hostiles() -> int:
 
 func _build_roads() -> void:
 	var ground_material := _material(Color(0.095, 0.11, 0.14), false, "asphalt")
-	_add_box("Distant_City_Ground_Skirt", Vector3(1400.0, 0.6, 1400.0), Vector3(0.0, -0.30, 0.0), ground_material, false)
+	_add_box("Distant_City_Ground_Skirt", Vector3(2000.0, 0.6, 2000.0), Vector3(0.0, -0.30, 0.0), ground_material, false)
 	var road_material := _material(Color(0.18, 0.20, 0.24), false, "asphalt")
 	var generated_road := "res://assets/textures/generated/asphalt_road_albedo.png"
 	if ResourceLoader.exists(generated_road):

@@ -13,7 +13,6 @@ var _detail_count := 0
 var _outline_count := 0
 var _energy_material: ShaderMaterial
 var _smoothed_bank := 0.0
-var _boost_trails: Array[CPUParticles3D] = []
 
 func configure(owner: CharacterBody3D) -> void:
 	_hero = owner
@@ -192,7 +191,6 @@ func _build_enhancements() -> void:
 			fin_edge.size = Vector3(0.055, 0.52, 0.035)
 			_add_piece(_fin_root, "HeroFlightFinEdge_" + str(side), fin_edge, Vector3(side * 0.42, 0.02, -0.07), Vector3(0.0, 0.0, side * -18.0), gold)
 
-	_build_boost_trails(Color(0.035, 0.50, 0.76))
 	var hero_surface_count := 0
 	var hero_outline_count := 0
 	for surface_value in get_tree().get_nodes_in_group("comic_toon_surfaces"):
@@ -237,9 +235,6 @@ func _process(delta: float) -> void:
 	var flight_ratio := clampf(speed / base_speed, 0.0, 1.0)
 	var flying := bool(_hero.get("flying"))
 	var boosting := flying and bool(_hero.get("boost_active")) and speed >= base_speed * 0.65
-	for trail in _boost_trails:
-		if trail != null and is_instance_valid(trail) and trail.emitting != boosting:
-			trail.emitting = boosting
 	var damage_strength := 0.0
 	if _hero.has_method("get_visual_damage_telemetry"):
 		var telemetry: Variant = _hero.call("get_visual_damage_telemetry")
@@ -257,51 +252,3 @@ func _process(delta: float) -> void:
 	_fin_root.rotation_degrees.x = lerpf(_fin_root.rotation_degrees.x, target_pitch, 1.0 - exp(-8.0 * safe_delta))
 	if _energy_material != null:
 		_energy_material.set_shader_parameter("rim_strength", 0.38 + damage_strength * 0.42 + (0.16 if boosting else 0.0))
-
-func _build_boost_trails(energy: Color) -> void:
-	var particle_mesh := SphereMesh.new()
-	particle_mesh.radius = 0.045
-	particle_mesh.height = 0.09
-	particle_mesh.radial_segments = 6
-	particle_mesh.rings = 4
-	var particle_material := StandardMaterial3D.new()
-	particle_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	particle_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	particle_material.vertex_color_use_as_albedo = true
-	particle_material.albedo_color = Color(energy.r, energy.g, energy.b, 0.82)
-	particle_material.emission_enabled = true
-	particle_material.emission = energy
-	particle_material.emission_energy_multiplier = 1.25
-
-	var trail_parents: Array[Node3D] = []
-	if _fin_root != null:
-		trail_parents.append(_fin_root)
-	for side in [-1.0, 1.0]:
-		var forearm := _find_bilateral_part("HeroForearm", side)
-		if forearm != null:
-			trail_parents.append(forearm)
-	for index in range(trail_parents.size()):
-		var particles := CPUParticles3D.new()
-		particles.name = "HeroBoostExhaust_%02d" % index
-		particles.amount = 16
-		particles.lifetime = 0.30
-		particles.emitting = false
-		particles.local_coords = false
-		particles.explosiveness = 0.0
-		particles.randomness = 0.16
-		particles.position = Vector3(0.0, 0.0, 0.18) if index == 0 else Vector3(0.0, 0.0, 0.22)
-		# CPUParticles3D exposes simulation parameters directly; ParticleProcessMaterial belongs to GPUParticles3D.
-		particles.direction = Vector3(0.0, 0.0, 1.0)
-		particles.spread = 11.0
-		particles.initial_velocity_min = 5.0
-		particles.initial_velocity_max = 9.0
-		particles.gravity = Vector3.ZERO
-		particles.scale_amount_min = 0.035
-		particles.scale_amount_max = 0.085
-		particles.color = energy
-		particles.mesh = particle_mesh
-		particles.material_override = particle_material
-		particles.visibility_aabb = AABB(Vector3(-0.6, -0.6, -0.6), Vector3(1.2, 1.2, 4.2))
-		trail_parents[index].add_child(particles)
-		_boost_trails.append(particles)
-	print("HERO_BOOST_TRAILS_READY=%d|PARTICLES_PER_STREAM=16" % _boost_trails.size())
