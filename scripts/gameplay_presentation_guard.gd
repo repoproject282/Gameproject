@@ -93,11 +93,32 @@ func _on_progression_panel_rect_changed() -> void:
 
 
 func _on_modal_panel_visibility_changed() -> void:
+	print("PRESENTATION_MODAL_EVENT|PANEL|VISIBLE=%s|FRAME=%s|BACKDROP=%s|ENTRY=%s|FOCUS=%s" % [
+		str(_progression_panel.visible if _progression_panel != null else false),
+		str(_progression_frame.visible if _progression_frame != null else false),
+		str(_modal_backdrop.visible if _modal_backdrop != null else false),
+		str(_progression_entry.visible if _progression_entry != null else false),
+		_get_focus_owner_path()
+	])
 	_sync_modal_state()
 
 
 func _on_modal_backdrop_visibility_changed() -> void:
+	print("PRESENTATION_MODAL_EVENT|BACKDROP|VISIBLE=%s|PANEL=%s|FRAME=%s|ENTRY=%s|FOCUS=%s" % [
+		str(_modal_backdrop.visible if _modal_backdrop != null else false),
+		str(_progression_panel.visible if _progression_panel != null else false),
+		str(_progression_frame.visible if _progression_frame != null else false),
+		str(_progression_entry.visible if _progression_entry != null else false),
+		_get_focus_owner_path()
+	])
 	_sync_modal_state()
+
+
+func _get_focus_owner_path() -> String:
+	if _viewport == null:
+		return "NO_VIEWPORT"
+	var owner := _viewport.gui_get_focus_owner()
+	return str(owner.get_path()) if owner != null else "NONE"
 
 
 func _sync_modal_state() -> void:
@@ -139,6 +160,11 @@ func _sync_modal_state() -> void:
 		)
 		if active_tab != null and active_tab.is_visible_in_tree() and not focus_already_inside:
 			active_tab.grab_focus()
+		print("PRESENTATION_MODAL_FOCUS|OPEN|TAB=%s|TAB_VISIBLE=%s|OWNER=%s" % [
+			str(active_tab.get_path()) if active_tab != null else "NONE",
+			str(active_tab.is_visible_in_tree()) if active_tab != null else "false",
+			_get_focus_owner_path()
+		])
 	elif _progression_was_open:
 		# TouchHUD restores visibility before hiding the backdrop. Wait until that
 		# visibility transition completes before returning controller/keyboard focus.
@@ -147,6 +173,10 @@ func _sync_modal_state() -> void:
 	if not progression_open and _restore_entry_focus_on_backdrop_close and _modal_backdrop != null and not _modal_backdrop.visible:
 		if _progression_entry != null and is_instance_valid(_progression_entry) and _progression_entry.is_visible_in_tree():
 			_progression_entry.grab_focus()
+		print("PRESENTATION_MODAL_FOCUS|CLOSE|ENTRY_VISIBLE=%s|OWNER=%s" % [
+			str(_progression_entry.is_visible_in_tree()) if _progression_entry != null else "false",
+			_get_focus_owner_path()
+		])
 		_restore_entry_focus_on_backdrop_close = false
 	_progression_was_open = progression_open
 
