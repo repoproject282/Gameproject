@@ -92,7 +92,19 @@ class MainActivity : Activity() {
             if (imageCanvas.undo()) status.text = "Last selection stroke undone"
             else status.text = "Nothing to undo"
         }, weightedParams())
+        toolActions.addView(actionButton("Redo") {
+            if (imageCanvas.redo()) status.text = "Selection stroke restored"
+            else status.text = "Nothing to redo"
+        }, weightedParams())
         root.addView(toolActions)
+
+        root.addView(actionButton("Clear selection") {
+            if (imageCanvas.clearSelection()) status.text = "Selection cleared"
+            else status.text = "There is no selection to clear"
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            46
+        ).apply { topMargin = 6 })
 
         root.addView(TextView(this).apply {
             text = "Brush size"
@@ -232,6 +244,7 @@ class MainActivity : Activity() {
         private var maskBitmap: Bitmap? = null
         private var maskCanvas: Canvas? = null
         private val undoStack = ArrayDeque<Bitmap>()
+        private val redoStack = ArrayDeque<Bitmap>()
         private var eraserEnabled = false
         private var brushSize = 40f
         private var strokeActive = false
@@ -262,7 +275,7 @@ class MainActivity : Activity() {
             maskBitmap?.recycle()
             maskBitmap = Bitmap.createBitmap(value.width, value.height, Bitmap.Config.ARGB_8888)
             maskCanvas = Canvas(maskBitmap!!)
-            clearUndo()
+            clearHistory()
             invalidate()
         }
 
@@ -276,23 +289,56 @@ class MainActivity : Activity() {
 
         fun undo(): Boolean {
             if (undoStack.isEmpty()) return false
-            maskBitmap?.recycle()
+            val current = maskBitmap ?: return false
+            pushSnapshot(redoStack, current)
             maskBitmap = undoStack.removeLast()
+            current.recycle()
             maskCanvas = Canvas(maskBitmap!!)
+            invalidate()
+            return true
+        }
+
+        fun redo(): Boolean {
+            if (redoStack.isEmpty()) return false
+            val current = maskBitmap ?: return false
+            pushSnapshot(undoStack, current)
+            maskBitmap = redoStack.removeLast()
+            current.recycle()
+            maskCanvas = Canvas(maskBitmap!!)
+            invalidate()
+            return true
+        }
+
+        fun clearSelection(): Boolean {
+            val current = maskBitmap ?: return false
+            if (current.isRecycled) return false
+            val pixels = IntArray(current.width * current.height)
+            current.getPixels(pixels, 0, current.width, 0, 0, current.width, current.height)
+            if (pixels.all { Color.alpha(it) == 0 }) return false
+            saveUndoSnapshot()
+            maskCanvas?.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            redoStack.forEach { it.recycle() }
+            redoStack.clear()
             invalidate()
             return true
         }
 
         fun maskCopy(): Bitmap? = maskBitmap?.copy(Bitmap.Config.ARGB_8888, false)
 
-        private fun clearUndo() {
+        private fun clearHistory() {
             while (undoStack.isNotEmpty()) undoStack.removeFirst().recycle()
+            while (redoStack.isNotEmpty()) redoStack.removeFirst().recycle()
+        }
+
+        private fun pushSnapshot(stack: ArrayDeque<Bitmap>, source: Bitmap) {
+            stack.addLast(source.copy(Bitmap.Config.ARGB_8888, true))
+            while (stack.size > MAX_UNDO_STEPS) stack.removeFirst().recycle()
         }
 
         private fun saveUndoSnapshot() {
             val current = maskBitmap ?: return
-            undoStack.addLast(current.copy(Bitmap.Config.ARGB_8888, true))
-            while (undoStack.size > MAX_UNDO_STEPS) undoStack.removeFirst().recycle()
+            pushSnapshot(undoStack, current)
+            while (redoStack.isNotEmpty()) redoStack.removeFirst().recycle()
         }
 
         private fun updateImageRect(): Boolean {
