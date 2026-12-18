@@ -1139,3 +1139,14 @@
 - Removed temporary focus diagnostic prints. The restore-focus fallback remains so `HERO UPGRADES` receives focus after TouchHUD restores its visibility and closes the backdrop.
 - Earlier exact-head logs confirmed the shader installed on all 24 boost particles and the guard bound successfully. The requested radial cutoff remains `d >= 0.92`, exponent `2.5`, additive/unshaded, camera-facing, particle `COLOR` multiplied.
 - This new CanvasLayer parent correction awaits exact-head CI and rendered UI validation. The protected Quaternius GLB SHA remains `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; `_build_high_detail_armour()` remains disabled; `main` and workflow files remain untouched.
+
+
+## Hero, city skyline and Mobile/Vulkan lighting pass — 2026-12-18
+- Source commit: \`0a0bdcb2a99c25d88d12ecf996bd1ba7410c37e6\` (parent \`b6ca271508c6d443102256410bfead4b83a1b257\`). Updated five targeted source files: \`scripts/city_world.gd\`, \`scripts/environment_art_direction.gd\`, \`src/qa/character_asset_clip_qa.gd\`, \`scripts/rigged_hero_visual.gd\`, and \`scripts/hero_visual_enhancer.gd\`.
+- Replaced the 56 one-piece distant skyline blocks (including eight avenue endcaps) with three instanced tiers per tower, varied cool dark-glass/warm facade tints, subtle warm emissive contribution, and stepped silhouettes. Kept the skyline instanced rather than creating per-tower scene nodes.
+- Added runtime placement markers for the eight rooftop AC units, twelve avenue streetlamp props, and five district response beacons. Their existing placement heights/ground offsets are unchanged; these markers report intended coordinates and counts, not a visual grounding inspection.
+- Improved Mobile/Vulkan environment balance: ambient energy 0.82, ACES exposure 1.08, slightly brighter horizon fog, restrained bloom, directional key energy 1.55, 92m shadow distance, four parallel splits, and tuned bias/normal-bias/blur.
+- The isolated character material preview now maps pale/neutral imported surfaces to the gameplay blue/red/cyan palette, applies a small reversible upper-arm relaxation when expected skeleton bones exist, and uses a brighter fill/key setup. Gameplay rigged and procedural comic materials have stronger but restrained rim/specular response.
+- No workflow files were changed. No rendered screenshot, Android export, physical Fold 8 test, or measured shadow-quality verification is claimed by this source commit. Exact-head CI and Android APK validation must be reviewed.
+- Protected production character asset was not included in the source tree changes. Its required legacy blob identity remains \`b3fd79533fdb9fcedd077744f7e120920eb6cc97\`; \`_build_high_detail_armour()\` remains disabled.
+- Canonical source checkpoint for this memory update: \`0a0bdcb2a99c25d88d12ecf996bd1ba7410c37e6\`.
