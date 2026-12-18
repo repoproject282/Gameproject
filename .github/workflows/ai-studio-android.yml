@@ -1,0 +1,82 @@
+name: AI Studio Android ARM64 APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ai-studio-development]
+    paths:
+      - "AIStudio/**"
+      - ".github/workflows/ai-studio-android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-studio-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build AI Studio debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.1"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Verify AI Studio project
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f AIStudio/settings.gradle.kts
+          test -f AIStudio/build.gradle.kts
+          test -f AIStudio/src/main/kotlin/com/originalstudio/aistudio/MainActivity.kt
+          test -f AIStudio/src/main/kotlin/com/originalstudio/aistudio/OfflineAiRuntime.kt
+          echo "AI Studio Android project files found."
+
+      - name: Build ARM64 debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace -p AIStudio assembleDebug
+
+      - name: Verify APK and offline permissions
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="AIStudio/build/outputs/apk/debug/AIStudio-debug.apk"
+          test -s "$apk"
+          if command -v aapt >/dev/null 2>&1; then
+            aapt dump permissions "$apk" | tee /tmp/ai-studio-permissions.txt
+            if grep -q "android.permission.INTERNET" /tmp/ai-studio-permissions.txt; then
+              echo "Unexpected INTERNET permission in offline app."
+              exit 1
+            fi
+          else
+            echo "aapt unavailable; APK existence verified, permission inspection skipped."
+          fi
+          sha256sum "$apk"
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Studio-Android-ARM64-Debug
+          path: AIStudio/build/outputs/apk/debug/AIStudio-debug.apk
+          if-no-files-found: error
+          retention-days: 30
