@@ -171,10 +171,11 @@ func _ready() -> void:
 				animation_director.queue_free()
 				print("ORIGINAL_HERO_ANIMATION_HANDOFF=FALLBACK|REASON=RIG_CONTRACT")
 	print("RIGGED_HERO_MAIN_SCENE_HANDOFF=%s" % ("ACTIVE" if rigged_hero_ready else "PROCEDURAL_FALLBACK"))
-	var hero_visual_enhancer := HeroVisualEnhancer.new()
+	var hero_visual_enhancer := Node.new()
+	hero_visual_enhancer.set_script(HeroVisualEnhancer)
 	hero_visual_enhancer.name = "HeroVisualEnhancer"
 	hero.add_child(hero_visual_enhancer)
-	hero_visual_enhancer.configure(hero)
+	hero_visual_enhancer.call("configure", hero)
 	var target = Target.new()
 	target.position = Vector3(0, 0.05, -8)
 	add_child(target)

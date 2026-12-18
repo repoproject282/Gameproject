@@ -34,7 +34,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 0b5dbb1c1cfa0b3112c26c3482911a22c46fc3af
+- Memory checkpoint base SHA: a456ff440f249822d8ecf276258c082092869558
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -957,3 +957,10 @@
 - Follow-up CI on parent `87166480954c3e4f0257b7940f0a401d27011568` exposed two GDScript 4.8 parse errors in `_build_rooftop_equipment`: local `x` and `z` inferred from untyped array literals had no inferable static type.
 - Added explicit `float` annotations to those two coordinates. The initial APK export completed but is not QA-approved because this parse error prevented the main gameplay script from compiling; rebuild and rerun all gameplay tests against this correction.
 - The Mobile/Vulkan character-preview job passed on llvmpipe software Vulkan, not physical Adreno hardware. No Fold 8 runtime or performance claim.
+
+## Hero enhancer runtime handoff and bilateral armour correction — 2026-12-18
+- Parent development HEAD: a456ff440f249822d8ecf276258c082092869558.
+- Corrected the hero visual enhancer handoff in `scripts/main.gd` to create a Node and attach the preloaded enhancer script explicitly before calling its configure method. This addresses the observed runtime failure at the previous script-resource constructor call.
+- Corrected the tailored suit-detail pass so upper-arm, thigh and shin panels/seams are created inside the bilateral side loop; previously those attachments were outside the loop and did not build both sides.
+- Exact-head QA run 50252804036 imported the project and launched the main scene, then failed at the enhancer handoff with `Invalid call. Nonexistent function 'new' in base 'GDScript'` at `scripts/main.gd:174`. The missing live HUD and city-emergency self-test registration were downstream hand-off failures. Mobile/Vulkan character preview and project-memory audit passed; gameplay captures failed. No physical Fold 8 verification.
+- Re-run full Godot gameplay/render QA and Android ARM64 export on this correction. Do not mark gameplay QA passed until all self-test assertions and capture validators succeed.
