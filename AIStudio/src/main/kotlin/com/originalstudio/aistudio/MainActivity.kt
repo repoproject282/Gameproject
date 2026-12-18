@@ -186,6 +186,13 @@ class MainActivity : Activity() {
             48
         ).apply { topMargin = 8 })
 
+        root.addView(actionButton("Install LaMa inpainting model (.onnx)") {
+            openInpaintingModel()
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            48
+        ))
+
         root.addView(actionButton("Generate edit") {
             Toast.makeText(
                 this,
@@ -215,6 +222,49 @@ class MainActivity : Activity() {
             runOnUiThread {
                 status.text = result.message
                 Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
+    private fun openInpaintingModel() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-onnx"))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_MODEL)
+    }
+
+    private fun importInpaintingModel(uri: Uri) {
+        status.text = "Importing LaMa model into private app storage…"
+        Thread {
+            try {
+                val modelDir = File(filesDir, "models")
+                if (!modelDir.exists() && !modelDir.mkdirs()) throw IllegalStateException("Could not create model storage")
+                val destination = File(modelDir, "lama_dilated.onnx")
+                val staging = File(modelDir, "lama_dilated.onnx.part")
+                staging.delete()
+                var total = 0L
+                contentResolver.openInputStream(uri)?.use { input ->
+                    staging.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > MAX_MODEL_BYTES) throw IllegalStateException("Model file exceeds the 1 GB safety limit")
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                } ?: throw IllegalStateException("Could not read selected model file")
+                if (total < MIN_MODEL_BYTES) throw IllegalArgumentException("Selected file is too small to be the LaMa ONNX model")
+                if (destination.exists() && !destination.delete()) throw IllegalStateException("Could not replace previous model")
+                if (!staging.renameTo(destination)) throw IllegalStateException("Could not finish installing model")
+                val report = OfflineAiRuntime(this).inspectModel(destination)
+                runOnUiThread { status.text = report }
+            } catch (error: Exception) {
+                runOnUiThread { status.text = "Model installation failed: ${error.localizedMessage ?: "unknown error"}" }
             }
         }.start()
     }
@@ -460,6 +510,7 @@ class MainActivity : Activity() {
                     status.text = "Unable to open image: ${error.localizedMessage ?: "unknown error"}"
                 }
             }
+            REQUEST_MODEL -> importInpaintingModel(uri)
             REQUEST_EXPORT_MASK -> {
                 try {
                     val mask = imageCanvas.maskCopy()
@@ -487,6 +538,9 @@ class MainActivity : Activity() {
     private companion object {
         const val REQUEST_IMAGE = 4102
         const val REQUEST_EXPORT_MASK = 4103
+        const val REQUEST_MODEL = 4104
+        const val MAX_MODEL_BYTES = 1_073_741_824L
+        const val MIN_MODEL_BYTES = 1_000_000L
         const val MAX_WORKING_PIXELS = 4_000_000L
         const val MAX_WORKING_DIMENSION = 4096
         const val SESSION_PREFS = "aistudio_local_session"
