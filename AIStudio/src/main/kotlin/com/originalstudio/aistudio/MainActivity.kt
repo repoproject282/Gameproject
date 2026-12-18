@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -281,7 +282,20 @@ class MainActivity : Activity() {
         private var eraserEnabled = false
         private var brushSize = 40f
         private var zoomFactor = 1f
+        private var panX = 0f
+        private var panY = 0f
+        private var lastGestureX = 0f
+        private var lastGestureY = 0f
+        private var multiTouchActive = false
         private var strokeActive = false
+        private val scaleDetector = ScaleGestureDetector(context,
+            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    zoomFactor = (zoomFactor * detector.scaleFactor).coerceIn(1f, 4f)
+                    invalidate()
+                    return true
+                }
+            })
         private var lastStrokeX = 0f
         private var lastStrokeY = 0f
         private val imageRect = RectF()
@@ -320,6 +334,7 @@ class MainActivity : Activity() {
 
         fun setZoom(value: Float) {
             zoomFactor = value.coerceIn(1f, 4f)
+            if (zoomFactor == 1f) { panX = 0f; panY = 0f }
             invalidate()
         }
 
@@ -395,12 +410,13 @@ class MainActivity : Activity() {
             val effectiveScale = scale * zoomFactor
             val drawWidth = image.width * effectiveScale
             val drawHeight = image.height * effectiveScale
-            imageRect.set(
-                (width - drawWidth) / 2f,
-                (height - drawHeight) / 2f,
-                (width + drawWidth) / 2f,
-                (height + drawHeight) / 2f
-            )
+            val maxPanX = (drawWidth - width).coerceAtLeast(0f) / 2f
+            val maxPanY = (drawHeight - height).coerceAtLeast(0f) / 2f
+            panX = panX.coerceIn(-maxPanX, maxPanX)
+            panY = panY.coerceIn(-maxPanY, maxPanY)
+            val left = (width - drawWidth) / 2f + panX
+            val top = (height - drawHeight) / 2f + panY
+            imageRect.set(left, top, left + drawWidth, top + drawHeight)
             return true
         }
 
@@ -423,21 +439,64 @@ class MainActivity : Activity() {
         override fun onTouchEvent(event: MotionEvent): Boolean {
             val image = bitmap ?: return false
             if (!updateImageRect()) return false
+            parent?.requestDisallowInterceptTouchEvent(true)
+
+            if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                if (strokeActive) {
+                    strokeActive = false
+                    strokePaint.xfermode = null
+                    val current = maskBitmap
+                    if (current != null && undoStack.isNotEmpty()) {
+                        current.recycle()
+                        maskBitmap = undoStack.removeLast()
+                        maskCanvas = Canvas(maskBitmap!!)
+                    }
+                }
+                multiTouchActive = true
+                lastGestureX = (event.getX(0) + event.getX(1)) / 2f
+                lastGestureY = (event.getY(0) + event.getY(1)) / 2f
+                invalidate()
+            }
+
+            scaleDetector.onTouchEvent(event)
+            if (event.pointerCount >= 2 || multiTouchActive) {
+                if (event.pointerCount >= 2 && event.actionMasked == MotionEvent.ACTION_MOVE) {
+                    var centerX = 0f
+                    var centerY = 0f
+                    for (i in 0 until event.pointerCount) {
+                        centerX += event.getX(i)
+                        centerY += event.getY(i)
+                    }
+                    centerX /= event.pointerCount
+                    centerY /= event.pointerCount
+                    panX += centerX - lastGestureX
+                    panY += centerY - lastGestureY
+                    lastGestureX = centerX
+                    lastGestureY = centerY
+                    invalidate()
+                }
+                if (event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
+                    event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    multiTouchActive = false
+                }
+                return true
+            }
+
+            if (!updateImageRect()) return false
             val inside = imageRect.contains(event.x, event.y)
             val scaleX = image.width / imageRect.width()
             val scaleY = image.height / imageRect.height()
             val x = ((event.x - imageRect.left) * scaleX).coerceIn(0f, image.width.toFloat())
             val y = ((event.y - imageRect.top) * scaleY).coerceIn(0f, image.height.toFloat())
 
-            when (event.action) {
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (!inside) return false
                     saveUndoSnapshot()
                     strokeActive = true
                     strokePaint.strokeWidth = brushSize
-                    strokePaint.xfermode = if (eraserEnabled) {
-                        PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-                    } else null
+                    strokePaint.xfermode = if (eraserEnabled) PorterDuffXfermode(PorterDuff.Mode.CLEAR) else null
                     lastStrokeX = x
                     lastStrokeY = y
                     maskCanvas?.drawPoint(x, y, strokePaint)
