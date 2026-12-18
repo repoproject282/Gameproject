@@ -1093,7 +1093,7 @@ func _is_progression_viewport_bounds_checkable(viewport_size: Vector2) -> bool:
 	var panel_size: Vector2 = layout["panel_size"]
 	return viewport_size.x >= panel_size.x + 36.0 and viewport_size.y >= panel_size.y + 88.0
 
-func _get_campaign_panel_layout(viewport_size: Vector2) -> Dictionary:
+static func get_campaign_panel_layout(viewport_size: Vector2) -> Dictionary:
 	var panel_width := minf(560.0, maxf(180.0, viewport_size.x - 32.0))
 	var panel_height := clampf(viewport_size.y * 0.34, 168.0, 260.0)
 	var panel_position := Vector2((viewport_size.x - panel_width) * 0.5, maxf(64.0, viewport_size.y * 0.08))
@@ -1113,7 +1113,7 @@ func _refresh_campaign_panel_layout(viewport_size: Vector2 = Vector2.ZERO) -> vo
 		if root_viewport == null:
 			return
 		available_size = root_viewport.get_visible_rect().size
-	var layout := _get_campaign_panel_layout(available_size)
+	var layout := get_campaign_panel_layout(available_size)
 	campaign_panel.position = layout["position"]
 	campaign_panel.custom_minimum_size = layout["size"]
 	campaign_panel.size = layout["size"]
