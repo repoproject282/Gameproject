@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: ffdef5f6a894868db9848e69dcd44a14ddf53fd2
+- Memory checkpoint base SHA: b70092341e50b0e4fad454e1450938fb4b365751
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1123,3 +1123,10 @@
 - The follow-up synchronously reveals and lays out the wrapper on panel visibility changes, ensures the active tab is visible before the focus assertion, and defers focus return to the HERO UPGRADES entry until the modal backdrop's close transition has restored its visibility. It preserves the centred global layout and validator-facing local panel offset.
 - CI/API evidence on the prior source revision reported 162/163 live-scene assertions passing with only `ui_progression_overlay_focus_return` failing. This follow-up is intended to fix that single regression; validation on the new exact HEAD is pending.
 - The protected Quaternius hero GLB remains at legacy blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; `_build_high_detail_armour()` remains disabled; `main` and workflow files remain untouched.
+
+
+## Modal focus transition diagnostics — 2026-12-18
+- Diagnostic source commit: `b70092341e50b0e4fad454e1450938fb4b365751` (parent `07855df3931f54b0f6b4ad2710cc25f58f77efaf`); only `scripts/gameplay_presentation_guard.gd` changed.
+- Final-head run 50408770113 passed the memory continuity audit but its import/headless job still reported 162/163 assertions, with only `ui_progression_overlay_focus_return` failing. The boost ShaderMaterial logged `HERO_BOOST_SHADER_MASK=PASS|D_THRESHOLD=0.92|ALPHA_EXPONENT=2.5|BILLBOARD=VIEW_MATRIX|PARTICLES=24`; `GAMEPLAY_PRESENTATION_GUARD=READY|MODAL_OVERLAYS=BOUND|BOOST_SHADER=INSTALLED` also logged.
+- Added narrowly scoped modal event/focus-owner trace messages to the presentation guard to expose focus owner, panel/wrapper/backdrop visibility and entry visibility during open/close transitions. This is diagnostic instrumentation, not a claim that the focus regression is fixed. Read the next exact-head CI log before deciding the final correction.
+- The protected Quaternius GLB SHA remains `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; `_build_high_detail_armour()` remains disabled; `main` and workflow files remain untouched.
