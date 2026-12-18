@@ -235,6 +235,8 @@ class MainActivity : Activity() {
         private var eraserEnabled = false
         private var brushSize = 40f
         private var strokeActive = false
+        private var lastStrokeX = 0f
+        private var lastStrokeY = 0f
         private val imageRect = RectF()
         private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val maskDisplayPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
@@ -342,15 +344,17 @@ class MainActivity : Activity() {
                     strokePaint.xfermode = if (eraserEnabled) {
                         PorterDuffXfermode(PorterDuff.Mode.CLEAR)
                     } else null
+                    lastStrokeX = x
+                    lastStrokeY = y
                     maskCanvas?.drawPoint(x, y, strokePaint)
                     invalidate()
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     if (!strokeActive) return false
-                    val previousX = ((event.getX(event.actionIndex.coerceIn(0, event.pointerCount - 1)) - imageRect.left) * scaleX)
-                    val previousY = ((event.getY(event.actionIndex.coerceIn(0, event.pointerCount - 1)) - imageRect.top) * scaleY)
-                    maskCanvas?.drawLine(previousX, previousY, x, y, strokePaint)
+                    maskCanvas?.drawLine(lastStrokeX, lastStrokeY, x, y, strokePaint)
+                    lastStrokeX = x
+                    lastStrokeY = y
                     invalidate()
                     return true
                 }
