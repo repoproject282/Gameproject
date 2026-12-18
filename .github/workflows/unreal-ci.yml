@@ -117,11 +117,20 @@ jobs:
     steps:
       - name: Check out development revision
         uses: actions/checkout@v4
-      - name: Install Blender
+      - name: Install Blender 5.2.5 LTS
+        shell: bash
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y blender libegl1 libgl1 libgles2 libgbm1
-          blender --version
+          sudo apt-get install -y curl xz-utils libegl1 libgl1 libgles2 libgbm1
+          BLENDER_ARCHIVE="$RUNNER_TEMP/blender-5.2.5-linux-x64.tar.xz"
+          curl --fail --location --retry 3 --output "$BLENDER_ARCHIVE" https://download.blender.org/release/Blender5.2/blender-5.2.5-linux-x64.tar.xz
+          tar -xJf "$BLENDER_ARCHIVE" -C "$RUNNER_TEMP"
+          BLENDER_DIR="$RUNNER_TEMP/blender-5.2.5-linux-x64"
+          test -x "$BLENDER_DIR/blender"
+          echo "$BLENDER_DIR" >> "$GITHUB_PATH"
+          "$BLENDER_DIR/blender" --version
+          "$BLENDER_DIR/blender" --background --factory-startup --python-expr 'import bpy; props=bpy.ops.export_scene.fbx.get_rna_type().properties.keys(); assert "use_selection" in props, "FBX exporter API is incomplete"; print("PASS: FBX exporter API exposes use_selection")'
       - name: Generate hero and district in headless Blender
         shell: bash
         run: |
