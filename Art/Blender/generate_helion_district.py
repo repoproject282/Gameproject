@@ -114,7 +114,23 @@ def main():
     camera.rotation_euler=(Vector((0,0,18))-camera.location).to_track_quat("-Z","Y").to_euler(); camera.data.lens=42; bpy.context.scene.camera=camera
     bpy.ops.object.light_add(type="AREA",location=(0,-120,250)); key=bpy.context.object; key.name="District_Sun_Key"; key.data.energy=18000; key.data.shape="DISK"; key.data.size=180
     key.rotation_euler=(Vector((0,0,0))-key.location).to_track_quat("-Z","Y").to_euler()
+    # Daylight and filmic exposure: the previous preview was substantially underlit.
+    bpy.ops.object.light_add(type="SUN", location=(0,-80,220))
+    sun=bpy.context.object; sun.name="District_Daylight"; sun.data.energy=3.2; sun.data.angle=math.radians(18)
+    sun.rotation_euler=(Vector((0,0,0))-sun.location).to_track_quat("-Z","Y").to_euler()
+    world=bpy.context.scene.world
+    world.use_nodes=True
+    background=world.node_tree.nodes.get("Background")
+    background.inputs["Color"].default_value=(0.32,0.40,0.52,1.0)
+    background.inputs["Strength"].default_value=0.55
     scene=bpy.context.scene; scene.render.engine="BLENDER_EEVEE"; scene.render.resolution_x=1600; scene.render.resolution_y=1000; scene.render.resolution_percentage=100
+    scene.view_settings.view_transform="AgX"
+    scene.view_settings.look="AgX - Medium High Contrast"
+    scene.view_settings.exposure=1.0
+    scene.view_settings.gamma=1.0
+    scene.eevee.use_gtao=True
+    scene.eevee.gtao_distance=3.0
+    scene.eevee.gtao_factor=1.18
     scene.render.image_settings.file_format="PNG"; scene.render.filepath=str(OUTPUT/"Helion_District_Review.png"); scene.world.color=(0.12,0.14,0.18)
     bpy.ops.object.select_all(action="DESELECT")
     meshes=[o for o in c.objects if o.type=="MESH"]
