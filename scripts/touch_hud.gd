@@ -449,6 +449,9 @@ func _sync_modal_visibility() -> void:
 			if modal_saved_visibility.has(instance_id):
 				child.visible = bool(modal_saved_visibility[instance_id])
 		modal_saved_visibility.clear()
+	modal_backdrop.z_index = 100
+	if active_panel != null:
+		active_panel.z_index = 101
 	modal_backdrop.visible = modal_open
 
 func _add_progression_ui(parent: Control) -> void:
