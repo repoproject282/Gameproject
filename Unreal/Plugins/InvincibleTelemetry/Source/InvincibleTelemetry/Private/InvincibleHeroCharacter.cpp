@@ -156,11 +156,14 @@ void AInvincibleHeroCharacter::EnsureRuntimeInput()
 
     RuntimeMappingContext->MapKey(ForwardAction, EKeys::W);
     RuntimeMappingContext->MapKey(ForwardAction, EKeys::Gamepad_LeftStick_Up);
+    // Standard analog axes are also emitted by Unreal's mobile virtual joystick.
+    RuntimeMappingContext->MapKey(ForwardAction, EKeys::Gamepad_LeftY);
     auto& Backward = RuntimeMappingContext->MapKey(ForwardAction, EKeys::S);
     Backward.Modifiers.Add(NewObject<UInputModifierNegate>(RuntimeMappingContext));
 
     RuntimeMappingContext->MapKey(StrafeAction, EKeys::D);
     RuntimeMappingContext->MapKey(StrafeAction, EKeys::Gamepad_LeftStick_Right);
+    RuntimeMappingContext->MapKey(StrafeAction, EKeys::Gamepad_LeftX);
     auto& Left = RuntimeMappingContext->MapKey(StrafeAction, EKeys::A);
     Left.Modifiers.Add(NewObject<UInputModifierNegate>(RuntimeMappingContext));
     auto& GamepadLeft = RuntimeMappingContext->MapKey(StrafeAction, EKeys::Gamepad_LeftStick_Left);
@@ -175,8 +178,10 @@ void AInvincibleHeroCharacter::EnsureRuntimeInput()
 
     RuntimeMappingContext->MapKey(PitchAction, EKeys::MouseY);
     RuntimeMappingContext->MapKey(PitchAction, EKeys::Gamepad_RightStick_Up);
+    RuntimeMappingContext->MapKey(PitchAction, EKeys::Gamepad_RightY);
     RuntimeMappingContext->MapKey(YawAction, EKeys::MouseX);
     RuntimeMappingContext->MapKey(YawAction, EKeys::Gamepad_RightStick_Right);
+    RuntimeMappingContext->MapKey(YawAction, EKeys::Gamepad_RightX);
     RuntimeMappingContext->MapKey(BoostAction, EKeys::LeftShift);
     RuntimeMappingContext->MapKey(BoostAction, EKeys::Gamepad_RightShoulder);
     RuntimeMappingContext->MapKey(BrakeAction, EKeys::LeftAlt);
