@@ -44,6 +44,7 @@ func _ready() -> void:
 	add_to_group("city_world")
 	EnvironmentArtDirection.ensure_sky(self)
 	_build_roads()
+	_build_distant_horizon()
 	_build_street_lights()
 	_build_pedestrian_details()
 	_build_city_blocks()
@@ -159,7 +160,7 @@ func _remaining_mission_hostiles() -> int:
 
 func _build_roads() -> void:
 	var ground_material := _material(Color(0.095, 0.11, 0.14), false, "asphalt")
-	_add_box("Distant_City_Ground_Skirt", Vector3(320.0, 0.6, 320.0), Vector3(0.0, -0.30, 0.0), ground_material, false)
+	_add_box("Distant_City_Ground_Skirt", Vector3(1400.0, 0.6, 1400.0), Vector3(0.0, -0.30, 0.0), ground_material, false)
 	var road_material := _material(Color(0.18, 0.20, 0.24), false, "asphalt")
 	var generated_road := "res://assets/textures/generated/asphalt_road_albedo.png"
 	if ResourceLoader.exists(generated_road):
@@ -176,6 +177,38 @@ func _build_roads() -> void:
 	if ResourceLoader.exists(generated_plaza):
 		plaza_material.albedo_texture = load(generated_plaza)
 	_add_box("Helix_Plaza_Paving", Vector3(22, 0.12, 22), Vector3(42, 0.12, -42), plaza_material, false)
+
+func _build_distant_horizon() -> void:
+	# One instanced ring gives the far skyline continuity without hundreds of scene nodes.
+	var skyline_mesh := BoxMesh.new()
+	skyline_mesh.size = Vector3.ONE
+	var skyline_material := StandardMaterial3D.new()
+	skyline_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	skyline_material.albedo_color = Color(0.105, 0.135, 0.19, 1.0)
+	skyline_material.roughness = 1.0
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = skyline_mesh
+	multimesh.instance_count = 48
+	var instance_index := 0
+	for side in range(4):
+		for index in range(12):
+			var along := lerpf(-560.0, 560.0, float(index) / 11.0)
+			var height := 26.0 + float((index * 17 + side * 11) % 58)
+			var width := 18.0 + float((index * 7 + side * 5) % 17)
+			var depth := 18.0 + float((index * 13 + side * 3) % 19)
+			var x := along if side < 2 else (-520.0 if side == 2 else 520.0)
+			var z := (-520.0 if side == 0 else (520.0 if side == 1 else along))
+			var basis := Basis.from_scale(Vector3(width, height, depth))
+			multimesh.set_instance_transform(instance_index, Transform3D(basis, Vector3(x, height * 0.5 - 0.02, z)))
+			instance_index += 1
+	var skyline := MultiMeshInstance3D.new()
+	skyline.name = "Distant_City_Silhouette_Ring"
+	skyline.multimesh = multimesh
+	skyline.material_override = skyline_material
+	skyline.custom_aabb = AABB(Vector3(-650.0, 0.0, -650.0), Vector3(1300.0, 120.0, 1300.0))
+	add_child(skyline)
+	print("CITY_HORIZON_SKYLINE=PASS|MULTIMESH_INSTANCES=%d|RING_RADIUS=520M" % instance_index)
 
 func _build_street_lights() -> void:
 	var pole_material := _material(Color(0.075, 0.095, 0.13), false, "metal")

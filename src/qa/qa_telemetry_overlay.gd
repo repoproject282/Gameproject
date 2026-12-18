@@ -108,7 +108,7 @@ func _make_label(font_size: int, color: Color) -> Label:
 func _make_panel(border_color: Color) -> Panel:
 	var panel := Panel.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.012, 0.022, 0.042, 0.88)
+	style.bg_color = Color(0.008, 0.016, 0.030, 0.985)
 	style.border_color = border_color
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(7)

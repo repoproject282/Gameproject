@@ -95,34 +95,65 @@ func _create_boost_trails() -> void:
 	var trails := GPUParticles3D.new()
 	trails.name = "BoostSpeedTrails"
 	trails.amount = 24
-	trails.lifetime = 0.34
+	trails.lifetime = 0.42
 	trails.emitting = false
-	trails.position = Vector3(0.0, 1.25, 0.42)
-	trails.local_coords = true
+	trails.position = Vector3(0.0, 0.62, 0.48)
+	trails.local_coords = false
+
 	var process := ParticleProcessMaterial.new()
 	process.direction = Vector3(0.0, 0.0, 1.0)
-	process.spread = 9.0
-	process.initial_velocity_min = 7.0
-	process.initial_velocity_max = 13.0
+	process.spread = 14.0
+	process.initial_velocity_min = 2.0
+	process.initial_velocity_max = 5.0
 	process.gravity = Vector3.ZERO
-	process.scale_min = 0.55
-	process.scale_max = 1.15
-	process.color = Color(0.18, 0.72, 1.0, 0.42)
+	process.scale_min = 0.72
+	process.scale_max = 1.0
+	var scale_curve := Curve.new()
+	scale_curve.add_point(Vector2(0.0, 1.0))
+	scale_curve.add_point(Vector2(0.55, 0.58))
+	scale_curve.add_point(Vector2(1.0, 0.0))
+	var scale_texture := CurveTexture.new()
+	scale_texture.curve = scale_curve
+	process.scale_curve = scale_texture
+	var alpha_gradient := Gradient.new()
+	alpha_gradient.set_color(0, Color(0.28, 0.82, 1.0, 0.68))
+	alpha_gradient.add_point(0.58, Color(0.12, 0.58, 1.0, 0.30))
+	alpha_gradient.add_point(1.0, Color(0.08, 0.36, 0.92, 0.0))
+	var alpha_ramp := GradientTexture1D.new()
+	alpha_ramp.gradient = alpha_gradient
+	process.color_ramp = alpha_ramp
+	process.color = Color(0.42, 0.88, 1.0, 0.72)
 	trails.process_material = process
-	var streak := QuadMesh.new()
-	streak.size = Vector2(0.045, 0.62)
+
+	var radial_gradient := Gradient.new()
+	radial_gradient.set_color(0, Color(0.62, 0.94, 1.0, 0.72))
+	radial_gradient.add_point(0.32, Color(0.22, 0.72, 1.0, 0.42))
+	radial_gradient.add_point(0.72, Color(0.10, 0.48, 1.0, 0.10))
+	radial_gradient.add_point(1.0, Color(0.06, 0.30, 0.88, 0.0))
+	var soft_texture := GradientTexture2D.new()
+	soft_texture.gradient = radial_gradient
+	soft_texture.fill = GradientTexture2D.FILL_RADIAL
+	soft_texture.fill_from = Vector2(0.5, 0.5)
+	soft_texture.fill_to = Vector2(0.5, 0.0)
+	soft_texture.width = 64
+	soft_texture.height = 64
+
+	var particle_mesh := QuadMesh.new()
+	particle_mesh.size = Vector2(0.34, 0.34)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.albedo_color = Color(0.18, 0.72, 1.0, 0.42)
+	material.albedo_texture = soft_texture
+	material.albedo_color = Color(0.42, 0.88, 1.0, 0.78)
 	material.emission_enabled = true
-	material.emission = Color(0.08, 0.48, 1.0)
-	material.emission_energy_multiplier = 0.55
-	streak.material = material
-	trails.draw_pass_1 = streak
+	material.emission = Color(0.08, 0.52, 1.0)
+	material.emission_energy_multiplier = 0.42
+	particle_mesh.material = material
+	trails.draw_pass_1 = particle_mesh
 	add_child(trails)
+	print("HERO_BOOST_TRAILS_READY=1|PARTICLES_PER_STREAM=%d|TOTAL_PARTICLES=%d|WORLD_SPACE=true" % [trails.amount, trails.amount])
 
 func _build_hero_visual() -> void:
 	# Original hero identity: cobalt flight suit, crimson armour accents,
