@@ -1,6 +1,12 @@
 name: Procedural 3D Asset Builder
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - development
+    paths:
+      - "tools/**"
+      - ".github/workflows/assets-build.yml"
 permissions:
   contents: read
 jobs:
