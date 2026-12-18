@@ -1,6 +1,7 @@
 package com.originalstudio.aistudio
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -25,11 +26,15 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import java.util.ArrayDeque
+import java.io.File
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var imageCanvas: ImageCanvas
     private lateinit var status: TextView
     private lateinit var prompt: EditText
+    private lateinit var editorView: View
+    private var currentPhotoUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +80,8 @@ class MainActivity : Activity() {
             setPadding(0, 12, 0, 6)
         }
         photoActions.addView(actionButton("Open photo") { openPhoto() }, weightedParams())
+        photoActions.addView(actionButton("Save project") { saveProjectDialog() }, weightedParams())
+        photoActions.addView(actionButton("Saved") { showSavedProjects() }, weightedParams())
         photoActions.addView(actionButton("Export mask") { exportMask() }, weightedParams())
         root.addView(photoActions)
 
@@ -189,7 +196,8 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(135, 143, 158))
             setPadding(0, 10, 0, 0)
         })
-        setContentView(ScrollView(this).apply { addView(root) })
+        editorView = ScrollView(this).apply { addView(root) }
+        setContentView(editorView)
     }
 
     private fun weightedParams() = LinearLayout.LayoutParams(0, 48, 1f)
@@ -226,6 +234,7 @@ class MainActivity : Activity() {
         try {
             val uri = Uri.parse(saved)
             val (bitmap, downsampled) = decodeWorkingImage(uri)
+            currentPhotoUri = uri
             imageCanvas.setBitmap(bitmap)
             status.text = if (downsampled) {
                 "Previous photo restored • working copy reduced for memory safety"
@@ -236,6 +245,95 @@ class MainActivity : Activity() {
             getSharedPreferences(SESSION_PREFS, MODE_PRIVATE).edit()
                 .remove(KEY_LAST_PHOTO_URI).apply()
             status.text = "Previous photo is no longer available • open it again"
+        }
+    }
+
+    private fun saveProjectDialog() {
+        val uri = currentPhotoUri
+        if (uri == null || !imageCanvas.hasImage()) { status.text = "Open a photo before saving a project"; return }
+        val nameInput = EditText(this).apply { hint = "Project name"; setText("Untitled edit"); setSelection(text.length) }
+        AlertDialog.Builder(this).setTitle("Save to Saved")
+            .setMessage("Save this photo reference, selection mask and prompt locally on this device?")
+            .setView(nameInput).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val name = nameInput.text.toString().trim().ifBlank { "Untitled edit" }
+                try {
+                    val id = "edit_" + System.currentTimeMillis()
+                    val folder = File(filesDir, "saved_edits/$id")
+                    if (!folder.mkdirs() && !folder.isDirectory) throw IllegalStateException("Could not create project folder")
+                    val mask = imageCanvas.maskCopy() ?: throw IllegalStateException("No image mask is available")
+                    try {
+                        File(folder, "mask.png").outputStream().use { output ->
+                            if (!mask.compress(Bitmap.CompressFormat.PNG, 100, output)) throw IllegalStateException("Could not encode selection mask")
+                        }
+                    } finally { mask.recycle() }
+                    val meta = JSONObject().put("id", id).put("name", name)
+                        .put("photoUri", uri.toString()).put("prompt", prompt.text.toString())
+                        .put("maskWidth", imageCanvas.imageWidth()).put("maskHeight", imageCanvas.imageHeight())
+                        .put("zoom", imageCanvas.zoom()).put("createdAt", System.currentTimeMillis())
+                    File(folder, "project.json").writeText(meta.toString())
+                    status.text = "Saved '$name' on this device"
+                    Toast.makeText(this, "Project saved locally", Toast.LENGTH_SHORT).show()
+                } catch (error: Exception) {
+                    status.text = "Save failed: \${error.localizedMessage ?: "unknown error"}"
+                }
+            }.show()
+    }
+
+    private fun showSavedProjects() {
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(20, 20, 20, 20); setBackgroundColor(Color.rgb(17, 19, 25)) }
+        page.addView(TextView(this).apply { text = "SAVED PROJECTS"; textSize = 22f; setTextColor(Color.WHITE); setPadding(0, 0, 0, 12) })
+        page.addView(actionButton("Back to editor") { setContentView(editorView) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 48))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val savedRoot = File(filesDir, "saved_edits")
+        val projects = savedRoot.listFiles()?.filter { it.isDirectory && File(it, "project.json").isFile && File(it, "mask.png").isFile }?.sortedByDescending { it.lastModified() }.orEmpty()
+        if (projects.isEmpty()) {
+            list.addView(TextView(this).apply { text = "Nothing saved yet. Open a photo, edit its selection, then choose Save project."; textSize = 14f; setTextColor(Color.LTGRAY); setPadding(0, 24, 0, 0) })
+        } else projects.forEach { folder ->
+            try {
+                val meta = JSONObject(File(folder, "project.json").readText())
+                val name = meta.optString("name", "Untitled edit")
+                val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 14, 0, 14) }
+                row.addView(TextView(this).apply { text = name; textSize = 17f; setTextColor(Color.WHITE) })
+                row.addView(TextView(this).apply { text = "Saved on this device"; textSize = 11f; setTextColor(Color.GRAY) })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(actionButton("Open") { openSavedProject(folder) }, weightedParams())
+                actions.addView(actionButton("Delete") {
+                    AlertDialog.Builder(this@MainActivity).setTitle("Delete $name?")
+                        .setMessage("This permanently deletes this saved project from this device.")
+                        .setNegativeButton("Cancel", null).setPositiveButton("Delete") { _, _ ->
+                            folder.deleteRecursively(); showSavedProjects()
+                        }.show()
+                }, weightedParams())
+                row.addView(actions); list.addView(row)
+            } catch (_: Exception) { }
+        }
+        page.addView(ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        setContentView(page)
+    }
+
+    private fun openSavedProject(folder: File) {
+        try {
+            val meta = JSONObject(File(folder, "project.json").readText())
+            val uri = Uri.parse(meta.getString("photoUri"))
+            val (photo, _) = decodeWorkingImage(uri)
+            val savedMask = BitmapFactory.decodeFile(File(folder, "mask.png").absolutePath)
+                ?: throw IllegalStateException("Saved selection mask could not be read")
+            if (savedMask.width != photo.width || savedMask.height != photo.height) {
+                photo.recycle(); savedMask.recycle()
+                throw IllegalStateException("Saved mask no longer matches the photo's working dimensions")
+            }
+            imageCanvas.setBitmap(photo)
+            if (!imageCanvas.setMask(savedMask)) { savedMask.recycle(); throw IllegalStateException("Could not restore saved selection") }
+            savedMask.recycle()
+            currentPhotoUri = uri
+            prompt.setText(meta.optString("prompt", ""))
+            imageCanvas.setZoom(meta.optDouble("zoom", 1.0).toFloat())
+            setContentView(editorView)
+            status.text = "Opened saved project: \${meta.optString("name", "Untitled edit")}"
+        } catch (error: Exception) {
+            status.text = "Could not open saved project: \${error.localizedMessage ?: "unknown error"}"
+            setContentView(editorView)
         }
     }
 
@@ -281,6 +379,7 @@ class MainActivity : Activity() {
                 try {
                     val (bitmap, downsampled) = decodeWorkingImage(uri)
                     rememberPhoto(uri)
+                    currentPhotoUri = uri
                     imageCanvas.setBitmap(bitmap)
                     status.text = if (downsampled) {
                         "Working copy loaded • ${bitmap.width} × ${bitmap.height} • reduced for memory safety"
@@ -368,6 +467,19 @@ class MainActivity : Activity() {
         }
 
         fun hasImage() = bitmap != null
+        fun imageWidth() = bitmap?.width ?: 0
+        fun imageHeight() = bitmap?.height ?: 0
+        fun zoom() = zoomFactor
+        fun setMask(value: Bitmap): Boolean {
+            val current = bitmap ?: return false
+            if (value.width != current.width || value.height != current.height) return false
+            maskBitmap?.recycle()
+            maskBitmap = value.copy(Bitmap.Config.ARGB_8888, true)
+            maskCanvas = Canvas(maskBitmap!!)
+            clearHistory()
+            invalidate()
+            return true
+        }
 
         fun setBitmap(value: Bitmap) {
             if (bitmap !== value) bitmap?.recycle()
