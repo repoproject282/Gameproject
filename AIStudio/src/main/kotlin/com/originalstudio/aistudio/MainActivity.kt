@@ -246,6 +246,8 @@ class MainActivity : Activity() {
                 result = OfflineAiRuntime(this).runLaMaInpainting(modelFile, source, selection)
             } catch (error: Exception) {
                 failure = error.localizedMessage ?: error.javaClass.simpleName
+            } catch (error: LinkageError) {
+                failure = "Native AI runtime could not load: ${error.message ?: error.javaClass.simpleName}"
             } finally {
                 source.recycle()
                 selection.recycle()
