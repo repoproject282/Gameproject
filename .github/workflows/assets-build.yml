@@ -66,7 +66,7 @@ jobs:
             exit 0
           fi
           git commit -m "Promote generated city textures, props, and hero preview"
-          git pull --rebase origin development
+          git pull --rebase --autostash origin development
           git push origin HEAD:development
       - name: Upload generated review bundle
         uses: actions/upload-artifact@v4
