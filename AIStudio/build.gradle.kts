@@ -28,15 +28,15 @@ android {
     }
 
 
+    sourceSets.getByName("main").manifest.srcFile(
+        layout.buildDirectory.file("generated/aistudio/AndroidManifest.xml")
+    )
+}
+
 dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.29.0")
     implementation("com.qualcomm.qti:qnn-runtime:2.51.0")
     implementation("com.qualcomm.qti:onnxruntime-android-qnn:2.7.0")
-}
-
-    sourceSets.getByName("main").manifest.srcFile(
-        layout.buildDirectory.file("generated/aistudio/AndroidManifest.xml")
-    )
 }
 
 val generateOfflineManifest by tasks.registering {
