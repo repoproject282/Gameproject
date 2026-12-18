@@ -973,3 +973,24 @@
 - Source inspection found EnvironmentArtDirection.ensure_sky() searched only the CityWorld node's direct children. The main scene had already created GameplayWorldEnvironment and a directional sun, so CityWorld created a second scene-wide WorldEnvironment and a second directional key light instead of applying the authored city environment to the gameplay environment.
 - Updated scripts/environment_art_direction.gd to search ancestor nodes for the existing gameplay environment and directional light, apply the authored city sky/fog/glow/tonemapping profile to GameplayWorldEnvironment, and reuse the existing directional light rather than stacking another shadowed sun. This is a targeted rendering integration fix; exact-head import, gameplay, renderer and APK validation are pending.
 - No physical Samsung Galaxy Z Fold 8 installation, Vulkan Adreno visual review, sustained FPS, thermal or memory verification.
+
+---
+
+## Current State Snapshot — 2026-12-18 (setup baseline)
+- Repository: https://github.com/repoproject282/Gameproject
+- Branch: development
+- Snapshot parent HEAD: a77c571c798a307541ef8bc04853cbf7d824508c
+- Engine: Godot 4.8 Stable, as declared by the project configuration and current Android workflow. Project settings select the Mobile renderer; Android graphics API/device Vulkan behaviour has not been physically verified in this setup task.
+- Entry scene: res://scenes/android_bootstrap.tscn; gameplay scene: res://scenes/main.tscn.
+- Android export preset: "Android ARM64" (preset.0), platform Android, arm64-v8a enabled, package com.originalstudio.superherogame. A second x86_64 emulator preset also exists.
+- Existing project structure includes assets, materials, scenes, scripts, src, qa and tools. Existing workflows: android-apk.yml, ci.yml, hero-character.yml and unreal-ci.yml.
+- Existing Android workflow uses Godot 4.8 and explicitly validates the "Android ARM64" preset before export. A separate new godot-android-ci.yml was not added because workflow files are protected.
+- Existing character assets include man-base-character-light.glb (132-byte file entry; likely not a usable full model until inspected) and quaternius_superhero_male_cc0.glb (741,320 bytes) with an adjacent CC0 licence file. Neither is accepted here as the final playable hero. Historical QA notes report rig/skin-weight or rest-pose compatibility issues for earlier candidates; revalidate against the current source before use.
+- Existing city implementation is procedural (scripts/city_world.gd) and builds roads, street furniture, city blocks, landmarks and a mission facility. A complete authored city block with validated rooftop traversal has not been accepted.
+- Existing enemy implementation includes scripts/training_target.gd and city mission spawning for several archetypes. A single complete hero-versus-enemy encounter has not been reverified at this snapshot.
+- Existing touch/HUD-related code includes scripts/hud_utility_layout.gd and other layout directors. Folded/unfolded Galaxy Z Fold 8 touch layouts and their input behaviour have not been verified at this snapshot.
+- Android ARM64 export automation already exists in .github/workflows/android-apk.yml and the preset is present. This setup snapshot does not independently verify a current APK artifact, installation or physical-device launch.
+- Current verified project state is therefore a substantial Godot project with existing systems and candidates, not a completed first playable vertical slice. No game feature work was started as part of this setup.
+- Exact next task: TASK_BACKLOG.md — Task 1, "Rigged hero GLB": inspect the existing character GLBs and licence/provenance, then validate a candidate's skeleton, skinned mesh, rest pose, weights and deformation before selecting or integrating one. Do not begin until the user approves Task 1.
+- Historical entries above are retained as history and are not assumed to describe the current HEAD unless explicitly reverified.
+- Memory checkpoint base SHA: a77c571c798a307541ef8bc04853cbf7d824508c
