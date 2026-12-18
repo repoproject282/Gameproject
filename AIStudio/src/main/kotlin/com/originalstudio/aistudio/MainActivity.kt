@@ -166,7 +166,7 @@ class MainActivity : Activity() {
         ))
 
         prompt = EditText(this).apply {
-            hint = "Describe the change you want to make…"
+            hint = "Prompt-based replacement is next • current LaMa tool uses your brush selection"
             setHintTextColor(Color.GRAY)
             setTextColor(Color.WHITE)
             textSize = 15f
@@ -238,7 +238,7 @@ class MainActivity : Activity() {
             status.text = "Paint the area you want removed first"
             return
         }
-        status.text = "Running LaMa inpainting locally • preparing 512 × 512 input…"
+        status.text = "Running offline LaMa • QNN NPU requested; unsupported operators may use CPU"
         Thread {
             var result: Bitmap? = null
             var failure: String? = null
@@ -253,7 +253,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 if (result != null) {
                     imageCanvas.setBitmap(result!!)
-                    status.text = "Object removal completed locally • selection cleared • inspect the result"
+                    status.text = "LaMa edit completed locally • QNN requested; operator placement not yet measured"
                 } else {
                     status.text = "Offline inpainting failed: ${failure ?: "unknown error"}"
                 }
