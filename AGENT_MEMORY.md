@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 28578a9af4e2230cc8cde577459c518d1481de91
+- Memory checkpoint base SHA: 6ed9a510db7ef6f943d81d0870f997a4424d19b5
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1074,3 +1074,12 @@
 - Increased QA telemetry panel background opacity to 0.985 to prevent underlying HUD text from bleeding through the review panels; gameplay touch-control layout was not changed.
 - No production hero GLB was modified. Preserve `assets/characters/quaternius_superhero_male_cc0.glb` legacy blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`. `_build_high_detail_armour()` remains disabled.
 - Godot import/parse, rendered captures, CI and Android ARM64 export must be checked on the follow-up runs; this source commit alone is not visual or Fold 8 runtime sign-off.
+
+
+## Boost, horizon and QA HUD polish follow-up — 2026-12-18
+- Source commit: 6ed9a510db7ef6f943d81d0870f997a4424d19b5 (parent bc93625ca9a040a904b2d7c2d2dc4427e1a87042). Targeted five-file correction: `scripts/hero_controller.gd`, `scripts/hero_visual_enhancer.gd`, `scripts/environment_art_direction.gd`, `scripts/city_world.gd`, `src/qa/qa_telemetry_overlay.gd`.
+- Removed the legacy three-emitter CPUParticles boost system from HeroVisualEnhancer; the single HeroController GPU stream remains the only boost emitter. Its radial gradient alpha is exactly zero from offset 0.72 through 1.0; material uses alpha transparency, additive blending, particle billboarding and vertex-colour albedo.
+- Matched procedural sky horizon, ground horizon and fog-light colour to `Color(0.58, 0.66, 0.78)`. Fog depth end is 520m; start remains 140m and sky affect remains 0.82. Ground skirt is 2000m x 2000m.
+- QA telemetry labels are children of clipped panels, wrap within responsive panel bounds, and the unavailable SOURCE label is omitted. Hero tag is clamped to the viewport.
+- Preserved protected Quaternius hero GLB blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; `_build_high_detail_armour()` was not enabled or changed. No workflow files or `main` branch were touched.
+- Exact-head CI and Android ARM64 build are pending; no physical Fold 8 verification is claimed.
