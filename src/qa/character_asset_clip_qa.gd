@@ -55,6 +55,7 @@ static func create_comic_material_preview() -> Node3D:
 	) * model_scale
 
 	var material_report := _apply_comic_preview_materials(imported_root)
+	_relax_preview_idle_pose(imported_root)
 	var mesh_count: int = int(material_report["mesh_count"])
 	var surface_count: int = int(material_report["shader_surface_count"])
 	if mesh_count <= 0 or surface_count <= 0:
@@ -69,7 +70,7 @@ static func create_comic_material_preview() -> Node3D:
 	environment.background_color = Color(0.018, 0.026, 0.052, 1.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.50, 0.59, 0.78)
-	environment.ambient_light_energy = 0.68
+	environment.ambient_light_energy = 0.82
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world_environment.environment = environment
 	preview_root.add_child(world_environment)
@@ -94,8 +95,11 @@ static func create_comic_material_preview() -> Node3D:
 	key_light.name = "ComicKeyLight"
 	key_light.rotation_degrees = Vector3(-38.0, -28.0, 0.0)
 	key_light.light_color = Color(1.0, 0.88, 0.76)
-	key_light.light_energy = 1.55
+	key_light.light_energy = 1.75
 	key_light.shadow_enabled = true
+	key_light.directional_shadow_max_distance = 18.0
+	key_light.shadow_bias = 0.045
+	key_light.shadow_normal_bias = 1.0
 	preview_root.add_child(key_light)
 
 	var fill_light := OmniLight3D.new()
@@ -157,7 +161,7 @@ static func _apply_comic_preview_materials(imported_root: Node3D) -> Dictionary:
 			var source_material := mesh_instance.get_active_material(surface_index) as BaseMaterial3D
 			var shader_material := ShaderMaterial.new()
 			shader_material.shader = COMIC_TOON_SHADER
-			var base_color := Color(0.76, 0.84, 1.0, 1.0)
+			var base_color := _gameplay_preview_color(mesh_instance.name, source_material.albedo_color if source_material != null else Color.WHITE)
 			var albedo_map: Texture2D
 			var normal_map: Texture2D
 			var roughness_map: Texture2D
@@ -211,6 +215,33 @@ static func _apply_comic_preview_materials(imported_root: Node3D) -> Dictionary:
 		"source_texture_maps": source_texture_maps,
 		"transferred_texture_maps": transferred_texture_maps
 	}
+
+static func _gameplay_preview_color(mesh_name: String, source_color: Color) -> Color:
+	var role := mesh_name.to_lower()
+	if role.contains("eye") or role.contains("visor"):
+		return Color(0.10, 0.72, 1.0, source_color.a)
+	if role.contains("hair") or role.contains("brow"):
+		return Color(0.025, 0.035, 0.055, source_color.a)
+	if role.contains("glove") or role.contains("boot") or role.contains("belt") or role.contains("pad"):
+		return Color(0.58, 0.045, 0.085, source_color.a)
+	if role.contains("skin") or role.contains("body") or role.contains("head") or role.contains("hand") or role.contains("superhero"):
+		return Color(0.055, 0.16, 0.48, source_color.a)
+	if source_color.get_luminance() > 0.88:
+		return Color(0.055, 0.16, 0.48, source_color.a)
+	return source_color
+
+static func _relax_preview_idle_pose(imported_root: Node3D) -> void:
+	var skeleton := imported_root.find_child("Skeleton3D", true, false) as Skeleton3D
+	if skeleton == null:
+		return
+	for bone_name in ["upperarm_l", "upperarm_r"]:
+		var index := skeleton.find_bone(bone_name)
+		if index < 0:
+			continue
+		var side := -1.0 if bone_name.ends_with("_l") else 1.0
+		var original := skeleton.get_bone_pose_rotation(index)
+		skeleton.set_bone_pose_rotation(index, original * Quaternion(Vector3.FORWARD, side * 0.20))
+	skeleton.force_update_all_bone_transforms()
 
 static func _accumulate_preview_bounds(node: Node, parent_transform: Transform3D, bounds_state: Dictionary) -> void:
 	var node_transform := parent_transform

@@ -179,47 +179,72 @@ func _build_roads() -> void:
 	_add_box("Helix_Plaza_Paving", Vector3(22, 0.12, 22), Vector3(42, 0.12, -42), plaza_material, false)
 
 func _build_distant_horizon() -> void:
-	# One instanced ring gives the far skyline continuity without hundreds of scene nodes.
-	var skyline_mesh := BoxMesh.new()
-	skyline_mesh.size = Vector3.ONE
-	var skyline_material := StandardMaterial3D.new()
-	skyline_material.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	skyline_material.albedo_color = Color(0.105, 0.135, 0.19, 1.0)
-	skyline_material.roughness = 1.0
-	var multimesh := MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.mesh = skyline_mesh
-	multimesh.instance_count = 56
+	# Three instanced tiers create stepped silhouettes while keeping draw-call count low.
+	var meshes: Array[BoxMesh] = []
+	for dimensions in [Vector3.ONE, Vector3(0.76, 1.0, 0.78), Vector3(0.52, 1.0, 0.56)]:
+		var mesh := BoxMesh.new()
+		mesh.size = dimensions
+		meshes.append(mesh)
+	var batches: Array[MultiMesh] = []
+	for tier in range(3):
+		var multi := MultiMesh.new()
+		multi.transform_format = MultiMesh.TRANSFORM_3D
+		multi.use_colors = true
+		multi.mesh = meshes[tier]
+		multi.instance_count = 56
+		batches.append(multi)
+		var node := MultiMeshInstance3D.new()
+		node.name = "Distant_City_Tier_%d" % tier
+		node.multimesh = multi
+		node.custom_aabb = AABB(Vector3(-650.0, 0.0, -650.0), Vector3(1300.0, 150.0, 1300.0))
+		add_child(node)
+	var facade := StandardMaterial3D.new()
+	facade.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	facade.vertex_color_use_as_albedo = true
+	facade.albedo_color = Color(0.12, 0.16, 0.23)
+	facade.roughness = 0.36
+	facade.metallic = 0.22
+	facade.emission_enabled = true
+	facade.emission = Color(0.18, 0.105, 0.052)
+	facade.emission_energy_multiplier = 0.12
+	for child in get_children():
+		if child is MultiMeshInstance3D and child.name.begins_with("Distant_City_Tier_"):
+			child.material_override = facade
 	var instance_index := 0
 	for side in range(4):
 		for index in range(12):
 			var along := lerpf(-560.0, 560.0, float(index) / 11.0)
-			var height := 26.0 + float((index * 17 + side * 11) % 58)
+			var height := 30.0 + float((index * 17 + side * 11) % 68)
 			var width := 18.0 + float((index * 7 + side * 5) % 17)
 			var depth := 18.0 + float((index * 13 + side * 3) % 19)
 			var x := along if side < 2 else (-520.0 if side == 2 else 520.0)
 			var z := (-520.0 if side == 0 else (520.0 if side == 1 else along))
-			var basis := Basis.from_scale(Vector3(width, height, depth))
-			multimesh.set_instance_transform(instance_index, Transform3D(basis, Vector3(x, height * 0.5 - 0.02, z)))
+			_set_skyline_tiers(batches, instance_index, Vector3(x, 0.0, z), Vector3(width, height, depth), side * 12 + index)
 			instance_index += 1
-	# Add a small foreground-facing cluster behind both ends of the main avenue.
-	# The original perimeter ring left its central north/south sightline open.
 	for end_sign in [-1.0, 1.0]:
 		for index in range(4):
 			var x := -36.0 + float(index) * 24.0
-			var height := 78.0 + float((index * 13 + int(end_sign > 0.0) * 17) % 42)
+			var height := 82.0 + float((index * 13 + int(end_sign > 0.0) * 17) % 42)
 			var width := 22.0 + float(index % 2) * 7.0
 			var depth := 26.0 + float((index + 1) % 3) * 5.0
-			var basis := Basis.from_scale(Vector3(width, height, depth))
-			multimesh.set_instance_transform(instance_index, Transform3D(basis, Vector3(x, height * 0.5 - 0.02, end_sign * 500.0)))
+			_set_skyline_tiers(batches, instance_index, Vector3(x, 0.0, end_sign * 500.0), Vector3(width, height, depth), 48 + int(end_sign > 0.0) * 4 + index)
 			instance_index += 1
-	var skyline := MultiMeshInstance3D.new()
-	skyline.name = "Distant_City_Silhouette_Ring"
-	skyline.multimesh = multimesh
-	skyline.material_override = skyline_material
-	skyline.custom_aabb = AABB(Vector3(-650.0, 0.0, -650.0), Vector3(1300.0, 120.0, 1300.0))
-	add_child(skyline)
-	print("CITY_HORIZON_SKYLINE=PASS|MULTIMESH_INSTANCES=%d|RING_RADIUS=520M|AVENUE_ENDCAPS=8" % instance_index)
+	print("CITY_HORIZON_SKYLINE=PASS|MULTIMESH_INSTANCES=%d|STEPPED_TIERS=3|RING_RADIUS=520M|AVENUE_ENDCAPS=8" % instance_index)
+
+func _set_skyline_tiers(batches: Array[MultiMesh], index: int, origin: Vector3, dimensions: Vector3, seed: int) -> void:
+	var base_size := Vector3(dimensions.x, dimensions.y * 0.72, dimensions.z)
+	var base := Transform3D(Basis.from_scale(base_size), origin + Vector3(0.0, dimensions.y * 0.36, 0.0))
+	var mid_size := Vector3(dimensions.x * 0.76, dimensions.y * 0.22, dimensions.z * 0.78)
+	var mid := Transform3D(Basis.from_scale(mid_size), origin + Vector3(0.0, dimensions.y * 0.80, 0.0))
+	var crown_size := Vector3(dimensions.x * 0.52, dimensions.y * 0.13, dimensions.z * 0.56)
+	var crown := Transform3D(Basis.from_scale(crown_size), origin + Vector3(0.0, dimensions.y * 0.975, 0.0))
+	var tint := Color(0.19, 0.135, 0.105) if seed % 5 == 0 else Color(0.055, 0.105, 0.17)
+	tint *= 0.82 + float(seed % 7) * 0.035
+	batches[0].set_instance_transform(index, base)
+	batches[1].set_instance_transform(index, mid)
+	batches[2].set_instance_transform(index, crown)
+	for batch in batches:
+		batch.set_instance_color(index, tint)
 
 func _build_street_lights() -> void:
 	var pole_material := _material(Color(0.075, 0.095, 0.13), false, "metal")
@@ -283,6 +308,7 @@ func _build_generated_rooftop_props() -> void:
 		origin.y += 2.5
 		placements.append(Transform3D(Basis(Vector3.UP, float(index % 4) * PI * 0.5), origin))
 	_add_generated_prop_multimesh("res://assets/props/generated/rooftop_ac_unit.glb", "Generated_Rooftop_AC_Units", placements)
+	print("CITY_PROP_GROUNDING=ROOFTOP_AC|COUNT=%d|ROOF_TOP_OFFSETS=2.5M" % placements.size())
 
 func _build_generated_streetlamp_props() -> void:
 	var placements: Array[Transform3D] = []
@@ -293,6 +319,7 @@ func _build_generated_streetlamp_props() -> void:
 			var rotation := Basis(Vector3.UP, 0.0 if side > 0.0 else PI)
 			placements.append(Transform3D(rotation, origin))
 	_add_generated_prop_multimesh("res://assets/props/generated/streetlamp_modern.glb", "Generated_Avenue_Streetlamps", placements)
+	print("CITY_PROP_GROUNDING=AVENUE_STREETLAMPS|COUNT=%d|GROUND_Y=0.0M" % placements.size())
 
 func _build_generated_response_beacons() -> void:
 	var placements: Array[Transform3D] = []
@@ -300,6 +327,7 @@ func _build_generated_response_beacons() -> void:
 		var origin: Vector3 = LANDMARKS[index]["position"] + Vector3(0.0, 0.15, 0.0)
 		placements.append(Transform3D(Basis(Vector3.UP, float(index) * PI * 0.4), origin))
 	_add_generated_prop_multimesh("res://assets/props/generated/response_beacon.glb", "Generated_District_Response_Beacons", placements)
+	print("CITY_PROP_GROUNDING=RESPONSE_BEACONS|COUNT=%d|GROUND_OFFSET=0.15M" % placements.size())
 
 func _add_generated_prop_multimesh(resource_path: String, batch_name: String, placements: Array[Transform3D]) -> void:
 	if not ResourceLoader.exists(resource_path) or placements.is_empty():

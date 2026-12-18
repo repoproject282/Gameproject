@@ -31,24 +31,24 @@ static func ensure_sky(root: Node3D) -> void:
 		environment.background_mode = Environment.BG_SKY
 		environment.sky = sky
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_BG
-		environment.ambient_light_energy = 0.68
+		environment.ambient_light_energy = 0.82
 		environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 		environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-		environment.tonemap_exposure = 0.98
+		environment.tonemap_exposure = 1.08
 		environment.fog_enabled = true
 		environment.fog_light_color = sky_material.sky_horizon_color
-		environment.fog_light_energy = 0.48
+		environment.fog_light_energy = 0.58
 		environment.fog_density = 0.00105
 		environment.fog_depth_begin = 140.0
 		environment.fog_depth_end = 520.0
 		environment.fog_sky_affect = 0.82
 		environment.glow_enabled = true
-		environment.glow_intensity = 0.14
-		environment.glow_bloom = 0.04
-		environment.glow_hdr_threshold = 1.60
+		environment.glow_intensity = 0.20
+		environment.glow_bloom = 0.07
+		environment.glow_hdr_threshold = 1.35
 		environment.adjustment_enabled = true
 		environment.adjustment_brightness = 1.00
-		environment.adjustment_contrast = 1.04
+		environment.adjustment_contrast = 1.02
 		environment.adjustment_saturation = 1.05
 		if world == null:
 			world = WorldEnvironment.new()
@@ -73,9 +73,16 @@ static func ensure_sky(root: Node3D) -> void:
 		root.add_child(key_light)
 	key_light.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
 	key_light.light_color = Color(1.0, 0.94, 0.86)
-	key_light.light_energy = 1.35
+	key_light.light_energy = 1.55
 	key_light.shadow_enabled = true
-	key_light.directional_shadow_max_distance = 120.0
+	key_light.directional_shadow_max_distance = 92.0
+	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	key_light.directional_shadow_split_1 = 0.08
+	key_light.directional_shadow_split_2 = 0.22
+	key_light.directional_shadow_split_3 = 0.48
+	key_light.shadow_bias = 0.045
+	key_light.shadow_normal_bias = 1.0
+	key_light.shadow_blur = 1.0
 	if OS.get_cmdline_user_args().has("--capture-visuals-clip"):
 		var surface_kinds: Array[String] = ["asphalt", "concrete", "pavers", "brick", "glass", "metal", "foliage", "wood", "paint"]
 		var sample_materials: Array[StandardMaterial3D] = []

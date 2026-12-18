@@ -31,10 +31,10 @@ func _toon_material(base: Color, rim: Color, roughness: float, metallic: float, 
 	material.shader = ComicToonShader
 	material.set_shader_parameter("base_color", base)
 	material.set_shader_parameter("rim_color", rim)
-	material.set_shader_parameter("rim_strength", 0.24 + glow * 0.2)
+	material.set_shader_parameter("rim_strength", 0.34 + glow * 0.22)
 	material.set_shader_parameter("comic_dot_strength", 0.09)
 	material.set_shader_parameter("comic_hatch_strength", 0.055)
-	material.set_shader_parameter("material_roughness", roughness)
+	material.set_shader_parameter("material_roughness", minf(roughness, 0.46))
 	material.set_shader_parameter("material_metallic", metallic)
 	# Enhancement armour must share the hero's existing hit-flash response, not remain visually inert.
 	if _hero != null and _hero.has_method("_register_damage_visual_material"):
