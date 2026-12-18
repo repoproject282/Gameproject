@@ -312,9 +312,16 @@ class MainActivity : Activity() {
         fun clearSelection(): Boolean {
             val current = maskBitmap ?: return false
             if (current.isRecycled) return false
-            val pixels = IntArray(current.width * current.height)
-            current.getPixels(pixels, 0, current.width, 0, 0, current.width, current.height)
-            if (pixels.all { Color.alpha(it) == 0 }) return false
+            val row = IntArray(current.width)
+            var hasPaintedPixel = false
+            for (y in 0 until current.height) {
+                current.getPixels(row, 0, current.width, y, 1)
+                if (row.any { Color.alpha(it) != 0 }) {
+                    hasPaintedPixel = true
+                    break
+                }
+            }
+            if (!hasPaintedPixel) return false
             saveUndoSnapshot()
             maskCanvas?.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
             redoStack.forEach { it.recycle() }
