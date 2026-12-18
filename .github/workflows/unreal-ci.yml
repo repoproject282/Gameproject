@@ -109,6 +109,43 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  blender-asset-generation:
+    name: Generate and publish Helion Blender source assets
+    needs: source-validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out development revision
+        uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+          blender --version
+      - name: Generate hero and district in headless Blender
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p Art/Generated
+          blender --background --factory-startup --python Art/Blender/generate_helion_hero.py
+          blender --background --factory-startup --python Art/Blender/generate_helion_district.py
+          for asset in Art/Generated/Helion_Hero.blend Art/Generated/Helion_Hero.fbx Art/Generated/Helion_Hero_Review.png Art/Generated/Helion_District.blend Art/Generated/Helion_District.fbx Art/Generated/Helion_District_Review.png; do
+            test -s "$asset" || { echo "::error::Blender did not produce required asset: $asset"; exit 1; }
+          done
+          {
+            echo "revision=${GITHUB_SHA}"
+            echo "blender_generation=passed"
+            blender --version | head -n 1
+          } > Art/Generated/GENERATION_REPORT.txt
+      - name: Publish generated Blender source and review renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: helion-blender-assets-${{ github.sha }}
+          path: Art/Generated/
+          if-no-files-found: warn
+          retention-days: 14
+
   remote-unreal-build-package-capture:
     name: Remote UE 5.8 build, Android ARM64 package and rendered capture
     if: github.event_name == 'workflow_dispatch' && inputs.run_remote_pipeline
