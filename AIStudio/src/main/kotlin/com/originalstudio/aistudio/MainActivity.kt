@@ -251,7 +251,7 @@ class MainActivity : Activity() {
 
     private fun saveProjectDialog() {
         val uri = currentPhotoUri
-        if (uri == null || !imageCanvas.hasImage()) { status.text = "Open a photo before saving a project"; return }
+        if (!imageCanvas.hasImage()) { status.text = "Open a photo before saving a project"; return }
         val nameInput = EditText(this).apply { hint = "Project name"; setText("Untitled edit"); setSelection(text.length) }
         AlertDialog.Builder(this).setTitle("Save to Saved")
             .setMessage("Save this photo reference, selection mask and prompt locally on this device?")
@@ -268,6 +268,12 @@ class MainActivity : Activity() {
                             if (!mask.compress(Bitmap.CompressFormat.PNG, 100, output)) throw IllegalStateException("Could not encode selection mask")
                         }
                     } finally { mask.recycle() }
+                    val savedPhoto = imageCanvas.photoCopy()
+                    try {
+                        File(folder, "photo.jpg").outputStream().use { output ->
+                            if (!savedPhoto.compress(Bitmap.CompressFormat.JPEG, 94, output)) throw IllegalStateException("Could not save project photo")
+                        }
+                    } finally { savedPhoto.recycle() }
                     val thumbnail = imageCanvas.thumbnailCopy()
                     try {
                         File(folder, "thumbnail.jpg").outputStream().use { output ->
@@ -275,7 +281,7 @@ class MainActivity : Activity() {
                         }
                     } finally { thumbnail.recycle() }
                     val meta = JSONObject().put("id", id).put("name", name)
-                        .put("photoUri", uri.toString()).put("prompt", prompt.text.toString())
+                        .put("photoUri", uri?.toString() ?: "").put("savedPhoto", "photo.jpg").put("prompt", prompt.text.toString())
                         .put("maskWidth", imageCanvas.imageWidth()).put("maskHeight", imageCanvas.imageHeight())
                         .put("zoom", imageCanvas.zoom()).put("createdAt", System.currentTimeMillis())
                     File(folder, "project.json").writeText(meta.toString())
@@ -353,8 +359,16 @@ class MainActivity : Activity() {
     private fun openSavedProject(folder: File) {
         try {
             val meta = JSONObject(File(folder, "project.json").readText())
-            val uri = Uri.parse(meta.getString("photoUri"))
-            val (photo, _) = decodeWorkingImage(uri)
+            val savedPhotoFile = File(folder, meta.optString("savedPhoto", "photo.jpg"))
+            val uriText = meta.optString("photoUri", "")
+            val uri = if (uriText.isNotBlank()) Uri.parse(uriText) else null
+            val photo = if (savedPhotoFile.isFile) {
+                BitmapFactory.decodeFile(savedPhotoFile.absolutePath)
+                    ?: throw IllegalStateException("Saved project photo could not be decoded")
+            } else {
+                val sourceUri = uri ?: throw IllegalStateException("This older project has no local photo copy or valid photo reference")
+                decodeWorkingImage(sourceUri).first
+            }
             val savedMask = BitmapFactory.decodeFile(File(folder, "mask.png").absolutePath)
                 ?: throw IllegalStateException("Saved selection mask could not be read")
             if (savedMask.width != photo.width || savedMask.height != photo.height) {
@@ -505,6 +519,9 @@ class MainActivity : Activity() {
         }
 
         fun hasImage() = bitmap != null
+        fun photoCopy(): Bitmap = bitmap?.copy(Bitmap.Config.ARGB_8888, false)
+            ?: throw IllegalStateException("No photo is open")
+
         fun thumbnailCopy(): Bitmap {
             val source = bitmap ?: throw IllegalStateException("No photo is open")
             val scale = minOf(1f, 480f / maxOf(source.width, source.height))
