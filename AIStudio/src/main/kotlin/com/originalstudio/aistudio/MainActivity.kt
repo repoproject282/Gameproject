@@ -125,6 +125,36 @@ class MainActivity : Activity() {
         }
         root.addView(brushSize)
 
+        val zoomLabel = TextView(this).apply {
+            text = "Canvas zoom • 1.0×"
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 8, 0, 0)
+        }
+        root.addView(zoomLabel)
+        val zoom = SeekBar(this).apply {
+            max = 300
+            progress = 0
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    val factor = 1f + value / 100f
+                    imageCanvas.setZoom(factor)
+                    zoomLabel.text = "Canvas zoom • " + String.format(java.util.Locale.US, "%.1f", factor) + "×"
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        root.addView(zoom)
+        root.addView(actionButton("Fit image") {
+            zoom.progress = 0
+            imageCanvas.setZoom(1f)
+            status.text = "Image fitted to canvas"
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            44
+        ))
+
         prompt = EditText(this).apply {
             hint = "Describe the change you want to make…"
             setHintTextColor(Color.GRAY)
@@ -250,6 +280,7 @@ class MainActivity : Activity() {
         private val redoStack = ArrayDeque<Bitmap>()
         private var eraserEnabled = false
         private var brushSize = 40f
+        private var zoomFactor = 1f
         private var strokeActive = false
         private var lastStrokeX = 0f
         private var lastStrokeY = 0f
@@ -285,6 +316,11 @@ class MainActivity : Activity() {
 
         fun setBrushSize(value: Float) {
             brushSize = value.coerceIn(1f, 200f)
+        }
+
+        fun setZoom(value: Float) {
+            zoomFactor = value.coerceIn(1f, 4f)
+            invalidate()
         }
 
         fun setEraser(enabled: Boolean) {
@@ -356,8 +392,9 @@ class MainActivity : Activity() {
             val image = bitmap ?: return false
             if (width <= 0 || height <= 0) return false
             val scale = minOf(width.toFloat() / image.width, height.toFloat() / image.height)
-            val drawWidth = image.width * scale
-            val drawHeight = image.height * scale
+            val effectiveScale = scale * zoomFactor
+            val drawWidth = image.width * effectiveScale
+            val drawHeight = image.height * effectiveScale
             imageRect.set(
                 (width - drawWidth) / 2f,
                 (height - drawHeight) / 2f,
