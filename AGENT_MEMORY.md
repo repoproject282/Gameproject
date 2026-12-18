@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 971917a171f7547661672d8f1b8f4a06efcfc47c
+- Memory checkpoint base SHA: b5f7304c75283eff773bb02aba1732b0e118a8ad
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1053,3 +1053,8 @@
 - Parent development commit: 971917a171f7547661672d8f1b8f4a06efcfc47c. Updated only .github/workflows/assets-build.yml so the generated-asset promotion step uses `git pull --rebase --autostash origin development`, preventing unstaged generated outputs from blocking the rebase.
 - The git add allowlist remains strictly limited to the four generated city PNGs, three generated city-prop GLBs, and assets/characters/hero_multimaterial_preview.glb. The production hero GLB is not staged or overwritten.
 - Preserve Quaternius legacy Git blob SHA b3fd79533fdb9fcedd077744f7e120920eb6cc97. _build_high_detail_armour() remains disabled.
+
+## Generated asset promotion clean-reset fix — 2026-12-18
+- Parent development commit: b5f7304c75283eff773bb02aba1732b0e118a8ad. Replaced the asset promotion rebase flow with a temporary staging reset: copy only the eight allowlisted generated files into /tmp/promoted_assets, fetch origin/development, hard-reset to origin/development, restore only those eight files, stage only those paths, skip an empty staged diff, otherwise commit and push HEAD:development without force.
+- The production hero GLB is excluded from the copy, restore and git-add allowlists; it must never be overwritten by generated preview output.
+- Preserve the Quaternius legacy blob SHA b3fd79533fdb9fcedd077744f7e120920eb6cc97. _build_high_detail_armour() remains disabled.
