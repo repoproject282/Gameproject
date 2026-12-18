@@ -113,7 +113,8 @@ def main():
         component.set_collision_profile_name("BlockAll")
 
     unreal.EditorLevelLibrary.spawn_actor_from_class(
-        unreal.PlayerStart, unreal.Vector(0, 0, 180), unreal.Rotator(0, 0, 0)
+        # Capsule half-height is 96 cm; this places the hero mesh feet just above the street.
+        unreal.PlayerStart, unreal.Vector(0, 0, 100), unreal.Rotator(0, 0, 0)
     )
     sun = unreal.EditorLevelLibrary.spawn_actor_from_class(
         unreal.DirectionalLight, unreal.Vector(0, 0, 900), unreal.Rotator(-42, -28, 0)
