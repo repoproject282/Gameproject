@@ -61,19 +61,19 @@ jobs:
             echo "No Godot project on this branch; validation is skipped."
           fi
 
-      - name: Install Godot 4.7.2
+      - name: Install Godot 4.8
         if: steps.project.outputs.present == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
-          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          archive="Godot_v4.8-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$archive" -o "$RUNNER_TEMP/$archive"
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
-          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          binary="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           test -x "$binary" || chmod +x "$binary"
           version="$("$binary" --headless --version)"
           echo "$version"
-          [[ "$version" == 4.7.2.stable* ]]
+          [[ "$version" == 4.8.stable* ]]
           echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
 
       - name: Import project
@@ -250,18 +250,18 @@ jobs:
           sudo apt-get install -y ffmpeg xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers vulkan-tools libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
           vulkaninfo --summary | tee "$RUNNER_TEMP/rendered-capture-vulkan-summary.txt"
 
-      - name: Install Godot 4.7.2
+      - name: Install Godot 4.8
         shell: bash
         run: |
           set -euo pipefail
-          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
-          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          archive="Godot_v4.8-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$archive" -o "$RUNNER_TEMP/$archive"
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
-          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          binary="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           test -x "$binary" || chmod +x "$binary"
           version="$("$binary" --headless --version)"
           echo "$version"
-          [[ "$version" == 4.7.2.stable* ]]
+          [[ "$version" == 4.8.stable* ]]
           echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
 
       - name: Import project
@@ -431,18 +431,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg xvfb mesa-vulkan-drivers vulkan-tools libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
           vulkaninfo --summary | tee "$RUNNER_TEMP/vulkan-summary.txt"
-      - name: Install Godot 4.7.2
+      - name: Install Godot 4.8
         shell: bash
         run: |
           set -euo pipefail
-          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
-          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          archive="Godot_v4.8-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$archive" -o "$RUNNER_TEMP/$archive"
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
-          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          binary="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           test -x "$binary" || chmod +x "$binary"
           version="$("$binary" --headless --version)"
           echo "$version"
-          [[ "$version" == 4.7.2.stable* ]]
+          [[ "$version" == 4.8.stable* ]]
           echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
       - name: Import project
         run: '"${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'
@@ -498,18 +498,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg xvfb mesa-vulkan-drivers vulkan-tools libvulkan1 libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
           vulkaninfo --summary | tee "$RUNNER_TEMP/vulkan-summary.txt"
-      - name: Install Godot 4.7.2
+      - name: Install Godot 4.8
         shell: bash
         run: |
           set -euo pipefail
-          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
-          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          archive="Godot_v4.8-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$archive" -o "$RUNNER_TEMP/$archive"
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
-          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          binary="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           test -x "$binary" || chmod +x "$binary"
           version="$("$binary" --headless --version)"
           echo "$version"
-          [[ "$version" == 4.7.2.stable* ]]
+          [[ "$version" == 4.8.stable* ]]
           echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
       - name: Import project
         run: '"${GODOT_BIN}" --headless --path "$GITHUB_WORKSPACE" --import'

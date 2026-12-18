@@ -78,7 +78,7 @@ jobs:
           test -n "$(find build/hero-candidate -type f -name '*.zip' -print -quit)"
           find build/hero-candidate -maxdepth 2 -type f -printf '%p %s bytes\n' | sort
 
-      - name: Validate candidate with the Godot 4.7.2 importer
+      - name: Validate candidate with the Godot 4.8 importer
         shell: bash
         run: |
           set -euo pipefail
@@ -86,14 +86,14 @@ jobs:
           candidate_glb="$(find build/hero-candidate -type f -name '*.glb' -print -quit)"
           test -n "$candidate_glb"
           cp "$candidate_glb" assets/characters/qa_candidate/Invincible_Hero.glb
-          archive="Godot_v4.7.2-stable_linux.x86_64.zip"
-          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive" -o "$RUNNER_TEMP/$archive"
+          archive="Godot_v4.8-stable_linux.x86_64.zip"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$archive" -o "$RUNNER_TEMP/$archive"
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/godot"
-          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          binary="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           test -x "$binary" || chmod +x "$binary"
           version="$($binary --headless --version)"
           echo "Godot importer: $version"
-          [[ "$version" == 4.7.2.stable* ]]
+          [[ "$version" == 4.8.stable* ]]
           "$binary" --headless --editor --path "$GITHUB_WORKSPACE" --import
           cat > "$GITHUB_WORKSPACE/inspect_hero_candidate.gd" <<'GDSCRIPT'
           extends SceneTree
@@ -146,10 +146,10 @@ jobs:
           candidate_glb="$(find build/hero-candidate -type f -name '*.glb' -print -quit)"
           test -n "$candidate_glb"
           cp "$candidate_glb" assets/characters/qa_candidate/Invincible_Hero.glb
-          "$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64" --headless --editor --path "$GITHUB_WORKSPACE" --import
+          "$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64" --headless --editor --path "$GITHUB_WORKSPACE" --import
           sudo apt-get update
           sudo apt-get install -y xvfb mesa-vulkan-drivers vulkan-tools libfontconfig1 libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2
-          GODOT_BIN="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          GODOT_BIN="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           xvfb-run -a -s "-screen 0 1280x900x24" env LIBGL_ALWAYS_SOFTWARE=1 "$GODOT_BIN" --path "$GITHUB_WORKSPACE" --rendering-method mobile --rendering-driver vulkan --windowed --resolution 900x900 --script "res://qa/hero_candidate_visual_preview.gd" 2>&1 | tee build/hero-preview.log
           test -s build/hero-candidate-preview-neutral.png
           test -s build/hero-candidate-preview-walk.png
