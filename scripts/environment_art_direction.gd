@@ -4,8 +4,18 @@ const VisualsClipQA = preload("res://src/qa/visuals_clip_qa.gd")
 ## Shared environment art direction: atmospheric sky and physically distinct surface response.
 
 static func ensure_sky(root: Node3D) -> void:
-	var world := root.get_node_or_null("WorldEnvironment") as WorldEnvironment
-	if world == null:
+	# Reuse the gameplay scene's environment when called by a streamed child such as CityWorld.
+	# A second WorldEnvironment in the same viewport competes with the scene-wide environment.
+	var environment_owner: Node = root
+	var world: WorldEnvironment
+	while environment_owner != null and world == null:
+		world = environment_owner.get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if world == null:
+			world = environment_owner.get_node_or_null("GameplayWorldEnvironment") as WorldEnvironment
+		if world == null:
+			environment_owner = environment_owner.get_parent()
+	var configure_environment := world == null or world.name == "GameplayWorldEnvironment"
+	if configure_environment:
 		var sky_material := ProceduralSkyMaterial.new()
 		sky_material.sky_top_color = Color(0.035, 0.085, 0.20)
 		sky_material.sky_horizon_color = Color(0.92, 0.47, 0.30)
@@ -38,21 +48,32 @@ static func ensure_sky(root: Node3D) -> void:
 		environment.adjustment_brightness = 1.01
 		environment.adjustment_contrast = 1.08
 		environment.adjustment_saturation = 1.20
-		world = WorldEnvironment.new()
-		world.name = "WorldEnvironment"
+		if world == null:
+			world = WorldEnvironment.new()
+			world.name = "WorldEnvironment"
+			root.add_child(world)
 		world.environment = environment
-		root.add_child(world)
+		print("CITY_ENVIRONMENT_HANDOFF=PASS|MODE=%s" % ("CREATED" if environment_owner == null else "REUSED_GAMEPLAY"))
 
-	# A single warm key light gives the city deliberate shape; street lights remain local fills.
-	if root.get_node_or_null("ArtDirection_KeyLight") == null:
-		var key_light := DirectionalLight3D.new()
+	# Reuse the existing scene sun when this helper is invoked from a child district.
+	# This keeps a single directional key light rather than stacking two shadowed suns.
+	var light_owner: Node = root
+	var key_light: DirectionalLight3D
+	while light_owner != null and key_light == null:
+		key_light = light_owner.get_node_or_null("ArtDirection_KeyLight") as DirectionalLight3D
+		if key_light == null:
+			key_light = light_owner.get_node_or_null("DirectionalLight3D") as DirectionalLight3D
+		if key_light == null:
+			light_owner = light_owner.get_parent()
+	if key_light == null:
+		key_light = DirectionalLight3D.new()
 		key_light.name = "ArtDirection_KeyLight"
-		key_light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
-		key_light.light_color = Color(1.0, 0.84, 0.70)
-		key_light.light_energy = 1.25
-		key_light.shadow_enabled = true
-		key_light.directional_shadow_max_distance = 110.0
 		root.add_child(key_light)
+	key_light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
+	key_light.light_color = Color(1.0, 0.84, 0.70)
+	key_light.light_energy = 1.25
+	key_light.shadow_enabled = true
+	key_light.directional_shadow_max_distance = 110.0
 	if OS.get_cmdline_user_args().has("--capture-visuals-clip"):
 		var surface_kinds: Array[String] = ["asphalt", "concrete", "pavers", "brick", "glass", "metal", "foliage", "wood", "paint"]
 		var sample_materials: Array[StandardMaterial3D] = []

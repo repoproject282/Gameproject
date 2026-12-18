@@ -34,7 +34,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: a456ff440f249822d8ecf276258c082092869558
+- Memory checkpoint base SHA: f69c4256881d23590563603fc4f4a0ae281c757c
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -964,3 +964,12 @@
 - Corrected the tailored suit-detail pass so upper-arm, thigh and shin panels/seams are created inside the bilateral side loop; previously those attachments were outside the loop and did not build both sides.
 - Exact-head QA run 50252804036 imported the project and launched the main scene, then failed at the enhancer handoff with `Invalid call. Nonexistent function 'new' in base 'GDScript'` at `scripts/main.gd:174`. The missing live HUD and city-emergency self-test registration were downstream hand-off failures. Mobile/Vulkan character preview and project-memory audit passed; gameplay captures failed. No physical Fold 8 verification.
 - Re-run full Godot gameplay/render QA and Android ARM64 export on this correction. Do not mark gameplay QA passed until all self-test assertions and capture validators succeed.
+
+
+## Shared gameplay environment and key-light handoff — 2026-12-18
+- Parent development HEAD: f69c4256881d23590563603fc4f4a0ae281c757c.
+- Exact-head CI run 50265062884 passed 163/163 live-scene assertions and all rendered capture jobs; Android ARM64 debug export run 50265062929 passed. The APK is a hosted-Linux debug build and has not been installed or performance-tested on the Fold 8.
+- Manual review of the exact-head character-visuals capture shows the playable hero still reads as a small, procedural, heavily stylised model rather than a premium finished protagonist; the captured city block is sparse and repetitive at street level. This is an explicit visual-quality defect, not a pass based on capture validators.
+- Source inspection found EnvironmentArtDirection.ensure_sky() searched only the CityWorld node's direct children. The main scene had already created GameplayWorldEnvironment and a directional sun, so CityWorld created a second scene-wide WorldEnvironment and a second directional key light instead of applying the authored city environment to the gameplay environment.
+- Updated scripts/environment_art_direction.gd to search ancestor nodes for the existing gameplay environment and directional light, apply the authored city sky/fog/glow/tonemapping profile to GameplayWorldEnvironment, and reuse the existing directional light rather than stacking another shadowed sun. This is a targeted rendering integration fix; exact-head import, gameplay, renderer and APK validation are pending.
+- No physical Samsung Galaxy Z Fold 8 installation, Vulkan Adreno visual review, sustained FPS, thermal or memory verification.
