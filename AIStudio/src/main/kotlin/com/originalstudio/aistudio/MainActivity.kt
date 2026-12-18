@@ -179,6 +179,13 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams.WRAP_CONTENT
         ))
 
+        root.addView(actionButton("Check offline AI / NPU") {
+            checkOfflineAiRuntime()
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            48
+        ).apply { topMargin = 8 })
+
         root.addView(actionButton("Generate edit") {
             Toast.makeText(
                 this,
@@ -199,6 +206,17 @@ class MainActivity : Activity() {
         })
         editorView = ScrollView(this).apply { addView(root) }
         setContentView(editorView)
+    }
+
+    private fun checkOfflineAiRuntime() {
+        status.text = "Checking offline AI runtime and Qualcomm NPU…"
+        Thread {
+            val result = OfflineAiRuntime(this).inspect()
+            runOnUiThread {
+                status.text = result.message
+                Toast.makeText(this, result.message, Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     private fun weightedParams() = LinearLayout.LayoutParams(0, 48, 1f)
