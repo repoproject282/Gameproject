@@ -124,6 +124,25 @@ def main():
     parts += [ellipsoid("Hair_Cap", (0, 0.005, 1.91), (0.16, 0.15, 0.095), dark)]
     parts += [ellipsoid("Jawline", (0, -0.075, 1.70), (0.118, 0.09, 0.085), skin)]
 
+    # Facial landmarks: subtle eyes, brows, nose, ears and mouth make the hero readable
+    # at gameplay distance without relying on a flat texture.
+    eye_white = make_material("Face | Eye Ivory", (0.78, 0.83, 0.86), 0.0, 0.24)
+    iris = make_material("Face | Deep Blue Iris", (0.018, 0.075, 0.14), 0.12, 0.22)
+    mouth = make_material("Face | Mouth Shadow", (0.075, 0.025, 0.028), 0.0, 0.72)
+    for side, s in (("L", -1), ("R", 1)):
+        parts += [ellipsoid(f"Eye_{side}", (s*0.057, -0.139, 1.805), (0.032, 0.018, 0.019), eye_white, segments=32, rings=20)]
+        parts += [ellipsoid(f"Iris_{side}", (s*0.057, -0.155, 1.804), (0.010, 0.006, 0.012), iris, segments=24, rings=16)]
+        parts += [ellipsoid(f"Brow_{side}", (s*0.058, -0.139, 1.839), (0.039, 0.018, 0.010), dark, rotation=(0, 0, s*0.10), segments=24, rings=16)]
+        parts += [ellipsoid(f"Ear_{side}", (s*0.151, -0.005, 1.765), (0.027, 0.045, 0.055), skin, segments=24, rings=16)]
+    parts += [ellipsoid("Nose_Bridge", (0, -0.145, 1.765), (0.021, 0.027, 0.046), skin, segments=24, rings=16)]
+    parts += [ellipsoid("Nose_Tip", (0, -0.164, 1.746), (0.028, 0.025, 0.018), skin, segments=24, rings=16)]
+    parts += [ellipsoid("Mouth", (0, -0.151, 1.716), (0.040, 0.010, 0.006), mouth, segments=24, rings=12)]
+    # Layered collar and forearm plates break up the single-piece toy silhouette.
+    parts += [ellipsoid("Neck_Collar", (0, -0.015, 1.535), (0.145, 0.125, 0.055), graphite)]
+    for side, s in (("L", -1), ("R", 1)):
+        parts += [ellipsoid(f"Forearm_Armour_{side}", (s*0.525, -0.092, 0.965), (0.078, 0.035, 0.145), graphite, rotation=(0, s*0.10, 0))]
+        parts += [ellipsoid(f"Glove_Cuff_{side}", (s*0.545, -0.012, 0.795), (0.112, 0.12, 0.035), blue)]
+
     # Original split-comet chest insignia, built as a raised two-part relief.
     parts += [ellipsoid("Crest_Left", (-0.035, -0.232, 1.39), (0.035, 0.014, 0.095), red, rotation=(0, -0.22, -0.18), segments=32, rings=20)]
     parts += [ellipsoid("Crest_Right", (0.045, -0.232, 1.34), (0.028, 0.014, 0.075), red, rotation=(0, 0.28, 0.18), segments=32, rings=20)]
