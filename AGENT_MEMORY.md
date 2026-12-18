@@ -930,3 +930,10 @@
 ## Memory audit checkpoint correction — 2026-12-18
 - The first exact-head CI attempt for responsive campaign UI commit 0b50dd824f4c2956c7496b2c9c55847877e486f3 correctly rejected a stale canonical checkpoint marker (it still referenced 6a8d49faeb55f441be353de621b516344ff6a280). Updated the marker to the actual first parent of this memory repair commit, 0b50dd824f4c2956c7496b2c9c55847877e486f3; rerun the audit on the resulting head.
 - The Android ARM64 export and gameplay/headless jobs are running for the UI change. No physical device test has been performed.
+
+
+## Right-edge touch HUD anchoring correction — 2026-12-18
+- Parent HEAD: 43ccddb8b0f16da5a855ac3237f37ebbbd1dc5a0.
+- Fixed right-anchored gameplay action buttons so their negative X offset denotes the right edge; the button width is subtracted before assigning Control.position. This keeps the third column inside the screen rather than extending beyond the right edge.
+- Added qa/touch_hud_bounds_test.gd for right-anchored wide/narrow profiles and left-side movement controls.
+- Campaign dialogue panel responsiveness remains a separate change. The latest full CI and APK export should be checked against the newest HEAD; no physical-device performance or visual verification is claimed.

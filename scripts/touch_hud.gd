@@ -1545,6 +1545,11 @@ func _show_capture_notice(message: String) -> void:
 	capture_notice = message
 	capture_notice_time = 4.0
 
+static func get_touch_button_position(offset: Vector2, button_size: Vector2, left_side: bool) -> Vector2:
+	# Right-anchored offsets describe the button's right edge, not its left edge.
+	return offset if left_side else Vector2(offset.x - button_size.x, offset.y)
+
+
 func _button(parent: Control, caption: String, action: String, offset: Vector2, left_side: bool, button_size: Vector2) -> void:
 	var button := Button.new()
 	button.text = caption
@@ -1553,7 +1558,7 @@ func _button(parent: Control, caption: String, action: String, offset: Vector2, 
 	button.anchor_right = button.anchor_left
 	button.anchor_top = 1.0
 	button.anchor_bottom = 1.0
-	button.position = offset
+	button.position = get_touch_button_position(offset, button_size, left_side)
 	button.modulate = Color(0.82, 0.9, 1.0, 0.94)
 	button.custom_minimum_size = Vector2(maxf(button_size.x, 68.0), maxf(button_size.y, 60.0))
 	button.add_theme_font_size_override("font_size", 16 if caption.length() > 5 else 20)
