@@ -33,7 +33,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 42204b23b7e93e55e8fa41ddd0f9fe98207a3775
+- Memory checkpoint base SHA: 87166480954c3e4f0257b7940f0a401d27011568
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -950,3 +950,9 @@
 - Added ten distinct rooftop equipment systems across all 16 Meridian towers: HVAC units, exhaust stacks, water tanks, solar arrays, skylights, roof-access housings, cooling fans, satellite dishes, perimeter safety rails and service pipes. The ten categories use ten MultiMesh batches with 320 total instances; no per-instance scene nodes or new collision bodies are created.
 - Added a runtime inventory gate for each batch (expected instance counts 32/32/16/48/32/16/32/16/64/32). The new details are visual-only and do not alter region streaming or existing tower collision.
 - Source checkpoint parent: 42204b23b7e93e55e8fa41ddd0f9fe98207a3775. CI/import/render and Android ARM64 export remain pending; no Fold 8 visual/performance claim.
+
+
+## Rooftop batch GDScript type correction — 2026-12-18
+- Follow-up CI on parent `87166480954c3e4f0257b7940f0a401d27011568` exposed two GDScript 4.8 parse errors in `_build_rooftop_equipment`: local `x` and `z` inferred from untyped array literals had no inferable static type.
+- Added explicit `float` annotations to those two coordinates. The initial APK export completed but is not QA-approved because this parse error prevented the main gameplay script from compiling; rebuild and rerun all gameplay tests against this correction.
+- The Mobile/Vulkan character-preview job passed on llvmpipe software Vulkan, not physical Adreno hardware. No Fold 8 runtime or performance claim.

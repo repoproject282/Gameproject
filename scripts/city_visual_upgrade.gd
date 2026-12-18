@@ -245,8 +245,8 @@ func _build_rooftop_equipment(city: Node3D) -> bool:
 	var rails: Array[Transform3D] = []
 	var pipes: Array[Transform3D] = []
 	for index in range(16):
-		var x := [-48.0, -24.0, 24.0, 48.0][int(index / 4)]
-		var z := [-48.0, -24.0, 24.0, 48.0][index % 4]
+		var x: float = [-48.0, -24.0, 24.0, 48.0][int(index / 4)]
+		var z: float = [-48.0, -24.0, 24.0, 48.0][index % 4]
 		var roof_y := 34.0 + float((index * 7) % 5) * 7.0 + 1.12
 		var center := Vector3(x, roof_y, z)
 		hvac.append(Transform3D(Basis(), center + Vector3(-3.4, 0.0, -2.4)))
