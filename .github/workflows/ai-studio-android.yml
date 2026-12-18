@@ -62,15 +62,14 @@ jobs:
           set -euo pipefail
           apk="AIStudio/build/outputs/apk/debug/AIStudio-debug.apk"
           test -s "$apk"
-          if command -v aapt >/dev/null 2>&1; then
-            aapt dump permissions "$apk" | tee /tmp/ai-studio-permissions.txt
-            if grep -q "android.permission.INTERNET" /tmp/ai-studio-permissions.txt; then
-              echo "Unexpected INTERNET permission in offline app."
-              exit 1
-            fi
-          else
-            echo "aapt unavailable; APK existence verified, permission inspection skipped."
+          aapt="$ANDROID_HOME/build-tools/35.0.1/aapt"
+          test -x "$aapt"
+          "$aapt" dump permissions "$apk" | tee /tmp/ai-studio-permissions.txt
+          if grep -q "android.permission.INTERNET" /tmp/ai-studio-permissions.txt; then
+            echo "Unexpected INTERNET permission in offline app."
+            exit 1
           fi
+          echo "Verified: APK does not request android.permission.INTERNET."
           sha256sum "$apk"
 
       - name: Upload installable APK
