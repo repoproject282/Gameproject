@@ -68,7 +68,10 @@ func configure(hero: CharacterBody3D, skeleton: Skeleton3D) -> bool:
 		_base_positions[bone_name] = _skeleton.get_bone_pose_position(bone_index)
 	_previous_horizontal_velocity = Vector3(_hero.velocity.x, 0.0, _hero.velocity.z)
 	_was_airborne = not _hero.is_on_floor()
-	_configured = _bone_indices.size() == BONE_NAMES.size()
+	var required_bones_bound := true
+	for required_name in BONE_NAMES:
+		required_bones_bound = required_bones_bound and _bone_indices.has(required_name)
+	_configured = required_bones_bound
 	if not _configured:
 		return false
 	_register_qa()
@@ -311,7 +314,10 @@ func _register_qa() -> void:
 	if runner == null or not runner.has_method("_check"):
 		return
 	runner.call("_check", "original_hero_animation_bound", _configured and _skeleton != null, "Original state-driven animation is bound only to the validated weighted skeleton")
-	runner.call("_check", "original_hero_animation_bone_coverage", _bone_indices.size() == BONE_NAMES.size(), "All 18 humanoid pose bones have cached rest rotations and positions")
+	var required_bones_cached := true
+	for required_name in BONE_NAMES:
+		required_bones_cached = required_bones_cached and _bone_indices.has(required_name) and _base_rotations.has(required_name) and _base_positions.has(required_name)
+	runner.call("_check", "original_hero_animation_bone_coverage", required_bones_cached, "All 18 required humanoid pose bones have cached rest rotations and positions; optional spine bones do not affect required coverage")
 	var optional_spine_valid := _optional_spine_bone_count() <= OPTIONAL_SPINE_BONES.size()
 	for optional_name in OPTIONAL_SPINE_BONES:
 		if _bone_indices.has(optional_name):
