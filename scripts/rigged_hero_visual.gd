@@ -99,7 +99,7 @@ func configure(hero: CharacterBody3D) -> bool:
 
 	_apply_comic_materials()
 	_build_ink_outline()
-	_build_high_detail_armour()
+	# _build_high_detail_armour()
 	var rendered_triangle_total := _triangle_count + _body_outline_triangles + _armour_triangle_count
 	if rendered_triangle_total > MAX_MOBILE_TRIANGLES:
 		_reject_candidate("Body, outline and detailed armour geometry exceed the configured mobile triangle ceiling.")
@@ -278,17 +278,17 @@ func _apply_comic_materials() -> void:
 func _make_toon_material(role: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = COMIC_TOON_SHADER
-	material.set_shader_parameter("rim_strength", 0.28)
-	material.set_shader_parameter("rim_power", 2.8)
-	material.set_shader_parameter("comic_dot_strength", 0.075)
-	material.set_shader_parameter("comic_dot_scale", 68.0)
-	material.set_shader_parameter("comic_hatch_strength", 0.045)
-	material.set_shader_parameter("comic_hatch_scale", 48.0)
-	material.set_shader_parameter("comic_grain_strength", 0.012)
-	material.set_shader_parameter("material_roughness", 0.48)
-	material.set_shader_parameter("material_metallic", 0.24)
-	material.set_shader_parameter("material_specular", 0.52)
-	material.set_shader_parameter("texture_strength", 0.32)
+	material.set_shader_parameter("rim_strength", 0.34)
+	material.set_shader_parameter("rim_power", 3.2)
+	material.set_shader_parameter("comic_dot_strength", 0.02)
+	material.set_shader_parameter("comic_dot_scale", 80.0)
+	material.set_shader_parameter("comic_hatch_strength", 0.015)
+	material.set_shader_parameter("comic_hatch_scale", 56.0)
+	material.set_shader_parameter("comic_grain_strength", 0.0)
+	material.set_shader_parameter("material_roughness", 0.58)
+	material.set_shader_parameter("material_metallic", 0.14)
+	material.set_shader_parameter("material_specular", 0.42)
+	material.set_shader_parameter("texture_strength", 0.45)
 	_material_roles.append({"material": material, "role": role})
 	return material
 
@@ -310,8 +310,8 @@ func _build_ink_outline() -> void:
 	if outline == null:
 		return
 	outline.name = "HeroRiggedBody_InkOutline"
-	outline.material_override = _make_outline_material(0.026)
-	outline.scale = _body_mesh.scale * 1.025
+	outline.material_override = _make_outline_material(0.010)
+	outline.scale = _body_mesh.scale * 1.008
 	_body_outline_triangles = _mesh_triangle_count(_body_mesh.mesh)
 	outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mesh_parent := _body_mesh.get_parent()

@@ -17,37 +17,37 @@ static func ensure_sky(root: Node3D) -> void:
 	var configure_environment := world == null or world.name == "GameplayWorldEnvironment"
 	if configure_environment:
 		var sky_material := ProceduralSkyMaterial.new()
-		sky_material.sky_top_color = Color(0.035, 0.085, 0.20)
-		sky_material.sky_horizon_color = Color(0.92, 0.47, 0.30)
-		sky_material.sky_curve = 0.24
-		sky_material.ground_bottom_color = Color(0.035, 0.045, 0.075)
-		sky_material.ground_horizon_color = Color(0.26, 0.24, 0.31)
-		sky_material.ground_curve = 0.20
-		sky_material.sun_angle_max = 18.0
-		sky_material.sun_curve = 0.12
+		sky_material.sky_top_color = Color(0.14, 0.30, 0.58)
+		sky_material.sky_horizon_color = Color(0.76, 0.72, 0.68)
+		sky_material.sky_curve = 0.22
+		sky_material.ground_bottom_color = Color(0.12, 0.14, 0.18)
+		sky_material.ground_horizon_color = Color(0.38, 0.40, 0.46)
+		sky_material.ground_curve = 0.18
+		sky_material.sun_angle_max = 22.0
+		sky_material.sun_curve = 0.10
 		var sky := Sky.new()
 		sky.sky_material = sky_material
 		var environment := Environment.new()
 		environment.background_mode = Environment.BG_SKY
 		environment.sky = sky
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_BG
-		environment.ambient_light_energy = 0.82
+		environment.ambient_light_energy = 0.68
 		environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
-		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		environment.tonemap_exposure = 1.08
+		environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+		environment.tonemap_exposure = 0.98
 		environment.fog_enabled = true
-		environment.fog_light_color = Color(0.39, 0.48, 0.64)
-		environment.fog_light_energy = 0.55
-		environment.fog_density = 0.00135
-		environment.fog_sky_affect = 0.48
+		environment.fog_light_color = Color(0.58, 0.66, 0.78)
+		environment.fog_light_energy = 0.48
+		environment.fog_density = 0.0010
+		environment.fog_sky_affect = 0.35
 		environment.glow_enabled = true
-		environment.glow_intensity = 0.32
-		environment.glow_bloom = 0.10
-		environment.glow_hdr_threshold = 1.35
+		environment.glow_intensity = 0.14
+		environment.glow_bloom = 0.04
+		environment.glow_hdr_threshold = 1.60
 		environment.adjustment_enabled = true
-		environment.adjustment_brightness = 1.01
-		environment.adjustment_contrast = 1.08
-		environment.adjustment_saturation = 1.20
+		environment.adjustment_brightness = 1.00
+		environment.adjustment_contrast = 1.04
+		environment.adjustment_saturation = 1.05
 		if world == null:
 			world = WorldEnvironment.new()
 			world.name = "WorldEnvironment"
@@ -69,11 +69,11 @@ static func ensure_sky(root: Node3D) -> void:
 		key_light = DirectionalLight3D.new()
 		key_light.name = "ArtDirection_KeyLight"
 		root.add_child(key_light)
-	key_light.rotation_degrees = Vector3(-42.0, -28.0, 0.0)
-	key_light.light_color = Color(1.0, 0.84, 0.70)
-	key_light.light_energy = 1.25
+	key_light.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
+	key_light.light_color = Color(1.0, 0.94, 0.86)
+	key_light.light_energy = 1.35
 	key_light.shadow_enabled = true
-	key_light.directional_shadow_max_distance = 110.0
+	key_light.directional_shadow_max_distance = 120.0
 	if OS.get_cmdline_user_args().has("--capture-visuals-clip"):
 		var surface_kinds: Array[String] = ["asphalt", "concrete", "pavers", "brick", "glass", "metal", "foliage", "wood", "paint"]
 		var sample_materials: Array[StandardMaterial3D] = []
