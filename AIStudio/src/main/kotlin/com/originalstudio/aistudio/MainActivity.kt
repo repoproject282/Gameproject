@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildWorkspace()
+        restoreLastPhoto()
     }
 
     private fun buildWorkspace() {
@@ -219,11 +220,40 @@ class MainActivity : Activity() {
         return Pair(decoded, sample > 1)
     }
 
+    private fun restoreLastPhoto() {
+        val saved = getSharedPreferences(SESSION_PREFS, MODE_PRIVATE)
+            .getString(KEY_LAST_PHOTO_URI, null) ?: return
+        try {
+            val uri = Uri.parse(saved)
+            val (bitmap, downsampled) = decodeWorkingImage(uri)
+            imageCanvas.setBitmap(bitmap)
+            status.text = if (downsampled) {
+                "Previous photo restored • working copy reduced for memory safety"
+            } else {
+                "Previous photo restored from local document access"
+            }
+        } catch (_: Exception) {
+            getSharedPreferences(SESSION_PREFS, MODE_PRIVATE).edit()
+                .remove(KEY_LAST_PHOTO_URI).apply()
+            status.text = "Previous photo is no longer available • open it again"
+        }
+    }
+
+    private fun rememberPhoto(uri: Uri) {
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+            // Some document providers do not offer persistable grants.
+        }
+        getSharedPreferences(SESSION_PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_LAST_PHOTO_URI, uri.toString()).apply()
+    }
+
     private fun openPhoto() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "image/*"
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(intent, REQUEST_IMAGE)
     }
@@ -250,6 +280,7 @@ class MainActivity : Activity() {
             REQUEST_IMAGE -> {
                 try {
                     val (bitmap, downsampled) = decodeWorkingImage(uri)
+                    rememberPhoto(uri)
                     imageCanvas.setBitmap(bitmap)
                     status.text = if (downsampled) {
                         "Working copy loaded • ${bitmap.width} × ${bitmap.height} • reduced for memory safety"
@@ -289,6 +320,8 @@ class MainActivity : Activity() {
         const val REQUEST_EXPORT_MASK = 4103
         const val MAX_WORKING_PIXELS = 4_000_000L
         const val MAX_WORKING_DIMENSION = 4096
+        const val SESSION_PREFS = "aistudio_local_session"
+        const val KEY_LAST_PHOTO_URI = "last_photo_uri"
     }
 
     private inner class ImageCanvas : View(this@MainActivity) {
