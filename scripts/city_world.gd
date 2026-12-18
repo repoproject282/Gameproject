@@ -569,7 +569,16 @@ func _material(color: Color, emissive: bool = false, texture_kind: String = "con
 		material.normal_scale = 0.32
 	elif texture_kind == "concrete":
 		material.albedo_texture = load("res://materials/textures/concrete_albedo.svg")
-	elif texture_kind == "glass":
+
+		material.normal_enabled = true
+		material.normal_texture = load("res://materials/textures/concrete_normal.svg")
+		material.normal_scale = 0.24
+	if emissive:
+		material.emission_enabled = true
+		material.emission = color * 0.35
+	EnvironmentArtDirection.apply_surface_profile(material, texture_kind)
+	# Apply generated facade after the shared profile, which otherwise replaces albedo maps.
+	if texture_kind == "glass":
 		var facade := "res://assets/textures/generated/skyscraper_facade_albedo.png"
 		if ResourceLoader.exists(facade):
 			material.albedo_texture = load(facade)
@@ -578,13 +587,6 @@ func _material(color: Color, emissive: bool = false, texture_kind: String = "con
 				material.emission_enabled = true
 				material.emission = Color(0.72, 0.56, 0.38)
 				material.emission_texture = load(emission_mask)
-		material.normal_enabled = true
-		material.normal_texture = load("res://materials/textures/concrete_normal.svg")
-		material.normal_scale = 0.24
-	if emissive:
-		material.emission_enabled = true
-		material.emission = color * 0.35
-	EnvironmentArtDirection.apply_surface_profile(material, texture_kind)
 	return material
 
 func set_waypoint(label: String, position: Vector3) -> void:
