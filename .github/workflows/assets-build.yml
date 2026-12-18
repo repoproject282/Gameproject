@@ -8,7 +8,7 @@ on:
       - "tools/**"
       - ".github/workflows/assets-build.yml"
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-assets:
     name: Generate textures and Blender assets
@@ -47,6 +47,27 @@ jobs:
           print("GENERATED_ASSET_VALIDATION=PASS|FILES=%d" % len(files))
           PY
           blender --background --python tools/blender/validate_assets.py
+      - name: Commit generated assets to development
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- \
+            assets/textures/generated/asphalt_road_albedo.png \
+            assets/textures/generated/city_plaza_albedo.png \
+            assets/textures/generated/skyscraper_facade_albedo.png \
+            assets/textures/generated/skyscraper_facade_emission.png \
+            assets/props/generated/rooftop_ac_unit.glb \
+            assets/props/generated/streetlamp_modern.glb \
+            assets/props/generated/response_beacon.glb \
+            assets/characters/hero_multimaterial_preview.glb
+          if git diff --cached --quiet; then
+            echo "No generated asset changes to promote."
+            exit 0
+          fi
+          git commit -m "Promote generated city textures, props, and hero preview"
+          git pull --rebase origin development
+          git push origin HEAD:development
       - name: Upload generated review bundle
         uses: actions/upload-artifact@v4
         with:

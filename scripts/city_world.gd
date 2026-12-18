@@ -47,6 +47,9 @@ func _ready() -> void:
 	_build_street_lights()
 	_build_pedestrian_details()
 	_build_city_blocks()
+	_build_generated_rooftop_props()
+	_build_generated_streetlamp_props()
+	_build_generated_response_beacons()
 	_build_landmarks()
 	_build_mission_building()
 	_build_map_overlay()
@@ -221,6 +224,76 @@ func _build_street_lights() -> void:
 			light.shadow_enabled = false
 			light.position = base + Vector3(1.45, 5.25, 0.0)
 			add_child(light)
+
+
+func _build_generated_rooftop_props() -> void:
+	var placements: Array[Transform3D] = []
+	var building_positions := [
+		Vector3(-48.0, 22.0, -48.0), Vector3(-24.0, 28.0, -24.0),
+		Vector3(24.0, 34.0, 24.0), Vector3(48.0, 40.0, 48.0),
+		Vector3(-48.0, 46.0, 48.0), Vector3(24.0, 22.0, -48.0),
+		Vector3(-24.0, 34.0, 24.0), Vector3(48.0, 28.0, -24.0)
+	]
+	for index in range(building_positions.size()):
+		var origin: Vector3 = building_positions[index]
+		origin.y += 2.5
+		placements.append(Transform3D(Basis(Vector3.UP, float(index % 4) * PI * 0.5), origin))
+	_add_generated_prop_multimesh("res://assets/props/generated/rooftop_ac_unit.glb", "Generated_Rooftop_AC_Units", placements)
+
+func _build_generated_streetlamp_props() -> void:
+	var placements: Array[Transform3D] = []
+	for side in [-1.0, 1.0]:
+		for step in range(6):
+			var z := -60.0 + float(step) * 24.0
+			var origin := Vector3(side * 18.0, 0.0, z)
+			var rotation := Basis(Vector3.UP, 0.0 if side > 0.0 else PI)
+			placements.append(Transform3D(rotation, origin))
+	_add_generated_prop_multimesh("res://assets/props/generated/streetlamp_modern.glb", "Generated_Avenue_Streetlamps", placements)
+
+func _build_generated_response_beacons() -> void:
+	var placements: Array[Transform3D] = []
+	for index in range(LANDMARKS.size()):
+		var origin: Vector3 = LANDMARKS[index]["position"] + Vector3(0.0, 0.15, 0.0)
+		placements.append(Transform3D(Basis(Vector3.UP, float(index) * PI * 0.4), origin))
+	_add_generated_prop_multimesh("res://assets/props/generated/response_beacon.glb", "Generated_District_Response_Beacons", placements)
+
+func _add_generated_prop_multimesh(resource_path: String, batch_name: String, placements: Array[Transform3D]) -> void:
+	if not ResourceLoader.exists(resource_path) or placements.is_empty():
+		return
+	var packed := load(resource_path) as PackedScene
+	if packed == null:
+		push_warning("Generated city prop is not a PackedScene: " + resource_path)
+		return
+	var instance := packed.instantiate()
+	if instance == null:
+		push_warning("Could not instantiate generated city prop: " + resource_path)
+		return
+	var mesh := _find_first_prop_mesh(instance)
+	instance.free()
+	if mesh == null:
+		push_warning("Generated city prop contains no MeshInstance3D mesh: " + resource_path)
+		return
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = mesh
+	multimesh.instance_count = placements.size()
+	for index in range(placements.size()):
+		multimesh.set_instance_transform(index, placements[index])
+	var batch := MultiMeshInstance3D.new()
+	batch.name = batch_name
+	batch.multimesh = multimesh
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	add_child(batch)
+	print("CITY_PROP_MULTIMESH=PASS|NAME=%s|INSTANCES=%d" % [batch_name, placements.size()])
+
+func _find_first_prop_mesh(node: Node) -> Mesh:
+	if node is MeshInstance3D and node.mesh != null:
+		return node.mesh
+	for child in node.get_children():
+		var found := _find_first_prop_mesh(child)
+		if found != null:
+			return found
+	return null
 
 func _build_pedestrian_details() -> void:
 	# Small shared-material street furniture and low-poly planting give sidewalks
