@@ -171,8 +171,8 @@ func _process(delta: float) -> void:
 		if vertical_speed < -12.0:
 			arm_tuck += 0.12
 			leg_tuck -= 0.10
-		left_arm = Vector3(-arm_tuck, 0.0, -0.15 - roll * 0.12)
-		right_arm = Vector3(-arm_tuck, 0.0, 0.15 - roll * 0.12)
+		left_arm = Vector3(-0.18, 0.0, -arm_tuck - roll * 0.12)
+		right_arm = Vector3(-0.18, 0.0, arm_tuck - roll * 0.12)
 		left_forearm = Vector3(-0.30, 0.0, -0.07)
 		right_forearm = Vector3(-0.30, 0.0, 0.07)
 		left_hand = Vector3(-0.12, 0.0, 0.0)
@@ -188,6 +188,10 @@ func _process(delta: float) -> void:
 		spine_pose.z += roll * 0.18
 		neck_pose.x -= 0.035
 		head_pose.x -= 0.045
+	else:
+		var neutral_arm_drop := 1.22
+		left_arm = Vector3(gait * 0.34, 0.0, -neutral_arm_drop + gait * 0.24)
+		right_arm = Vector3(-gait * 0.34, 0.0, neutral_arm_drop - gait * 0.24)
 
 	if combat_weight > 0.0:
 		if combat_kind == "guard":
