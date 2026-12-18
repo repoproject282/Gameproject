@@ -163,10 +163,10 @@ func _process(delta: float) -> void:
 		left_calf = Vector3(0.36, 0.0, 0.0)
 		right_calf = Vector3(0.36, 0.0, 0.0)
 	elif flying:
-		var arm_tuck := 1.10
+		var arm_tuck := 1.05
 		var leg_tuck := -0.56
 		if boosting:
-			arm_tuck = 1.30
+			arm_tuck = 1.20
 			leg_tuck = -0.70
 		if vertical_speed < -12.0:
 			arm_tuck += 0.12
