@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      GODOT_VERSION: "4.7.2"
+      GODOT_VERSION: "4.8"
       ANDROID_HOME: /usr/local/lib/android/sdk
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
@@ -67,23 +67,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/4.7.2.stable"
-          editor="Godot_v4.7.2-stable_linux.x86_64.zip"
-          templates="Godot_v4.7.2-stable_export_templates.tpz"
-          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$editor" -o "$RUNNER_TEMP/godot/$editor"
-          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$templates" -o "$RUNNER_TEMP/godot/$templates"
+          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/4.8.stable"
+          editor="Godot_v4.8-stable_linux.x86_64.zip"
+          templates="Godot_v4.8-stable_export_templates.tpz"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$editor" -o "$RUNNER_TEMP/godot/$editor"
+          curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/$templates" -o "$RUNNER_TEMP/godot/$templates"
           unzip -q "$RUNNER_TEMP/godot/$editor" -d "$RUNNER_TEMP/godot"
           mkdir -p "$RUNNER_TEMP/templates"
           unzip -q "$RUNNER_TEMP/godot/$templates" -d "$RUNNER_TEMP/templates"
           template_source="$(find "$RUNNER_TEMP/templates" -type f -name version.txt -print -quit | xargs -r dirname)"
           test -n "$template_source"
-          cp -a "$template_source/." "$HOME/.local/share/godot/export_templates/4.7.2.stable/"
-          binary="$RUNNER_TEMP/godot/Godot_v4.7.2-stable_linux.x86_64"
+          cp -a "$template_source/." "$HOME/.local/share/godot/export_templates/4.8.stable/"
+          binary="$RUNNER_TEMP/godot/Godot_v4.8-stable_linux.x86_64"
           test -x "$binary" || chmod +x "$binary"
           version="$("$binary" --headless --version)"
           echo "$version"
-          [[ "$version" == 4.7.2.stable* ]]
-          test "$(tr -d '\r\n' < "$HOME/.local/share/godot/export_templates/4.7.2.stable/version.txt")" = "4.7.2.stable"
+          [[ "$version" == 4.8.stable* ]]
+          test "$(tr -d '\r\n' < "$HOME/.local/share/godot/export_templates/4.8.stable/version.txt")" = "4.8.stable"
           echo "GODOT_BIN=$binary" >> "$GITHUB_ENV"
 
       - name: Configure Android SDK paths

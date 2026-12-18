@@ -7,9 +7,9 @@ ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
 ANDROID_SDK_ROOT="$ANDROID_HOME"
 export ANDROID_HOME ANDROID_SDK_ROOT
 
-command -v "$GODOT_BIN" >/dev/null 2>&1 || { echo "Godot 4.7.2 is required; set GODOT_BIN." >&2; exit 2; }
+command -v "$GODOT_BIN" >/dev/null 2>&1 || { echo "Godot 4.8 is required; set GODOT_BIN." >&2; exit 2; }
 version="$("$GODOT_BIN" --headless --version)"
-case "$version" in 4.7.2.stable*) ;; *) echo "Expected Godot 4.7.2 Stable, found $version" >&2; exit 2 ;; esac
+case "$version" in 4.8.stable*) ;; *) echo "Expected Godot 4.8 Stable, found $version" >&2; exit 2 ;; esac
 command -v java >/dev/null 2>&1 || { echo "Java JDK 17 is required." >&2; exit 2; }
 java_version="$(java -version 2>&1 | head -n 1)"
 echo "$java_version" | grep -Eq '"17([.]|")' || { echo "Expected Java 17, found $java_version" >&2; exit 2; }
@@ -23,12 +23,12 @@ done
 yes | "$SDKMANAGER" --licenses >/dev/null || true
 "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.1" "cmdline-tools;latest" "ndk;28.1.13356709"
 
-TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.8.stable"
 if [[ ! -f "$TEMPLATE_DIR/version.txt" ]]; then
   command -v curl >/dev/null 2>&1 && command -v unzip >/dev/null 2>&1 || { echo "curl and unzip are required for export templates." >&2; exit 2; }
   temp_dir="$(mktemp -d)"
   trap 'rm -rf "$temp_dir"' EXIT
-  curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz" -o "$temp_dir/templates.tpz"
+  curl --fail --location --retry 3 "https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -o "$temp_dir/templates.tpz"
   mkdir -p "$temp_dir/unpacked" "$TEMPLATE_DIR"
   unzip -q "$temp_dir/templates.tpz" -d "$temp_dir/unpacked"
   template_source="$(find "$temp_dir/unpacked" -type f -name version.txt -print -quit | xargs -r dirname)"
@@ -37,7 +37,7 @@ if [[ ! -f "$TEMPLATE_DIR/version.txt" ]]; then
   rm -rf "$temp_dir"
   trap - EXIT
 fi
-[[ "$(tr -d '\r\n' < "$TEMPLATE_DIR/version.txt")" == "4.7.2.stable" ]] || { echo "Godot export template version mismatch." >&2; exit 2; }
+[[ "$(tr -d '\r\n' < "$TEMPLATE_DIR/version.txt")" == "4.8.stable" ]] || { echo "Godot export template version mismatch." >&2; exit 2; }
 
 mkdir -p "$HOME/.config/godot"
 JAVA_HOME_RESOLVED="${JAVA_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")}"
@@ -106,8 +106,8 @@ This bundle contains the exact game source snapshot used for the included APK, t
 
 ## Required external tools
 These are not copied into the bundle because they are large, platform-specific toolchains:
-- Godot 4.7.2 Stable editor/command-line executable.
-- Matching Godot 4.7.2 Stable Android export templates (the script downloads them if absent).
+- Godot 4.8 Stable editor/command-line executable.
+- Matching Godot 4.8 Stable Android export templates (the script downloads them if absent).
 - Java JDK 17.
 - Android SDK command-line tools, platform-tools, Android platform 35, build-tools 35.0.1 and NDK 28.1.13356709.
 - Bash, curl, tar, unzip and sha256sum (Linux, macOS or WSL2).
@@ -116,7 +116,7 @@ These are not copied into the bundle because they are large, platform-specific t
 1. Extract the source archive from Source/.
 2. Install the external tools above.
 3. Open a terminal in the extracted source root.
-4. Set GODOT_BIN to the Godot 4.7.2 executable if it is not named godot.
+4. Set GODOT_BIN to the Godot 4.8 executable if it is not named godot.
 5. Set ANDROID_HOME to your Android SDK folder.
 6. Run: bash tools/rebuild_android_debug.sh
 
