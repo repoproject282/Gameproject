@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 33e32a35e749639a65730738852be1082f50df9a
+- Memory checkpoint base SHA: ffdef5f6a894868db9848e69dcd44a14ddf53fd2
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1115,3 +1115,11 @@
 - The same runtime guard replaces the sole `BoostSpeedTrails` draw-pass QuadMesh surface material with an unshaded additive ShaderMaterial. Its vertex shader faces the camera while retaining particle transform/scale; the fragment shader uses the requested radial falloff `pow(clamp(1.0 - d, 0.0, 1.0), 2.5)`, discards when `d >= 0.92`, and multiplies RGB/alpha by particle `COLOR`. The original 24-particle emitter and its ramp remain intact.
 - `scripts/touch_hud.gd` and `scripts/hero_controller.gd` were not rewritten; the guard integrates with their existing HUD and emitter nodes at runtime to avoid wholesale replacement of large source files. The production Quaternius GLB remains at blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; `_build_high_detail_armour()` remains disabled; `main` is untouched.
 - Exact-head `ci.yml` rendered validation and `android-apk.yml` ARM64 export are pending on the memory checkpoint push. No rendered visual sign-off or physical Fold 8 validation is claimed.
+
+
+## Modal focus-return follow-up — 2026-12-18
+- Source follow-up commit: `ffdef5f6a894868db9848e69dcd44a14ddf53fd2` (parent `a72ac274ca9f0db1dee7d890e36db7173b151cd4`). Updated only `scripts/gameplay_presentation_guard.gd`.
+- Exact-head CI exposed one live-scene regression in `ui_progression_overlay_focus_return`: the reparented progression panel's wrapper could be hidden by TouchHUD's modal visibility sync after the native focus call, so the active category tab was not yet visible at the point where it was asked to take focus; closing could also attempt to return focus before the HUD had restored the entry's visibility.
+- The follow-up synchronously reveals and lays out the wrapper on panel visibility changes, ensures the active tab is visible before the focus assertion, and defers focus return to the HERO UPGRADES entry until the modal backdrop's close transition has restored its visibility. It preserves the centred global layout and validator-facing local panel offset.
+- CI/API evidence on the prior source revision reported 162/163 live-scene assertions passing with only `ui_progression_overlay_focus_return` failing. This follow-up is intended to fix that single regression; validation on the new exact HEAD is pending.
+- The protected Quaternius hero GLB remains at legacy blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; `_build_high_detail_armour()` remains disabled; `main` and workflow files remain untouched.
