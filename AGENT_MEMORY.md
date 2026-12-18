@@ -1,4 +1,5 @@
 # INVINCIBLE — Agent Continuity Memory
+- 2026-12-18 hero suit-detail pass: added paired flank/clavicle/core panels plus bilateral upper-arm, thigh and shin armour/seam layers to the existing procedural hero enhancer. Uses existing toon materials, damage-reactive material registration and paired outline helper; no imported rig or animation library enabled. CI/render review pending; not visually approved and no Fold 8 performance claim.
 
 ## Godot 4.8 Android build and visual QA — 2026-12-18
 - City street-life pass adds eight warm street lamps, eight benches and eight planted curb planters using six MultiMesh batches. Visual-only additions preserve existing collision and regional streaming; runtime inventory gate checks each instance count. Pending CI and APK validation; no physical Fold 8 performance claim.
@@ -33,7 +34,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 87166480954c3e4f0257b7940f0a401d27011568
+- Memory checkpoint base SHA: 0b5dbb1c1cfa0b3112c26c3482911a22c46fc3af
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -270,7 +271,7 @@
 - This is a reusable C++ character/controller foundation, not yet a fully bootstrapped playable map: no GameMode, map, hero mesh/animation Blueprint or spawn flow has been created. The existing project descriptor has no game module and the Unreal folder has no content assets. A subsequent slice must add a game startup module/GameMode/map and bind this character before claiming playable end-to-end gameplay.
 - Validation: source-level review only. No Unreal 5.8 toolchain is installed in this session; UHT/C++ compilation, Editor/PIE, packaged Android ARM64, remote rendered capture and physical Galaxy Z Fold 8 runtime remain UNVERIFIED. No gameplay footage or performance claims are made.
 - Immediate parent checkpoint base: 9bb97e829988cf43a27c11fbfa9d23aac98d5be4.
-- Memory checkpoint base SHA: 9bb97e829988cf43a27c11fbfa9d23aac98d5be4.
+- Historical checkpoint base SHA: 9bb97e829988cf43a27c11fbfa9d23aac98d5be4.
 
 
 ## Unreal Engine 5.8 CI workflow authorization and setup (2026-12-10)

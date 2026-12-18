@@ -139,6 +139,44 @@ func _build_enhancements() -> void:
 			toe.size = Vector3(0.29, 0.09, 0.16)
 			_add_piece(boot, "HeroBootToeArmour_" + suffix, toe, Vector3(0.0, 0.045, -0.22), Vector3.ZERO, gold)
 
+	# 2b) Tailored suit panel pass: add restrained layered seams to break up the mannequin-like silhouette.
+	var torso_root := _visual_root.get_node_or_null("HeroBody") as MeshInstance3D
+	if torso_root != null:
+		var flank_panel := BoxMesh.new()
+		flank_panel.size = Vector3(0.105, 0.34, 0.075)
+		var clavicle_panel := BoxMesh.new()
+		clavicle_panel.size = Vector3(0.23, 0.075, 0.085)
+		var core_plate := BoxMesh.new()
+		core_plate.size = Vector3(0.15, 0.075, 0.065)
+		for side in [-1.0, 1.0]:
+			_add_piece(torso_root, "HeroSuitFlankPanel_" + str(side), flank_panel, Vector3(side * 0.255, -0.015, -0.345), Vector3(0.0, 0.0, side * -7.0), dark_metal)
+			_add_piece(torso_root, "HeroClavicleTrim_" + str(side), clavicle_panel, Vector3(side * 0.17, 0.255, -0.355), Vector3(0.0, 0.0, side * 12.0), armour)
+			_add_piece(torso_root, "HeroCoreSidePlate_" + str(side), core_plate, Vector3(side * 0.12, -0.265, -0.36), Vector3(0.0, 0.0, side * -5.0), gold)
+		var upper_arm := _find_bilateral_part("HeroUpperArm", side)
+		if upper_arm != null:
+			var bicep_panel := BoxMesh.new()
+			bicep_panel.size = Vector3(0.22, 0.31, 0.075)
+			var bicep_seam := BoxMesh.new()
+			bicep_seam.size = Vector3(0.045, 0.24, 0.035)
+			_add_piece(upper_arm, "HeroBicepArmour_" + str(side), bicep_panel, Vector3(0.0, 0.015, -0.145), Vector3.ZERO, dark_metal)
+			_add_piece(upper_arm, "HeroBicepSeam_" + str(side), bicep_seam, Vector3(side * -0.055, 0.015, -0.19), Vector3.ZERO, energy)
+		var thigh := _find_bilateral_part("HeroThigh", side)
+		if thigh != null:
+			var thigh_panel := BoxMesh.new()
+			thigh_panel.size = Vector3(0.23, 0.38, 0.075)
+			var thigh_seam := BoxMesh.new()
+			thigh_seam.size = Vector3(0.045, 0.29, 0.035)
+			_add_piece(thigh, "HeroThighArmourPanel_" + str(side), thigh_panel, Vector3(0.0, 0.0, -0.17), Vector3.ZERO, armour)
+			_add_piece(thigh, "HeroThighEnergySeam_" + str(side), thigh_seam, Vector3(side * -0.055, 0.0, -0.215), Vector3.ZERO, energy)
+		var shin := _find_bilateral_part("HeroShin", side)
+		if shin != null:
+			var shin_panel := BoxMesh.new()
+			shin_panel.size = Vector3(0.20, 0.34, 0.07)
+			var shin_ridge := BoxMesh.new()
+			shin_ridge.size = Vector3(0.045, 0.26, 0.035)
+			_add_piece(shin, "HeroShinArmourPanel_" + str(side), shin_panel, Vector3(0.0, 0.015, -0.17), Vector3.ZERO, dark_metal)
+			_add_piece(shin, "HeroShinEnergyRidge_" + str(side), shin_ridge, Vector3(0.0, 0.015, -0.215), Vector3.ZERO, gold)
+
 	# 3) Twin back stabilisers add a distinctive flight silhouette; they flex subtly with lift and bank.
 	var body_root := _visual_root.get_node_or_null("HeroBody") as Node3D
 	if body_root != null:
