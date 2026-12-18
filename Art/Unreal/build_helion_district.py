@@ -75,7 +75,7 @@ def main():
     if not city_meshes:
         raise RuntimeError("City FBX import produced no StaticMesh assets.")
 
-    character_class = unreal.load_class(None, "/Script/Invincible.InvincibleCharacter")
+    character_class = unreal.load_class(None, "/Script/InvincibleTelemetry.InvincibleHeroCharacter")
     game_mode_class = unreal.load_class(None, "/Script/Invincible.InvincibleGameMode")
     if not character_class or not game_mode_class:
         raise RuntimeError("Invincible C++ classes are unavailable. Compile the project first.")
