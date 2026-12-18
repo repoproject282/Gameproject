@@ -42,8 +42,11 @@ func configure(hero: CharacterBody3D, skeleton: Skeleton3D) -> bool:
 	if hero == null or not is_instance_valid(hero):
 		push_error("Original hero animation requires a live CharacterBody3D.")
 		return false
-	if skeleton == null or not is_instance_valid(skeleton) or skeleton.get_bone_count() < 24:
-		push_warning("Original hero animation rejected: weighted skeleton is missing or incomplete.")
+	if skeleton == null or not is_instance_valid(skeleton):
+		push_warning("Original hero animation rejected: skeleton is null or invalid.")
+		return false
+	if skeleton.get_bone_count() < 24:
+		push_warning("Original hero animation rejected: weighted skeleton is incomplete (%d bones; minimum 24)." % skeleton.get_bone_count())
 		return false
 	_hero = hero
 	_skeleton = skeleton
@@ -59,7 +62,7 @@ func configure(hero: CharacterBody3D, skeleton: Skeleton3D) -> bool:
 	for bone_name in BONE_NAMES:
 		var bone_index := BONE_COMPATIBILITY.resolve_bone_index(_skeleton, bone_name)
 		if bone_index < 0:
-			push_warning("Original hero animation rejected: required bone missing: " + bone_name)
+			push_warning("Original hero animation rejected: required bone '%s' could not be resolved (skeleton has %d bones; bound so far: %s)." % [bone_name, _skeleton.get_bone_count(), ", ".join(_bone_indices.keys())])
 			_hero = null
 			_skeleton = null
 			return false
@@ -74,6 +77,10 @@ func configure(hero: CharacterBody3D, skeleton: Skeleton3D) -> bool:
 	_configured = required_bones_bound
 	if not _configured:
 		return false
+	var bound_bone_results: Array[String] = []
+	for required_name in BONE_NAMES:
+		bound_bone_results.append("%s=%d" % [required_name, int(_bone_indices[required_name])])
+	push_warning("Original hero animation configured: %d bones bound; required bone indices: %s" % [_skeleton.get_bone_count(), ", ".join(bound_bone_results)])
 	_register_qa()
 	print("ORIGINAL_HERO_ANIMATION=READY|BONES=%d|OPTIONAL_SPINE_BONES=%d|STATES=13|BASELINE_RELATIVE=YES|PROCESS_PRIORITY=%d" % [BONE_NAMES.size(), _optional_spine_bone_count(), process_priority])
 	return true
@@ -156,27 +163,28 @@ func _process(delta: float) -> void:
 		left_calf = Vector3(0.36, 0.0, 0.0)
 		right_calf = Vector3(0.36, 0.0, 0.0)
 	elif flying:
-		var arm_tuck := 0.72
+		var arm_tuck := 1.10
 		var leg_tuck := -0.56
 		if boosting:
-			arm_tuck = 0.94
+			arm_tuck = 1.30
 			leg_tuck = -0.70
 		if vertical_speed < -12.0:
-			arm_tuck += 0.10
+			arm_tuck += 0.12
 			leg_tuck -= 0.10
 		left_arm = Vector3(-arm_tuck, 0.0, -0.15 - roll * 0.12)
 		right_arm = Vector3(-arm_tuck, 0.0, 0.15 - roll * 0.12)
-		left_forearm = Vector3(-0.18, 0.0, -0.07)
-		right_forearm = Vector3(-0.18, 0.0, 0.07)
-		left_hand = Vector3(-0.06, 0.0, 0.0)
-		right_hand = Vector3(-0.06, 0.0, 0.0)
+		left_forearm = Vector3(-0.30, 0.0, -0.07)
+		right_forearm = Vector3(-0.30, 0.0, 0.07)
+		left_hand = Vector3(-0.12, 0.0, 0.0)
+		right_hand = Vector3(-0.12, 0.0, 0.0)
 		left_leg = Vector3(leg_tuck, 0.0, 0.0)
 		right_leg = Vector3(leg_tuck, 0.0, 0.0)
 		left_calf = Vector3(0.26, 0.0, 0.0)
 		right_calf = Vector3(0.26, 0.0, 0.0)
 		left_foot = Vector3(0.10, 0.0, 0.0)
 		right_foot = Vector3(0.10, 0.0, 0.0)
-		spine_pose.x += clampf(-vertical_speed * 0.006, -0.16, 0.24) + (0.06 if boosting else 0.0)
+		pelvis_pose.x += 0.35
+		spine_pose.x += clampf(-vertical_speed * 0.006, -0.16, 0.24) + (0.06 if boosting else 0.0) + 0.30
 		spine_pose.z += roll * 0.18
 		neck_pose.x -= 0.035
 		head_pose.x -= 0.045
