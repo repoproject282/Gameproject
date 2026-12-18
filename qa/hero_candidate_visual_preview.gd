@@ -78,6 +78,7 @@ func _render_previews() -> void:
 	for target_clip in TARGET_CLIPS:
 		var clip_player: AnimationPlayer
 		var actual_clip := ""
+		var best_score := 0
 		var aliases: Array[String] = _clip_aliases(str(target_clip))
 		for player_value in players:
 			var player := player_value as AnimationPlayer
@@ -86,14 +87,17 @@ func _render_previews() -> void:
 			for clip_name in player.get_animation_list():
 				var normalized := str(clip_name).to_lower().replace("_", " ").replace("-", " ")
 				for alias in aliases:
-					if normalized.contains(alias):
+					var score := 0
+					if normalized == alias:
+						score = 100
+					elif normalized.begins_with(alias):
+						score = 80
+					elif normalized.contains(alias):
+						score = 50
+					if score > best_score:
+						best_score = score
 						clip_player = player
 						actual_clip = str(clip_name)
-						break
-				if clip_player != null:
-					break
-			if clip_player != null:
-				break
 		if clip_player == null:
 			push_error("HERO_CANDIDATE_PREVIEW=FAIL|MISSING_CLIP=%s|AVAILABLE=%s" % [target_clip, JSON.stringify(available_clips)])
 			quit(1)
@@ -153,7 +157,7 @@ func _clip_aliases(target_clip: String) -> Array[String]:
 		"walk":
 			return ["walk", "locomotion"]
 		"punch combo":
-			return ["punch", "combat", "attack", "strike"]
+			return ["punch combo", "combo", "punch", "combat", "attack", "strike"]
 		"jump":
 			return ["jump", "leap"]
 	return [target_clip.to_lower()]

@@ -1,5 +1,11 @@
 # INVINCIBLE — Agent Continuity Memory
 
+## Godot 4.8 Android build and visual QA — 2026-12-18
+- Godot 4.8.0 import/parse and live-scene self-tests passed on source 721546665d569394ce0ac06f944be7a9a76db8a8: 163/163 assertions. Android ARM64 debug APK export succeeded on that exact source; artifact 17187623536 (40,300,496-byte rebuild bundle), APK 36,133,091 bytes, SHA-256 32ae942e9438b1b4534ac31ace6fe61a857aaeafa2546701f6bbe4a3db946d46. Package com.originalstudio.superherogame, ABI arm64-v8a. This was produced by GitHub Actions hosted Linux, not built or installed on the user's phone; physical Fold 8 launch remains unverified.
+- Explicit Mobile/Vulkan capture job passed on Linux llvmpipe software rendering. Filmstrip review shows the base blue mannequin in T-pose with no convincing finished suit; this is a visual defect, not an approved final hero or device Vulkan benchmark. The capture report is technical render evidence only.
+- Hero candidate workflow initially failed because it required exact clip labels. Preview tooling now resolves aliases and logs actual clip names. First alias run selected Low punch rather than the more appropriate Punch combo clip; update scoring to prefer exact/prefix semantic matches before broad substring matches.
+- Current source HEAD at this checkpoint update: 6a8d49faeb55f441be353de621b516344ff6a280; main remains untouched.
+
 ## Renderer and traversal QA checkpoint — 2026-12-12
 - Commit under review: a5aa6021417e8c90837f390bd8705b94a5f61bf8. All jobs except flight-traversal passed; renderer A/B and explicit Vulkan review passed. City-lighting QA lookup now passes, but its measured mean luminance is 49.342 versus Compatibility 87.736 and Mobile/Vulkan baseline 59.489. Do not promote this profile to normal gameplay; the profile remains QA-only and needs art-direction tuning.
 - Flight artifact 16629725993 recorded 210 frames / 7 seconds and the required CLIP_A_FLIGHT_ROUTE=PASS marker was not reached before the capture ended. The earlier 420-frame capture had reached route PASS but exceeded an old short job window; current rendered_capture job timeout is 20 minutes. Restore 420 frames so the route has enough in-game time, then validate end-to-end. The Linux run falls back to Compatibility/llvmpipe because VK_KHR_surface is unavailable; it is not a Vulkan or Fold 8 performance test.
@@ -20,7 +26,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: e9229224b8f89f69296ca8229fbad96d78eca59a
+- Memory checkpoint base SHA: 6a8d49faeb55f441be353de621b516344ff6a280
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
