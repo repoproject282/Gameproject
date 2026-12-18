@@ -189,7 +189,7 @@ func _build_distant_horizon() -> void:
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = skyline_mesh
-	multimesh.instance_count = 48
+	multimesh.instance_count = 56
 	var instance_index := 0
 	for side in range(4):
 		for index in range(12):
@@ -202,13 +202,24 @@ func _build_distant_horizon() -> void:
 			var basis := Basis.from_scale(Vector3(width, height, depth))
 			multimesh.set_instance_transform(instance_index, Transform3D(basis, Vector3(x, height * 0.5 - 0.02, z)))
 			instance_index += 1
+	# Add a small foreground-facing cluster behind both ends of the main avenue.
+	# The original perimeter ring left its central north/south sightline open.
+	for end_sign in [-1.0, 1.0]:
+		for index in range(4):
+			var x := -36.0 + float(index) * 24.0
+			var height := 78.0 + float((index * 13 + int(end_sign > 0.0) * 17) % 42)
+			var width := 22.0 + float(index % 2) * 7.0
+			var depth := 26.0 + float((index + 1) % 3) * 5.0
+			var basis := Basis.from_scale(Vector3(width, height, depth))
+			multimesh.set_instance_transform(instance_index, Transform3D(basis, Vector3(x, height * 0.5 - 0.02, end_sign * 500.0)))
+			instance_index += 1
 	var skyline := MultiMeshInstance3D.new()
 	skyline.name = "Distant_City_Silhouette_Ring"
 	skyline.multimesh = multimesh
 	skyline.material_override = skyline_material
 	skyline.custom_aabb = AABB(Vector3(-650.0, 0.0, -650.0), Vector3(1300.0, 120.0, 1300.0))
 	add_child(skyline)
-	print("CITY_HORIZON_SKYLINE=PASS|MULTIMESH_INSTANCES=%d|RING_RADIUS=520M" % instance_index)
+	print("CITY_HORIZON_SKYLINE=PASS|MULTIMESH_INSTANCES=%d|RING_RADIUS=520M|AVENUE_ENDCAPS=8" % instance_index)
 
 func _build_street_lights() -> void:
 	var pole_material := _material(Color(0.075, 0.095, 0.13), false, "metal")

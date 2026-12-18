@@ -90,12 +90,23 @@ var campaign_dialogue_label: Label
 var campaign_continue_button: Button
 var campaign_cutscene_lines: Array[String] = []
 var campaign_cutscene_index := 0
+var hud_root: Control
+var modal_backdrop: ColorRect
+var modal_saved_visibility: Dictionary = {}
 
 func _ready() -> void:
 	add_to_group("game_hud")
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_root = root
 	add_child(root)
+	modal_backdrop = ColorRect.new()
+	modal_backdrop.name = "MenuModalBackdrop"
+	modal_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_backdrop.color = Color(0.008, 0.014, 0.026, 0.86)
+	modal_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	modal_backdrop.visible = false
+	root.add_child(modal_backdrop)
 	_button(root, "↑", "move_forward", Vector2(86, -174), true, Vector2(62, 62))
 	_button(root, "↓", "move_back", Vector2(86, -104), true, Vector2(62, 62))
 	_button(root, "JUMP", "jump", Vector2(156, -174), true, Vector2(62, 62))
@@ -399,6 +410,47 @@ func _award_progression_skill_points(amount: int, source: String, persist: bool 
 	_refresh_progression_panel()
 	return awarded_points
 
+func _style_modal_panel(panel: PanelContainer) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.018, 0.032, 0.055, 0.985)
+	style.border_color = Color(0.16, 0.58, 0.82, 0.92)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 12.0
+	style.content_margin_bottom = 12.0
+	panel.add_theme_stylebox_override("panel", style)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+
+func _sync_modal_visibility() -> void:
+	if hud_root == null or modal_backdrop == null:
+		return
+	var active_panel: Control = null
+	if skin_panel != null and skin_panel.visible:
+		active_panel = skin_panel
+	elif progression_panel != null and progression_panel.visible:
+		active_panel = progression_panel
+	var modal_open := active_panel != null
+	if modal_open:
+		if modal_saved_visibility.is_empty():
+			for child in hud_root.get_children():
+				if child != modal_backdrop and child != active_panel:
+					modal_saved_visibility[child.get_instance_id()] = child.visible
+		for child in hud_root.get_children():
+			if child != modal_backdrop and child != active_panel:
+				child.visible = false
+		active_panel.visible = true
+	else:
+		for child in hud_root.get_children():
+			if child == modal_backdrop:
+				continue
+			var instance_id := child.get_instance_id()
+			if modal_saved_visibility.has(instance_id):
+				child.visible = bool(modal_saved_visibility[instance_id])
+		modal_saved_visibility.clear()
+	modal_backdrop.visible = modal_open
+
 func _add_progression_ui(parent: Control) -> void:
 	progression_open_button = _world_button(parent, "HERO UPGRADES", Vector2(-144, 336), _toggle_progression_panel)
 	_world_button(parent, "SAVE GAME", Vector2(-144, 386), _save_from_button)
@@ -408,6 +460,7 @@ func _add_progression_ui(parent: Control) -> void:
 	progression_panel.position = Vector2(18, 68)
 	progression_panel.custom_minimum_size = Vector2(390, 520)
 	progression_panel.visible = false
+	_style_modal_panel(progression_panel)
 	parent.add_child(progression_panel)
 	var column := VBoxContainer.new()
 	progression_panel.add_child(column)
@@ -989,6 +1042,7 @@ func _add_skin_button(parent: Control) -> void:
 	skin_panel.position = Vector2(18, 68)
 	skin_panel.custom_minimum_size = Vector2(370, 590)
 	skin_panel.visible = false
+	_style_modal_panel(skin_panel)
 	parent.add_child(skin_panel)
 	var column := VBoxContainer.new()
 	skin_panel.add_child(column)
@@ -1161,7 +1215,7 @@ func _refresh_skin_preview_layout() -> void:
 		var layout := _get_skin_preview_layout(available_size)
 		var panel_size: Vector2 = layout["panel_size"]
 		var preview_size: Vector2i = layout["preview_size"]
-		skin_panel.position = Vector2(18.0, 68.0)
+		skin_panel.position = Vector2(maxf(12.0, (available_size.x - panel_size.x) * 0.5), maxf(12.0, (available_size.y - panel_size.y) * 0.5))
 		skin_panel.custom_minimum_size = panel_size
 		skin_panel.size = panel_size
 		skin_preview_viewport.size = preview_size
@@ -1175,7 +1229,7 @@ func _refresh_skin_preview_layout() -> void:
 		var progression_layout := _get_progression_panel_layout(available_size)
 		var progression_panel_size: Vector2 = progression_layout["panel_size"]
 		var progression_scroll_size: Vector2 = progression_layout["scroll_size"]
-		progression_panel.position = Vector2(18.0, 68.0)
+		progression_panel.position = Vector2(maxf(12.0, (available_size.x - progression_panel_size.x) * 0.5), maxf(12.0, (available_size.y - progression_panel_size.y) * 0.5))
 		progression_panel.custom_minimum_size = progression_panel_size
 		progression_panel.size = progression_panel_size
 		var progression_scroll := progression_panel.find_child("ProgressionScroll", true, false) as ScrollContainer
@@ -1196,6 +1250,7 @@ func _set_skin_panel_visible(should_be_visible: bool) -> void:
 		progression_panel.visible = false
 	if skin_preview_viewport != null:
 		skin_preview_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if should_be_visible else SubViewport.UPDATE_DISABLED
+	_sync_modal_visibility()
 
 func _set_progression_panel_visible(should_be_visible: bool) -> void:
 	if progression_panel == null:
@@ -1209,8 +1264,9 @@ func _set_progression_panel_visible(should_be_visible: bool) -> void:
 		var active_tab := progression_tabs.get_node_or_null(NodePath("ProgressionTab_" + progression_category)) as Button if progression_tabs != null else null
 		if active_tab != null and active_tab.is_visible_in_tree():
 			active_tab.grab_focus()
-	elif progression_open_button != null and is_instance_valid(progression_open_button) and progression_open_button.is_visible_in_tree():
+	elif progression_open_button != null and is_instance_valid(progression_open_button):
 		progression_open_button.grab_focus()
+	_sync_modal_visibility()
 func _refresh_skin_panel() -> void:
 	if skin_panel == null or skin_list == null:
 		return

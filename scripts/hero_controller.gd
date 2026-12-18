@@ -126,8 +126,8 @@ func _create_boost_trails() -> void:
 	trails.process_material = process
 
 	var radial_gradient := Gradient.new()
-	radial_gradient.set_color(0, Color(0.62, 0.94, 1.0, 0.72))
-	radial_gradient.add_point(0.32, Color(0.22, 0.72, 1.0, 0.42))
+	radial_gradient.set_color(0, Color(0.30, 0.70, 1.0, 0.42))
+	radial_gradient.add_point(0.32, Color(0.18, 0.62, 1.0, 0.24))
 	radial_gradient.add_point(0.65, Color(0.10, 0.48, 1.0, 0.0))
 	radial_gradient.add_point(1.0, Color(0.06, 0.30, 0.88, 0.0))
 	var soft_texture := GradientTexture2D.new()
@@ -147,11 +147,15 @@ func _create_boost_trails() -> void:
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	material.vertex_color_use_as_albedo = true
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	material.texture_repeat = false
+	material.next_pass = null
 	material.albedo_texture = soft_texture
 	material.albedo_color = Color(0.42, 0.88, 1.0, 0.78)
 	particle_mesh.material = material
 	trails.draw_pass_1 = particle_mesh
-	trails.material_override = material
+	# Keep the texture-masked surface material on the QuadMesh only; a particle-level
+	# override can bypass the intended per-quad texture state on some render paths.
+	trails.material_override = null
 	add_child(trails)
 	print("HERO_BOOST_TRAILS_READY=1|PARTICLES_PER_STREAM=%d|TOTAL_PARTICLES=%d|WORLD_SPACE=true" % [trails.amount, trails.amount])
 
