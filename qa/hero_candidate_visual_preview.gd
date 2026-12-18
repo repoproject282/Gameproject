@@ -83,6 +83,7 @@ func _render_previews() -> void:
 		return
 	print("HERO_CANDIDATE_CLIP_MATCHER_TEST=PASS|COMBO=%d|PUNCH=%d" % [combo_clip_score, short_punch_score])
 	var captured_clips: Array[String] = []
+	var animation_sample_count := 0
 	for target_clip in TARGET_CLIPS:
 		var clip_player: AnimationPlayer
 		var actual_clip := ""
@@ -108,17 +109,32 @@ func _render_previews() -> void:
 			return
 		print("HERO_CANDIDATE_CLIP_MATCH=%s|ACTUAL=%s|SCORE=%d" % [target_clip, actual_clip, best_score])
 		var animation := clip_player.get_animation(actual_clip)
-		clip_player.play(actual_clip)
-		clip_player.seek(animation.length * 0.35, true)
-		clip_player.pause()
 		var safe_name: String = str(target_clip).to_lower().replace(" ", "-")
-		var clip_saved: bool = await _capture(safe_name)
-		if not clip_saved:
-			quit(1)
-			return
+		var sample_fractions: Array[float] = [0.35]
+		if target_clip == "Punch combo":
+			sample_fractions = [0.15, 0.35, 0.55, 0.75, 0.90]
+		elif target_clip == "Jump":
+			sample_fractions = [0.20, 0.40, 0.60, 0.80]
+		for sample_index in range(sample_fractions.size()):
+			var sample_fraction := sample_fractions[sample_index]
+			clip_player.stop()
+			clip_player.play(actual_clip)
+			clip_player.seek(animation.length * sample_fraction, true)
+			clip_player.pause()
+			await process_frame
+			if not _reframe_camera(actor, camera, viewport_size):
+				push_error("HERO_CANDIDATE_PREVIEW=FAIL|POSE_BOUNDS_MISSING|CLIP=%s|SAMPLE=%d" % [target_clip, sample_index])
+				quit(1)
+				return
+			var capture_label := safe_name if sample_index == 0 else "%s-phase-%02d" % [safe_name, sample_index + 1]
+			if not await _capture(capture_label):
+				quit(1)
+				return
+			animation_sample_count += 1
+			print("HERO_CANDIDATE_ANIMATION_SAMPLE=PASS|CLIP=%s|FRACTION=%.2f|CAPTURE=%s" % [target_clip, sample_fraction, capture_label])
 		captured_clips.append(target_clip)
 	print("HERO_CANDIDATE_PREVIEW=PASS|BOUNDS_DERIVED=YES|CAPTURE=neutral")
-	print("HERO_CANDIDATE_ANIMATION_PREVIEW=PASS|CLIPS=%s" % str(captured_clips))
+	print("HERO_CANDIDATE_ANIMATION_PREVIEW=PASS|CLIPS=%s|SAMPLES=%d" % [str(captured_clips), animation_sample_count])
 	quit(0)
 
 func _accumulate_bounds(node: Node, state: Dictionary) -> void:
@@ -141,8 +157,36 @@ func _accumulate_bounds(node: Node, state: Dictionary) -> void:
 				else:
 					var current: AABB = state["bounds"]
 					state["bounds"] = current.expand(point)
+	if node is Skeleton3D:
+		var skeleton := node as Skeleton3D
+		skeleton.force_update_all_bone_transforms()
+		var joint_margin := Vector3.ONE * 0.14
+		for bone_index in range(skeleton.get_bone_count()):
+			var joint_position := skeleton.global_transform * skeleton.get_bone_global_pose(bone_index).origin
+			if not bool(state["has_bounds"]):
+				state["bounds"] = AABB(joint_position - joint_margin, joint_margin * 2.0)
+				state["has_bounds"] = true
+			else:
+				var current_bounds: AABB = state["bounds"]
+				state["bounds"] = current_bounds.expand(joint_position + joint_margin).expand(joint_position - joint_margin)
 	for child in node.get_children():
 		_accumulate_bounds(child, state)
+
+func _reframe_camera(actor: Node3D, camera: Camera3D, viewport_size: Vector2) -> bool:
+	var bounds_state := {"has_bounds": false, "bounds": AABB()}
+	_accumulate_bounds(actor, bounds_state)
+	if not bool(bounds_state["has_bounds"]):
+		return false
+	var bounds: AABB = bounds_state["bounds"]
+	var center := bounds.get_center()
+	var aspect := viewport_size.x / maxf(viewport_size.y, 1.0)
+	var half_fov_tangent := tan(deg_to_rad(camera.fov * 0.5))
+	var vertical_distance := bounds.size.y * 0.5 / maxf(half_fov_tangent, 0.001)
+	var horizontal_distance := bounds.size.x * 0.5 / maxf(half_fov_tangent * aspect, 0.001)
+	var camera_distance := maxf(vertical_distance, horizontal_distance) * 1.42 + bounds.size.z * 0.5
+	camera.position = center + Vector3(0.0, 0.0, camera_distance)
+	camera.look_at(center, Vector3.UP)
+	return true
 
 func _capture(label: String) -> bool:
 	for frame in range(4):
