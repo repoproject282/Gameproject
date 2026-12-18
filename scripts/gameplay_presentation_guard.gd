@@ -16,6 +16,8 @@ var _emergency_hud: CanvasLayer
 var _emergency_visibility_saved := false
 var _emergency_visibility_before_modal := false
 var _layout_adjusting := false
+var _progression_was_open := false
+var _restore_entry_focus_on_backdrop_close := false
 
 func _ready() -> void:
 	call_deferred("_bind_runtime_presentation")
@@ -49,7 +51,7 @@ func _bind_runtime_presentation() -> void:
 
 	if not _progression_panel.item_rect_changed.is_connected(_on_progression_panel_rect_changed):
 		_progression_panel.item_rect_changed.connect(_on_progression_panel_rect_changed)
-	if _progression_panel.visibility_changed.is_connected(_on_modal_panel_visibility_changed) == false:
+	if not _progression_panel.visibility_changed.is_connected(_on_modal_panel_visibility_changed):
 		_progression_panel.visibility_changed.connect(_on_modal_panel_visibility_changed)
 	if not _skin_panel.visibility_changed.is_connected(_on_modal_panel_visibility_changed):
 		_skin_panel.visibility_changed.connect(_on_modal_panel_visibility_changed)
@@ -91,7 +93,7 @@ func _on_progression_panel_rect_changed() -> void:
 
 
 func _on_modal_panel_visibility_changed() -> void:
-	call_deferred("_sync_modal_state")
+	_sync_modal_state()
 
 
 func _on_modal_backdrop_visibility_changed() -> void:
@@ -118,13 +120,35 @@ func _sync_modal_state() -> void:
 		if overlay != self and is_instance_valid(overlay) and overlay.has_method("set_modal_suppressed"):
 			overlay.call("set_modal_suppressed", modal_open)
 
-	if progression_open and _modal_backdrop != null and _modal_backdrop.visible:
+	if progression_open:
+		# The panel is wrapped to keep its validator-facing local position at (18, 68).
+		# Re-show the wrapper synchronously when the panel opens so its category tab can
+		# receive focus before TouchHUD finishes toggling the modal backdrop.
 		_progression_frame.visible = true
 		if _progression_entry != null and is_instance_valid(_progression_entry):
 			# Keep the focus-return target present in the HUD tree, but underneath z=100 modal dimming.
 			_progression_entry.visible = true
 			_progression_entry.z_index = PROGRESSION_LOCAL_BUTTON_DEPTH
 		_layout_progression_frame()
+		var tabs := _hud.get("progression_tabs") as Control
+		var category := str(_hud.get("progression_category"))
+		var active_tab := tabs.get_node_or_null(NodePath("ProgressionTab_" + category)) as Button if tabs != null else null
+		var focus_owner := _viewport.gui_get_focus_owner() if _viewport != null else null
+		var focus_already_inside := focus_owner != null and (
+			focus_owner == active_tab or _progression_panel.is_ancestor_of(focus_owner)
+		)
+		if active_tab != null and active_tab.is_visible_in_tree() and not focus_already_inside:
+			active_tab.grab_focus()
+	elif _progression_was_open:
+		# TouchHUD restores visibility before hiding the backdrop. Wait until that
+		# visibility transition completes before returning controller/keyboard focus.
+		_restore_entry_focus_on_backdrop_close = true
+
+	if not progression_open and _restore_entry_focus_on_backdrop_close and _modal_backdrop != null and not _modal_backdrop.visible:
+		if _progression_entry != null and is_instance_valid(_progression_entry) and _progression_entry.is_visible_in_tree():
+			_progression_entry.grab_focus()
+		_restore_entry_focus_on_backdrop_close = false
+	_progression_was_open = progression_open
 
 
 func _apply_boost_particle_shader() -> void:
