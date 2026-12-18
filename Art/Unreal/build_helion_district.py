@@ -12,8 +12,11 @@ This is editor automation; it does not run in a packaged Android build.
 from pathlib import Path
 import unreal
 
-ROOT = Path(unreal.Paths.project_dir())
-GENERATED = ROOT / "Art" / "Generated"
+PROJECT_DIR = Path(unreal.Paths.project_dir()).resolve()
+# The Unreal project lives in <repo>/Unreal while Blender writes to <repo>/Art.
+# Resolve the repository root so both tools use the same generated-asset folder.
+REPO_ROOT = PROJECT_DIR.parent if (PROJECT_DIR.parent / "Art" / "Blender").is_dir() else PROJECT_DIR
+GENERATED = REPO_ROOT / "Art" / "Generated"
 HERO_FBX = GENERATED / "Helion_Hero.fbx"
 CITY_FBX = GENERATED / "Helion_District.fbx"
 CONTENT_HERO = "/Game/Characters/Helion"
