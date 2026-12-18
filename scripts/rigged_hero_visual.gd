@@ -231,10 +231,17 @@ func _probe_bone_pose_binding() -> bool:
 
 func _apply_comic_materials() -> void:
 	var mesh_nodes := _model_root.find_children("*", "MeshInstance3D", true, false)
+	var inspected_meshes := 0
+	var inspected_surfaces := 0
+	var surface_layout: Array[String] = []
 	for mesh_value in mesh_nodes:
 		var mesh_instance := mesh_value as MeshInstance3D
 		if mesh_instance == null or mesh_instance.mesh == null:
 			continue
+		var surface_count := mesh_instance.mesh.get_surface_count()
+		inspected_meshes += 1
+		inspected_surfaces += surface_count
+		surface_layout.append("%s=%d" % [mesh_instance.name, surface_count])
 		var role := "body"
 		if mesh_instance.name == "Eyes":
 			role = "energy"
@@ -274,10 +281,22 @@ func _apply_comic_materials() -> void:
 			mesh_instance.set_surface_override_material(surface_index, material)
 
 			_register_damage_material(material)
+	print("RIGGED_HERO_MATERIAL_LAYOUT=MESHES=%d|SURFACES=%d|SLOTS=%s" % [inspected_meshes, inspected_surfaces, ", ".join(surface_layout)])
 
 func _make_toon_material(role: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = COMIC_TOON_SHADER
+	var role_color := Color(0.055, 0.16, 0.48)
+	match role:
+		"secondary":
+			role_color = Color(0.62, 0.045, 0.085)
+		"energy":
+			role_color = Color(0.12, 0.82, 1.0)
+		"accent":
+			role_color = Color(1.0, 0.62, 0.08)
+		"dark":
+			role_color = Color(0.018, 0.035, 0.075)
+	material.set_shader_parameter("base_color", role_color)
 	material.set_shader_parameter("rim_strength", 0.34)
 	material.set_shader_parameter("rim_power", 3.2)
 	material.set_shader_parameter("comic_dot_strength", 0.02)
