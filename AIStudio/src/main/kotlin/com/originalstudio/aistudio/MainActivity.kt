@@ -220,12 +220,15 @@ class MainActivity : Activity() {
                         status.text = "No selection mask is available"
                         return
                     }
-                    contentResolver.openOutputStream(uri)?.use { output ->
-                        if (!mask.compress(Bitmap.CompressFormat.PNG, 100, output)) {
-                            throw IllegalStateException("PNG encoder failed")
-                        }
-                    } ?: throw IllegalStateException("Could not open destination")
-                    mask.recycle()
+                    try {
+                        contentResolver.openOutputStream(uri)?.use { output ->
+                            if (!mask.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                                throw IllegalStateException("PNG encoder failed")
+                            }
+                        } ?: throw IllegalStateException("Could not open destination")
+                    } finally {
+                        mask.recycle()
+                    }
                     status.text = "Transparent PNG selection mask exported"
                 } catch (error: Exception) {
                     status.text = "Mask export failed: ${error.localizedMessage ?: "unknown error"}"
@@ -271,6 +274,7 @@ class MainActivity : Activity() {
         fun hasImage() = bitmap != null
 
         fun setBitmap(value: Bitmap) {
+            if (bitmap !== value) bitmap?.recycle()
             bitmap = value
             maskBitmap?.recycle()
             maskBitmap = Bitmap.createBitmap(value.width, value.height, Bitmap.Config.ARGB_8888)
