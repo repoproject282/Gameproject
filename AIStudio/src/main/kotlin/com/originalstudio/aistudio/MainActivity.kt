@@ -7,7 +7,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
@@ -18,8 +20,10 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import java.util.ArrayDeque
 
 class MainActivity : Activity() {
     private lateinit var imageCanvas: ImageCanvas
@@ -63,17 +67,51 @@ class MainActivity : Activity() {
             (440 * resources.displayMetrics.density).toInt()
         ))
 
-        val actions = LinearLayout(this).apply {
+        val photoActions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, 12, 0, 8)
+            setPadding(0, 12, 0, 6)
         }
-        actions.addView(actionButton("Open photo") { openPhoto() }, weightedParams())
-        actions.addView(actionButton("Clear mask") {
-            imageCanvas.clearMask()
-            status.text = "Selection cleared"
+        photoActions.addView(actionButton("Open photo") { openPhoto() }, weightedParams())
+        photoActions.addView(actionButton("Export mask") { exportMask() }, weightedParams())
+        root.addView(photoActions)
+
+        val toolActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        toolActions.addView(actionButton("Brush") {
+            imageCanvas.setEraser(false)
+            status.text = "Brush selected • paint the area to edit"
         }, weightedParams())
-        root.addView(actions)
+        toolActions.addView(actionButton("Eraser") {
+            imageCanvas.setEraser(true)
+            status.text = "Eraser selected • remove parts of the selection"
+        }, weightedParams())
+        toolActions.addView(actionButton("Undo") {
+            if (imageCanvas.undo()) status.text = "Last selection stroke undone"
+            else status.text = "Nothing to undo"
+        }, weightedParams())
+        root.addView(toolActions)
+
+        root.addView(TextView(this).apply {
+            text = "Brush size"
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            setPadding(0, 10, 0, 0)
+        })
+        val brushSize = SeekBar(this).apply {
+            max = 199
+            progress = 39
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    imageCanvas.setBrushSize((value + 1).toFloat())
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+                override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+            })
+        }
+        root.addView(brushSize)
 
         prompt = EditText(this).apply {
             hint = "Describe the change you want to make…"
@@ -92,17 +130,17 @@ class MainActivity : Activity() {
         root.addView(actionButton("Generate edit") {
             Toast.makeText(
                 this,
-                "The offline generative model is not integrated yet. Your photo stays on this device.",
+                "Generative AI is not connected yet. Your original photo remains unchanged.",
                 Toast.LENGTH_LONG
             ).show()
-            status.text = "Workspace ready • Generative model integration is the next milestone"
+            status.text = "Selection ready • Offline generative model integration is pending"
         }, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             54
         ).apply { topMargin = 10 })
 
         root.addView(TextView(this).apply {
-            text = "Paint over the area to edit. No network permission is declared."
+            text = "Selection masks are created locally. No network permission is declared."
             textSize = 11f
             setTextColor(Color.rgb(135, 143, 158))
             setPadding(0, 10, 0, 0)
@@ -111,7 +149,7 @@ class MainActivity : Activity() {
     }
 
     private fun weightedParams() = LinearLayout.LayoutParams(0, 48, 1f)
-        .apply { marginEnd = 8 }
+        .apply { marginEnd = 6 }
 
     private fun actionButton(label: String, action: () -> Unit) =
         Button(this).apply {
@@ -129,61 +167,151 @@ class MainActivity : Activity() {
         startActivityForResult(intent, REQUEST_IMAGE)
     }
 
+    private fun exportMask() {
+        if (!imageCanvas.hasImage()) {
+            status.text = "Open a photo before exporting a selection"
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/png"
+            putExtra(Intent.EXTRA_TITLE, "AIStudio-selection-mask.png")
+        }
+        startActivityForResult(intent, REQUEST_EXPORT_MASK)
+    }
+
     @Deprecated("Uses the system document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_IMAGE || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri: Uri = data?.data ?: return
-        try {
-            contentResolver.openInputStream(uri)?.use { stream ->
-                val bitmap = BitmapFactory.decodeStream(stream)
-                if (bitmap == null) {
-                    status.text = "Could not decode this image"
-                    return
+        when (requestCode) {
+            REQUEST_IMAGE -> {
+                try {
+                    contentResolver.openInputStream(uri)?.use { stream ->
+                        val bitmap = BitmapFactory.decodeStream(stream)
+                        if (bitmap == null) {
+                            status.text = "Could not decode this image"
+                            return
+                        }
+                        imageCanvas.setBitmap(bitmap)
+                        status.text = "Photo loaded locally • ${bitmap.width} × ${bitmap.height}"
+                    }
+                } catch (error: Exception) {
+                    status.text = "Unable to open image: ${error.localizedMessage ?: "unknown error"}"
                 }
-                imageCanvas.setBitmap(bitmap)
-                status.text = "Photo loaded locally • ${bitmap.width} × ${bitmap.height}"
             }
-        } catch (error: Exception) {
-            status.text = "Unable to open image: ${error.localizedMessage ?: "unknown error"}"
+            REQUEST_EXPORT_MASK -> {
+                try {
+                    val mask = imageCanvas.maskCopy()
+                    if (mask == null) {
+                        status.text = "No selection mask is available"
+                        return
+                    }
+                    contentResolver.openOutputStream(uri)?.use { output ->
+                        if (!mask.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                            throw IllegalStateException("PNG encoder failed")
+                        }
+                    } ?: throw IllegalStateException("Could not open destination")
+                    mask.recycle()
+                    status.text = "Transparent PNG selection mask exported"
+                } catch (error: Exception) {
+                    status.text = "Mask export failed: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
         }
     }
 
     private companion object {
         const val REQUEST_IMAGE = 4102
+        const val REQUEST_EXPORT_MASK = 4103
     }
 
     private inner class ImageCanvas : View(this@MainActivity) {
         private var bitmap: Bitmap? = null
-        private val mask = Path()
+        private var maskBitmap: Bitmap? = null
+        private var maskCanvas: Canvas? = null
+        private val undoStack = ArrayDeque<Bitmap>()
+        private var eraserEnabled = false
+        private var brushSize = 40f
+        private var strokeActive = false
+        private val imageRect = RectF()
         private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(105, 40, 145, 255)
+        private val maskDisplayPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            colorFilter = PorterDuffColorFilter(Color.rgb(40, 145, 255), PorterDuff.Mode.SRC_IN)
+            alpha = 175
+        }
+        private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
             style = Paint.Style.STROKE
-            strokeWidth = 42f
             strokeCap = Paint.Cap.ROUND
             strokeJoin = Paint.Join.ROUND
         }
 
         init {
             setBackgroundColor(Color.rgb(27, 30, 38))
+            isFocusable = true
         }
+
+        fun hasImage() = bitmap != null
 
         fun setBitmap(value: Bitmap) {
             bitmap = value
-            mask.reset()
+            maskBitmap?.recycle()
+            maskBitmap = Bitmap.createBitmap(value.width, value.height, Bitmap.Config.ARGB_8888)
+            maskCanvas = Canvas(maskBitmap!!)
+            clearUndo()
             invalidate()
         }
 
-        fun clearMask() {
-            mask.reset()
+        fun setBrushSize(value: Float) {
+            brushSize = value.coerceIn(1f, 200f)
+        }
+
+        fun setEraser(enabled: Boolean) {
+            eraserEnabled = enabled
+        }
+
+        fun undo(): Boolean {
+            if (undoStack.isEmpty()) return false
+            maskBitmap?.recycle()
+            maskBitmap = undoStack.removeLast()
+            maskCanvas = Canvas(maskBitmap!!)
             invalidate()
+            return true
+        }
+
+        fun maskCopy(): Bitmap? = maskBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+
+        private fun clearUndo() {
+            while (undoStack.isNotEmpty()) undoStack.removeFirst().recycle()
+        }
+
+        private fun saveUndoSnapshot() {
+            val current = maskBitmap ?: return
+            undoStack.addLast(current.copy(Bitmap.Config.ARGB_8888, true))
+            while (undoStack.size > MAX_UNDO_STEPS) undoStack.removeFirst().recycle()
+        }
+
+        private fun updateImageRect(): Boolean {
+            val image = bitmap ?: return false
+            if (width <= 0 || height <= 0) return false
+            val scale = minOf(width.toFloat() / image.width, height.toFloat() / image.height)
+            val drawWidth = image.width * scale
+            val drawHeight = image.height * scale
+            imageRect.set(
+                (width - drawWidth) / 2f,
+                (height - drawHeight) / 2f,
+                (width + drawWidth) / 2f,
+                (height + drawHeight) / 2f
+            )
+            return true
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val image = bitmap
-            if (image == null) {
+            if (image == null || !updateImageRect()) {
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = Color.LTGRAY
                     textSize = 16f
@@ -192,33 +320,44 @@ class MainActivity : Activity() {
                 canvas.drawText("Open a photo to begin", width / 2f, height / 2f, paint)
                 return
             }
-            val scale = minOf(width.toFloat() / image.width, height.toFloat() / image.height)
-            val drawWidth = image.width * scale
-            val drawHeight = image.height * scale
-            val rect = RectF(
-                (width - drawWidth) / 2f,
-                (height - drawHeight) / 2f,
-                (width + drawWidth) / 2f,
-                (height + drawHeight) / 2f
-            )
-            canvas.drawBitmap(image, null, rect, imagePaint)
-            canvas.drawPath(mask, maskPaint)
+            canvas.drawBitmap(image, null, imageRect, imagePaint)
+            maskBitmap?.let { canvas.drawBitmap(it, null, imageRect, maskDisplayPaint) }
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
+            val image = bitmap ?: return false
+            if (!updateImageRect()) return false
+            val inside = imageRect.contains(event.x, event.y)
+            val scaleX = image.width / imageRect.width()
+            val scaleY = image.height / imageRect.height()
+            val x = ((event.x - imageRect.left) * scaleX).coerceIn(0f, image.width.toFloat())
+            val y = ((event.y - imageRect.top) * scaleY).coerceIn(0f, image.height.toFloat())
+
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    mask.moveTo(event.x, event.y)
+                    if (!inside) return false
+                    saveUndoSnapshot()
+                    strokeActive = true
+                    strokePaint.strokeWidth = brushSize
+                    strokePaint.xfermode = if (eraserEnabled) {
+                        PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+                    } else null
+                    maskCanvas?.drawPoint(x, y, strokePaint)
                     invalidate()
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    mask.lineTo(event.x, event.y)
+                    if (!strokeActive) return false
+                    val previousX = ((event.getX(event.actionIndex.coerceIn(0, event.pointerCount - 1)) - imageRect.left) * scaleX)
+                    val previousY = ((event.getY(event.actionIndex.coerceIn(0, event.pointerCount - 1)) - imageRect.top) * scaleY)
+                    maskCanvas?.drawLine(previousX, previousY, x, y, strokePaint)
                     invalidate()
                     return true
                 }
-                MotionEvent.ACTION_UP -> {
-                    mask.lineTo(event.x, event.y)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!strokeActive) return false
+                    strokeActive = false
+                    strokePaint.xfermode = null
                     invalidate()
                     performClick()
                     return true
@@ -230,6 +369,10 @@ class MainActivity : Activity() {
         override fun performClick(): Boolean {
             super.performClick()
             return true
+        }
+
+        private companion object {
+            const val MAX_UNDO_STEPS = 12
         }
     }
 }
