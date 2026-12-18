@@ -73,7 +73,7 @@ def build_rig():
     neck = add_bone(arm_data, "neck", (0, 0, 1.48), (0, 0, 1.64), chest)
     add_bone(arm_data, "head", (0, 0, 1.64), (0, 0, 1.94), neck)
 
-    for side, sign in (("L", 1), ("R", -1)):
+    for side, sign in (("L", -1), ("R", 1)):
         clav = add_bone(arm_data, f"clavicle_{side}", (0, 0, 1.42), (sign * 0.34, 0, 1.42), chest)
         upper = add_bone(arm_data, f"upperarm_{side}", (sign * 0.34, 0, 1.42), (sign * 0.49, 0, 1.10), clav)
         lower = add_bone(arm_data, f"lowerarm_{side}", (sign * 0.49, 0, 1.10), (sign * 0.55, 0, 0.80), upper)
