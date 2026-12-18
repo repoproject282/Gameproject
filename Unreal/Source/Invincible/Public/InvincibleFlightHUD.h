@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "Blueprint/UserWidget.h"
+#include "InputCoreTypes.h"
 #include "InvincibleFlightHUD.generated.h"
 
 class UButton;
