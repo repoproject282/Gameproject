@@ -249,16 +249,12 @@ class MainActivity : Activity() {
         when (requestCode) {
             REQUEST_IMAGE -> {
                 try {
-                    contentResolver.openInputStream(uri)?.use { stream ->
-                        // Bounds and sampled decode are performed with separate streams below.
-                        stream.close()
-                        val (bitmap, downsampled) = decodeWorkingImage(uri)
-                        imageCanvas.setBitmap(bitmap)
-                        status.text = if (downsampled) {
-                            "Working copy loaded • ${bitmap.width} × ${bitmap.height} • reduced for memory safety"
-                        } else {
-                            "Photo loaded locally • ${bitmap.width} × ${bitmap.height}"
-                        }
+                    val (bitmap, downsampled) = decodeWorkingImage(uri)
+                    imageCanvas.setBitmap(bitmap)
+                    status.text = if (downsampled) {
+                        "Working copy loaded • ${bitmap.width} × ${bitmap.height} • reduced for memory safety"
+                    } else {
+                        "Photo loaded locally • ${bitmap.width} × ${bitmap.height}"
                     }
                 } catch (error: Exception) {
                     status.text = "Unable to open image: ${error.localizedMessage ?: "unknown error"}"
