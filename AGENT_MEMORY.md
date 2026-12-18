@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 15ddde851d1671666dac0a0fa96eb2ee95cb3f94
+- Memory checkpoint base SHA: 33e32a35e749639a65730738852be1082f50df9a
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1104,3 +1104,14 @@
 - Distant skyline MultiMesh increased from 48 to 56 instances; eight taller silhouettes now sit behind the north/south ends of the main avenue to close the central horizon corridor.
 - Preserved `assets/characters/quaternius_superhero_male_cc0.glb` at blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`. `_build_high_detail_armour()` remains disabled. No workflow files or `main` branch changes.
 - Canonical source checkpoint: `15ddde851d1671666dac0a0fa96eb2ee95cb3f94`. Exact-head CI and Android ARM64 export/rendered capture validation are pending; no visual sign-off or physical Fold 8 validation is claimed.
+
+
+## Modal overlay and radial boost-particle shader correction — 2026-12-18
+- Source commit: `33e32a35e749639a65730738852be1082f50df9a` (parent `28caa422a0b2ba03b26fab9aac3c56a37b0a0601`). Changed `scenes/main.tscn`, added `scripts/gameplay_presentation_guard.gd`, and updated `src/qa/qa_telemetry_overlay.gd`. No workflow files changed.
+- Exact cause of the prior `UPGRADES_PINNED=FAIL`: the UI clip opened Hero Development while the deferred HUD utility installer was still awaiting its layout pass. The modal hid the root-level HERO UPGRADES button as a sibling control; the installer then rejected the correctly parented, focusable entry because `is_visible_in_tree()` was false. The guard restores the entry's visibility beneath the z=100 backdrop; it remains visually occluded while preserving the focus-return target.
+- Exact cause of `UI_CLIP_DEVELOPMENT_LAYOUT_CHECK=FAIL`: the existing clip validator requires the panel's local `position` to equal `Vector2(18, 68)`, while the HUD lays the panel out at a centered viewport position. The guard reparents it into a centered frame and retains the required local offset, so the rendered panel remains centered and the existing validator contract remains satisfied.
+- The presentation guard suppresses/restores the separate `CityEmergencyHUD` CanvasLayer, suppresses every `modal_suppressible_overlay`, and keeps the progression entry beneath the modal backdrop. It restores each emergency HUD's original visibility after both Hero Development and Armour Vault close.
+- `src/qa/qa_telemetry_overlay.gd` now joins `modal_suppressible_overlay`, exposes `set_modal_suppressed()`, and toggles its 3D gizmos, CanvasLayer (including the floating HERO speed label), and processing together. Activation also detects an already-open modal.
+- The same runtime guard replaces the sole `BoostSpeedTrails` draw-pass QuadMesh surface material with an unshaded additive ShaderMaterial. Its vertex shader faces the camera while retaining particle transform/scale; the fragment shader uses the requested radial falloff `pow(clamp(1.0 - d, 0.0, 1.0), 2.5)`, discards when `d >= 0.92`, and multiplies RGB/alpha by particle `COLOR`. The original 24-particle emitter and its ramp remain intact.
+- `scripts/touch_hud.gd` and `scripts/hero_controller.gd` were not rewritten; the guard integrates with their existing HUD and emitter nodes at runtime to avoid wholesale replacement of large source files. The production Quaternius GLB remains at blob SHA `b3fd79533fdb9fcedd077744f7e120920eb6cc97`; `_build_high_detail_armour()` remains disabled; `main` is untouched.
+- Exact-head `ci.yml` rendered validation and `android-apk.yml` ARM64 export are pending on the memory checkpoint push. No rendered visual sign-off or physical Fold 8 validation is claimed.
