@@ -8,6 +8,9 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
         applicationId = "com.originalstudio.aistudio"
         minSdk = 28
         targetSdk = 35
@@ -23,6 +26,13 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+
+dependencies {
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.29.0")
+    implementation("com.qualcomm.qti:qnn-runtime:2.51.0")
+    implementation("com.qualcomm.qti:onnxruntime-android-qnn:2.7.0")
+}
 
     sourceSets.getByName("main").manifest.srcFile(
         layout.buildDirectory.file("generated/aistudio/AndroidManifest.xml")
@@ -44,6 +54,7 @@ val generateOfflineManifest by tasks.registering {
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="false">
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
         <activity
             android:name="com.originalstudio.aistudio.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout"
