@@ -582,6 +582,7 @@ class MainActivity : Activity() {
         const val MAX_WORKING_DIMENSION = 4096
         const val SESSION_PREFS = "aistudio_local_session"
         const val KEY_LAST_PHOTO_URI = "last_photo_uri"
+        const val MAX_UNDO_STEPS = 2
     }
 
     private inner class ImageCanvas : View(this@MainActivity) {
@@ -860,8 +861,5 @@ class MainActivity : Activity() {
             return true
         }
 
-        private companion object {
-            const val MAX_UNDO_STEPS = 2
-        }
     }
 }
