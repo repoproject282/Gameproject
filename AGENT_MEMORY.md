@@ -33,7 +33,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 3c1d35443c58abc681bd4d22125e9365bb20f339
+- Memory checkpoint base SHA: 42204b23b7e93e55e8fa41ddd0f9fe98207a3775
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -944,3 +944,9 @@
 - Fixed right-anchored gameplay action buttons so their negative X offset denotes the right edge; the button width is subtracted before assigning Control.position. This keeps the third column inside the screen rather than extending beyond the right edge.
 - Added qa/touch_hud_bounds_test.gd for right-anchored wide/narrow profiles and left-side movement controls.
 - Campaign dialogue panel responsiveness remains a separate change. The latest full CI and APK export should be checked against the newest HEAD; no physical-device performance or visual verification is claimed.
+
+
+## City rooftop architecture batch — 2026-12-18
+- Added ten distinct rooftop equipment systems across all 16 Meridian towers: HVAC units, exhaust stacks, water tanks, solar arrays, skylights, roof-access housings, cooling fans, satellite dishes, perimeter safety rails and service pipes. The ten categories use ten MultiMesh batches with 320 total instances; no per-instance scene nodes or new collision bodies are created.
+- Added a runtime inventory gate for each batch (expected instance counts 32/32/16/48/32/16/32/16/64/32). The new details are visual-only and do not alter region streaming or existing tower collision.
+- Source checkpoint parent: 42204b23b7e93e55e8fa41ddd0f9fe98207a3775. CI/import/render and Android ARM64 export remain pending; no Fold 8 visual/performance claim.
