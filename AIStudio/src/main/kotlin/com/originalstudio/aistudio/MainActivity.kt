@@ -275,7 +275,7 @@ class MainActivity : Activity() {
                     status.text = "Saved '$name' on this device"
                     Toast.makeText(this, "Project saved locally", Toast.LENGTH_SHORT).show()
                 } catch (error: Exception) {
-                    status.text = "Save failed: \${error.localizedMessage ?: "unknown error"}"
+                    status.text = "Save failed: ${error.localizedMessage ?: "unknown error"}"
                 }
             }.show()
     }
@@ -330,9 +330,9 @@ class MainActivity : Activity() {
             prompt.setText(meta.optString("prompt", ""))
             imageCanvas.setZoom(meta.optDouble("zoom", 1.0).toFloat())
             setContentView(editorView)
-            status.text = "Opened saved project: \${meta.optString("name", "Untitled edit")}"
+            status.text = "Opened saved project: ${meta.optString("name", "Untitled edit")}"
         } catch (error: Exception) {
-            status.text = "Could not open saved project: \${error.localizedMessage ?: "unknown error"}"
+            status.text = "Could not open saved project: ${error.localizedMessage ?: "unknown error"}"
             setContentView(editorView)
         }
     }
