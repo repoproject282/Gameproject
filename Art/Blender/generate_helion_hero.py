@@ -86,6 +86,73 @@ def build_rig():
     arm_obj.show_in_front = True
     return arm_obj
 
+def bind_hero_with_segment_weights(hero, rig):
+    """Create deterministic, normalized skin weights from the rest-bone segments.
+
+    The joined hero is made from separate sculpted forms. Automatic heat weights
+    can fail on this topology, so use the nearest deform-bone segments instead
+    of exporting an armature modifier with empty vertex groups.
+    """
+    # The mesh origin must match the armature origin so mesh and bone coordinates
+    # are evaluated in the same rest space.
+    bpy.context.scene.cursor.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.objects.active = hero
+    hero.select_set(True)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+
+    for group in list(hero.vertex_groups):
+        hero.vertex_groups.remove(group)
+    for modifier in list(hero.modifiers):
+        if modifier.type == "ARMATURE":
+            hero.modifiers.remove(modifier)
+
+    deform_bones = [bone for bone in rig.data.bones if bone.use_deform and bone.name != "root"]
+    if not deform_bones:
+        raise RuntimeError("Helion rig has no deform bones")
+
+    groups = {bone.name: hero.vertex_groups.new(name=bone.name) for bone in deform_bones}
+    sigma = 0.22
+    for vertex in hero.data.vertices:
+        influences = []
+        point = vertex.co
+        for bone in deform_bones:
+            start = bone.head_local
+            end = bone.tail_local
+            segment = end - start
+            length_sq = segment.length_squared
+            if length_sq > 1e-10:
+                t = max(0.0, min(1.0, (point - start).dot(segment) / length_sq))
+                closest = start + segment * t
+            else:
+                closest = start
+            distance_sq = (point - closest).length_squared
+            influences.append((distance_sq, bone.name))
+
+        influences.sort(key=lambda item: item[0])
+        selected = influences[:4]
+        raw = [(name, math.exp(-distance_sq / (2.0 * sigma * sigma)))
+               for distance_sq, name in selected]
+        total = sum(weight for _, weight in raw)
+        if total <= 1e-12:
+            raise RuntimeError(f"Could not calculate skin weights for vertex {vertex.index}")
+        for name, weight in raw:
+            groups[name].add([vertex.index], weight / total, "REPLACE")
+
+    # Validate complete, normalized skinning before export.
+    for vertex in hero.data.vertices:
+        total = sum(group.weight(vertex.index) for group in hero.vertex_groups
+                    if any(item.group == group.index for item in vertex.groups))
+        if not math.isfinite(total) or abs(total - 1.0) > 1e-4:
+            raise RuntimeError(f"Invalid skin weight sum on vertex {vertex.index}: {total:.6f}")
+
+    hero.parent = rig
+    modifier = hero.modifiers.new("Helion_Armature", "ARMATURE")
+    modifier.object = rig
+    modifier.use_vertex_groups = True
+    hero.matrix_parent_inverse = rig.matrix_world.inverted()
+    print(f"HELION_SKIN_WEIGHTS=PASS vertices={len(hero.data.vertices)} groups={len(groups)}")
+
+
 def make_animation(rig, name, frames):
     bpy.context.view_layer.objects.active = rig
     rig.animation_data_create()
@@ -186,16 +253,7 @@ def main():
     bpy.ops.object.mode_set(mode="OBJECT")
 
     rig = build_rig()
-    bpy.ops.object.select_all(action="DESELECT")
-    hero.select_set(True)
-    rig.select_set(True)
-    bpy.context.view_layer.objects.active = rig
-    try:
-        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-    except RuntimeError as exc:
-        print("WARNING: automatic weights need manual review:", exc)
-        hero.parent = rig
-        hero.modifiers.new("Helion_Armature", "ARMATURE").object = rig
+    bind_hero_with_segment_weights(hero, rig)
 
     # A lightweight LOD is included for in-editor review; verify its deformation after import.
     lod = hero.copy()
