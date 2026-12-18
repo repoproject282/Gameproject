@@ -128,7 +128,7 @@ func _create_boost_trails() -> void:
 	var radial_gradient := Gradient.new()
 	radial_gradient.set_color(0, Color(0.62, 0.94, 1.0, 0.72))
 	radial_gradient.add_point(0.32, Color(0.22, 0.72, 1.0, 0.42))
-	radial_gradient.add_point(0.72, Color(0.10, 0.48, 1.0, 0.0))
+	radial_gradient.add_point(0.65, Color(0.10, 0.48, 1.0, 0.0))
 	radial_gradient.add_point(1.0, Color(0.06, 0.30, 0.88, 0.0))
 	var soft_texture := GradientTexture2D.new()
 	soft_texture.gradient = radial_gradient
@@ -146,13 +146,12 @@ func _create_boost_trails() -> void:
 	material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	material.vertex_color_use_as_albedo = true
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.albedo_texture = soft_texture
 	material.albedo_color = Color(0.42, 0.88, 1.0, 0.78)
-	material.emission_enabled = true
-	material.emission = Color(0.08, 0.52, 1.0)
-	material.emission_energy_multiplier = 0.42
 	particle_mesh.material = material
 	trails.draw_pass_1 = particle_mesh
+	trails.material_override = material
 	add_child(trails)
 	print("HERO_BOOST_TRAILS_READY=1|PARTICLES_PER_STREAM=%d|TOTAL_PARTICLES=%d|WORLD_SPACE=true" % [trails.amount, trails.amount])
 
