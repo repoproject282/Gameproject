@@ -505,9 +505,35 @@ class MainActivity : Activity() {
             "ask_chatgpt" -> {
                 val prompt = action.optString("prompt")
                 if (service != null && prompt.isNotBlank()) {
+                    val selectedName = currentDocumentName?.takeIf { fileEditor.visibility == View.VISIBLE }
+                    val selectedSource = selectedName?.let { fileEditor.text.toString() }
+                    val completePrompt = buildString {
+                        append(prompt)
+                        if (selectedName != null && selectedSource != null) {
+                            append("\\n\\nThe user has this Godot project file open in ZeroTap: ")
+                            append(selectedName)
+                            append(". Use it as the target for specific advice. Do not ask the user for design choices. ")
+                            append("Provide a targeted implementation and exact code changes.\\n")
+                            append("<<<CURRENT_GODOT_FILE>>>\\n")
+                            append(selectedSource.take(9000))
+                            if (selectedSource.length > 9000) append("\\n[File excerpt truncated; do not assume omitted code.]")
+                            append("\\n<<<END_CURRENT_GODOT_FILE>>>")
+                        }
+                    }
                     status.text = "Sending your task to ChatGPT…"
-                    output.text = "ChatGPT is preparing technical feedback. ZeroTap will read the visible response."
-                    service.delegateToChatGpt(prompt)
+                    output.text = "ChatGPT is working on your request. ZeroTap will read its answer."
+                    service.delegateToChatGpt(completePrompt) { feedback ->
+                        if (currentDocumentUri != null && selectedName != null && fileEditor.visibility == View.VISIBLE) {
+                            prepareAiFileUpdate(
+                                "Implement the user's original request in $selectedName using ChatGPT's technical feedback below. " +
+                                    "Keep the change targeted, preserve unrelated behavior, and resolve the code concretely.\\n\\n" +
+                                    "CHATGPT FEEDBACK:\\n" + feedback
+                            )
+                        } else {
+                            status.text = "ChatGPT feedback received"
+                            output.text = feedback
+                        }
+                    }
                     return
                 } else {
                     results.add("Enable ZeroTap screen controls and make sure ChatGPT is installed.")
