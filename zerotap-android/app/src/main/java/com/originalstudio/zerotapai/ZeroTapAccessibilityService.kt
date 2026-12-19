@@ -532,11 +532,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private fun chatGptRoot(): AccessibilityNodeInfo? {
         // The input method may temporarily become the active window while the
         // keyboard is open. Prefer ChatGPT's application window explicitly.
-        val appWindowRoot = windows.firstOrNull { window ->
-            window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
-                window.root?.packageName?.toString() == chatGptPackageName
-        }?.root
-        if (appWindowRoot != null) return appWindowRoot
+        for (window in windows) {
+            if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val candidate = window.root ?: continue
+            if (candidate.packageName?.toString() == chatGptPackageName) return candidate
+            candidate.recycle()
+        }
 
         val activeRoot = rootInActiveWindow ?: return null
         return if (activeRoot.packageName?.toString() == chatGptPackageName) {
@@ -761,6 +762,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val editor = findEditableNode(root)
             if (editor != null) {
                 // First use the editor's configured IME action.
+                if (!editor.isFocused) {
+                    editor.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                }
                 submitted = editor.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)
                 editor.recycle()
             }
