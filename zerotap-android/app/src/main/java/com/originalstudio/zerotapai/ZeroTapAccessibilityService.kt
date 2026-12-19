@@ -476,7 +476,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val savedParams = panelLayoutParams
         if (panelView != null) safeRemoveView(panelView)
 
-        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+        requestScreenCapture(object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 var source: Bitmap? = null
                 try {
@@ -925,7 +925,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val bubbleView = bubble
         if (bubbleView != null) safeRemoveView(bubbleView)
         bubble = null
-        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+        requestScreenCapture(object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
                 val bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
@@ -981,7 +981,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val savedParams = panelLayoutParams
         if (panelView != null) windowManager?.removeView(panelView)
 
-        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+        requestScreenCapture(object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 var sourceBitmap: Bitmap? = null
                 try {
@@ -1055,6 +1055,18 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 panelResult?.text = "Android couldn't capture this screen (error $errorCode). Check that screen capture is allowed."
             }
         })
+    }
+
+    private fun requestScreenCapture(callback: TakeScreenshotCallback) {
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, callback)
+        } catch (_: Exception) {
+            // Normalise synchronous platform exceptions into the same callback
+            // path used for asynchronous screenshot failures.
+            mainHandler.post {
+                try { callback.onFailure(-1) } catch (_: Exception) { }
+            }
+        }
     }
 
     private fun restorePanelAfterCapture(view: LinearLayout?, params: WindowManager.LayoutParams?) {
