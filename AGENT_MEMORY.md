@@ -1220,3 +1220,14 @@
 - CI run `50518508332` was queued for source commit `0f4d1fd08b0a1b6453f3a7c11b4d46a1d1e973c8` when this note was written. Do not claim this change passed until the workflow result is successful.
 - Previously verified: Samsung OEM gesture-target filtering passed emulator tests and generated APK artifact `17321224718` for commit `cdbb3830adc691f3283fb13b34d43d24a1f9676c`.
 - Physical Samsung Galaxy Z Fold 8 testing remains outstanding. Full ChatGPT → response → Godot → Gemini workflow remains an acceptance requirement.
+
+## Godot improvement feedback loop — 2026-12-19
+
+- Source commit `d50ca1a6248c1e3d6b9d87d172d1272338456497` adds a mandatory GPT review cycle after each AI-proposed Godot source-file edit is applied to ZeroTap's editor and explicitly saved.
+- The save path returns to the previously active app (normally Godot), resumes the task, captures a fresh screen observation through the accessibility screenshot + local vision pipeline, and sends ChatGPT a review prompt containing: original user goal, its previous recommendation, exact changed file, change summary, and post-save Godot screen observation.
+- ChatGPT is asked to distinguish verified results from unverified assumptions/errors and recommend the next focused improvement or fix. Its reply returns to the local coordinator, which observes the screen again and plans the next action.
+- Added instrumentation coverage verifying the GPT review prompt carries the original goal, previous advice, filename/change summary, observed screen and runtime-verification caution.
+- Existing explicit first-step GPT/Gemini routing, defensive open_app normalization and Samsung One Hand Operation+/Good Lock exclusions remain in place.
+- Build/test status for commit `d50ca1a6248c1e3d6b9d87d172d1272338456497`: CI run not yet surfaced at the time of this note. Do not claim compilation/emulator tests pass until confirmed.
+- Approval boundary remains: a proposed file edit is previewed and the user explicitly approves saving before the result is written back to the selected project file. This is an intentional confirmation for file overwrite, not a request for design advice.
+- Physical Samsung Galaxy Z Fold 8 testing and the full live ChatGPT → Godot → ChatGPT repeated loop remain unverified until device testing.
