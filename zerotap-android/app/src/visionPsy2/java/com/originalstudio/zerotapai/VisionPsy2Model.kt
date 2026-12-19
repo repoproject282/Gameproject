@@ -31,7 +31,6 @@ internal class VisionPsy2Model(
     @Volatile private var client: QvacClient? = null
     @Volatile private var modelId: String? = null
     @Volatile private var activeRun: QvacCompletionRun? = null
-    @Volatile private var cancelRequested = false
 
     @Synchronized
     fun initialize() {
@@ -71,14 +70,14 @@ internal class VisionPsy2Model(
      * when inference fails or the user stops the current automation run.
      */
     @Synchronized
-    fun describeScreen(imageBytes: ByteArray): String {
+    fun describeScreen(imageBytes: ByteArray, stillCurrent: () -> Boolean): String {
         require(imageBytes.isNotEmpty()) { "The screenshot is empty." }
+        if (!stillCurrent()) throw java.util.concurrent.CancellationException("Automation was stopped before screen analysis.")
         val connected = client ?: error("VisionPsy2 is not initialized.")
         val loadedId = modelId ?: error("VisionPsy2 has no loaded model ID.")
         val image = File.createTempFile("zerotap-screen-", ".jpg", context.cacheDir)
         try {
             FileOutputStream(image).use { it.write(imageBytes) }
-            cancelRequested = false
             return runBlocking(Dispatchers.IO) {
                 val completion = connected.completion.run(
                     modelId = loadedId,
@@ -100,8 +99,9 @@ internal class VisionPsy2Model(
                 )
                 activeRun = completion
                 try {
-                    if (cancelRequested) completion.cancel()
+                    if (!stillCurrent()) completion.cancel()
                     val answer = completion.text().trim()
+                    if (!stillCurrent()) throw java.util.concurrent.CancellationException("Automation was stopped during screen analysis.")
                     check(answer.isNotBlank()) { "VisionPsy2 returned an empty screen description." }
                     answer
                 } finally {
@@ -115,7 +115,6 @@ internal class VisionPsy2Model(
 
     /** Cancels QVAC inference without waiting on the UI or accessibility thread. */
     fun cancelCurrentInference() {
-        cancelRequested = true
         val running = activeRun ?: return
         Thread {
             runCatching { runBlocking(Dispatchers.IO) { running.cancel() } }
@@ -135,7 +134,6 @@ internal class VisionPsy2Model(
         activeRun = null
         client = null
         modelId = null
-        cancelRequested = true
         if (connected != null) {
             runBlocking(Dispatchers.IO) {
                 try {
