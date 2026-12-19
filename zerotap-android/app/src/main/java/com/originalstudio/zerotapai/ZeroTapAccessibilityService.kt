@@ -472,9 +472,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun chatGptRoot(): AccessibilityNodeInfo? {
-        val root = rootInActiveWindow ?: return null
-        return if (root.packageName?.toString() == chatGptPackageName) root else {
-            root.recycle()
+        // The input method may temporarily become the active window while the
+        // keyboard is open. Prefer ChatGPT's application window explicitly.
+        val appWindowRoot = windows.firstOrNull { window ->
+            window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                window.root?.packageName?.toString() == chatGptPackageName
+        }?.root
+        if (appWindowRoot != null) return appWindowRoot
+
+        val activeRoot = rootInActiveWindow ?: return null
+        return if (activeRoot.packageName?.toString() == chatGptPackageName) {
+            activeRoot
+        } else {
+            activeRoot.recycle()
             null
         }
     }
@@ -571,6 +581,50 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return lines
     }
 
+    private fun findImeActionNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        val label = listOf(
+            node.text?.toString().orEmpty(),
+            node.contentDescription?.toString().orEmpty(),
+            node.viewIdResourceName.orEmpty()
+        ).joinToString(" ").trim().lowercase()
+        val isImeAction = label.contains("send") || label == "enter" ||
+            label.contains("send key") || label.contains("action key") ||
+            label == "go" || label == "done"
+        if (isImeAction && node.isEnabled && node.isVisibleToUser) {
+            if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
+                return AccessibilityNodeInfo.obtain(node)
+            }
+            var parent = node.parent
+            while (parent != null) {
+                val next = parent.parent
+                if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) return parent
+                parent.recycle()
+                parent = next
+            }
+            return AccessibilityNodeInfo.obtain(node)
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findImeActionNode(child)
+            child.recycle()
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun findImeActionButton(): AccessibilityNodeInfo? {
+        val inputMethodWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        } ?: return null
+        val root = inputMethodWindow.root ?: return null
+        return try {
+            findImeActionNode(root)
+        } finally {
+            root.recycle()
+        }
+    }
+
     private fun tapNodeCenter(node: AccessibilityNodeInfo): Boolean {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
@@ -592,7 +646,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val root = chatGptRoot()
         if (root == null) {
             if (attempt >= 24) {
-                finishChatGptTask("ChatGPT did not expose its chat screen to Android accessibility. Open a normal chat and try again.")
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not expose its chat screen to Android accessibility. Open a normal chat and try again.")
             } else {
                 mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1) }, 900)
             }
@@ -606,7 +660,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (editor == null) {
             root.recycle()
             if (attempt >= 24) {
-                finishChatGptTask("ChatGPT's message box wasn't found. Make sure you're signed in and open a normal chat.")
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT's message box wasn't found. Make sure you're signed in and open a normal chat.")
             } else {
                 mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1) }, 900)
             }
@@ -620,7 +674,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         editor.recycle()
         root.recycle()
         if (!typed) {
-            finishChatGptTask("ChatGPT's message box did not accept the text. No message was sent.")
+            finishChatGptTask("ZEROTAP_ERROR: ChatGPT's message box did not accept the text. No message was sent.")
             return
         }
 
@@ -633,7 +687,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val root = chatGptRoot()
         if (root == null) {
             if (attempt >= 8) {
-                finishChatGptTask("ChatGPT closed or changed screens before the message could be sent.")
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT closed or changed screens before the message could be sent.")
             } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1) }, 700)
             return
         }
@@ -649,10 +703,20 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (!submitted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val editor = findEditableNode(root)
             if (editor != null) {
-                // This invokes the input control's Send/Done IME action, not a
-                // guessed screen coordinate or ordinary newline keystroke.
+                // First use the editor's configured IME action.
                 submitted = editor.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)
                 editor.recycle()
+            }
+        }
+
+        if (!submitted) {
+            // On Samsung/Gboard the visible Send/Enter key belongs to the
+            // input-method window, not the ChatGPT application window.
+            val imeAction = findImeActionButton()
+            if (imeAction != null) {
+                submitted = imeAction.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                if (!submitted) submitted = tapNodeCenter(imeAction)
+                imeAction.recycle()
             }
         }
         root.recycle()
@@ -662,7 +726,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
         if (!submitted) {
-            finishChatGptTask("I entered your message, but ChatGPT did not expose a working Send button or keyboard Send action. Your draft is still open; no send was confirmed.")
+            finishChatGptTask("ZEROTAP_ERROR: I entered your message, but ChatGPT did not expose a working Send button or keyboard Send action. Your draft is still open; no send was confirmed.")
             return
         }
 
@@ -677,7 +741,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (!chatGptActive) return
             chatGptPolls++
             if (chatGptPolls > 120 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
-                finishChatGptTask("ChatGPT did not produce a readable response within three minutes. Its screen is left open.")
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a readable response within three minutes. Its screen is left open.")
                 return
             }
 
