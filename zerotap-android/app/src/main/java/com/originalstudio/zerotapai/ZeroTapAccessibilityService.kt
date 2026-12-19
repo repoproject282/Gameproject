@@ -2120,7 +2120,58 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Describes visible controls without returning editable-field contents. Bounds
+     * are Android screen pixels and can be used to plan precise taps and swipes.
+     */
+    fun describeInteractiveControls(maxControls: Int = 80): String {
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow
+            ?: return "No accessible app screen."
+        if (isRestrictedScreenOrAction(root)) {
+            root.recycle()
+            postActivity("Blocked: control inspection on a purchase or payment screen")
+            return "SAFETY_BLOCKED: purchase/payment screen."
+        }
+        val controls = mutableListOf<String>()
+        fun visit(node: AccessibilityNodeInfo?) {
+            if (node == null || controls.size >= maxControls.coerceIn(1, 120)) return
+            if (node.isVisibleToUser && (node.isClickable || node.isScrollable || node.isEditable)) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (!bounds.isEmpty && bounds.width() > 1 && bounds.height() > 1) {
+                    val label = if (node.isEditable) {
+                        listOf(node.hintText?.toString(), node.contentDescription?.toString())
+                            .filterNotNull().firstOrNull { it.isNotBlank() } ?: "editable field"
+                    } else {
+                        listOf(node.text?.toString(), node.contentDescription?.toString(), node.viewIdResourceName)
+                            .filterNotNull().firstOrNull { it.isNotBlank() } ?: "unlabelled control"
+                    }
+                    controls.add(
+                        "${controls.size + 1}. ${safeOverlayText(label, 64)} " +
+                            "bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom} " +
+                            "click=${node.isClickable} scroll=${node.isScrollable} " +
+                            "edit=${node.isEditable} enabled=${node.isEnabled}"
+                    )
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+                if (controls.size >= maxControls.coerceIn(1, 120)) break
+            }
+        }
+        visit(root)
+        root.recycle()
+        return controls.joinToString("\\n").ifBlank {
+            "No labelled interactive controls exposed. Use screenshot/OCR to inspect the app canvas before planning a coordinate gesture."
+        }
+    }
+
     fun clickVisibleText(label: String): Boolean {
+        if (label.isBlank()) return false
         val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
             ?: rootInActiveWindow ?: return false
         // This is the final enforcement point for all model/task-driven text taps.
@@ -2134,15 +2185,49 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val target = matches.firstOrNull { it.isClickable } ?: matches.firstOrNull()
         var node = target
         while (node != null) {
-            if (node.isClickable) {
-                val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            if (node.isClickable && node.isEnabled && node.isVisibleToUser) {
+                val clicked = try {
+                    node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } catch (_: Exception) { false }
+                node.recycle()
+                root.recycle()
                 postActivity(if (clicked) "Control tap completed" else "Control tap failed")
                 return clicked
             }
-            node = node.parent
+            val parent = node.parent
+            node.recycle()
+            node = parent
         }
+        root.recycle()
         postActivity("Control not found; no tap performed")
         return false
+    }
+
+    /** Tap a point in the current app window after the safety policy approves it. */
+    fun tapAt(x: Float, y: Float): Boolean {
+        if (!x.isFinite() || !y.isFinite()) return false
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return false
+        if (isRestrictedScreenOrAction(root)) {
+            root.recycle()
+            postActivity("Blocked: coordinate tap on a purchase or payment screen")
+            return false
+        }
+        val bounds = Rect()
+        root.getBoundsInScreen(bounds)
+        root.recycle()
+        if (bounds.isEmpty || !bounds.contains(x.toInt(), y.toInt())) {
+            postActivity("Tap rejected: point is outside the active app window")
+            return false
+        }
+        val path = Path().apply { moveTo(x, y); lineTo(x + 1f, y + 1f) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
+            .build()
+        val dispatched = try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
+        postActivity(if (dispatched) "Coordinate tap dispatched" else "Coordinate tap failed")
+        return dispatched
     }
 
     private fun rememberFocusedInput() {
@@ -2206,16 +2291,40 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         return success
     }
-    fun swipe(startX: Float, startY: Float, endX: Float, endY: Float): Boolean {
+    /** Controlled coordinate swipe; duration is bounded to avoid accidental long holds. */
+    fun swipe(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long = 350L
+    ): Boolean {
+        if (listOf(startX, startY, endX, endY).any { !it.isFinite() }) return false
         if (isForegroundScreenRestricted()) return false
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return false
+        val bounds = Rect()
+        root.getBoundsInScreen(bounds)
+        root.recycle()
+        if (bounds.isEmpty ||
+            !bounds.contains(startX.toInt(), startY.toInt()) ||
+            !bounds.contains(endX.toInt(), endY.toInt())
+        ) {
+            postActivity("Swipe rejected: path must stay inside the active app window")
+            return false
+        }
+        val duration = durationMs.coerceIn(120L, 1200L)
         val path = Path().apply {
             moveTo(startX, startY)
             lineTo(endX, endY)
         }
         val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 350))
+            .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
             .build()
-        return dispatchGesture(gesture, null, null)
+        val dispatched = try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
+        postActivity(if (dispatched) "Swipe gesture dispatched" else "Swipe gesture failed")
+        return dispatched
     }
 
     override fun onDestroy() {
