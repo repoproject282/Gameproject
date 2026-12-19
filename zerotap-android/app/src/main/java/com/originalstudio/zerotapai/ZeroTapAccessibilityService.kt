@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
+import android.view.View
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -95,6 +96,24 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private fun safeAddView(view: View, params: WindowManager.LayoutParams): Boolean {
+        return try {
+            windowManager?.addView(view, params)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun safeRemoveView(view: View?) {
+        if (view == null) return
+        try {
+            windowManager?.removeView(view)
+        } catch (_: Exception) {
+            // The overlay may already have been detached by Android/service shutdown.
+        }
+    }
+
     private fun showFloatingAssistant() {
         if (bubble != null) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
@@ -120,14 +139,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             x = dp(12)
             y = dp(170)
         }
-        windowManager?.addView(chip, params)
+        if (!safeAddView(chip, params)) return
         bubble = chip
     }
 
     private fun showPanel() {
         if (panel != null) return
         rememberFocusedInput()
-        bubble?.let { windowManager?.removeView(it) }
+        bubble?.let { safeRemoveView(it) }
         bubble = null
 
         val root = LinearLayout(this).apply {
@@ -197,7 +216,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             x = dp(8)
             y = dp(130)
         }
-        windowManager?.addView(root, params)
+        if (!safeAddView(root, params)) { showFloatingAssistant(); return }
         panel = root
         panelLayoutParams = params
     }
@@ -454,7 +473,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelResult?.text = "ZeroTap is analysing your screen privately…"
         val panelView = panel
         val savedParams = panelLayoutParams
-        if (panelView != null) windowManager?.removeView(panelView)
+        if (panelView != null) safeRemoveView(panelView)
 
         takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
@@ -903,7 +922,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val savedParams = panelLayoutParams
         if (panelView != null) windowManager?.removeView(panelView)
         val bubbleView = bubble
-        if (bubbleView != null) windowManager?.removeView(bubbleView)
+        if (bubbleView != null) safeRemoveView(bubbleView)
         bubble = null
         takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
