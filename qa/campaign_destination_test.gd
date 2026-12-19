@@ -81,7 +81,7 @@ func _check_duplicate_arrivals_and_milestone_once() -> int:
 			milestone_count += 1
 		if cutscene_id == "arrival_london":
 			duplicate_arrival_count += 1
-	var passed := visited == ["london", "tokyo", "paris"]
+	var passed: bool = visited == ["london", "tokyo", "paris"]
 	passed = passed and milestone_count == 1 and duplicate_arrival_count == 0
 	campaign.free()
 	return _expect(passed, "Repeated region arrivals must not duplicate briefings or re-queue the global milestone.")
