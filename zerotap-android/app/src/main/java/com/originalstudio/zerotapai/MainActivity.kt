@@ -53,6 +53,9 @@ internal class AutonomousActionGuard(private val repeatLimit: Int = 3) {
     }
 }
 
+internal fun migrateAutonomousStep(legacyStep: Int, persistedLongStep: Long?): Long =
+    (persistedLongStep ?: legacyStep.toLong()).coerceAtLeast(0L)
+
 internal fun normalizeProjectRelativePath(rawPath: String): String? {
     var path = rawPath.trim().replace(92.toChar(), '/')
     if (path.startsWith("res://")) path = path.removePrefix("res://")
@@ -74,6 +77,7 @@ class MainActivity : Activity() {
     private lateinit var toolsPanel: LinearLayout
     private lateinit var toolsToggle: Button
     private lateinit var saveFileButton: Button
+    private lateinit var stopRunningButton: Button
     private lateinit var undoAiButton: Button
     private lateinit var modelStatus: TextView
     private var aiUndoContent: String? = null
@@ -93,7 +97,9 @@ class MainActivity : Activity() {
     private var autonomousTask: String = ""
     private var autonomousLastSpecialistReply: String = ""
     private var autonomousLastSpecialistGuidance: String = ""
-    private var autonomousStep = 0
+    private var autonomousStep = 0L
+    private var autonomousRetryDelayMs = 1500L
+    private var autonomousRetryRunnable: Runnable? = null
     private var autonomousInProgress = false
     private var autonomousAwaitingSave = false
     private var autonomousNeedsGptReview = false
@@ -146,6 +152,14 @@ class MainActivity : Activity() {
         }.apply {
             textSize = 16f
             setPadding(0, dp(7), 0, dp(7))
+        }
+
+        stopRunningButton = actionButton("Stop running") {
+            stopAutonomousTaskByUser()
+        }.apply {
+            textSize = 15f
+            setPadding(0, dp(6), 0, dp(6))
+            visibility = View.GONE
         }
 
         toolsToggle = actionButton("Tools and setup  ▾") {
@@ -259,6 +273,9 @@ class MainActivity : Activity() {
         page.addView(runButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(10)
         })
+        page.addView(stopRunningButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(6)
+        })
         page.addView(toolsToggle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(8)
         })
@@ -288,13 +305,62 @@ class MainActivity : Activity() {
         }
         val savedTurbo = File(File(filesDir, "zerotap"), "fastvlm-gpu.litertlm")
         if (savedTurbo.exists() && savedTurbo.length() >= MIN_TURBO_MODEL_BYTES) loadTurboModel(savedTurbo)
-        if (!restoredTaskCheckpoint) acceptTaskIntent(intent)
+        if (restoredTaskCheckpoint) startAutonomousKeepAlive()
+        if (intent?.action == ACTION_STOP_AUTONOMOUS_TASK) {
+            stopAutonomousTaskByUser()
+        } else if (!restoredTaskCheckpoint) {
+            acceptTaskIntent(intent)
+        }
+        refreshAutonomousRunControls()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        acceptTaskIntent(intent)
+        if (intent.action == ACTION_STOP_AUTONOMOUS_TASK) {
+            stopAutonomousTaskByUser()
+        } else {
+            acceptTaskIntent(intent)
+        }
+    }
+
+    private fun refreshAutonomousRunControls() {
+        if (::stopRunningButton.isInitialized) {
+            stopRunningButton.visibility = if (autonomousInProgress) View.VISIBLE else View.GONE
+        }
+    }
+
+    private fun startAutonomousKeepAlive() {
+        try {
+            val serviceIntent = Intent(this, AutonomousRunService::class.java)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+        } catch (error: Exception) {
+            pauseAutonomousTask("Android could not start the persistent run notification: " + (error.localizedMessage ?: "foreground service unavailable") + ". The task remains saved and will retry.")
+        }
+    }
+
+    private fun stopAutonomousKeepAlive() {
+        try { stopService(Intent(this, AutonomousRunService::class.java)) } catch (_: Exception) { }
+    }
+
+    private fun stopAutonomousTaskByUser() {
+        autonomousInProgress = false
+        autonomousAwaitingSave = false
+        autonomousNeedsGptReview = false
+        autonomousLastAppliedChangeSummary = ""
+        autonomousTask = ""
+        autonomousLastSpecialistReply = ""
+        autonomousLastSpecialistGuidance = ""
+        autonomousStep = 0L
+        autonomousStartedAtMs = 0L
+        autonomousRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+        autonomousRetryRunnable = null
+        clearAutonomousCheckpoint()
+        stopAutonomousKeepAlive()
+        refreshAutonomousRunControls()
+        status.text = "Stopped by you"
+        output.text = "Stopped. ZeroTap will take no further actions. Any unsaved editor preview is still only in ZeroTap and has not changed the project file."
     }
 
     private fun acceptTaskIntent(source: Intent?) {
@@ -893,16 +959,19 @@ class MainActivity : Activity() {
         autonomousTask = task
         autonomousLastSpecialistReply = ""
         autonomousLastSpecialistGuidance = ""
-        autonomousStep = 0
+        autonomousStep = 0L
         autonomousInProgress = true
         autonomousAwaitingSave = false
         autonomousNeedsGptReview = false
         autonomousLastAppliedChangeSummary = ""
         autonomousStartedAtMs = System.currentTimeMillis()
         autonomousActionGuard.reset()
+        autonomousRetryDelayMs = 1500L
         clearPendingAutonomousTask()
         persistAutonomousCheckpoint()
         commandInput.setText(task)
+        refreshAutonomousRunControls()
+        startAutonomousKeepAlive()
         status.text = "Working autonomously…"
         output.text = "Starting task. ZeroTap will inspect the current app, choose the next action, and keep going until it is complete or genuinely blocked."
         advanceAutonomousTask()
@@ -924,7 +993,8 @@ class MainActivity : Activity() {
         if (!autonomousInProgress || autonomousTask.isBlank()) return
         getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
             .putString(KEY_TASK, autonomousTask)
-            .putInt(KEY_STEP, autonomousStep)
+            .putLong(KEY_STEP_LONG, autonomousStep)
+            .remove(KEY_STEP)
             .putString(KEY_LAST_REPLY, autonomousLastSpecialistReply.take(12000))
             .putString(KEY_LAST_GUIDANCE, autonomousLastSpecialistGuidance.take(12000))
             .putBoolean(KEY_IN_PROGRESS, true)
@@ -939,6 +1009,7 @@ class MainActivity : Activity() {
         getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
             .remove(KEY_TASK)
             .remove(KEY_STEP)
+            .remove(KEY_STEP_LONG)
             .remove(KEY_LAST_REPLY)
             .remove(KEY_LAST_GUIDANCE)
             .remove(KEY_IN_PROGRESS)
@@ -958,7 +1029,7 @@ class MainActivity : Activity() {
             return false
         }
         autonomousTask = task
-        autonomousStep = prefs.getInt(KEY_STEP, 0).coerceIn(0, MAX_AUTONOMOUS_STEPS)
+        autonomousStep = migrateAutonomousStep(prefs.getInt(KEY_STEP, 0), if (prefs.contains(KEY_STEP_LONG)) prefs.getLong(KEY_STEP_LONG, 0L) else null)
         autonomousLastSpecialistReply = prefs.getString(KEY_LAST_REPLY, "").orEmpty()
         autonomousLastSpecialistGuidance = prefs.getString(KEY_LAST_GUIDANCE, "").orEmpty()
         autonomousInProgress = true
@@ -967,6 +1038,7 @@ class MainActivity : Activity() {
         autonomousLastAppliedChangeSummary = prefs.getString(KEY_LAST_CHANGE, "").orEmpty()
         autonomousStartedAtMs = prefs.getLong(KEY_STARTED_AT, System.currentTimeMillis())
         autonomousActionGuard.reset()
+        refreshAutonomousRunControls()
         commandInput.setText(task)
         status.text = "Recovered task checkpoint • loading local model"
         output.text = if (autonomousAwaitingSave) {
@@ -1018,24 +1090,68 @@ class MainActivity : Activity() {
             return
         }
         autonomousLastSpecialistReply = message
-        status.text = "Task paused • checkpoint preserved"
-        output.text = message + "\nThe task and GPT guidance are saved. Reopen ZeroTap after resolving the blocker to resume."
+        status.text = "Recovering • task remains active"
+        output.text = message + "\nThe task and GPT guidance are saved. ZeroTap will retry automatically; press Stop running to end the run."
+        refreshAutonomousRunControls()
+        scheduleAutonomousRetry(message, minimumDelayMs = 10000L)
+    }
+
+    private fun scheduleAutonomousRetry(message: String, minimumDelayMs: Long = 1500L) {
+        if (!autonomousInProgress || autonomousAwaitingSave) return
+        autonomousRetryRunnable?.let { mainHandler.removeCallbacks(it) }
+        val delay = maxOf(minimumDelayMs, autonomousRetryDelayMs).coerceAtMost(30000L)
+        autonomousRetryDelayMs = (delay * 2L).coerceAtMost(30000L)
         persistAutonomousCheckpoint()
+        status.text = "Recovering • retrying automatically"
+        output.text = message + "\nNext automatic attempt in about " + (delay / 1000L) + " seconds. Stop running remains available."
+        val retry = Runnable {
+            autonomousRetryRunnable = null
+            if (autonomousInProgress && !autonomousAwaitingSave) advanceAutonomousTask()
+        }
+        autonomousRetryRunnable = retry
+        mainHandler.postDelayed(retry, delay)
+    }
+
+    private fun continueAfterMilestone(message: String, screenDescription: String) {
+        if (!autonomousInProgress) return
+        val service = ZeroTapAccessibilityService.instance
+        if (service == null) {
+            autonomousLastSpecialistReply = "Milestone reached: " + message.take(1000)
+            pauseAutonomousTask("A milestone was reached, but GPT review is needed to pick the next useful improvement and screen controls are not currently available.")
+            return
+        }
+        autonomousLastSpecialistReply = "MILESTONE, NOT END OF RUN: " + message.take(1800)
+        persistAutonomousCheckpoint()
+        val prompt = buildString {
+            append("Continue the SAME user-started autonomous run. The user wants ZeroTap to keep working until they press Stop running. Never treat completion of one milestone as the end of the run.\n\n")
+            append("ORIGINAL USER GOAL:\n").append(autonomousTask.take(1800)).append("\n\n")
+            append("LATEST GPT GUIDANCE:\n").append(autonomousLastSpecialistGuidance.take(1400)).append("\n\n")
+            append("JUST-REPORTED MILESTONE:\n").append(message.take(1800)).append("\n\n")
+            append("FRESH SCREEN OBSERVATION:\n").append(screenDescription.take(1800)).append("\n\n")
+            append("Review what is actually complete. Pick the next useful test, verification, correction, or closely related improvement. Return one concrete next action. If the requested feature is complete, continue with quality checks, runtime validation, visual comparison or the next useful part of the same project goal. Do not invent tasks or ask the user for preferences.")
+        }
+        status.text = "Milestone reached • asking GPT what to do next"
+        output.text = "A milestone was reached. ZeroTap is asking GPT for the next useful check or improvement and will keep running."
+        service.delegateToChatGpt(prompt) { result ->
+            if (autonomousInProgress) {
+                autonomousLastSpecialistReply = result.take(4000)
+                if (!result.startsWith("ZEROTAP_ERROR:")) autonomousLastSpecialistGuidance = result.take(5000)
+                persistAutonomousCheckpoint()
+                scheduleAutonomousRetry("Milestone review received. Continuing the same run.", 900L)
+            }
+        }
     }
 
     private fun advanceAutonomousTask() {
         if (!autonomousInProgress || autonomousAwaitingSave) return
+        refreshAutonomousRunControls()
         persistAutonomousCheckpoint()
-        if (autonomousStep >= MAX_AUTONOMOUS_STEPS) {
-            finishAutonomousTask("I reached the safe step limit without confirming completion. The last observed screen and actions are shown above; the task has been paused rather than repeating indefinitely.")
-            return
-        }
         val service = ZeroTapAccessibilityService.instance
         if (service == null) {
             pauseAutonomousTask("ZeroTap accessibility is not enabled, so I cannot inspect the current app. Enable its screen controls, then reopen ZeroTap; the task has been preserved.")
             return
         }
-        status.text = "Observing the current app • step ${autonomousStep + 1}"
+        status.text = "Observing the current app • step ${autonomousStep + 1L}"
         val returned = service.returnToLastExternalApp()
         mainHandler.postDelayed({
             if (!autonomousInProgress || autonomousAwaitingSave) return@postDelayed
@@ -1087,7 +1203,7 @@ class MainActivity : Activity() {
                     autonomousLastSpecialistGuidance,
                     autonomousLastSpecialistReply
                 ),
-                    stepNumber = autonomousStep + 1,
+                    stepNumber = (autonomousStep + 1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                     openFileName = openName,
                     openFileContents = openContents,
                     projectFilesSummary = buildProjectFilesSummary()
@@ -1107,7 +1223,7 @@ class MainActivity : Activity() {
                         output.text = pauseMessage
                         persistAutonomousCheckpoint()
                     } else {
-                        finishAutonomousTask("I could not decide the next safe action: ${error.localizedMessage ?: "local planning failed"}.")
+                        pauseAutonomousTask("I could not decide the next safe action: " + (error.localizedMessage ?: "local planning failed") + ". The same task checkpoint is being kept for an automatic retry.")
                     }
                 }
             }
@@ -1119,11 +1235,14 @@ class MainActivity : Activity() {
         val reply = plan.optString("reply", "").trim()
         val actions = plan.optJSONArray("actions") ?: JSONArray()
         if (plan.optBoolean("done", false) || actions.length() == 0) {
-            finishAutonomousTask(reply.ifBlank { "The coordinator reports that the task is complete." })
+            continueAfterMilestone(reply.ifBlank { "The local coordinator reports that this milestone is complete." }, screenDescription)
             return
         }
         val action = actions.optJSONObject(0)
-        if (action == null) { finishAutonomousTask("The local planner returned an invalid next action."); return }
+        if (action == null) {
+            pauseAutonomousTask("The local planner returned an invalid action object. The task is preserved and ZeroTap will ask again.")
+            return
+        }
         val type = action.optString("type")
         val argument = when (type) {
             "open_app" -> action.optString("app")
@@ -1136,10 +1255,13 @@ class MainActivity : Activity() {
         }
         val fingerprint = "$type:$argument"
         if (autonomousActionGuard.shouldStop(fingerprint)) {
-            finishAutonomousTask("I detected the same action repeating without progress. I stopped to avoid getting stuck in a loop.")
+            autonomousLastSpecialistReply = "The same proposed action repeated without progress: " + fingerprint.take(300)
+            continueAfterMilestone(autonomousLastSpecialistReply + ". GPT must choose a different route.", screenDescription)
+            autonomousActionGuard.reset()
             return
         }
-        autonomousStep++
+        autonomousStep += 1L
+        autonomousRetryDelayMs = 1500L
         persistAutonomousCheckpoint()
         val service = ZeroTapAccessibilityService.instance
         when (type) {
@@ -1196,7 +1318,11 @@ class MainActivity : Activity() {
                     AlertDialog.Builder(this)
                         .setTitle("Confirm consequential action")
                         .setMessage("ZeroTap wants to tap “$label”. This could change or remove data.")
-                        .setNegativeButton("Cancel") { _, _ -> finishAutonomousTask("Paused because the consequential action was not approved.") }
+                        .setNegativeButton("Cancel") { _, _ ->
+                            autonomousLastSpecialistReply = "The user declined the consequential tap '$label'. Do not repeat it; choose a safe alternative and continue the run."
+                            persistAutonomousCheckpoint()
+                            mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                        }
                         .setPositiveButton("Continue") { _, _ ->
                             val ok = service?.clickVisibleText(label) == true
                             autonomousLastSpecialistReply = if (ok) "Tapped $label." else "The visible control $label could not be tapped."
@@ -1263,25 +1389,19 @@ class MainActivity : Activity() {
                     prepareAiFileUpdate(action.optString("instruction").ifBlank { autonomousTask })
                 }
             }
-            "respond" -> finishAutonomousTask(action.optString("text").ifBlank { reply })
-            else -> finishAutonomousTask("The planner selected an action ZeroTap does not support yet: $type.")
+            "respond" -> continueAfterMilestone(action.optString("text").ifBlank { reply }, screenDescription)
+            else -> {
+                autonomousLastSpecialistReply = "Unsupported action '$type'. Choose a supported alternative without ending the run."
+                persistAutonomousCheckpoint()
+                scheduleAutonomousRetry(autonomousLastSpecialistReply, 1200L)
+            }
         }
     }
 
     private fun finishAutonomousTask(message: String) {
-        autonomousInProgress = false
-        autonomousAwaitingSave = false
-        autonomousNeedsGptReview = false
-        autonomousLastAppliedChangeSummary = ""
-        autonomousTask = ""
-        autonomousLastSpecialistReply = ""
-        autonomousLastSpecialistGuidance = ""
-        autonomousStep = 0
-        autonomousStartedAtMs = 0L
-        clearAutonomousCheckpoint()
-        pendingEditDraftFile().delete()
-        status.text = "Task paused or complete"
-        output.text = message
+        // Non-user completion signals are milestones only. The explicit Stop
+        // button is the sole path that clears the active task checkpoint.
+        continueAfterMilestone(message, "")
     }
 
     private fun runCommand(raw: String) {
@@ -1549,7 +1669,11 @@ class MainActivity : Activity() {
             .setTitle("Review AI changes")
             .setView(previewRoot)
             .setNegativeButton("Cancel") { _, _ ->
-                if (autonomousInProgress) finishAutonomousTask("The proposed file edit was declined. The task was paused without saving.")
+                if (autonomousInProgress) {
+                    autonomousLastSpecialistReply = "The proposed file edit was declined. The original project file was not changed; continue with a safe alternative."
+                    persistAutonomousCheckpoint()
+                    scheduleAutonomousRetry(autonomousLastSpecialistReply, 1200L)
+                }
             }
             .setPositiveButton("Apply to editor") { _, _ ->
                 if (!writePendingEditDraft(updated)) {
@@ -1572,7 +1696,11 @@ class MainActivity : Activity() {
             .create()
         dialog.setOnCancelListener {
             if (autonomousInProgress && !autonomousAwaitingSave) {
-                finishAutonomousTask("The proposed file edit was declined. The rest of the task was paused.")
+                {
+                    autonomousLastSpecialistReply = "The proposed file edit was dismissed. Nothing was saved; continue with a safe alternative."
+                    persistAutonomousCheckpoint()
+                    scheduleAutonomousRetry(autonomousLastSpecialistReply, 1200L)
+                }
             }
         }
         dialog.show()
@@ -1655,11 +1783,12 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_AUTONOMOUS_TASK = "com.originalstudio.zerotapai.EXTRA_AUTONOMOUS_TASK"
-        private const val MAX_AUTONOMOUS_STEPS = 120
+        const val ACTION_STOP_AUTONOMOUS_TASK = "com.originalstudio.zerotapai.action.STOP_AUTONOMOUS_TASK"
         private const val AUTONOMOUS_PREFS = "zerotap_autonomous_checkpoint"
         private const val KEY_TASK = "task"
         private const val KEY_PENDING_TASK = "pending_task"
         private const val KEY_STEP = "step"
+        private const val KEY_STEP_LONG = "step_long"
         private const val KEY_LAST_REPLY = "last_specialist_reply"
         private const val KEY_LAST_GUIDANCE = "last_specialist_guidance"
         private const val KEY_IN_PROGRESS = "in_progress"
@@ -1688,5 +1817,72 @@ class MainActivity : Activity() {
             "gd", "tscn", "tres", "godot", "cfg", "json", "txt", "md",
             "gdshader", "shader", "cs", "xml", "yml", "yaml", "properties"
         )
+    }
+}
+
+
+/**
+ * Keeps a user-started autonomous run visible and gives the user a persistent
+ * notification route back to ZeroTap's explicit Stop running control.
+ */
+class AutonomousRunService : android.app.Service() {
+    override fun onCreate() {
+        super.onCreate()
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val channel = android.app.NotificationChannel(
+                CHANNEL_ID,
+                "ZeroTap autonomous run",
+                android.app.NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Visible status for a user-started ZeroTap task"
+                setShowBadge(false)
+            }
+            getSystemService(android.app.NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val openAppPending = android.app.PendingIntent.getActivity(
+            this, 4107, openAppIntent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = Intent(this, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_STOP_AUTONOMOUS_TASK
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        val stopPending = android.app.PendingIntent.getActivity(
+            this, 4108, stopIntent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = android.app.Notification.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setContentTitle("ZeroTap is running")
+            .setContentText("Your autonomous task continues across apps. Tap Stop running to end it.")
+            .setContentIntent(openAppPending)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(android.R.drawable.ic_media_pause, "Stop running", stopPending)
+            .build()
+
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+        return START_STICKY
+    }
+
+    override fun onBind(intent: Intent?): android.os.IBinder? = null
+
+    companion object {
+        private const val CHANNEL_ID = "zerotap_autonomous_run"
+        private const val NOTIFICATION_ID = 8412
     }
 }

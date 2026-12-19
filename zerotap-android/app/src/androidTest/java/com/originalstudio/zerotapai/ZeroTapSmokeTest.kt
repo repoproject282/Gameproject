@@ -423,4 +423,49 @@ class ZeroTapSmokeTest {
     }
 
 
+
+    @Test
+    fun continuousRunUsesLongStepCounterAndMigratesExistingCheckpoint() {
+        assertEquals(9L, migrateAutonomousStep(9, null))
+        assertEquals(2_147_483_700L, migrateAutonomousStep(Int.MAX_VALUE, 2_147_483_700L))
+        assertEquals(0L, migrateAutonomousStep(-10, null))
+    }
+
+    @Test
+    fun recoveredAutonomousRunShowsStopButtonAndUserCanStopIt() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("zerotap_autonomous_checkpoint", android.content.Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("task", "Keep the endless-run smoke test active until Stop is pressed.")
+            .putInt("step", 12)
+            .putString("last_specialist_reply", "Checkpoint restored.")
+            .putBoolean("in_progress", true)
+            .putBoolean("awaiting_save", false)
+            .putBoolean("needs_gpt_review", false)
+            .putLong("started_at", System.currentTimeMillis())
+            .commit()
+
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                onView(withText("Stop running")).perform(scrollTo()).check(matches(isDisplayed())).perform(click())
+                onView(withText(containsString("Stopped by you"))).perform(scrollTo()).check(matches(isDisplayed()))
+                assertFalse("Explicit Stop must clear the active checkpoint", prefs.getBoolean("in_progress", true))
+            }
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun foregroundKeepAliveServiceIsRegisteredForAutonomousRuns() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val info = context.packageManager.getServiceInfo(
+            android.content.ComponentName(context, AutonomousRunService::class.java),
+            0
+        )
+        assertNotNull(info)
+        assertTrue(LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION.contains("Stop running"))
+    }
+
+
 }
