@@ -79,6 +79,7 @@ class MainActivity : Activity() {
     private var autonomousAwaitingSave = false
     private var autonomousNeedsGptReview = false
     private var autonomousLastAppliedChangeSummary = ""
+    private var autonomousStartedAtMs = 0L
     private val autonomousActionGuard = AutonomousActionGuard()
 
 
