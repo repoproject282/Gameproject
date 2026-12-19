@@ -1203,7 +1203,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     /** Return ChatGPT to its newest message before handing control back to ZeroTap. */
     private fun restoreChatGptReplyToBottom(result: String, attempts: Int) {
         if (!chatGptActive || !chatGptReplyReading) return
-        if (attempts >= MAX_CHATGPT_REPLY_SCROLL_PAGES + 2) {
+        if (attempts >= chatGptReplyScrollAttempts + 2) {
             chatGptReplyReading = false
             finishChatGptTask(result)
             return
