@@ -10,8 +10,8 @@ import com.google.ai.edge.litertlm.SamplerConfig
 import java.io.File
 
 /**
- * Small wrapper around LiteRT-LM. Model files are supplied by the user and stay
- * in ZeroTap's private app storage. No network or model-download code is used.
+ * Runs the user's imported LiteRT-LM model locally. Model files stay in the
+ * app's private storage; this adapter contains no download or network code.
  */
 class LocalLanguageModel(
     modelFile: File,
@@ -36,20 +36,21 @@ class LocalLanguageModel(
                     topK = 20,
                     topP = 0.9,
                     temperature = 0.2
-                )
+                ),
+                maxOutputToken = 256
             )
         )
     }
 
     /**
-     * Returns the model's JSON intent plan. Calls are serialized by MainActivity's
-     * single-thread executor so the Conversation is never used concurrently.
+     * Calls are serialized by MainActivity's single-thread executor.
+     * LiteRT-LM returns a Message; its generated text is in Contents.
      */
     @Synchronized
     fun understand(request: String): String {
         val activeConversation = conversation
             ?: throw IllegalStateException("The local AI model has not finished loading.")
-        return activeConversation.sendMessage(request).text
+        return activeConversation.sendMessage(request).contents.toString()
     }
 
     @Synchronized
