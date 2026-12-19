@@ -326,6 +326,24 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return ZeroTapSafetyPolicy.isRestrictedScreen(visibleText.toString())
     }
 
+    /**
+     * A screen that cannot be verified is not safe to inspect or manipulate.
+     * This check is shared by screenshot, gesture and assistant handoff routes.
+     */
+    private fun isForegroundScreenRestricted(): Boolean {
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow
+        if (root == null) {
+            postActivity("Blocked: current screen could not be verified")
+            return true
+        }
+        val restricted = isRestrictedScreenOrAction(root)
+        root.recycle()
+        if (restricted) postActivity("Blocked: purchase or payment screen detected")
+        return restricted
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     /**
@@ -936,7 +954,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * The returned node is an owned copy; the caller must recycle it.
      */
     private fun findEditableNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-        if (node == null) return null
+        if (node == null || isRestrictedScreenOrAction(node)) return null
         var best: AccessibilityNodeInfo? = null
         var bestScore = Int.MIN_VALUE
 
@@ -1068,6 +1086,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun tapNodeCenter(node: AccessibilityNodeInfo): Boolean {
+        if (isForegroundScreenRestricted()) return false
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
         if (bounds.isEmpty || bounds.width() < 2 || bounds.height() < 2) return false
@@ -1128,6 +1147,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (attempt >= 8) {
                 finishChatGptTask("ZEROTAP_ERROR: ChatGPT closed or changed screens before the message could be sent.")
             } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1) }, 700)
+            return
+        }
+
+        if (isRestrictedScreenOrAction(root)) {
+            root.recycle()
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No message was sent and no control was tapped.")
             return
         }
 
@@ -1685,6 +1710,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun requestScreenCapture(callback: TakeScreenshotCallback) {
+        // All manual and autonomous screenshot paths pass through this guard.
+        if (isForegroundScreenRestricted()) {
+            mainHandler.post { callback.onFailure(-2) }
+            return
+        }
         try {
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, callback)
         } catch (_: Exception) {
@@ -1813,6 +1843,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return success
     }
     fun swipe(startX: Float, startY: Float, endX: Float, endY: Float): Boolean {
+        if (isForegroundScreenRestricted()) return false
         val path = Path().apply {
             moveTo(startX, startY)
             lineTo(endX, endY)
