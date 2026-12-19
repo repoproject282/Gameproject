@@ -21,9 +21,6 @@ jobs:
     name: Build ZeroTap debug APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -34,32 +31,13 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Locate Android SDK command-line tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -d "$ANDROID_HOME"
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android SDK command-line tools are missing from $ANDROID_HOME" >&2
-            find "$ANDROID_HOME" -maxdepth 3 -type d -print >&2
-            exit 1
-          fi
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          echo "Found sdkmanager at $SDKMANAGER"
-
-      - name: Accept Android SDK licences
-        shell: bash
-        shell: bash
-        run: |
-          set +e
-          yes | sdkmanager --licenses
-          SDK_STATUS=${PIPESTATUS[1]}
-          exit "$SDK_STATUS"
-
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          api-level: 35
+          build-tools: 35.0.0
+          packages: platform-tools
+          accept-android-sdk-licenses: true
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
