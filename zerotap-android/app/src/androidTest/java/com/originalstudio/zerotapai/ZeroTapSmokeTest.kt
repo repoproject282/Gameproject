@@ -57,7 +57,7 @@ class ZeroTapSmokeTest {
 
     @Test
     fun projectRelativePathsAreNormalizedAndTraversalIsRejected() {
-        assertEquals("scripts/hero_controller.gd", normalizeProjectRelativePath("res://scripts\\\\hero_controller.gd"))
+        assertEquals("scripts/hero_controller.gd", normalizeProjectRelativePath("res://scripts\\hero_controller.gd"))
         assertEquals("scenes/main.tscn", normalizeProjectRelativePath("scenes/main.tscn"))
         assertEquals(null, normalizeProjectRelativePath("../private.txt"))
         assertEquals(null, normalizeProjectRelativePath("res://scripts/../../private.txt"))
