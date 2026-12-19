@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var modelStatus: TextView
     private var aiUndoContent: String? = null
     @Volatile private var localModel: LocalLanguageModel? = null
+    @Volatile private var turboVisionModel: TurboVisionModel? = null
     @Volatile private var modelBusy = false
     private val aiExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -129,6 +130,7 @@ class MainActivity : Activity() {
             }
             toolsPanel.addView(modelStatus)
             toolsPanel.addView(actionButton("Import Gemma 4 (text + screen vision)") { chooseLocalModelFile() })
+            toolsPanel.addView(actionButton("Import FastVLM Turbo (SM8850 • ~0.9 GB)") { chooseTurboModelFile() })
             toolsPanel.addView(actionButton("Read screen") { runCommand("read screen") })
             toolsPanel.addView(actionButton("Open Godot project file") { openProjectFile() })
 
@@ -224,6 +226,8 @@ class MainActivity : Activity() {
             modelStatus.text = "Older text-only model found. Import Gemma 4 E2B for screen vision."
             status.text = "Offline • model update required"
         }
+        val savedTurbo = File(File(filesDir, "zerotap"), "fastvlm-sm8850.litertlm")
+        if (savedTurbo.exists() && savedTurbo.length() >= MIN_TURBO_MODEL_BYTES) loadTurboModel(savedTurbo)
         acceptTaskIntent(intent)
     }
 
@@ -262,6 +266,63 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivityForResult(intent, MODEL_OPEN_REQUEST)
+    }
+
+    private fun chooseTurboModelFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, TURBO_MODEL_OPEN_REQUEST)
+    }
+
+    private fun importTurboModel(uri: Uri) {
+        status.text = "Importing optional Turbo screen model…"
+        aiExecutor.execute {
+            val directory = File(filesDir, "zerotap")
+            val temporary = File(directory, "fastvlm-sm8850.litertlm.part")
+            val modelFile = File(directory, "fastvlm-sm8850.litertlm")
+            try {
+                val name = queryDisplayName(uri).lowercase(Locale.ROOT)
+                if (!name.endsWith(".litertlm") || !name.contains("fastvlm-0.5b") || !name.contains("sm8850")) {
+                    throw IllegalArgumentException("Choose FastVLM-0.5B.qualcomm.sm8850.litertlm for Snapdragon 8 Elite Gen 5.")
+                }
+                if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Could not create private model storage.")
+                contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(temporary).use { output -> input.copyTo(output) } }
+                    ?: throw IllegalStateException("The selected Turbo model cannot be read.")
+                if (temporary.length() < MIN_TURBO_MODEL_BYTES) throw IllegalArgumentException("The FastVLM file looks incomplete. Expected approximately 0.9 GB.")
+                val previous = turboVisionModel
+                turboVisionModel = null
+                previous?.close()
+                if (modelFile.exists() && !modelFile.delete()) throw IllegalStateException("Could not replace the previous Turbo model.")
+                if (!temporary.renameTo(modelFile)) { temporary.copyTo(modelFile, overwrite = true); temporary.delete() }
+                runOnUiThread { status.text = "Loading FastVLM on Qualcomm NPU…"; output.text = "Gemma remains the task planner while Turbo loads." }
+                loadTurboModelOnWorker(modelFile)
+            } catch (error: Exception) {
+                temporary.delete()
+                runOnUiThread { status.text = "Turbo unavailable • Gemma remains active"; output.text = "FastVLM import/load failed: ${error.localizedMessage ?: "unknown error"${. Screen reading will continue with Gemma." }
+            }
+        }
+    }
+
+    private fun loadTurboModel(modelFile: File) {
+        status.text = "Loading Turbo screen model…"
+        aiExecutor.execute { loadTurboModelOnWorker(modelFile) }
+    }
+
+    private fun loadTurboModelOnWorker(modelFile: File) {
+        var candidate: TurboVisionModel? = null
+        try {
+            candidate = TurboVisionModel(applicationContext, modelFile, File(cacheDir, "fastvlm-sm8850")).also { it.initialize() }
+            val previous = turboVisionModel
+            turboVisionModel = candidate
+            previous?.close()
+            runOnUiThread { status.text = "Turbo eyes ready • Qualcomm NPU"; output.text = "FastVLM is ready for faster local screen checks. Gemma remains responsible for task decisions." }
+        } catch (error: Exception) {
+            try { candidate?.close() } catch (_: Exception) { }
+            runOnUiThread { status.text = "Turbo unavailable • Gemma fallback"; output.text = "FastVLM could not start: ${error.localizedMessage ?: "unknown error"${. ZeroTap will keep using Gemma." }
+        }
     }
 
     private fun importLocalModel(uri: Uri) {
@@ -464,6 +525,7 @@ class MainActivity : Activity() {
                 loadProjectFile(uri)
             }
             MODEL_OPEN_REQUEST -> importLocalModel(uri)
+            TURBO_MODEL_OPEN_REQUEST -> importTurboModel(uri)
         }
     }
 
@@ -1038,6 +1100,8 @@ class MainActivity : Activity() {
         private const val MAX_AUTONOMOUS_STEPS = 32
         private const val FILE_OPEN_REQUEST = 4103
         private const val MODEL_OPEN_REQUEST = 4104
+        private const val TURBO_MODEL_OPEN_REQUEST = 4105
+        private const val MIN_TURBO_MODEL_BYTES = 700_000_000L
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
         private const val MIN_MULTIMODAL_MODEL_BYTES = 2_000_000_000L
         private const val MAX_AI_EDIT_SOURCE_CHARS = 40_000
