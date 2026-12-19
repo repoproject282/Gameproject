@@ -1545,11 +1545,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * while excluding all older messages in the same ChatGPT conversation.
      */
     private fun collectNextChatGptReplyPage(generation: Long) {
-        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation) || !chatGptReplyReading) return
+        if (!chatGptActive || chatGptSessionGeneration != generation ||
+            !isAutomationCurrent(generation) || !chatGptReplyReading
+        ) return
+
         val root = chatGptRoot()
         if (root == null) {
             if (chatGptReplyRootRetries++ < 3) {
-                mainHandler.postDelayed({ collectNextChatGptReplyPage() }, 450)
+                mainHandler.postDelayed({ collectNextChatGptReplyPage(generation) }, 450)
             } else {
                 finishChatGptFullReplyRead(generation)
             }
@@ -1575,16 +1578,20 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             root.recycle()
         }
 
+        if (!isAutomationCurrent(generation)) return
         if (scrolled) {
             chatGptReplyScrollAttempts++
-            mainHandler.postDelayed({ collectNextChatGptReplyPage() }, 350)
+            mainHandler.postDelayed({ collectNextChatGptReplyPage(generation) }, 350)
         } else {
-            finishChatGptFullReplyRead()
+            finishChatGptFullReplyRead(generation)
         }
     }
 
     private fun finishChatGptFullReplyRead(generation: Long) {
-        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation) || !chatGptReplyReading) return
+        if (!chatGptActive || chatGptSessionGeneration != generation ||
+            !isAutomationCurrent(generation) || !chatGptReplyReading
+        ) return
+
         val merged = mergeChatGptReplyPages(
             pagesBottomToTop = chatGptReplyPages,
             promptAnchor = chatGptReplyPromptAnchor,
@@ -1602,17 +1609,20 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     /** Return ChatGPT to its newest message before handing control back to ZeroTap. */
-    private fun restoreChatGptReplyToBottom(result: String, attempts: Int) {
-        if (!chatGptActive || !chatGptReplyReading) return
+    private fun restoreChatGptReplyToBottom(result: String, attempts: Int, generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation ||
+            !isAutomationCurrent(generation) || !chatGptReplyReading
+        ) return
+
         if (attempts >= chatGptReplyScrollAttempts + 2) {
             chatGptReplyReading = false
-            finishChatGptTask(result)
+            finishChatGptTask(result, generation)
             return
         }
         val root = chatGptRoot()
         if (root == null) {
             chatGptReplyReading = false
-            finishChatGptTask(result)
+            finishChatGptTask(result, generation)
             return
         }
         val moved = try {
@@ -1620,11 +1630,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         } finally {
             root.recycle()
         }
+        if (!isAutomationCurrent(generation)) return
         if (moved) {
-            mainHandler.postDelayed({ restoreChatGptReplyToBottom(result, attempts + 1) }, 180)
+            mainHandler.postDelayed({
+                restoreChatGptReplyToBottom(result, attempts + 1, generation)
+            }, 180)
         } else {
             chatGptReplyReading = false
-            finishChatGptTask(result)
+            finishChatGptTask(result, generation)
         }
     }
 
