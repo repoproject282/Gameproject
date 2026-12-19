@@ -13,6 +13,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withHint
@@ -69,12 +70,12 @@ class ZeroTapSmokeTest {
     fun setupPanelShowsModelImportAndScreenControls() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Tools and setup  ▾")).perform(click())
-            onView(withText("Import Gemma 4 (text + screen vision)")).check(matches(isDisplayed()))
-            onView(withText("Import FastVLM Turbo (GPU • ~0.9 GB)")).check(matches(isDisplayed()))
-            onView(withText("Read screen")).check(matches(isDisplayed()))
-            onView(withText("Choose Godot project folder")).check(matches(isDisplayed()))
-            onView(withText("Browse project files")).check(matches(isDisplayed()))
-            onView(withText("Enable screen controls")).check(matches(isDisplayed()))
+            onView(withText("Import Gemma 4 (text + screen vision)")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Import FastVLM Turbo (GPU • ~0.9 GB)")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Read screen")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Choose Godot project folder")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Browse project files")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Enable screen controls")).perform(scrollTo()).check(matches(isDisplayed()))
         }
     }
 
@@ -82,7 +83,7 @@ class ZeroTapSmokeTest {
     fun readScreenWithoutAccessibilityShowsActionableRecoveryMessage() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Tools and setup  ▾")).perform(click())
-            onView(withText("Read screen")).perform(click())
+            onView(withText("Read screen")).perform(scrollTo(), click())
             onView(withText(containsString("Enable ZeroTap accessibility controls first.")))
                 .check(matches(isDisplayed()))
         }
@@ -216,6 +217,22 @@ class ZeroTapSmokeTest {
     fun normalAppLaunchPlanIsLeftUnchanged() {
         val output = """{"done":false,"actions":[{"type":"open_app","app":"Godot"}]}"""
         assertEquals(output, normalizeAssistantLaunchAction(output, "unused fallback"))
+    }
+
+    @Test
+    fun godotDevelopmentTaskAutomaticallyStartsWithChatGptLead() {
+        val directive = detectExplicitSpecialistDirective("Improve the Godot flight controller and add a boost mechanic.")
+        assertEquals("ask_chatgpt", directive?.actionType)
+        assertTrue(directive?.prompt?.contains("technical lead and reviewer") == true)
+    }
+
+    @Test
+    fun specialistGuidanceSurvivesIntermediateActionStatusUpdates() {
+        val guidance = "ChatGPT says edit res://scripts/flight.gd, add a boost cooldown, then test it."
+        val context = buildSpecialistGuidanceContext(guidance, "Opened res://scripts/flight.gd.")
+        assertTrue(context.contains(guidance))
+        assertTrue(context.contains("Opened res://scripts/flight.gd."))
+        assertTrue(context.contains("not a replacement for the specialist guidance"))
     }
 
     @Test

@@ -54,6 +54,21 @@ internal fun normalizeAssistantLaunchAction(modelOutput: String, fallbackPrompt:
     }
 }
 
+/**
+ * Keep specialist recommendations separate from transient action/status
+ * messages so the coordinator can continue following GPT after navigation.
+ */
+internal fun buildSpecialistGuidanceContext(guidance: String, latestActionResult: String): String = buildString {
+    if (guidance.isNotBlank()) {
+        append("LATEST SPECIALIST REVIEW / INSTRUCTIONS (authoritative guidance; preserve and follow it):\n")
+        append(guidance.take(10000)).append("\n\n")
+    }
+    if (latestActionResult.isNotBlank() && latestActionResult != guidance) {
+        append("LATEST ZEROTAP ACTION RESULT (new evidence, not a replacement for the specialist guidance):\n")
+        append(latestActionResult.take(3000))
+    }
+}
+
 internal data class ExplicitSpecialistDirective(
     val actionType: String,
     val prompt: String
@@ -68,6 +83,15 @@ internal fun detectExplicitSpecialistDirective(task: String): ExplicitSpecialist
     val lower = task.lowercase()
     val chatGptMatch = Regex("\\b(chat\\s*gpt|chatgpt|gpt|openai)\\b").find(lower)
     val geminiMatch = Regex("\\bgemini\\b").find(lower)
+    val implicitGodotLead = chatGptMatch == null && geminiMatch == null &&
+        Regex("\\bgodot\\b").containsMatchIn(lower) &&
+        Regex("\\b(make|create|build|design|develop|implement|generate|add|fix|improve|test|debug|refactor)\\b").containsMatchIn(lower)
+    if (implicitGodotLead) {
+        return ExplicitSpecialistDirective(
+            "ask_chatgpt",
+            "Act as the technical lead and reviewer for this Godot development task: \${task.trim().take(1200)}. Give ZeroTap a staged plan and exact first action. Keep reviewing each reported result, tell ZeroTap what to do next, and do not ask the user to repeat context."
+        )
+    }
     val appMatch = listOfNotNull(
         chatGptMatch?.let { it.range.first to "ask_chatgpt" },
         geminiMatch?.let { it.range.first to "ask_gemini" }
@@ -138,7 +162,7 @@ internal fun buildGodotIterationReviewPrompt(
 ): String = buildString {
     append("We are continuing one autonomous Godot development task. Do not treat this as a new unrelated request.\n\n")
     append("ORIGINAL USER GOAL:\n").append(task.take(2500)).append("\n\n")
-    append("YOUR PREVIOUS RECOMMENDATION:\n")
+    append("YOUR PREVIOUS RECOMMENDATION (preserve and explicitly address it):\n")
     append(previousRecommendation.take(9000).ifBlank { "No previous recommendation was captured." }).append("\n\n")
     append("CHANGE JUST SAVED:\n")
     append("File: ").append(fileName).append("\n")
@@ -147,7 +171,7 @@ internal fun buildGodotIterationReviewPrompt(
     append(observedScreen.take(9000)).append("\n\n")
     append("Review the actual evidence. State what appears to have worked, what is not yet verified, and any visible errors or regressions. ")
     append("Do not assume the Godot runtime reloaded the saved file or that a feature works merely because the file was written. ")
-    append("Give ZeroTap the next concrete, highest-value improvement or a precise verification/fix step. ")
+    append("Give ZeroTap exactly one next concrete action, with the exact project-relative file path and implementation/verification instructions where possible. ZeroTap will follow your recommendation and report the outcome back to you. ")
     append("Prefer one focused feature/change per iteration, with exact file and implementation guidance where possible. ")
     append("Do not ask the user for advice or repeat questions answered above. ")
     append("If the current iteration is genuinely complete, say so and explain the evidence; otherwise recommend the next step. ")
@@ -230,8 +254,9 @@ class LocalLanguageModel(
             append("CURRENT APP SCREEN, analysed locally on this phone:\n")
             append(screenDescription.take(10000)).append("\n\n")
             if (latestAssistantReply.isNotBlank()) {
-                append("LATEST REPLY FROM A SPECIALIST APP:\n")
-                append(latestAssistantReply.take(10000)).append("\n\n")
+                append("LATEST SPECIALIST GUIDANCE AND ACTION OUTCOME:\n")
+                append(latestAssistantReply.take(12000)).append("\n\n")
+                append("You MUST preserve and follow the specialist recommendation above. Do not replace it with a different plan just because an intermediate action occurred. If it names a file or concrete action, carry it out unless fresh evidence proves it unsafe or impossible; report any blocker back to ChatGPT.\n\n")
             }
             if (!projectFilesSummary.isNullOrBlank()) {
                 append("GODOT PROJECT FILE INDEX (existing relative paths; source files only):\n")
@@ -250,7 +275,7 @@ class LocalLanguageModel(
             append("Return exactly one JSON object: {\"done\":boolean,\"reply\":string,\"actions\":[{\"type\":string,...}]}. ")
             append("Use exactly one action unless done=true. For a finished task return done=true and no actions. ")
             append("Never ask the user for advice, preferences, or information already visible on screen. ")
-            append("Only report a genuine blocker when the answer cannot be observed or safely inferred.")
+            append("Only report a genuine blocker when the answer cannot be observed or safely inferred. Never mark done while specialist instructions remain uncompleted.")
         }
         val modelOutput = activeConversation.sendMessage(message).contents.toString()
         return enforceExplicitSpecialistHandoff(modelOutput, task, stepNumber)
@@ -374,7 +399,8 @@ Rules:
 - The configured GitHub repository is public. Upload only the exact project source, screenshots, logs, or assets needed for the current GPT review and that are intended to be shared publicly. Never upload passwords, API keys, access tokens, .env files, personal documents, private account information, or unrelated files. If the requested file contains secrets or private information, do not upload it; redact a copy only when the redaction is verifiable, otherwise explain the blocker.
 - If Chrome/GitHub is not signed in, the upload control is unavailable, the file is rejected, or the branch cannot be verified, do not enter credentials or bypass security. Report the precise blocker and retain the task context. After upload, verify the exact file path, branch, and completed commit on screen; then send ChatGPT the repository URL, branch, exact path, and commit link/SHA so it can inspect the file. A repo upload is not complete until those details are visibly confirmed.
 - Choose the route in this order: normal ChatGPT attachment when available; otherwise Dropbox app UI and a visible share/download link; otherwise Chrome + GitHub repository upload. Try a sensible recovery on each route before declaring it blocked. Continue using the same task context across all app switches.
-- After every approved and saved Godot source-file change, ZeroTap automatically sends ChatGPT the previous recommendation, exact file/change summary and a fresh observation of the Godot screen. Ask GPT to assess the evidence and recommend the next improvement or correction. Continue the cycle using GPT's feedback until the user's overall goal is achieved or a genuine blocker is reached.
+- For every Godot development task, consult ChatGPT first as technical lead even when the user does not explicitly mention GPT. Preserve ChatGPT's recommendation separately from temporary action/status messages; after navigation or opening a file, keep following the same recommendation rather than losing it.
+- After every approved and saved Godot source-file change, ZeroTap automatically sends ChatGPT the original goal, preserved previous recommendation, exact file/change summary and a fresh observation of the Godot screen. Ask GPT to assess the evidence and give one concrete next action. Follow that recommendation, then report the result back to GPT on the next review. Continue until the goal is achieved or a genuine blocker is reached.
 - Never stop just because GPT has replied, one feature has been added, or a file has been saved. Do not claim a feature works until its runtime behaviour or relevant test evidence has been observed. Keep each iteration focused and feed actual outcomes back to GPT.
 - For Godot development tasks, consult ChatGPT and/or Gemini when useful, then return to Godot and make the targeted change. Do not stop merely because a specialist answered; incorporate its reply and continue.
 - Prefer the app the user named. Switch between ChatGPT, Gemini and Godot when the task requires it; preserve the overall task while switching.

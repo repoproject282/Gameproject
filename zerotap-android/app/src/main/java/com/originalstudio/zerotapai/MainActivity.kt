@@ -92,6 +92,7 @@ class MainActivity : Activity() {
     private var pendingAutonomousTask: String? = null
     private var autonomousTask: String = ""
     private var autonomousLastSpecialistReply: String = ""
+    private var autonomousLastSpecialistGuidance: String = ""
     private var autonomousStep = 0
     private var autonomousInProgress = false
     private var autonomousAwaitingSave = false
@@ -891,6 +892,7 @@ class MainActivity : Activity() {
         }
         autonomousTask = task
         autonomousLastSpecialistReply = ""
+        autonomousLastSpecialistGuidance = ""
         autonomousStep = 0
         autonomousInProgress = true
         autonomousAwaitingSave = false
@@ -924,6 +926,7 @@ class MainActivity : Activity() {
             .putString(KEY_TASK, autonomousTask)
             .putInt(KEY_STEP, autonomousStep)
             .putString(KEY_LAST_REPLY, autonomousLastSpecialistReply.take(12000))
+            .putString(KEY_LAST_GUIDANCE, autonomousLastSpecialistGuidance.take(12000))
             .putBoolean(KEY_IN_PROGRESS, true)
             .putBoolean(KEY_AWAITING_SAVE, autonomousAwaitingSave)
             .putBoolean(KEY_NEEDS_GPT_REVIEW, autonomousNeedsGptReview)
@@ -937,6 +940,7 @@ class MainActivity : Activity() {
             .remove(KEY_TASK)
             .remove(KEY_STEP)
             .remove(KEY_LAST_REPLY)
+            .remove(KEY_LAST_GUIDANCE)
             .remove(KEY_IN_PROGRESS)
             .remove(KEY_AWAITING_SAVE)
             .remove(KEY_NEEDS_GPT_REVIEW)
@@ -956,6 +960,7 @@ class MainActivity : Activity() {
         autonomousTask = task
         autonomousStep = prefs.getInt(KEY_STEP, 0).coerceIn(0, MAX_AUTONOMOUS_STEPS)
         autonomousLastSpecialistReply = prefs.getString(KEY_LAST_REPLY, "").orEmpty()
+        autonomousLastSpecialistGuidance = prefs.getString(KEY_LAST_GUIDANCE, "").orEmpty()
         autonomousInProgress = true
         autonomousAwaitingSave = prefs.getBoolean(KEY_AWAITING_SAVE, false)
         autonomousNeedsGptReview = prefs.getBoolean(KEY_NEEDS_GPT_REVIEW, false)
@@ -1042,7 +1047,7 @@ class MainActivity : Activity() {
                 task = autonomousTask,
                 fileName = currentDocumentName ?: "Godot project file",
                 changeSummary = autonomousLastAppliedChangeSummary,
-                previousRecommendation = autonomousLastSpecialistReply,
+                previousRecommendation = autonomousLastSpecialistGuidance,
                 observedScreen = screenDescription
             )
             val forcedReview = JSONObject()
@@ -1066,7 +1071,10 @@ class MainActivity : Activity() {
                 val raw = model.planNextStep(
                     task = autonomousTask,
                     screenDescription = screenDescription,
-                    latestAssistantReply = autonomousLastSpecialistReply,
+                    latestAssistantReply = buildSpecialistGuidanceContext(
+                    autonomousLastSpecialistGuidance,
+                    autonomousLastSpecialistReply
+                ),
                     stepNumber = autonomousStep + 1,
                     openFileName = openName,
                     openFileContents = openContents,
@@ -1140,6 +1148,9 @@ class MainActivity : Activity() {
                 output.text = "The specialist is helping with the current step. ZeroTap will inspect the app again after the reply and continue the task."
                 val callback: (String) -> Unit = { result ->
                     autonomousLastSpecialistReply = result.take(12000)
+                    if (!result.startsWith("ZEROTAP_ERROR:")) {
+                        autonomousLastSpecialistGuidance = result.take(12000)
+                    }
                     persistAutonomousCheckpoint()
                     if (result.startsWith("ZEROTAP_ERROR:")) {
                         status.text = "Recovering from app handoff issue…"
@@ -1244,6 +1255,7 @@ class MainActivity : Activity() {
         autonomousLastAppliedChangeSummary = ""
         autonomousTask = ""
         autonomousLastSpecialistReply = ""
+        autonomousLastSpecialistGuidance = ""
         autonomousStep = 0
         autonomousStartedAtMs = 0L
         clearAutonomousCheckpoint()
@@ -1629,6 +1641,7 @@ class MainActivity : Activity() {
         private const val KEY_PENDING_TASK = "pending_task"
         private const val KEY_STEP = "step"
         private const val KEY_LAST_REPLY = "last_specialist_reply"
+        private const val KEY_LAST_GUIDANCE = "last_specialist_guidance"
         private const val KEY_IN_PROGRESS = "in_progress"
         private const val KEY_AWAITING_SAVE = "awaiting_save"
         private const val KEY_NEEDS_GPT_REVIEW = "needs_gpt_review"
