@@ -1155,7 +1155,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     try { bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false) }
                     finally { hardware?.recycle(); screenshot.hardwareBuffer.close() }
                     val source = bitmap ?: throw IllegalStateException("Could not prepare the screen image.")
-                    val scale = minOf(1f, 1600f / maxOf(source.width, source.height).toFloat())
+                    val maxImageSide = if (TurboVisionModel.active != null) 1024f else 1600f
+                    val scale = minOf(1f, maxImageSide / maxOf(source.width, source.height).toFloat())
                     val prepared = if (scale < 1f) Bitmap.createScaledBitmap(source,
                         (source.width * scale).toInt().coerceAtLeast(1),
                         (source.height * scale).toInt().coerceAtLeast(1), true) else source
