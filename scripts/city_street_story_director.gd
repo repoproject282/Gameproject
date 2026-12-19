@@ -56,6 +56,15 @@ func _load_prop_scene(path: String) -> PackedScene:
 	if not ResourceLoader.exists(path):
 		push_warning("Optional ModKit prop is unavailable; using editor-safe placeholder: " + path)
 		return null
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		push_warning("Optional ModKit prop cannot be read; using placeholder: " + path)
+		return null
+	var header := file.get_buffer(40).get_string_from_utf8()
+	file.close()
+	if header.begins_with("version https://git-lfs.github.com/spec/v1"):
+		push_warning("Optional ModKit prop is only a Git LFS pointer in this checkout; using placeholder: " + path)
+		return null
 	var resource := load(path)
 	if resource is PackedScene:
 		return resource as PackedScene
