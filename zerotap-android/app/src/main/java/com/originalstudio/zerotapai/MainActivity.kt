@@ -1320,6 +1320,7 @@ class MainActivity : Activity() {
                 val appName = action.optString("app")
                 logZeroTapActivity("Opening app: $appName")
                 val opened = service?.openAppByLabel(appName) == true
+                logZeroTapActivity(if (opened) "App opened: $appName" else "Could not open app: $appName")
                 autonomousLastSpecialistReply = if (opened) "Opened $appName." else "Could not open an installed app matching $appName."
                 status.text = autonomousLastSpecialistReply
                 mainHandler.postDelayed({ advanceAutonomousTask() }, 1000)
