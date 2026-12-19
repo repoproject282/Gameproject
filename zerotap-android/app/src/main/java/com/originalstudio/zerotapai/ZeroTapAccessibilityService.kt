@@ -258,7 +258,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 visionBusy = false
                                 startChatGptTask(prompt)
                             }
-                            return
+                            return@execute
                         }
                 "open_app" -> {
                             val wanted = action.optString("app")
