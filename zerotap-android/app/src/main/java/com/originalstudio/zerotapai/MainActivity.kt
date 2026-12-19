@@ -1393,6 +1393,8 @@ class MainActivity : Activity() {
             "open_app" -> action.optString("app")
             "ask_chatgpt", "ask_gemini" -> action.optString("prompt")
             "tap_control" -> action.optString("label")
+            "tap_at" -> "${action.optDouble("x", -1.0)},${action.optDouble("y", -1.0)}"
+            "swipe" -> "${action.optDouble("start_x", -1.0)},${action.optDouble("start_y", -1.0)}→${action.optDouble("end_x", -1.0)},${action.optDouble("end_y", -1.0)}"
             "type_text" -> action.optString("text")
             "edit_open_file" -> action.optString("instruction")
             "open_project_file" -> action.optString("path")
@@ -1460,6 +1462,40 @@ class MainActivity : Activity() {
                 autonomousLastSpecialistReply = if (opened) "Opened $appName." else "Could not open an installed app matching $appName."
                 status.text = autonomousLastSpecialistReply
                 mainHandler.postDelayed({ advanceAutonomousTask() }, 1000)
+            }
+            "describe_controls" -> {
+                autonomousLastSpecialistReply = service?.describeInteractiveControls()
+                    ?: "Accessibility service is unavailable; no controls were inspected."
+                logZeroTapActivity("Inspected visible tap, swipe and scroll targets")
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 350)
+            }
+            "tap_at" -> {
+                val x = action.optDouble("x", Double.NaN).toFloat()
+                val y = action.optDouble("y", Double.NaN).toFloat()
+                val ok = x.isFinite() && y.isFinite() && service?.tapAt(x, y) == true
+                autonomousLastSpecialistReply = if (ok) {
+                    "Coordinate tap dispatched at (${x.toInt()}, ${y.toInt()}); verify the next screen before continuing."
+                } else {
+                    "Coordinate tap was rejected or failed. Inspect the screen and control bounds before retrying."
+                }
+                logZeroTapActivity(if (ok) "Coordinate tap dispatched" else "Coordinate tap rejected")
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+            }
+            "swipe" -> {
+                val sx = action.optDouble("start_x", Double.NaN).toFloat()
+                val sy = action.optDouble("start_y", Double.NaN).toFloat()
+                val ex = action.optDouble("end_x", Double.NaN).toFloat()
+                val ey = action.optDouble("end_y", Double.NaN).toFloat()
+                val duration = action.optLong("duration_ms", 350L).coerceIn(120L, 1200L)
+                val ok = listOf(sx, sy, ex, ey).all { it.isFinite() } &&
+                    service?.swipe(sx, sy, ex, ey, duration) == true
+                autonomousLastSpecialistReply = if (ok) {
+                    "Swipe dispatched; verify the resulting screen before choosing another gesture."
+                } else {
+                    "Swipe was rejected or failed. Inspect current app bounds and visible controls before retrying."
+                }
+                logZeroTapActivity(if (ok) "Swipe gesture dispatched" else "Swipe gesture rejected")
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
             }
             "tap_control" -> {
                 val label = action.optString("label").trim()
@@ -1666,6 +1702,29 @@ class MainActivity : Activity() {
                     "Text entered into the focused field."
                 } else "I couldn't find a focused text field.")
                 executeModelAction(actions, index + 1, reply, results)
+            }
+            "describe_controls" -> {
+                results.add(service?.describeInteractiveControls()
+                    ?: "Enable ZeroTap screen controls to inspect app controls.")
+                executeModelAction(actions, index + 1, reply, results)
+            }
+            "tap_at" -> {
+                val x = action.optDouble("x", Double.NaN).toFloat()
+                val y = action.optDouble("y", Double.NaN).toFloat()
+                val ok = x.isFinite() && y.isFinite() && service?.tapAt(x, y) == true
+                results.add(if (ok) "Coordinate tap dispatched; verify the next screen." else "Coordinate tap rejected or failed.")
+                mainHandler.postDelayed({ executeModelAction(actions, index + 1, reply, results) }, 700)
+            }
+            "swipe" -> {
+                val sx = action.optDouble("start_x", Double.NaN).toFloat()
+                val sy = action.optDouble("start_y", Double.NaN).toFloat()
+                val ex = action.optDouble("end_x", Double.NaN).toFloat()
+                val ey = action.optDouble("end_y", Double.NaN).toFloat()
+                val duration = action.optLong("duration_ms", 350L).coerceIn(120L, 1200L)
+                val ok = listOf(sx, sy, ex, ey).all { it.isFinite() } &&
+                    service?.swipe(sx, sy, ex, ey, duration) == true
+                results.add(if (ok) "Swipe dispatched; verify the next screen." else "Swipe rejected or failed.")
+                mainHandler.postDelayed({ executeModelAction(actions, index + 1, reply, results) }, 700)
             }
             "tap_control" -> {
                 val label = action.optString("label")
