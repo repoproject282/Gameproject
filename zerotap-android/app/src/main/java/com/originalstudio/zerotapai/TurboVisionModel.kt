@@ -55,7 +55,7 @@ internal fun describeScreenWithFallback(
  * requires the matching Qualcomm dispatch/runtime libraries to be packaged.
  */
 class TurboVisionModel(
-    modelFile: File,
+    private val modelFile: File,
     private val cacheDirectory: File
 ) : AutoCloseable {
     private var engine: Engine? = null
