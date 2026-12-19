@@ -9,6 +9,49 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
 import java.io.File
+import org.json.JSONObject
+
+/**
+ * Assistant apps use a dedicated handoff path that submits the prompt,
+ * waits for the actual reply, and returns control to the task coordinator.
+ * Never treat ChatGPT/Gemini as generic apps that need blind UI typing.
+ */
+internal fun specialistHandoffActionForAppLabel(appLabel: String): String? {
+    val tokens = appLabel.lowercase()
+        .replace(Regex("[^a-z0-9]+"), " ")
+        .trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotBlank() }
+    return when {
+        "chatgpt" in tokens || "gpt" in tokens || "openai" in tokens -> "ask_chatgpt"
+        "gemini" in tokens -> "ask_gemini"
+        else -> null
+    }
+}
+
+/**
+ * Defensive normalization for smaller local models that incorrectly return
+ * open_app(ChatGPT/Gemini). Re-route those plans through the tested specialist
+ * handoff so a separate blind tap/typing sequence is never attempted.
+ */
+internal fun normalizeAssistantLaunchAction(modelOutput: String, fallbackPrompt: String): String {
+    val start = modelOutput.indexOf('{')
+    val end = modelOutput.lastIndexOf('}')
+    if (start < 0 || end <= start) return modelOutput
+    return try {
+        val root = JSONObject(modelOutput.substring(start, end + 1))
+        val actions = root.optJSONArray("actions") ?: return modelOutput
+        val first = actions.optJSONObject(0) ?: return modelOutput
+        if (first.optString("type") != "open_app") return modelOutput
+        val handoff = specialistHandoffActionForAppLabel(first.optString("app")) ?: return modelOutput
+        first.put("type", handoff)
+        first.remove("app")
+        if (first.optString("prompt").isBlank()) first.put("prompt", fallbackPrompt)
+        modelOutput.substring(0, start) + root.toString() + modelOutput.substring(end + 1)
+    } catch (_: Exception) {
+        modelOutput
+    }
+}
 
 /**
  * One local multimodal model handles both natural-language commands and images.
@@ -103,7 +146,8 @@ class LocalLanguageModel(
             append("Never ask the user for advice, preferences, or information already visible on screen. ")
             append("Only report a genuine blocker when the answer cannot be observed or safely inferred.")
         }
-        return activeConversation.sendMessage(message).contents.toString()
+        val modelOutput = activeConversation.sendMessage(message).contents.toString()
+        return normalizeAssistantLaunchAction(modelOutput, task)
     }
 
     /** Legacy single-request entry point retained for fallback compatibility. */
@@ -193,7 +237,7 @@ Return exactly one JSON object and no Markdown:
 {"done":false,"reply":"brief progress note","actions":[{"type":"open_app","app":"Godot"}]}
 
 Allowed next actions:
-- {"type":"open_app","app":"ChatGPT|Gemini|Godot|an installed app name"}
+- {"type":"open_app","app":"Godot|an installed non-specialist app name"}
 - {"type":"ask_chatgpt","prompt":"the precise question or instruction to send"}
 - {"type":"ask_gemini","prompt":"the precise question or instruction to send"}
 - {"type":"read_screen"}
@@ -212,6 +256,7 @@ Rules:
 - Read visible dialog text, errors, filenames, buttons, editor content and model replies. Use that information to resolve ordinary workflow questions yourself.
 - For Godot development tasks, consult ChatGPT and/or Gemini when useful, then return to Godot and make the targeted change. Do not stop merely because a specialist answered; incorporate its reply and continue.
 - Prefer the app the user named. Switch between ChatGPT, Gemini and Godot when the task requires it; preserve the overall task while switching.
+- When ChatGPT/GPT/OpenAI or Gemini is needed, ALWAYS use ask_chatgpt or ask_gemini. NEVER use open_app for those specialist apps and never try to type into them manually. The dedicated handoff launches the app, submits the prompt using its send-control logic, waits for a fresh reply, and returns that reply to this coordinator.
 - Use ask_chatgpt or ask_gemini only for the user's task. Include enough observed screen context to avoid asking the specialist to request information that is already visible.
 - Use read_screen only when you need to make screen-reading explicit; a fresh screen description is already supplied.
 - Use edit_open_file only when a Godot project file is visibly open in ZeroTap and the user requested code changes. The app previews changes before applying them.

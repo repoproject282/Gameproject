@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -120,6 +121,39 @@ class ZeroTapSmokeTest {
                 setOf("com.openai.chatgpt", "com.google.android.apps.bard")
             )
         )
+    }
+
+    @Test
+    fun specialistAppNamesAlwaysSelectDedicatedHandoffActions() {
+        assertEquals("ask_chatgpt", specialistHandoffActionForAppLabel("ChatGPT"))
+        assertEquals("ask_chatgpt", specialistHandoffActionForAppLabel("OpenAI Chat GPT"))
+        assertEquals("ask_gemini", specialistHandoffActionForAppLabel("Google Gemini"))
+        assertEquals(null, specialistHandoffActionForAppLabel("Godot"))
+        assertEquals(null, specialistHandoffActionForAppLabel("Chrome"))
+    }
+
+    @Test
+    fun mistakenGenericLaunchForChatGptIsConvertedToHandoff() {
+        val output = """{"done":false,"reply":"Opening GPT","actions":[{"type":"open_app","app":"ChatGPT"}]}"""
+        val normalized = normalizeAssistantLaunchAction(output, "Send Continue to ChatGPT and follow its instructions.")
+        assertTrue(normalized.contains("\"type\":\"ask_chatgpt\""))
+        assertTrue(normalized.contains("Send Continue to ChatGPT and follow its instructions."))
+        assertFalse(normalized.contains("\"type\":\"open_app\""))
+    }
+
+    @Test
+    fun mistakenGenericLaunchForGeminiIsConvertedToHandoff() {
+        val output = """{"done":false,"reply":"Opening Gemini","actions":[{"type":"open_app","app":"Google Gemini"}]}"""
+        val normalized = normalizeAssistantLaunchAction(output, "Ask Gemini to review the proposed changes.")
+        assertTrue(normalized.contains("\"type\":\"ask_gemini\""))
+        assertTrue(normalized.contains("Ask Gemini to review the proposed changes."))
+        assertFalse(normalized.contains("\"type\":\"open_app\""))
+    }
+
+    @Test
+    fun normalAppLaunchPlanIsLeftUnchanged() {
+        val output = """{"done":false,"actions":[{"type":"open_app","app":"Godot"}]}"""
+        assertEquals(output, normalizeAssistantLaunchAction(output, "unused fallback"))
     }
 
 
