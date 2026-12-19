@@ -1276,3 +1276,10 @@
 - The collapsed pill displays the latest short progress event and can be dragged. Tap expands the panel showing STATE, TASK, NOW and LATEST plus the existing activity log and explicit emergency Stop button. Long-press remains an emergency-stop shortcut. MainActivity passes the actual task when a run starts or restores.
 - Overlay summaries are restricted to short status/task text with email, long-number and common password/API-key scrubbing; screen dumps, prompts and typed field contents are not forwarded as activity text. Existing purchase/payment safety gate and notification Stop action were not changed.
 - Validation: source edits committed; no Android build or emulator test has yet been confirmed for these overlay commits. The push-run lookup for `099930023515b751476ec606a1f132492db15b7c` returned no workflow runs. Do not claim build success or physical Galaxy Z Fold 8 verification until confirmed.
+
+
+### Overlay stop-control and recovery follow-up
+
+- Follow-up source commit `b63f54b793b4ad4193ac783ec15f1497c762b589` changes the collapsed bubble to a two-zone pill: the status text opens task details; a dedicated red Stop button immediately requests cancellation while a run is active and is disabled while idle. Long-press emergency stop remains available.
+- Source commit `ba452850455e130a5a159f63edaa403b9891d039` restores the saved task summary and recovering state when the accessibility service reconnects after process/service interruption.
+- Latest app-source revision at this checkpoint: `ba452850455e130a5a159f63edaa403b9891d039`. The Android workflow was queued for the preceding overlay revision `b63f54b793b4ad4193ac783ec15f1497c762b589`; the exact latest revision still needs its own build/emulator result before sign-off. No physical Fold 8 validation is claimed.
