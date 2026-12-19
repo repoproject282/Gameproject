@@ -523,7 +523,14 @@ class MainActivity : Activity() {
                     status.text = "Sending your task to ChatGPT…"
                     output.text = "ChatGPT is working on your request. ZeroTap will read its answer."
                     service.delegateToChatGpt(completePrompt) { feedback ->
-                        if (currentDocumentUri != null && selectedName != null && fileEditor.visibility == View.VISIBLE) {
+                        val failed = feedback.startsWith("ChatGPT isn't installed") ||
+                            feedback.startsWith("Couldn't open ChatGPT") ||
+                            feedback.startsWith("ChatGPT opened, but") ||
+                            feedback.startsWith("ChatGPT's message box")
+                        if (failed) {
+                            status.text = "ChatGPT needs attention"
+                            output.text = feedback
+                        } else if (currentDocumentUri != null && selectedName != null && fileEditor.visibility == View.VISIBLE) {
                             prepareAiFileUpdate(
                                 "Implement the user's original request in $selectedName using ChatGPT's technical feedback below. " +
                                     "Keep the change targeted, preserve unrelated behavior, and resolve the code concretely.\n\n" +
