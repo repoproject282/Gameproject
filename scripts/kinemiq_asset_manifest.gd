@@ -18,10 +18,11 @@ const REQUIRED_CLIPS := [
 
 static func inspect_folder(folder: String = "res://assets/animations/kinemiq/source_pack/") -> Dictionary:
 	var names: Array[String] = []
+	var entry: String = ""
 	var dir := DirAccess.open(folder)
 	if dir != null:
 		dir.list_dir_begin()
-		var entry := dir.get_next()
+		entry = dir.get_next()
 		while entry != "":
 			if not dir.current_is_dir():
 				names.append(entry)
