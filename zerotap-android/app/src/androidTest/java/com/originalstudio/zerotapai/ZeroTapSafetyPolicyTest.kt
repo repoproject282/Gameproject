@@ -16,13 +16,13 @@ class ZeroTapSafetyPolicyTest {
 
     @Test
     fun blocksCheckoutScreenEvenWhenTargetButtonLooksHarmless() {
-        assertTrue(ZeroTapSafetyPolicy.isRestrictedScreen("Checkout\\nPayment method\\nContinue"))
-        assertTrue(ZeroTapSafetyPolicy.isRestrictedScreen("Card number\\nExpiry date\\nSecurity code"))
+        assertTrue(ZeroTapSafetyPolicy.isRestrictedScreen("Checkout\nPayment method\nContinue"))
+        assertTrue(ZeroTapSafetyPolicy.isRestrictedScreen("Card number\nExpiry date\nSecurity code"))
     }
 
     @Test
     fun blocksPaymentFieldNames() {
-        listOf("card_number", "billing_postcode", "cvv", "payment_method")
+        listOf("card_number", "credit_card_number", "billing_postcode", "cvv", "payment_method")
             .forEach { field -> assertTrue("Expected to block field: $field", ZeroTapSafetyPolicy.isRestrictedField(field)) }
     }
 
@@ -30,7 +30,7 @@ class ZeroTapSafetyPolicyTest {
     fun allowsOrdinaryAppActionsAndFields() {
         assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Open Godot"))
         assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Save project"))
-        assertFalse(ZeroTapSafetyPolicy.isRestrictedScreen("Settings\\nAccessibility\\nDisplay"))
+        assertFalse(ZeroTapSafetyPolicy.isRestrictedScreen("Settings\nAccessibility\nDisplay"))
         assertFalse(ZeroTapSafetyPolicy.isRestrictedField("project_name"))
     }
 }
