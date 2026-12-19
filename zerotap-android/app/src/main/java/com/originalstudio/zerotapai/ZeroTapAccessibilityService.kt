@@ -864,7 +864,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     request.equals("inspect controls", true) -> describeInteractiveControls()
                 request.startsWith("tap ", true) || request.startsWith("click ", true) -> {
                     val label = request.substringAfter(' ').trim()
-                    val coordinates = Regex("""^(-?\\d+(?:\\.\\d+)?)\\s*[, ]\\s*(-?\\d+(?:\\.\\d+)?)$""").matchEntire(label)
+                    val coordinates = Regex("""^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$""").matchEntire(label)
                     if (coordinates != null) {
                         val ok = tapAt(coordinates.groupValues[1].toFloat(), coordinates.groupValues[2].toFloat())
                         if (ok) "Coordinate tap dispatched." else "Coordinate tap rejected or failed."
@@ -873,7 +873,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     }
                 }
                 request.startsWith("swipe ", true) -> {
-                    val values = Regex("""-?\\d+(?:\\.\\d+)?""").findAll(request).map { it.value.toFloat() }.toList()
+                    val values = Regex("""-?\d+(?:\.\d+)?""").findAll(request).map { it.value.toFloat() }.toList()
                     if (values.size < 4) {
                         "Use: swipe startX,startY to endX,endY"
                     } else {
@@ -2203,7 +2203,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         visit(root)
         root.recycle()
-        return controls.joinToString("\\n").ifBlank {
+        return controls.joinToString("\n").ifBlank {
             "No labelled interactive controls exposed. Use screenshot/OCR to inspect the app canvas before planning a coordinate gesture."
         }
     }
