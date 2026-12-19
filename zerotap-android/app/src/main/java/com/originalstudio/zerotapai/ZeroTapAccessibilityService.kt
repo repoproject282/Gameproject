@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
@@ -51,6 +52,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptPrompt = ""
     private var chatGptStartedAt = 0L
     private var chatGptLastSnapshot = ""
+    private var chatGptBaselineLines: Set<String> = emptySet()
     private var chatGptStablePolls = 0
     private var chatGptPolls = 0
     private var chatGptResultCallback: ((String) -> Unit)? = null
@@ -449,14 +451,48 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Pick the ChatGPT composer, not an unrelated editable control such as search.
+     * The returned node is an owned copy; the caller must recycle it.
+     */
     private fun findEditableNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
         if (node == null) return null
-        if (node.isEditable && node.isVisibleToUser && node.isEnabled) return node
-        for (index in 0 until node.childCount) {
-            val found = findEditableNode(node.getChild(index))
-            if (found != null) return found
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = Int.MIN_VALUE
+
+        fun visit(current: AccessibilityNodeInfo?) {
+            if (current == null) return
+            if (current.isEditable && current.isEnabled && current.isVisibleToUser) {
+                val label = listOf(
+                    current.text?.toString().orEmpty(),
+                    current.hintText?.toString().orEmpty(),
+                    current.contentDescription?.toString().orEmpty(),
+                    current.viewIdResourceName.orEmpty()
+                ).joinToString(" ").lowercase()
+                var score = 0
+                if (label.contains("message") || label.contains("ask anything") ||
+                    label.contains("chatgpt") || label.contains("prompt") ||
+                    label.contains("reply")) score += 20
+                if (current.isFocused) score += 8
+                if (label.contains("search") || label.contains("find in chat") ||
+                    label.contains("rename")) score -= 40
+                if (current.text.isNullOrEmpty()) score += 1
+
+                if (score > bestScore) {
+                    best?.recycle()
+                    best = AccessibilityNodeInfo.obtain(current)
+                    bestScore = score
+                }
+            }
+            for (index in 0 until current.childCount) {
+                val child = current.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+            }
         }
-        return null
+
+        visit(node)
+        return best
     }
 
     private fun findChatGptSendNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
@@ -465,24 +501,56 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val description = node.contentDescription?.toString().orEmpty()
         val resource = node.viewIdResourceName.orEmpty()
         val label = "$text $description $resource".lowercase()
-        val looksLikeSend = label.contains("send") || label.contains("submit")
-        if (looksLikeSend && node.isEnabled && node.isVisibleToUser) {
+        val sendLabel = label.contains("send") || label.contains("submit") ||
+            resource.contains("send", ignoreCase = true)
+        if (sendLabel && node.isEnabled && node.isVisibleToUser) {
             if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
-                return node
+                return AccessibilityNodeInfo.obtain(node)
             }
             var parent = node.parent
             while (parent != null) {
-                if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) return parent
                 val next = parent.parent
+                if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) return parent
                 parent.recycle()
                 parent = next
             }
         }
         for (index in 0 until node.childCount) {
-            val found = findChatGptSendNode(node.getChild(index))
+            val child = node.getChild(index) ?: continue
+            val found = findChatGptSendNode(child)
+            child.recycle()
             if (found != null) return found
         }
         return null
+    }
+
+    private fun collectChatGptLines(root: AccessibilityNodeInfo?): Set<String> {
+        val lines = linkedSetOf<String>()
+        fun collect(node: AccessibilityNodeInfo?) {
+            if (node == null || lines.size >= 500) return
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child)
+                child.recycle()
+            }
+        }
+        collect(root)
+        return lines
+    }
+
+    private fun tapNodeCenter(node: AccessibilityNodeInfo): Boolean {
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.isEmpty || bounds.width() < 2 || bounds.height() < 2) return false
+        val path = Path().apply {
+            moveTo(bounds.exactCenterX(), bounds.exactCenterY())
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
+            .build()
+        return dispatchGesture(gesture, null, null)
     }
 
     private fun enterChatGptPrompt(attempt: Int) {
