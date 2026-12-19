@@ -1242,3 +1242,13 @@
 - Verified iterative Godot→GPT feedback-loop build and configured emulator suite: GitHub Actions run `50519297310` succeeded for source commit `d50ca1a6248c1e3d6b9d87d172d1272338456497`.
 - Dropbox UI workflow source commit `20336b4dfc0217c397ab75f94f3ffc63584ea9a1` is committed; its own CI result not yet confirmed. Do not claim Dropbox workflow has passed emulator tests until its run completes.
 - Physical Samsung Galaxy Z Fold 8 verification remains outstanding.
+
+
+## ZeroTap purchase-screen enforcement hardening — 2026-12-19
+
+- Source commit `8b0ea20f0b8ea3fd4b72949750532cd0513ded56` makes screen detection reuse the full restricted-action pattern set, so visible Buy, Purchase, Pay, Subscribe, Order now, Book now, Get Premium, Free trial, Upgrade plan and Donate controls block the screen.
+- Instrumentation test commit `e3b69ece8a9ee13fd1cd416b032229a3e7ebecef` expands mock-only screen-policy cases for those controls and retains ordinary-screen allow cases.
+- Accessibility enforcement commit `134e5a6b6ca38ec2a82a6bf9f9010efaf9c4e7a7` adds a fail-closed foreground-screen check for screenshot requests and the generic swipe/tap gesture helpers, and prevents the internal assistant handoff from submitting on restricted screens.
+- GitHub Actions run `50541785197` built the earlier source successfully but its emulator-test step was cancelled before completion; no APK artifact was uploaded.
+- The current source build/test run is `50542423242`, attached to `134e5a6b6ca38ec2a82a6bf9f9010efaf9c4e7a7`. Its build and emulator outcomes must be checked before claiming validation or sharing an APK.
+- The safety policy has not been validated on a physical Samsung Galaxy Z Fold 8. Do not describe ZeroTap as proven safe for unattended use until emulator tests complete and physical-device testing confirms the blocked-screen, no-tap, no-type, and recovery behavior.
