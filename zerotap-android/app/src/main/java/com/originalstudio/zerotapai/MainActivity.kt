@@ -39,7 +39,9 @@ class MainActivity : Activity() {
     private lateinit var toolsPanel: LinearLayout
     private lateinit var toolsToggle: Button
     private lateinit var saveFileButton: Button
+    private lateinit var undoAiButton: Button
     private lateinit var modelStatus: TextView
+    private var aiUndoContent: String? = null
     @Volatile private var localModel: LocalLanguageModel? = null
     @Volatile private var modelBusy = false
     private val aiExecutor = Executors.newSingleThreadExecutor()
@@ -148,6 +150,16 @@ class MainActivity : Activity() {
                 visibility = View.GONE
             }
             toolsPanel.addView(saveFileButton)
+            undoAiButton = actionButton("Undo last AI edit") {
+                val previous = aiUndoContent
+                if (previous != null) {
+                    fileEditor.setText(previous)
+                    aiUndoContent = null
+                    undoAiButton.visibility = View.GONE
+                    output.text = "AI edit undone. The project file was not changed."
+                }
+            }.apply { visibility = View.GONE }
+            toolsPanel.addView(undoAiButton)
             toolsPanel.addView(actionButton("Copy result") {
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("ZeroTap screen text", output.text))
@@ -324,6 +336,8 @@ class MainActivity : Activity() {
                 it.write(fileEditor.text.toString())
             } ?: throw IllegalStateException("The selected document cannot be written.")
             output.text = "Saved ${currentDocumentName ?: "selected project file"}."
+            aiUndoContent = null
+            undoAiButton.visibility = View.GONE
             toast("File saved")
         } catch (error: Exception) {
             output.text = "Save failed: ${error.localizedMessage ?: "unknown error"}"
@@ -344,6 +358,8 @@ class MainActivity : Activity() {
             }
             currentDocumentUri = uri
             currentDocumentName = name
+            aiUndoContent = null
+            undoAiButton.visibility = View.GONE
             fileEditor.setText(contents)
             fileLabel.text = "Editing: $name"
             fileLabel.visibility = View.VISIBLE
@@ -410,6 +426,10 @@ class MainActivity : Activity() {
         val text = raw.trim()
         if (text.isEmpty()) return
         val activeModel = localModel
+        val openGodotFile = currentDocumentName?.takeIf {
+            fileEditor.visibility == View.VISIBLE &&
+                it.substringAfterLast('.', "").lowercase(Locale.ROOT) in GODOT_EDITABLE_EXTENSIONS
+        }
         if (activeModel != null) {
             if (modelBusy) {
                 output.text = "ZeroTap is already processing a request."
@@ -420,7 +440,7 @@ class MainActivity : Activity() {
             output.text = "Thinking on this phone…"
             aiExecutor.execute {
                 try {
-                    val rawPlan = activeModel.understand(text)
+                    val rawPlan = activeModel.understand(text, openGodotFile)
                     val plan = JSONObject(extractJsonObject(rawPlan))
                     runOnUiThread {
                         modelBusy = false
@@ -479,6 +499,9 @@ class MainActivity : Activity() {
                 results.add(service?.readVisibleText() ?: "Enable ZeroTap screen controls first.")
                 executeModelAction(actions, index + 1, reply, results)
             }
+            "edit_open_file" -> {
+                prepareAiFileUpdate(action.optString("instruction"))
+            }
             "type_text" -> {
                 val value = action.optString("text")
                 results.add(if (value.isNotEmpty() && service?.typeIntoFocusedField(value) == true) {
@@ -529,6 +552,123 @@ class MainActivity : Activity() {
                 executeModelAction(actions, index + 1, reply, results)
             }
         }
+    }
+
+    /**
+     * Ask the on-device model for a complete replacement of the selected Godot
+     * text file. The result is previewed first and is never saved automatically.
+     */
+    private fun prepareAiFileUpdate(instruction: String) {
+        val uri = currentDocumentUri
+        val name = currentDocumentName
+        val model = localModel
+        if (uri == null || name.isNullOrBlank() || fileEditor.visibility != View.VISIBLE) {
+            output.text = "Open the Godot script you want to change using Tools, then repeat your request."
+            return
+        }
+        val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        if (extension !in GODOT_EDITABLE_EXTENSIONS) {
+            output.text = "AI code changes are limited to Godot scripts, scenes, resources and configuration files."
+            return
+        }
+        if (model == null) {
+            output.text = "Import and load the local AI model before asking ZeroTap to edit code."
+            return
+        }
+        val source = fileEditor.text.toString()
+        if (source.isBlank()) {
+            output.text = "The selected project file is empty."
+            return
+        }
+        if (source.length > MAX_AI_EDIT_SOURCE_CHARS) {
+            output.text = "This file is too large for one safe AI edit (limit 40,000 characters). Open a smaller script or ask for a narrower section."
+            return
+        }
+        if (instruction.isBlank()) {
+            output.text = "Tell ZeroTap what you want changed in $name."
+            return
+        }
+        if (modelBusy) {
+            output.text = "ZeroTap is already processing a request."
+            return
+        }
+
+        modelBusy = true
+        status.text = "Preparing a change for $name…"
+        output.text = "Reading the script and preparing a local preview…"
+        aiExecutor.execute {
+            try {
+                val raw = model.suggestFileUpdate(name, source, instruction)
+                val proposal = JSONObject(extractJsonObject(raw))
+                val summary = proposal.optString("summary", "").trim()
+                val updated = proposal.optString("updated_content", "")
+                if (updated.isBlank() || updated.length > MAX_TEXT_FILE_BYTES || '\\u0000' in updated) {
+                    throw IllegalArgumentException("The model did not return a complete valid text file.")
+                }
+                if (updated == source) {
+                    throw IllegalArgumentException(summary.ifBlank { "The model did not propose a safe change." })
+                }
+                runOnUiThread {
+                    modelBusy = false
+                    showAiFilePreview(name, source, updated, summary)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    modelBusy = false
+                    status.text = "Ready • Local AI"
+                    output.text = "Couldn't prepare a safe code change: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+        }
+    }
+
+    private fun showAiFilePreview(name: String, original: String, updated: String, summary: String) {
+        val previewRoot = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        previewRoot.addView(TextView(this).apply {
+            text = summary.ifBlank { "ZeroTap prepared a revised version of $name." } +
+                "\\n\\nReview the proposed complete file below. Applying only updates ZeroTap's editor buffer; it does not save to Godot yet."
+            textSize = 14f
+            setTextColor(0xFFE5E9F2.toInt())
+        })
+        val previewText = EditText(this).apply {
+            setText(updated)
+            textSize = 11f
+            setTextColor(0xFFE5E9F2.toInt())
+            setBackgroundColor(0xFF111A27.toInt())
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            isFocusable = false
+            isFocusableInTouchMode = false
+            isCursorVisible = false
+            setTextIsSelectable(true)
+        }
+        val previewScroll = ScrollView(this).apply {
+            addView(previewText)
+        }
+        previewRoot.addView(previewScroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(340)
+        ).apply { topMargin = dp(10) })
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Review AI changes")
+            .setView(previewRoot)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply to editor") { _, _ ->
+                aiUndoContent = original
+                fileEditor.setText(updated)
+                undoAiButton.visibility = View.VISIBLE
+                setToolsExpanded(true)
+                output.text = "AI changes are in the editor only. Review them, then press Save file and confirm to write $name."
+                status.text = "Review required • Not saved"
+            }
+            .create()
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+            (resources.displayMetrics.heightPixels * 0.82f).toInt()
+        )
     }
 
     private fun runBasicCommand(text: String) {
@@ -601,6 +741,8 @@ class MainActivity : Activity() {
         private const val MODEL_OPEN_REQUEST = 4104
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
         private const val MIN_MULTIMODAL_MODEL_BYTES = 2_000_000_000L
+        private const val MAX_AI_EDIT_SOURCE_CHARS = 40_000
+        private val GODOT_EDITABLE_EXTENSIONS = setOf("gd", "tscn", "tres", "gdshader", "shader", "cfg")
         private val TEXT_FILE_EXTENSIONS = setOf(
             "gd", "tscn", "tres", "godot", "cfg", "json", "txt", "md",
             "gdshader", "shader", "cs", "xml", "yml", "yaml", "properties"
