@@ -253,8 +253,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             val prompt = action.optString("prompt").ifBlank {
                                 "Help with this Godot development request: $request. Make reasonable assumptions and provide concrete technical feedback and code. Do not ask the user to make design decisions."
                             }
-                            visionBusy = false
-                            startChatGptTask(prompt)
+                            mainHandler.post {
+                                visionBusy = false
+                                startChatGptTask(prompt)
+                            }
                             return
                         }
                 "open_app" -> {
@@ -293,6 +295,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * accessibility. No API, API key, internet permission or ZeroTap network
      * request is used. Reading is limited to this explicitly started session.
      */
+    fun delegateToChatGpt(prompt: String) {
+        mainHandler.post { startChatGptTask(prompt) }
+    }
+
     private fun startChatGptTask(prompt: String) {
         if (chatGptActive) {
             panelResult?.text = "Already waiting for ChatGPT to finish."
