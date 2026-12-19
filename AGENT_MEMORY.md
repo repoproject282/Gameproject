@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 233d5eeaff9c851773b91fcf777f7afe018fa2a2
+- Memory checkpoint base SHA: 2fd266ec3a2ad86542e74f71af31c50a043ae586
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1177,3 +1177,11 @@
 - Exact Quaternius joint names remain verified as \`upperarm_l/r\` and \`lowerarm_l/r\`. The 60-degree/14-degree preview pose is isolated to the QA preview; gameplay flight/combat animation paths are unaffected.
 - Canonical \`Memory checkpoint base SHA\` now equals this source commit. The following memory-only commit must have \`233d5eeaff9c851773b91fcf777f7afe018fa2a2\` as its immediate first parent.
 - Protected character asset legacy blob SHA remains \`b3fd79533fdb9fcedd077744f7e120920eb6cc97\`; no workflow file or main branch was changed. Rendered verification of the warmer head fallback is pending.
+
+
+## Headless QA, lifecycle registration and Mobile/Vulkan lighting repair — 2026-12-19
+- Source commit 62b05878d67c09258f0d578730195032a7dcd4ec: moved the character preview's SKIN/RED/CYAN/BLUE vertex diagnostic counters out of the per-surface loop so the aggregate log and return dictionary compile; deferred CityEmergencyDirector's lifecycle report registration until main-scene setup has attached InGameSelfTest.
+- Source commit 2fd266ec3a2ad86542e74f71af31c50a043ae586: added a renderer-specific Mobile Forward lighting profile in scripts/environment_art_direction.gd. Mobile uses color ambient fill (0.54, 0.62, 0.78) at 0.94 energy, Filmic tonemapping, exposure 1.28, fog fill 0.60, adjustment brightness 1.02 / contrast 1.00 / saturation 1.06, and key-light energy 1.68. Compatibility retains the previous BG ambient 0.82, ACES exposure 1.08, and key-light energy 1.55.
+- CI run 50412999992 evidence: vertex counter parse errors prevented scripts/main.gd from compiling; the --self-test process then remained alive until timeout 360s because InGameSelfTest was never attached and no report was written. The same log showed the city lifecycle assertion attempting registration before the runner existed; registration is now deferred.
+- Renderer A/B evidence (Linux llvmpipe only): Compatibility mean luminance 79.341, Mobile/Vulkan 46.675, and the older city-lighting override 53.803. The new profile is a measured-data-informed compensation, but its resulting luminance is pending a new CI comparison. No physical Fold 8 brightness or performance claim is made.
+- Protected character GLB remains at blob SHA b3fd79533fdb9fcedd077744f7e120920eb6cc97. _build_high_detail_armour() was not changed or re-enabled. Main and all workflow files were left untouched.
