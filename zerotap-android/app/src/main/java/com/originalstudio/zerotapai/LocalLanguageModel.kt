@@ -92,7 +92,7 @@ class LocalLanguageModel(
         engine.close()
     }
 
-    private companion object {
+    companion object {
         @Volatile
         var active: LocalLanguageModel? = null
             private set
