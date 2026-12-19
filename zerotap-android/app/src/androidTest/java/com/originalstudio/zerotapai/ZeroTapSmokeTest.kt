@@ -539,13 +539,13 @@ class ZeroTapSmokeTest {
     fun chatGptReplyPageMergePreservesOpeningAndFinalInstructionsWhenBounded() {
         val prompt = "Please review this complete project task."
         val pages = listOf(
-            listOf("Final exact next action: run the scene on the device."),
-            listOf(prompt, "Opening design instruction.")
+            listOf("FINAL NEXT ACTION: verify on Fold 8."),
+            listOf(prompt, "Opening design instruction.", "Middle detail. ".repeat(80))
         )
-        val merged = mergeChatGptReplyPages(pages, prompt, maxChars = 90)
+        val merged = mergeChatGptReplyPages(pages, prompt, maxChars = 200)
         assertTrue(merged.promptBoundaryFound)
         assertTrue(merged.text.startsWith("Opening design instruction."))
-        assertTrue(merged.text.contains("Final exact next action"))
+        assertTrue(merged.text.endsWith("FINAL NEXT ACTION: verify on Fold 8."))
     }
 
     @Test

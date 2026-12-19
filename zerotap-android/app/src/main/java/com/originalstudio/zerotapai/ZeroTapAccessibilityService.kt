@@ -79,6 +79,8 @@ internal fun mergeChatGptReplyPages(
     return ChatGptReplyMerge(bounded, promptBoundaryFound = true)
 }
 
+private const val MAX_CHATGPT_REPLY_SCROLL_PAGES = 18
+
 private val ZERO_TAP_NON_TARGET_PACKAGE_FRAGMENTS = setOf(
     "com.android.systemui",
     "launcher",
@@ -1179,10 +1181,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             chatGptReplyReading = false
             finishChatGptTask(result)
         }
-    }
-
-    private companion object {
-        const val MAX_CHATGPT_REPLY_SCROLL_PAGES = 18
     }
 
     private fun finishChatGptTask(result: String) {
