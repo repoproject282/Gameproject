@@ -258,7 +258,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var panel: LinearLayout? = null
     private var panelResult: TextView? = null
     private var panelActivityLog: TextView? = null
+    private var panelRunSummary: TextView? = null
     private var activityStatus: String = "Ready"
+    private var currentTaskSummary: String = ""
+    private var currentActionSummary: String = "Ready"
+    private var latestUpdateSummary: String = "Waiting for a task"
+    private var runStateSummary: String = "Ready"
     private val activityHistory = mutableListOf<String>()
     private var typeInput: EditText? = null
     private var tapInput: EditText? = null
@@ -379,35 +384,79 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     /**
+     * Keeps the overlay useful without exposing screen dumps, prompts, credentials
+     * or typed field contents. MainActivity sends short progress events here.
+     */
+    private fun safeOverlayText(value: String, limit: Int = 120): String =
+        value
+            .replace(Regex("""[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"""), "[email hidden]")
+            .replace(Regex("""\b(?:\d[ -]?){13,19}\b"""), "[number hidden]")
+            .replace(Regex("""(?i)(password|passcode|api[_ -]?key)\s*[:=]\s*\S+"""), "$1: [hidden]")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+            .take(limit)
+            .ifBlank { "Not available" }
+
+    private fun isOverlayBusy(): Boolean = autonomousRunActive || chatGptActive || visionBusy
+
+    private fun refreshRunSummaryViews() {
+        panelRunSummary?.text = buildString {
+            append("STATE   ").append(runStateSummary)
+            append("\nTASK    ").append(currentTaskSummary.ifBlank { "No task details available" })
+            append("\nNOW     ").append(currentActionSummary)
+            append("\nLATEST  ").append(latestUpdateSummary)
+        }
+        panelActivityLog?.text = activityHistory.takeLast(20).joinToString("\n")
+    }
+
+    private fun refreshFloatingAssistant() {
+        bubble?.apply {
+            val busy = isOverlayBusy()
+            text = if (busy) "● " + currentActionSummary.take(24) else "ZeroTap • " + currentActionSummary.take(18)
+            contentDescription = if (busy) {
+                "ZeroTap running. Current action: " + currentActionSummary + ". Tap to expand activity and Stop controls. Long press for emergency stop."
+            } else {
+                "ZeroTap status: " + currentActionSummary + ". Tap to open the activity panel."
+            }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(22).toFloat()
+                setColor(if (busy) 0xEE8B2929.toInt() else 0xEE205A9E.toInt())
+                setStroke(dp(1), if (busy) 0xFFFFB8B8.toInt() else 0xFFB8D7FF.toInt())
+            }
+        }
+    }
+
+    /**
      * Adds a user-visible status event. Callers must pass short action summaries,
      * never screen dumps, prompts, credentials, or typed field contents.
      */
     fun postActivity(message: String) {
-        val safeMessage = message
-            .replace(Regex("""[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"""), "[email hidden]")
-            .replace(Regex("""\b(?:\d[ -]?){13,19}\b"""), "[number hidden]")
-            .take(140)
-            .ifBlank { "Working" }
+        val safeMessage = safeOverlayText(message, 140)
         mainHandler.post {
             activityStatus = safeMessage
+            currentActionSummary = safeMessage.take(100)
+            latestUpdateSummary = safeMessage.take(120)
+            runStateSummary = when {
+                safeMessage.contains("blocked", ignoreCase = true) -> "Safety blocked"
+                safeMessage.contains("stopped", ignoreCase = true) -> "Stopped"
+                safeMessage.contains("paused", ignoreCase = true) -> "Paused"
+                safeMessage.contains("recover", ignoreCase = true) ||
+                    safeMessage.contains("retry", ignoreCase = true) -> "Recovering"
+                isOverlayBusy() -> "Running"
+                else -> "Ready"
+            }
             val stamp = android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis())
             activityHistory.add("$stamp  $safeMessage")
             while (activityHistory.size > 60) activityHistory.removeAt(0)
-            bubble?.apply {
-                text = if (autonomousRunActive || chatGptActive || visionBusy) "STOP" else safeMessage.take(18)
-                contentDescription = if (autonomousRunActive || chatGptActive || visionBusy) {
-                    "ZeroTap is running. Tap here to stop all automation immediately."
-                } else {
-                    "ZeroTap activity: $safeMessage. Tap to view the activity log."
-                }
-            }
-            panelActivityLog?.text = activityHistory.takeLast(20).joinToString("\n")
+            refreshRunSummaryViews()
+            refreshFloatingAssistant()
             if (bubble == null && panel == null) showFloatingAssistant()
         }
     }
 
     private fun refreshActivityLog() {
-        panelActivityLog?.text = activityHistory.takeLast(20).joinToString("\n")
+        refreshRunSummaryViews()
     }
 
     private fun safeAddView(view: View, params: WindowManager.LayoutParams): Boolean {
@@ -430,22 +479,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     /** Called when MainActivity begins a new user-authorised autonomous run. */
-    fun beginAutonomousRun() {
+    fun beginAutonomousRun(task: String = "") {
         automationGate.begin()
         autonomousRunActive = true
-        if (bubble == null) {
-            showFloatingAssistant()
-        } else {
-            bubble?.apply {
-                text = "STOP"
-                contentDescription = "ZeroTap is running. Tap here to stop all automation immediately."
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0xFFC62828.toInt())
-                    setStroke(dp(2), 0xFFFFCDD2.toInt())
-                }
-            }
-        }
+        if (task.isNotBlank()) currentTaskSummary = safeOverlayText(task, 120)
+        currentActionSummary = "Starting task"
+        latestUpdateSummary = "Task accepted by the on-device coordinator"
+        runStateSummary = "Running"
+        if (bubble == null) showFloatingAssistant()
+        refreshRunSummaryViews()
+        refreshFloatingAssistant()
     }
 
     /** Invalidate queued tasks synchronously so callbacks cannot revive after Stop. */
@@ -453,6 +496,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         automationGate.stop()
         autonomousRunActive = false
         chatGptActive = false
+        runStateSummary = "Stopped"
+        currentActionSummary = "Stopped by user"
+        latestUpdateSummary = "No further actions will be taken"
         mainHandler.removeCallbacks(chatGptPollRunnable)
         chatGptSessionGeneration = 0L
         chatGptPackageName = null
@@ -486,6 +532,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelLayoutParams = null
         panelResult = null
         panelActivityLog = null
+        panelRunSummary = null
         typeInput = null
         tapInput = null
         showFloatingAssistant()
@@ -504,31 +551,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (bubble != null) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val chip = TextView(this).apply {
-            text = if (autonomousRunActive || chatGptActive || visionBusy) "STOP" else activityStatus.take(18)
-            textSize = 9.5f
-            maxLines = 3
+            textSize = 11f
+            maxLines = 2
             setTextColor(0xFFFFFFFF.toInt())
-            gravity = Gravity.CENTER
-            contentDescription = if (autonomousRunActive || chatGptActive || visionBusy) {
-                "ZeroTap is running. Tap here to stop all automation immediately."
-            } else {
-                "ZeroTap activity: $activityStatus. Tap to view the activity log."
-            }
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(if (autonomousRunActive || chatGptActive || visionBusy) 0xFFC62828.toInt() else 0xFF246BCE.toInt())
-                setStroke(dp(2), 0xFFB8D7FF.toInt())
-            }
-            setOnClickListener {
-                if (autonomousRunActive || chatGptActive || visionBusy) requestEmergencyStop() else showPanel()
-            }
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setOnClickListener { showPanel() }
             setOnLongClickListener {
-                requestEmergencyStop()
+                if (isOverlayBusy()) requestEmergencyStop() else showPanel()
                 true
             }
         }
         val params = WindowManager.LayoutParams(
-            dp(64), dp(64),
+            dp(224), dp(56),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
@@ -537,6 +572,47 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             x = dp(12)
             y = dp(170)
         }
+
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = params.x
+        var startY = params.y
+        var dragging = false
+        chip.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    dragging = false
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val deltaX = event.rawX - downRawX
+                    val deltaY = event.rawY - downRawY
+                    if (!dragging && (kotlin.math.abs(deltaX) > dp(8) || kotlin.math.abs(deltaY) > dp(8))) {
+                        dragging = true
+                    }
+                    if (dragging) {
+                        val maxX = (resources.displayMetrics.widthPixels - chip.width).coerceAtLeast(0)
+                        val maxY = (resources.displayMetrics.heightPixels - chip.height).coerceAtLeast(0)
+                        params.x = (startX - deltaX.toInt()).coerceIn(0, maxX)
+                        params.y = (startY + deltaY.toInt()).coerceIn(0, maxY)
+                        try { windowManager?.updateViewLayout(chip, params) } catch (_: Exception) { }
+                        true
+                    } else false
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    val consumedDrag = dragging
+                    dragging = false
+                    consumedDrag
+                }
+                else -> false
+            }
+        }
+        refreshFloatingAssistant()
         if (!safeAddView(chip, params)) return
         bubble = chip
     }
@@ -567,6 +643,22 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         header.addView(makeButton("×") { hidePanel() })
         root.addView(header)
+
+        panelRunSummary = TextView(this).apply {
+            textSize = 12f
+            maxLines = 8
+            setTextColor(0xFFE4ECF8.toInt())
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = GradientDrawable().apply {
+                setColor(0xFF142438.toInt())
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF324B69.toInt())
+            }
+        }
+        root.addView(panelRunSummary, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(6) })
+        refreshRunSummaryViews()
 
         root.addView(makeButton("STOP RUNNING  •  EMERGENCY STOP") { requestEmergencyStop() }.apply {
             textSize = 13f
@@ -640,6 +732,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (!safeAddView(root, params)) { showFloatingAssistant(); return }
         panel = root
         panelLayoutParams = params
+        refreshRunSummaryViews()
     }
 
     private fun launchTaskCoordinator(request: String) {
@@ -650,8 +743,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelLayoutParams = null
         panelResult = null
         panelActivityLog = null
+        panelRunSummary = null
         typeInput = null
         tapInput = null
+        showFloatingAssistant()
 
         val intent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -1688,6 +1783,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelLayoutParams = null
         panelResult = null
         panelActivityLog = null
+        panelRunSummary = null
         typeInput = null
         tapInput = null
         focusedTargetInput?.recycle()
