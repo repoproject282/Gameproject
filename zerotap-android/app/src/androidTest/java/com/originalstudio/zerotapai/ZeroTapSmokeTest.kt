@@ -370,4 +370,25 @@ class ZeroTapSmokeTest {
     }
 
 
+
+    @Test
+    fun legacyUnderstandInputIsBoundedAndPreservesItsBeginningAndFinalInstruction() {
+        val request = "START " + "detail ".repeat(700) + "KEEP FINAL ACTION"
+        val prompt = buildBoundedUnderstandMessage(request, "agent_test_holofoil/holofoil_material.gdshader")
+        assertTrue(prompt.length < 3600)
+        assertTrue(prompt.contains("START"))
+        assertTrue(prompt.contains("KEEP FINAL ACTION"))
+        assertTrue(prompt.contains("agent_test_holofoil/holofoil_material.gdshader"))
+    }
+
+    @Test
+    fun wholeFileEditRejectsSourceThatCannotFitTheSmallModelContext() {
+        assertEquals(null, localEditSourceBlocker("x".repeat(MAX_LOCAL_EDIT_SOURCE_CHARS)))
+        val blocker = localEditSourceBlocker("x".repeat(MAX_LOCAL_EDIT_SOURCE_CHARS + 1))
+        assertTrue(blocker?.contains("Do not truncate or overwrite it") == true)
+        assertTrue(blocker?.contains("smaller isolated") == true)
+        assertTrue(MAX_LOCAL_EDIT_INSTRUCTION_CHARS <= 1200)
+    }
+
+
 }

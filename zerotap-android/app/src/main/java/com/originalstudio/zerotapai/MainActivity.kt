@@ -1456,8 +1456,8 @@ class MainActivity : Activity() {
             reportAiEditBlocker("The selected project file is empty.")
             return
         }
-        if (source.length > MAX_AI_EDIT_SOURCE_CHARS) {
-            reportAiEditBlocker("The selected file is larger than the safe editing limit. A smaller targeted file is needed.")
+        if (source.length > MAX_LOCAL_EDIT_SOURCE_CHARS) {
+            reportAiEditBlocker("The selected file is larger than Gemma's safe full-file context budget. The original is unchanged; ask GPT to use a smaller isolated resource/test file.")
             return
         }
         if (instruction.isBlank()) {
@@ -1670,7 +1670,7 @@ class MainActivity : Activity() {
         private const val MAX_PROJECT_INDEX_FILES = 120
         private const val MAX_PROJECT_INDEX_DEPTH = 6
         private const val MIN_MULTIMODAL_MODEL_BYTES = 2_000_000_000L
-        private const val MAX_AI_EDIT_SOURCE_CHARS = 40_000
+
         private val GODOT_EDITABLE_EXTENSIONS = setOf("gd", "tscn", "tres", "gdshader", "shader", "cfg")
         private val TEXT_FILE_EXTENSIONS = setOf(
             "gd", "tscn", "tres", "godot", "cfg", "json", "txt", "md",
