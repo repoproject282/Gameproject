@@ -85,6 +85,7 @@ class ZeroTapSmokeTest {
             onView(withText("Tools and setup  ▾")).perform(click())
             onView(withText("Read screen")).perform(scrollTo(), click())
             onView(withText(containsString("Enable ZeroTap accessibility controls first.")))
+                .perform(scrollTo())
                 .check(matches(isDisplayed()))
         }
     }
@@ -302,7 +303,8 @@ class ZeroTapSmokeTest {
         assertTrue(prompt.contains("Add a short boost burst and cooldown."))
         assertTrue(prompt.contains("no visible parse error"))
         assertTrue(prompt.contains("Do not assume the Godot runtime reloaded"))
-        assertTrue(prompt.contains("next concrete, highest-value improvement"))
+        assertTrue(prompt.contains("exactly one next concrete action"))
+        assertTrue(prompt.contains("implementation/verification instructions"))
     }
 
     @Test
