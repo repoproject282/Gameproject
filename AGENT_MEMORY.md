@@ -1231,3 +1231,14 @@
 - Build/test status for commit `d50ca1a6248c1e3d6b9d87d172d1272338456497`: CI run not yet surfaced at the time of this note. Do not claim compilation/emulator tests pass until confirmed.
 - Approval boundary remains: a proposed file edit is previewed and the user explicitly approves saving before the result is written back to the selected project file. This is an intentional confirmation for file overwrite, not a request for design advice.
 - Physical Samsung Galaxy Z Fold 8 testing and the full live ChatGPT → Godot → ChatGPT repeated loop remain unverified until device testing.
+
+## Dropbox phone-UI file handling — 2026-12-19
+
+- User clarified that ZeroTap should use the Dropbox app already installed on their phone by opening it and navigating its UI. Do not add a Dropbox API/SDK, OAuth integration, or Internet permission just for Dropbox.
+- Source commit `20336b4dfc0217c397ab75f94f3ffc63584ea9a1` updates the local coordinator instructions to treat Dropbox as a normal installed app opened through Android Accessibility and the document picker.
+- Planner now describes upload when GPT hits an attachment limit, download when GPT supplies a Dropbox file, visible-state verification of transfers, and a compact source/filename/destination/status ledger.
+- Do not change restricted/private Dropbox links to "anyone with the link" or broader external access without user approval. Do not delete anything other than an exact named/location-verified item, and retain confirmation before the Delete action.
+- Regression instrumentation test verifies the Dropbox UI workflow guidance and confirms this does not require an API permission.
+- Verified iterative Godot→GPT feedback-loop build and configured emulator suite: GitHub Actions run `50519297310` succeeded for source commit `d50ca1a6248c1e3d6b9d87d172d1272338456497`.
+- Dropbox UI workflow source commit `20336b4dfc0217c397ab75f94f3ffc63584ea9a1` is committed; its own CI result not yet confirmed. Do not claim Dropbox workflow has passed emulator tests until its run completes.
+- Physical Samsung Galaxy Z Fold 8 verification remains outstanding.
