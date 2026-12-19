@@ -59,6 +59,43 @@ internal fun chatGptPromptIsVisible(lines: List<String>, promptAnchor: String): 
         normaliseChatGptAnchor(lines.joinToString("")).contains(normalisedAnchor)
 }
 
+/**
+ * The prompt must be visible before text is treated as a GPT reply. This avoids
+ * mistaking the user's own long/split prompt for a stable assistant response.
+ * Keep short code and bullet lines; only the pre-prompt content is discarded.
+ */
+internal fun extractFreshChatGptReplyLines(
+    currentLines: List<String>,
+    baselineLines: Set<String>,
+    promptAnchor: String
+): List<String> {
+    val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
+    if (normalisedAnchor.isBlank()) return emptyList()
+    val freshLines = currentLines.filter { it.isNotBlank() && it !in baselineLines }
+    val normalisedLines = freshLines.map { normaliseChatGptAnchor(it) }
+    val anchorStart = normalisedLines.joinToString("").indexOf(normalisedAnchor)
+    if (anchorStart < 0) return emptyList()
+
+    val anchorEnd = anchorStart + normalisedAnchor.length
+    var consumedBeforeLine = 0
+    for (index in normalisedLines.indices) {
+        val lineLength = normalisedLines[index].length
+        if (anchorEnd <= consumedBeforeLine + lineLength) {
+            val charactersConsumedOnLine = (anchorEnd - consumedBeforeLine).coerceIn(0, lineLength)
+            return buildList {
+                val sameLineTail = textAfterNonWhitespaceCharacters(
+                    freshLines[index],
+                    charactersConsumedOnLine
+                )
+                if (sameLineTail.isNotBlank()) add(sameLineTail)
+                addAll(freshLines.drop(index + 1).filter { it.isNotBlank() })
+            }
+        }
+        consumedBeforeLine += lineLength
+    }
+    return emptyList()
+}
+
 /** Remove only the repeated viewport overlap; preserve repeated text elsewhere. */
 private fun appendChatGptPageWithoutOverlap(target: MutableList<String>, page: List<String>) {
     val cleanPage = page.map { it.trim() }.filter { it.isNotEmpty() }
@@ -1086,12 +1123,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val generating = lower.contains("stop generating") ||
                 lower.contains("stop response") || lower.contains("stop streaming") ||
                 lower.contains("cancel response")
-            val newLines = lines.filter { line ->
-                line !in chatGptBaselineLines &&
-                    !line.contains(chatGptPrompt.take(80), ignoreCase = true) &&
-                    line.length >= 18
-            }
-            val response = newLines.joinToString("\n").take(16000).trim()
+            val responseLines = extractFreshChatGptReplyLines(
+                currentLines = lines.toList(),
+                baselineLines = chatGptBaselineLines,
+                promptAnchor = chatGptReplyPromptAnchor.ifBlank { chatGptPrompt.take(40) }
+            )
+            val response = responseLines.joinToString("\n").take(16000).trim()
             val elapsed = System.currentTimeMillis() - chatGptStartedAt
 
             if (!generating && elapsed >= 4500L && response.length >= 50) {

@@ -546,6 +546,48 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun chatGptReplyReadinessIgnoresPromptAndKeepsShortCodeLines() {
+        val prompt = "Create the isolated holographic foil scene and test it."
+        val lines = listOf(
+            "Create the isolated holographic foil scene and test it.",
+            "extends Node3D",
+            "func _ready():",
+            "pass"
+        )
+        val reply = extractFreshChatGptReplyLines(lines, emptySet(), prompt)
+        assertEquals(listOf("extends Node3D", "func _ready():", "pass"), reply)
+    }
+
+    @Test
+    fun chatGptReplyReadinessFindsSplitPromptAndKeepsSameNodeTail() {
+        val prompt = "Create the full test scene now."
+        val lines = listOf(
+            "Create the full",
+            "test scene now. Assistant first sentence.",
+            "func _ready():",
+            "pass"
+        )
+        val reply = extractFreshChatGptReplyLines(lines, emptySet(), prompt)
+        assertEquals(listOf("Assistant first sentence.", "func _ready():", "pass"), reply)
+    }
+
+    @Test
+    fun chatGptReplyReadinessDoesNotUseOldBaselineText() {
+        val prompt = "Please review the latest code."
+        val lines = listOf(
+            "Old assistant answer from before this handoff.",
+            prompt,
+            "New assistant answer."
+        )
+        val reply = extractFreshChatGptReplyLines(
+            lines,
+            setOf("Old assistant answer from before this handoff."),
+            prompt
+        )
+        assertEquals(listOf("New assistant answer."), reply)
+    }
+
+    @Test
     fun chatGptPromptBoundaryCanBeSplitAcrossAccessibilityTextNodes() {
         val prompt = "Continue the user goal and create the complete test scene."
         val pagesBottomToTop = listOf(
