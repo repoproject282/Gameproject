@@ -7,7 +7,7 @@ pluginManagement {
             maven { url = uri("https://storage.googleapis.com/r8-releases/raw") }
         }
         dependencies {
-            classpath("com.android.tools:r8:8.13.25")
+            classpath("com.android.tools:r8:9.1.29")
         }
     }
     repositories {
