@@ -518,14 +518,16 @@ class MainActivity : Activity() {
             val pendingDraft = pendingEditDraftFile()
             val savedDraftUri = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
                 .getString(KEY_DRAFT_URI, null)
-            if (autonomousAwaitingSave && pendingDraft.exists() && savedDraftUri == uri.toString()) {
+            val restoredDraft = autonomousAwaitingSave &&
+                pendingDraft.exists() && savedDraftUri == uri.toString()
+            if (restoredDraft) {
                 fileEditor.setText(pendingDraft.readText(Charsets.UTF_8))
-                output.text = "Restored the approved, unsaved edit for $name. Review it and confirm Save file to continue."
             } else {
-                if (autonomousAwaitingSave && savedDraftUri != uri.toString()) {
+                if (autonomousAwaitingSave) {
                     autonomousAwaitingSave = false
-                    autonomousLastSpecialistReply = "The previous unsaved draft belonged to a different file. The selected source file was reloaded; prepare the edit again before saving."
+                    autonomousLastSpecialistReply = "The previous unsaved draft could not be restored for this file. The source file was reloaded; prepare the edit again before saving."
                     pendingDraft.delete()
+                    getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit().remove(KEY_DRAFT_URI).apply()
                     persistAutonomousCheckpoint()
                 }
                 fileEditor.setText(contents)
@@ -535,7 +537,11 @@ class MainActivity : Activity() {
             fileEditor.visibility = View.VISIBLE
             saveFileButton.visibility = View.VISIBLE
             setToolsExpanded(true)
-            output.text = "File opened. Review your changes, then confirm before saving."
+            output.text = if (restoredDraft) {
+                "Restored the approved, unsaved edit for $name. Review it and confirm Save file to continue."
+            } else {
+                "File opened. Review your changes, then confirm before saving."
+            }
         } catch (error: Exception) {
             output.text = "Open failed: ${error.localizedMessage ?: "unknown error"}"
         }
@@ -1095,6 +1101,7 @@ class MainActivity : Activity() {
         if (autonomousInProgress) {
             autonomousAwaitingSave = false
             autonomousLastSpecialistReply = message
+            persistAutonomousCheckpoint()
             mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
         }
     }
@@ -1161,6 +1168,7 @@ class MainActivity : Activity() {
                     output.text = "Couldn't prepare a safe code change: ${error.localizedMessage ?: "unknown error"}"
                     if (autonomousInProgress) {
                         autonomousLastSpecialistReply = output.text.toString()
+                        persistAutonomousCheckpoint()
                         mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
                     }
                 }
