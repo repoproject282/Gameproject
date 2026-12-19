@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.app.AlertDialog
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
@@ -22,6 +24,9 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var output: TextView
     private lateinit var commandInput: EditText
+    private lateinit var fileEditor: EditText
+    private lateinit var fileLabel: TextView
+    private var currentDocumentUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +68,26 @@ class MainActivity : Activity() {
         root.addView(status)
         root.addView(commandInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(actionButton("Run typed command") { runCommand(commandInput.text.toString()) })
+        root.addView(actionButton("Open Godot script / project file") { openProjectFile() })
+        fileLabel = TextView(this).apply {
+            text = "No project file open"
+            textSize = 12f
+            setTextColor(0xFFB9C7DA.toInt())
+            setPadding(0, 8, 0, 4)
+        }
+        root.addView(fileLabel)
+        fileEditor = EditText(this).apply {
+            hint = "Selected file contents appear here. Review edits before saving."
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF8793A5.toInt())
+            gravity = Gravity.TOP or Gravity.START
+            setTextIsSelectable(true)
+            setPadding(12, 10, 12, 10)
+            setBackgroundColor(0xFF151D2A.toInt())
+            minLines = 5
+        }
+        root.addView(fileEditor, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(190)))
+        root.addView(actionButton("Save file (confirm before overwrite)") { confirmSaveProjectFile() })
         root.addView(actionButton("Read visible screen text") { runCommand("read screen") })
         root.addView(actionButton("Copy latest result") {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -79,6 +104,60 @@ class MainActivity : Activity() {
         })
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun openProjectFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, FILE_OPEN_REQUEST)
+    }
+
+    private fun confirmSaveProjectFile() {
+        val uri = currentDocumentUri
+        if (uri == null) {
+            toast("Open a project file first.")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Overwrite selected file?")
+            .setMessage("This writes the editor contents back to the selected file. Make sure you have reviewed the changes.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save file") { _, _ -> saveProjectFile(uri) }
+            .show()
+    }
+
+    private fun saveProjectFile(uri: Uri) {
+        try {
+            contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
+                it.write(fileEditor.text.toString())
+            } ?: throw IllegalStateException("The selected document cannot be written.")
+            output.text = "Saved selected project file."
+            toast("File saved")
+        } catch (error: Exception) {
+            output.text = "Save failed: ${error.localizedMessage ?: "unknown error"}"
+        }
+    }
+
+    private fun loadProjectFile(uri: Uri) {
+        try {
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IllegalStateException("The selected document cannot be read.")
+            if (bytes.size > 2 * 1024 * 1024) {
+                toast("For safety, ZeroTap currently opens text files up to 2 MB.")
+                return
+            }
+            currentDocumentUri = uri
+            fileEditor.setText(String(bytes, Charsets.UTF_8))
+            fileLabel.text = "Editing: ${uri.lastPathSegment ?: "selected file"}"
+            output.text = "File opened. Review changes, then explicitly confirm before saving."
+        } catch (error: Exception) {
+            output.text = "Open failed: ${error.localizedMessage ?: "unknown error"}"
+        }
     }
 
     private fun actionButton(label: String, action: () -> Unit) = Button(this).apply {
@@ -100,6 +179,13 @@ class MainActivity : Activity() {
     @Deprecated("Legacy activity result used for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == FILE_OPEN_REQUEST && resultCode == RESULT_OK) {
+            val uri = data?.data
+            if (uri != null) {
+                try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: SecurityException) { }
+                loadProjectFile(uri)
+            }
+        }
         if (requestCode == VOICE_REQUEST && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
             if (!spoken.isNullOrBlank()) runCommand(spoken)
@@ -162,5 +248,5 @@ class MainActivity : Activity() {
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-    companion object { private const val VOICE_REQUEST = 4102 }
+    companion object { private const val VOICE_REQUEST = 4102; private const val FILE_OPEN_REQUEST = 4103 }
 }
