@@ -655,7 +655,6 @@ class MainActivity : Activity() {
                     autonomousLastSpecialistReply = "No project file is open in ZeroTap yet. The visible screen did not expose a selected editable source file."
                     mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
                 } else {
-                    autonomousAwaitingSave = true
                     prepareAiFileUpdate(action.optString("instruction").ifBlank { autonomousTask })
                 }
             }
@@ -926,7 +925,9 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this)
             .setTitle("Review AI changes")
             .setView(previewRoot)
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ ->
+                if (autonomousInProgress) finishAutonomousTask("The proposed file edit was declined. The task was paused without saving.")
+            }
             .setPositiveButton("Apply to editor") { _, _ ->
                 aiUndoContent = original
                 fileEditor.setText(updated)
