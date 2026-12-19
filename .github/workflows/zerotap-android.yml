@@ -34,9 +34,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          api-level: 35
-          build-tools: 35.0.0
-          packages: platform-tools
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
           accept-android-sdk-licenses: true
 
       - name: Set up Gradle 8.9
@@ -46,6 +44,8 @@ jobs:
 
       - name: Run Android emulator smoke tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
