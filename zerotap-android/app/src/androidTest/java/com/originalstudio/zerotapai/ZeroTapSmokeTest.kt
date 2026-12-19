@@ -78,4 +78,24 @@ class ZeroTapSmokeTest {
             serviceNames.any { it.endsWith("ZeroTapAccessibilityService") }
         )
     }
+    @Test
+    fun autonomousActionGuardStopsOnlyAfterRepeatedActionWithoutProgress() {
+        val guard = AutonomousActionGuard()
+        assertFalse("First attempt must be allowed", guard.shouldStop("tap:Continue"))
+        assertFalse("First repeat must be allowed for recovery", guard.shouldStop("tap:Continue"))
+        assertFalse("Second repeat must be allowed for recovery", guard.shouldStop("tap:Continue"))
+        assertTrue("Third consecutive repeat must stop the loop", guard.shouldStop("tap:Continue"))
+    }
+
+    @Test
+    fun autonomousActionGuardResetsWhenPlannerChoosesDifferentAction() {
+        val guard = AutonomousActionGuard()
+        repeat(2) { assertFalse(guard.shouldStop("tap:Continue")) }
+        assertFalse("A different action resets the repeat counter", guard.shouldStop("open:Godot"))
+        repeat(3) { assertFalse(guard.shouldStop("open:Godot")) }
+        assertTrue(guard.shouldStop("open:Godot"))
+        guard.reset()
+        assertFalse("A new task starts with a clean guard", guard.shouldStop("open:Godot"))
+    }
+
 }
