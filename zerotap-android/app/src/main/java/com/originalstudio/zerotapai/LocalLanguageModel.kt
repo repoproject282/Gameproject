@@ -83,7 +83,7 @@ internal fun detectExplicitSpecialistDirective(task: String): ExplicitSpecialist
 
     val prompt = when {
         explicitGodotBuildRequest ->
-            "Act as the technical lead for this Godot development task: \${task.trim().take(1200)}. First inspect the task context available in this conversation, then give ZeroTap a practical staged plan, the exact first implementation step, required Godot files/assets, and how to verify the result. Keep the original goal active across iterations. Do not ask the user to repeat context or claim you changed files yourself."
+            "Act as the technical lead for this Godot development task: ${task.trim().take(1200)}. First inspect the task context available in this conversation, then give ZeroTap a practical staged plan, the exact first implementation step, required Godot files/assets, and how to verify the result. Keep the original goal active across iterations. Do not ask the user to repeat context or claim you changed files yourself."
         Regex("\\b(continue|carry on|keep going|follow|do what|as it says)\\b").containsMatchIn(lower) ->
             "Continue the current task in this conversation. Give ZeroTap the next concrete action or instruction to carry out. Use the conversation context already available and do not ask the user to repeat it."
         Regex("\\b(review|check|critique)\\b").containsMatchIn(lower) ->
