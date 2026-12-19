@@ -1167,7 +1167,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     prepared.recycle()
                     visionExecutor.execute {
                         val description = try {
-                            model.describeImage(bytes, "Describe the current Android app screen for ZeroTap autonomous coordination. Read visible text, tabs, dialogs, errors, filenames, editor content and controls. State what appears to be happening and the most useful next visible action. Do not guess.").trim().ifBlank { "No reliable screen description was produced." }
+                            val turbo = TurboVisionModel.active
+                            if (turbo != null) {
+                                turbo.describeScreen(bytes).trim().ifBlank { "Turbo did not produce a reliable screen description." }
+                            } else {
+                                model.describeImage(bytes, "Describe the current Android app screen for ZeroTap autonomous coordination. Read visible text, tabs, dialogs, errors, filenames, editor content and controls. State what appears to be happening and the most useful next visible action. Do not guess.").trim().ifBlank { "No reliable screen description was produced." }
+                            }
                         } catch (error: Exception) { "SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Local screen analysis failed."}" }
                         mainHandler.post {
                             visionBusy = false
