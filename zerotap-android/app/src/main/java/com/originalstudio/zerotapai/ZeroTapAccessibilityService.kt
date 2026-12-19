@@ -29,6 +29,48 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
+private val ZERO_TAP_NON_TARGET_PACKAGE_FRAGMENTS = setOf(
+    "com.android.systemui",
+    "launcher",
+    "inputmethod",
+    "keyboard",
+    "honeyboard",
+    "documentsui",
+    "filemanager",
+    "myfiles",
+    "settings",
+    "sidegesture",
+    "onehand",
+    "goodlock",
+    "themepark",
+    "keysafe",
+    "navstar",
+    "quickstar",
+    "lockstar",
+    "wonderland",
+    "edgepanel",
+    "taskedge"
+)
+
+/**
+ * System/OEM gesture and customisation screens must never become the app
+ * ZeroTap returns to between autonomous steps. In particular, Samsung
+ * One Hand Operation+ uses a sidegesture package, not a package name that
+ * contains "settings".
+ */
+internal fun shouldRememberExternalPackage(
+    packageName: String,
+    ownPackageName: String,
+    assistantPackages: Set<String>
+): Boolean {
+    val normalized = packageName.lowercase()
+    if (normalized.isBlank() ||
+        normalized == ownPackageName.lowercase() ||
+        assistantPackages.any { it.equals(packageName, ignoreCase = true) }
+    ) return false
+    return ZERO_TAP_NON_TARGET_PACKAGE_FRAGMENTS.none { normalized.contains(it) }
+}
+
 /**
  * User-enabled Android accessibility bridge.
  * Screen text is queried only on demand; no background capture or upload.
@@ -83,18 +125,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         // Remember the app the user was working in before opening ZeroTap.
         // Ignore ZeroTap itself, ChatGPT, Android system UI, launchers and keyboards.
-        if (eventPackage != packageName &&
-            !eventPackage.startsWith("com.android.systemui") &&
-            !eventPackage.contains("launcher", ignoreCase = true) &&
-            !eventPackage.contains("inputmethod", ignoreCase = true) &&
-            !eventPackage.contains("keyboard", ignoreCase = true) &&
-            !eventPackage.contains("honeyboard", ignoreCase = true) &&
-            !eventPackage.contains("documentsui", ignoreCase = true) &&
-            !eventPackage.contains("filemanager", ignoreCase = true) &&
-            !eventPackage.contains("myfiles", ignoreCase = true) &&
-            !eventPackage.contains("settings", ignoreCase = true) &&
-            eventPackage != chatGptPackageName &&
-            eventPackage !in knownAssistantPackages
+        if (shouldRememberExternalPackage(eventPackage, packageName, knownAssistantPackages) &&
+            eventPackage != chatGptPackageName
         ) {
             lastExternalPackageName = eventPackage
         }
@@ -426,7 +458,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     /** Return to the app that was active before ZeroTap/ChatGPT handled the task. */
     fun returnToLastExternalApp(): Boolean {
         val target = lastExternalPackageName ?: return false
-        if (target == packageName || target in knownAssistantPackages) return false
+        if (!shouldRememberExternalPackage(target, packageName, knownAssistantPackages)) {
+            lastExternalPackageName = null
+            return false
+        }
         val launch = packageManager.getLaunchIntentForPackage(target) ?: return false
         return try {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -447,7 +482,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun delegateToAssistant(appLabel: String, prompt: String, onComplete: ((String) -> Unit)? = null) {
         mainHandler.post {
-            val previousPackage = lastExternalPackageName?.takeIf { it != packageName && it != chatGptPackageName && it !in knownAssistantPackages }
+            val previousPackage = lastExternalPackageName?.takeIf {
+                shouldRememberExternalPackage(it, packageName, knownAssistantPackages)
+            }
             val previousLaunch = previousPackage?.let { packageManager.getLaunchIntentForPackage(it) }
             if (previousPackage != null && previousLaunch != null) {
                 try {
@@ -457,7 +494,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 } catch (error: Exception) {
                     reportHandoffFailure("Could not return to the app you were using: ${error.localizedMessage ?: "unknown error"}.", onComplete)
                 }
-            } else reportHandoffFailure("Open the app you want ZeroTap to work on first, then start the task again.", onComplete)
+            } else {
+                // The current task may already contain an observation from ZeroTap.
+                // Do not block GPT/Gemini handoff just because there is no safe
+                // previously remembered app to reopen.
+                startAssistantTask(appLabel, prompt, onComplete)
+            }
         }
     }
     private fun reportHandoffFailure(message: String, onComplete: ((String) -> Unit)? = null) {

@@ -92,10 +92,35 @@ class ZeroTapSmokeTest {
         val guard = AutonomousActionGuard()
         repeat(2) { assertFalse(guard.shouldStop("tap:Continue")) }
         assertFalse("A different action resets the repeat counter", guard.shouldStop("open:Godot"))
-        repeat(3) { assertFalse(guard.shouldStop("open:Godot")) }
+        // The explicit different-action call above is the first attempt.
+        // Only the next two retries are allowed; the third retry must stop.
+        repeat(2) { assertFalse(guard.shouldStop("open:Godot")) }
         assertTrue(guard.shouldStop("open:Godot"))
         guard.reset()
         assertFalse("A new task starts with a clean guard", guard.shouldStop("open:Godot"))
     }
+
+    @Test
+    fun samsungGestureAndGoodLockPackagesAreNotRememberedAsTaskTargets() {
+        val own = "com.originalstudio.zerotapai"
+        val assistants = setOf("com.openai.chatgpt", "com.google.android.apps.bard")
+        assertFalse(shouldRememberExternalPackage("com.samsung.android.sidegesturepad", own, assistants))
+        assertFalse(shouldRememberExternalPackage("com.samsung.android.goodlock", own, assistants))
+        assertFalse(shouldRememberExternalPackage("com.android.settings", own, assistants))
+        assertFalse(shouldRememberExternalPackage(own, own, assistants))
+        assertFalse(shouldRememberExternalPackage("com.openai.chatgpt", own, assistants))
+    }
+
+    @Test
+    fun normalAppsRemainEligibleAsTaskTargets() {
+        assertTrue(
+            shouldRememberExternalPackage(
+                "com.android.chrome",
+                "com.originalstudio.zerotapai",
+                setOf("com.openai.chatgpt", "com.google.android.apps.bard")
+            )
+        )
+    }
+
 
 }
