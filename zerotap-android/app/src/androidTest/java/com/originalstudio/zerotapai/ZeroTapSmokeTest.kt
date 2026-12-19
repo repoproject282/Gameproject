@@ -573,6 +573,21 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun chatGptPromptAndFirstReplyTextInSameAccessibilityNodeAreBothKept() {
+        val prompt = "Review the complete implementation and suggest the next improvement."
+        val merged = mergeChatGptReplyPages(
+            pagesBottomToTop = listOf(
+                listOf("Later answer section."),
+                listOf(prompt + " First assistant sentence in the same node.")
+            ),
+            promptAnchor = prompt
+        )
+        assertTrue(merged.promptBoundaryFound)
+        assertTrue(merged.text.startsWith("First assistant sentence in the same node."))
+        assertTrue(merged.text.contains("Later answer section."))
+    }
+
+    @Test
     fun chatGptReplyPagesReportIncompleteWhenPromptBoundaryWasNotFound() {
         val pages = listOf(
             listOf("Only the currently visible tail of the answer."),

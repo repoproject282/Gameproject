@@ -39,6 +39,17 @@ internal data class ChatGptReplyMerge(
  * Pages are supplied in bottom-to-top order; use the new user prompt as a hard
  * boundary so older conversation history is never mistaken for the new answer.
  */
+private fun textAfterNonWhitespaceCharacters(value: String, characterCount: Int): String {
+    if (characterCount <= 0) return value.trim()
+    var consumed = 0
+    var index = 0
+    while (index < value.length && consumed < characterCount) {
+        if (!value[index].isWhitespace()) consumed++
+        index++
+    }
+    return value.substring(index).trim()
+}
+
 private fun normaliseChatGptAnchor(value: String): String =
     value.filterNot { it.isWhitespace() }.lowercase()
 
@@ -79,16 +90,30 @@ internal fun mergeChatGptReplyPages(
 
             boundaryFound = true
             val anchorEnd = anchorStart + normalisedAnchor.length
-            var consumed = 0
+            var consumedBeforeLine = 0
             var anchorEndLine = -1
+            var charactersConsumedOnEndLine = 0
             for (index in normalisedLines.indices) {
-                consumed += normalisedLines[index].length
-                if (anchorEnd <= consumed) {
+                val lineLength = normalisedLines[index].length
+                if (anchorEnd <= consumedBeforeLine + lineLength) {
                     anchorEndLine = index
+                    charactersConsumedOnEndLine = (anchorEnd - consumedBeforeLine).coerceIn(0, lineLength)
                     break
                 }
+                consumedBeforeLine += lineLength
             }
-            val responseLines = if (anchorEndLine >= 0) page.drop(anchorEndLine + 1) else emptyList()
+            val responseLines = if (anchorEndLine >= 0) {
+                buildList {
+                    val sameLineTail = textAfterNonWhitespaceCharacters(
+                        page[anchorEndLine],
+                        charactersConsumedOnEndLine
+                    )
+                    if (sameLineTail.isNotBlank()) add(sameLineTail)
+                    addAll(page.drop(anchorEndLine + 1))
+                }
+            } else {
+                emptyList()
+            }
             appendChatGptPageWithoutOverlap(collected, responseLines)
         } else {
             appendChatGptPageWithoutOverlap(collected, page)
@@ -187,7 +212,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private val chatGptReplyPages = mutableListOf<List<String>>()
     private var chatGptReplyScrollAttempts = 0
     private var chatGptReplyReading = false
-    private var chatGptReplyLastPageFingerprint = ""
+    private var chatGptReplyLastPage: List<String>? = null
     private var chatGptReplyRepeatedPages = 0
     private var chatGptReplyPromptAnchor = ""
     private var chatGptReplyRootRetries = 0
@@ -632,7 +657,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyPages.clear()
         chatGptReplyScrollAttempts = 0
         chatGptReplyReading = false
-        chatGptReplyLastPageFingerprint = ""
+        chatGptReplyLastPage = null
         chatGptReplyRepeatedPages = 0
         chatGptReplyPromptAnchor = ""
         chatGptReplyRootRetries = 0
@@ -1158,7 +1183,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyReading = true
         chatGptReplyPages.clear()
         chatGptReplyScrollAttempts = 0
-        chatGptReplyLastPageFingerprint = ""
+        chatGptReplyLastPage = null
         chatGptReplyRepeatedPages = 0
         chatGptReplyRootRetries = 0
         chatGptReplyPromptAnchor = chatGptPrompt.take(40).trim()
@@ -1183,14 +1208,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
 
         val lines = collectChatGptLines(root).toList()
-        val fingerprint = lines.joinToString("\u0000").hashCode().toString()
-        if (fingerprint == chatGptReplyLastPageFingerprint) {
+        if (lines == chatGptReplyLastPage) {
             chatGptReplyRepeatedPages++
         } else {
             chatGptReplyRepeatedPages = 0
+            chatGptReplyLastPage = lines
+            chatGptReplyPages.add(lines)
         }
-        chatGptReplyLastPageFingerprint = fingerprint
-        chatGptReplyPages.add(lines)
 
         val promptVisible = chatGptReplyPromptAnchor.isNotBlank() &&
             lines.joinToString(" ").contains(chatGptReplyPromptAnchor, ignoreCase = true)
