@@ -1230,22 +1230,35 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
-        val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
-            ?: rootInActiveWindow
-        val retained = focusedTargetInput
-        val focused = if (retained != null && retained.refresh()) retained
-        else root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        // Always resolve the field from the current foreground app first. A retained
+        // node from the app underneath ZeroTap can otherwise receive text after a switch.
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return false
+        var target: AccessibilityNodeInfo? = null
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focused != null && focused.isEditable && focused.isEnabled) {
+            target = AccessibilityNodeInfo.obtain(focused)
+        } else {
+            target = findEditableNode(root)
+        }
+        if (target == null) {
+            root.recycle()
+            return false
+        }
+        if (!target.isFocused) target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
         }
-        val success = focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        val success = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        target.recycle()
+        root.recycle()
         if (success) {
             focusedTargetInput?.recycle()
             focusedTargetInput = null
         }
         return success
     }
-
     fun swipe(startX: Float, startY: Float, endX: Float, endY: Float): Boolean {
         val path = Path().apply {
             moveTo(startX, startY)
