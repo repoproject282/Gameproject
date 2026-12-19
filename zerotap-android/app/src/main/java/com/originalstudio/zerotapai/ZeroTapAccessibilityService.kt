@@ -3,6 +3,9 @@ package com.originalstudio.zerotapai
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.Bitmap
+import android.os.Build
+import android.view.Display
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -14,6 +17,9 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 /**
  * User-enabled Android accessibility bridge.
@@ -28,6 +34,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var panelResult: TextView? = null
     private var typeInput: EditText? = null
     private var tapInput: EditText? = null
+    private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     override fun onServiceConnected() {
         instance = this
@@ -94,6 +101,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         root.addView(makeButton("READ THIS APP'S SCREEN") {
             panelResult?.text = readVisibleText().take(5000)
         })
+        root.addView(makeButton("OCR THIS SCREEN (OFFLINE)") { readScreenWithOcr() })
         typeInput = EditText(this).apply {
             hint = "Text or code to type into the app"
             setTextColor(0xFFFFFFFF.toInt())
@@ -160,6 +168,44 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         showFloatingAssistant()
     }
 
+    /**
+     * Captures the current display only after the user presses the OCR button.
+     * ML Kit's bundled Latin model performs recognition locally on this device.
+     */
+    private fun readScreenWithOcr() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            panelResult?.text = "On-device screen OCR requires Android 11 or newer."
+            return
+        }
+        panelResult?.text = "Reading screen locally…"
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                val bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                hardware?.recycle()
+                screenshot.hardwareBuffer.close()
+                if (bitmap == null) {
+                    panelResult?.text = "Couldn't prepare the screen image for OCR."
+                    return
+                }
+                textRecognizer.process(InputImage.fromBitmap(bitmap, 0))
+                    .addOnSuccessListener { result ->
+                        val recognized = result.text.trim()
+                        panelResult?.text = if (recognized.isNotEmpty()) recognized.take(12000)
+                        else "No text detected on this screen."
+                    }
+                    .addOnFailureListener { error ->
+                        panelResult?.text = "Offline OCR failed: ${error.localizedMessage ?: "unknown error"}"
+                    }
+                    .addOnCompleteListener { bitmap.recycle() }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                panelResult?.text = "Android couldn't capture this screen (error $errorCode). Check that screen capture is allowed."
+            }
+        })
+    }
+
     fun readVisibleText(): String {
         val appWindow = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
         val root = appWindow?.root ?: rootInActiveWindow
@@ -216,6 +262,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         panel?.let { windowManager?.removeView(it) }
         bubble?.let { windowManager?.removeView(it) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) textRecognizer.close()
         panel = null
         bubble = null
         if (instance === this) instance = null
