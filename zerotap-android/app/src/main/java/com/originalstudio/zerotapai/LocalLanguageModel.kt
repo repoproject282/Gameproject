@@ -18,6 +18,15 @@ class LocalLanguageModel(
     modelFile: File,
     cacheDirectory: File
 ) : AutoCloseable {
+    init {
+        if (!cacheDirectory.exists() && !cacheDirectory.mkdirs()) {
+            throw IllegalStateException("Could not create LiteRT-LM cache directory: ${cacheDirectory.absolutePath}")
+        }
+        if (!cacheDirectory.isDirectory || !cacheDirectory.canWrite()) {
+            throw IllegalStateException("LiteRT-LM cache directory is not writable: ${cacheDirectory.absolutePath}")
+        }
+    }
+
     private val engine = Engine(
         EngineConfig(
             modelPath = modelFile.absolutePath,
