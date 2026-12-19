@@ -1088,7 +1088,15 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 runOnUiThread {
                     modelBusy = false
-                    finishAutonomousTask("I could not decide the next safe action: ${error.localizedMessage ?: "local planning failed"}.")
+                    if (shouldPreserveAutonomousCheckpoint(error)) {
+                        val pauseMessage = "The local planner hit its context limit twice. I paused at the same step and preserved the original task and GPT guidance. Reopen ZeroTap to resume from this checkpoint; no project files were changed by this failed planning step."
+                        autonomousLastSpecialistReply = pauseMessage
+                        status.text = "Task paused • context limit"
+                        output.text = pauseMessage
+                        persistAutonomousCheckpoint()
+                    } else {
+                        finishAutonomousTask("I could not decide the next safe action: ${error.localizedMessage ?: "local planning failed"}.")
+                    }
                 }
             }
         }

@@ -364,7 +364,9 @@ class ZeroTapSmokeTest {
             IllegalStateException("RESOURCE_EXHAUSTED: Not enough space left in the context window")
         )
         assertTrue(isLiteRtContextWindowExhaustion(error))
+        assertTrue(shouldPreserveAutonomousCheckpoint(error))
         assertFalse(isLiteRtContextWindowExhaustion(IllegalStateException("GPU backend unavailable")))
+        assertFalse(shouldPreserveAutonomousCheckpoint(IllegalStateException("GPU backend unavailable")))
     }
 
 

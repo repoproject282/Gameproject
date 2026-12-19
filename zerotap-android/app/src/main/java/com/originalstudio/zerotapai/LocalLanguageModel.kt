@@ -82,6 +82,10 @@ internal fun compactPlannerText(value: String, maxChars: Int): String {
 }
 
 /** Detect LiteRT-LM context exhaustion even when it is wrapped by another exception. */
+/** Context exhaustion is recoverable: keep the active task checkpoint for a later resume. */
+internal fun shouldPreserveAutonomousCheckpoint(error: Throwable): Boolean =
+    isLiteRtContextWindowExhaustion(error)
+
 internal fun isLiteRtContextWindowExhaustion(error: Throwable): Boolean {
     val visited = HashSet<Throwable>()
     var current: Throwable? = error
