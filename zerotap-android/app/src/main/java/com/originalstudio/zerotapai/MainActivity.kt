@@ -1773,12 +1773,21 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        if (autonomousInProgress) persistAutonomousCheckpoint()
-        aiExecutor.execute {
-            try { localModel?.close() } catch (_: Exception) { }
+        if (autonomousInProgress) {
+            // The run has its own foreground-service notification. Activity
+            // teardown during a running task is not an instruction to stop it:
+            // retain the model and worker while the process remains alive.
+            persistAutonomousCheckpoint()
+        } else {
+            val modelToClose = localModel
             localModel = null
+            if (modelToClose != null) {
+                aiExecutor.execute {
+                    try { modelToClose.close() } catch (_: Exception) { }
+                }
+            }
+            aiExecutor.shutdown()
         }
-        aiExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -1858,10 +1867,17 @@ class AutonomousRunService : android.app.Service() {
             this, 4108, stopIntent,
             android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
         )
+        val restartedWithoutActivityIntent = intent == null
         val notification = android.app.Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle("ZeroTap is running")
-            .setContentText("Your autonomous task continues across apps. Tap Stop running to end it.")
+            .setContentTitle(if (restartedWithoutActivityIntent) "ZeroTap task checkpoint saved" else "ZeroTap is running")
+            .setContentText(
+                if (restartedWithoutActivityIntent) {
+                    "Android restarted the background service. Tap to reopen ZeroTap and resume the saved task, or Stop running to end it."
+                } else {
+                    "Your autonomous task continues across apps. Tap Stop running to end it."
+                }
+            )
             .setContentIntent(openAppPending)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

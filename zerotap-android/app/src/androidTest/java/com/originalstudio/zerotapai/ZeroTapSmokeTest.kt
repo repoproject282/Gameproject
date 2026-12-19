@@ -491,4 +491,30 @@ class ZeroTapSmokeTest {
     }
 
 
+
+    @Test
+    fun foldableConfigurationChangesDoNotRecreateTheAutonomousCoordinator() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val info = context.packageManager.getActivityInfo(
+            android.content.ComponentName(context, MainActivity::class.java),
+            0
+        )
+        val required = android.content.pm.ActivityInfo.CONFIG_ORIENTATION or
+            android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE or
+            android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+            android.content.pm.ActivityInfo.CONFIG_SCREEN_LAYOUT
+        assertEquals("MainActivity should retain the active run across fold/unfold layout changes", required, info.configChanges and required)
+    }
+
+    @Test
+    fun foregroundRunServiceIsNotConfiguredToStopWhenAppTaskIsRemoved() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val info = context.packageManager.getServiceInfo(
+            android.content.ComponentName(context, AutonomousRunService::class.java),
+            0
+        )
+        assertEquals(0, info.flags and android.content.pm.ServiceInfo.FLAG_STOP_WITH_TASK)
+    }
+
+
 }
