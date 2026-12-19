@@ -50,7 +50,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var visionBusy = false
     private var chatGptActive = false
     private var chatGptPackageName: String? = null
-    private var knownChatGptPackageName: String? = null
+    private val knownAssistantPackages = mutableSetOf<String>()
     private var chatGptPrompt = ""
     private var chatGptStartedAt = 0L
     private var chatGptLastSnapshot = ""
@@ -62,6 +62,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         instance = this
+        // Keep both specialist apps out of the remembered workspace target list.
+        packageManager.getInstalledApplications(0).forEach { app ->
+            val label = packageManager.getApplicationLabel(app).toString()
+            if (label.contains("ChatGPT", true) || label.contains("Gemini", true)) {
+                knownAssistantPackages.add(app.packageName)
+            }
+        }
         showFloatingAssistant()
     }
 
@@ -87,7 +94,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             !eventPackage.contains("myfiles", ignoreCase = true) &&
             !eventPackage.contains("settings", ignoreCase = true) &&
             eventPackage != chatGptPackageName &&
-            eventPackage != knownChatGptPackageName
+            eventPackage !in knownAssistantPackages
         ) {
             lastExternalPackageName = eventPackage
         }
@@ -400,7 +407,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     /** Return to the app that was active before ZeroTap/ChatGPT handled the task. */
     fun returnToLastExternalApp(): Boolean {
         val target = lastExternalPackageName ?: return false
-        if (target == packageName || target == knownChatGptPackageName) return false
+        if (target == packageName || target in knownAssistantPackages) return false
         val launch = packageManager.getLaunchIntentForPackage(target) ?: return false
         return try {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -421,7 +428,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun delegateToAssistant(appLabel: String, prompt: String, onComplete: ((String) -> Unit)? = null) {
         mainHandler.post {
-            val previousPackage = lastExternalPackageName?.takeIf { it != packageName && it != chatGptPackageName }
+            val previousPackage = lastExternalPackageName?.takeIf { it != packageName && it != chatGptPackageName && it !in knownAssistantPackages }
             val previousLaunch = previousPackage?.let { packageManager.getLaunchIntentForPackage(it) }
             if (previousPackage != null && previousLaunch != null) {
                 try {
@@ -462,7 +469,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         chatGptActive = true
         chatGptPackageName = app.packageName
-        knownChatGptPackageName = app.packageName
+        knownAssistantPackages.add(app.packageName)
         chatGptPrompt = prompt.take(20000)
         chatGptResultCallback = onComplete
         chatGptStartedAt = System.currentTimeMillis()
