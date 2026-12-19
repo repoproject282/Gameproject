@@ -66,8 +66,8 @@ internal object ZeroTapUiStyle {
         commandInput.minHeight = dp(112)
         commandInput.setLineSpacing(dp(2).toFloat(), 1f)
 
-        stylePrimaryButton(runButton, dp, BLUE, BLUE_BORDER, TEXT)
-        stylePrimaryButton(stopButton, dp, RED_SURFACE, RED_BORDER, RED_TEXT)
+        stylePrimaryButton(runButton, ::dp, BLUE, BLUE_BORDER, TEXT)
+        stylePrimaryButton(stopButton, ::dp, RED_SURFACE, RED_BORDER, RED_TEXT)
         runButton.minHeight = dp(54)
         stopButton.minHeight = dp(48)
 
@@ -79,7 +79,7 @@ internal object ZeroTapUiStyle {
 
         toolsPanel.setPadding(dp(12), dp(10), dp(12), dp(10))
         toolsPanel.background = rounded(SURFACE, BORDER, dp(16).toFloat())
-        styleNestedViews(toolsPanel, dp)
+        styleNestedViews(toolsPanel, ::dp)
 
         output.textSize = 14f
         output.setTextColor(0xFFDCE5F1.toInt())
@@ -90,9 +90,9 @@ internal object ZeroTapUiStyle {
         resultScroll.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         resultScroll.clipToPadding = false
 
-        addSectionLabel(page, "YOUR TASK", 2, dp)
+        addSectionLabel(page, "YOUR TASK", 2, ::dp)
         val resultIndex = page.indexOfChild(resultScroll)
-        addSectionLabel(page, "ACTIVITY", resultIndex, dp)
+        addSectionLabel(page, "ACTIVITY", resultIndex, ::dp)
 
         setTopMargin(commandInput, dp(6))
         setTopMargin(runButton, dp(12))

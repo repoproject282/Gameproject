@@ -380,7 +380,7 @@ class LocalLanguageModel(
         for ((label, languageBackend, visionBackend) in attempts) {
             var candidate: Engine? = null
             try {
-                candidate = Engine(
+                val createdEngine = Engine(
                     EngineConfig(
                         modelPath = modelPath,
                         backend = languageBackend,
@@ -390,8 +390,9 @@ class LocalLanguageModel(
                         cacheDir = cachePath
                     )
                 )
-                candidate.initialize()
-                engine = candidate
+                candidate = createdEngine
+                createdEngine.initialize()
+                engine = createdEngine
                 activeBackendName = label
                 active = this
                 return
