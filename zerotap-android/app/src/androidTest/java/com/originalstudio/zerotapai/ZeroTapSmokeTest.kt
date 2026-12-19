@@ -165,6 +165,10 @@ class ZeroTapSmokeTest {
     @Test
     fun coordinatorUsesInstalledDropboxUiForFileTransfersWithoutRequiringAnApi() {
         val instructions = LocalLanguageModel.ACTION_SYSTEM_INSTRUCTION
+        val plannerInstructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        assertTrue(plannerInstructions.contains("Android document picker"))
+        assertTrue(plannerInstructions.contains("private/restricted file"))
+        assertTrue(plannerInstructions.contains("agent-handoffs/<short-task-name>/"))
         assertTrue(instructions.contains("ordinary installed phone app"))
         assertTrue(instructions.contains("Android document picker"))
         assertTrue(instructions.contains("attachment/upload limit"))
@@ -396,6 +400,26 @@ class ZeroTapSmokeTest {
     fun screenObservationFailuresAreDistinguishedFromNormalScreenText() {
         assertTrue(isScreenObservationError("SCREEN_OBSERVATION_ERROR: context window exhausted"))
         assertFalse(isScreenObservationError("Godot editor is open with no visible errors."))
+    }
+
+
+
+    @Test
+    fun boundedSpecialistContextKeepsGptsFinalNextStepAheadOfActionStatus() {
+        val guidance = "GPT REVIEW START " + "review detail ".repeat(220) +
+            "GPT FINAL NEXT ACTION: open the isolated holofoil shader and run its test scene."
+        val action = "The last screen observation was completed."
+        val context = buildSpecialistGuidanceContext(guidance, action)
+        val plannerPrompt = buildBoundedPlannerMessage(
+            task = "Create the holographic foil test.",
+            screenDescription = "Godot editor is open.",
+            latestAssistantReply = context,
+            stepNumber = 7
+        )
+        assertTrue(context.contains("GPT REVIEW START"))
+        assertTrue(context.contains("GPT FINAL NEXT ACTION"))
+        assertTrue(plannerPrompt.contains("GPT FINAL NEXT ACTION"))
+        assertTrue(plannerPrompt.contains("The last screen observation was completed."))
     }
 
 

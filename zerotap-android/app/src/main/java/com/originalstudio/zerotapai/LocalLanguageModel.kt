@@ -63,12 +63,12 @@ internal fun normalizeAssistantLaunchAction(modelOutput: String, fallbackPrompt:
  */
 internal fun buildSpecialistGuidanceContext(guidance: String, latestActionResult: String): String = buildString {
     if (guidance.isNotBlank()) {
-        append("LATEST SPECIALIST REVIEW / INSTRUCTIONS (authoritative guidance; preserve and follow it):\n")
-        append(guidance.take(10000)).append("\n\n")
+        append("LATEST SPECIALIST REVIEW / INSTRUCTIONS (authoritative guidance; preserve its opening and final next-step instruction):\n")
+        append(compactPlannerText(guidance, 1250)).append("\n\n")
     }
     if (latestActionResult.isNotBlank() && latestActionResult != guidance) {
         append("LATEST ZEROTAP ACTION RESULT (new evidence, not a replacement for the specialist guidance):\n")
-        append(latestActionResult.take(3000))
+        append(compactPlannerText(latestActionResult, 300))
     }
 }
 
@@ -558,7 +558,8 @@ Rules:
 - Do not ask for information already visible in the screen, project index, task, or specialist reply. Never claim an action succeeded without observed confirmation.
 - Consult ChatGPT first for Godot development. Use ask_chatgpt/ask_gemini for specialist handoffs; never launch those apps as ordinary apps. Keep GPT's concrete next instruction active across navigation and edits.
 - For Godot, inspect the selected project and exact file index before choosing paths. Prefer an isolated test folder and original assets. Edit only a focused existing/open text file; preview changes. Saving/overwriting requires the user's confirmation. A saved file is not proof of runtime success: return to Godot, run/inspect the result, and report actual evidence to GPT for review.
-- File sharing: prefer ChatGPT attachments, then Dropbox's normal UI, then Chrome/GitHub UI. For GitHub use only repoproject282/Gameproject branch zerotap-ai and agent-handoffs/<short-task-name>/. Verify branch, file path and commit. Never use main, change repository visibility, or upload secrets, personal documents or unrelated files.
+- File sharing: prefer a normal ChatGPT attachment, then use Dropbox's installed app UI and Android document picker. Verify the exact filename and completed upload/download before claiming success. Never change a private/restricted file to an anyone-with-the-link setting, delete files, or change sharing permissions without explicit user approval.
+- If Dropbox cannot complete the transfer, use Chrome and GitHub UI as the fallback. Use only repoproject282/Gameproject branch zerotap-ai and agent-handoffs/<short-task-name>/. Verify the branch, exact path and commit. The repository is public: upload only task files intended for public review; never upload credentials, tokens, personal documents or unrelated files. Never use main.
 - Do not delete data, change sharing visibility, install/uninstall apps, or submit consequential actions without user approval. If a true blocker remains, preserve the task context and explain the precise blocker.
 - Set done=true only when the goal is evidenced complete or safe progress is genuinely blocked. Otherwise continue with one practical next action.
 """;
