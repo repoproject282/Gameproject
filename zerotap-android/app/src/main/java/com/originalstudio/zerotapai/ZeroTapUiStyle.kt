@@ -4,6 +4,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.text.Editable
+import android.text.TextWatcher
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -56,6 +58,30 @@ internal object ZeroTapUiStyle {
         status.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         status.background = rounded(SURFACE_RAISED, BORDER, dp(12).toFloat())
         status.setPadding(dp(11), dp(7), dp(11), dp(7))
+
+        val sentinel = ZeroTapSentinelView(page.context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(132)
+            ).apply { topMargin = dp(10); bottomMargin = dp(10) }
+        }
+        page.addView(sentinel, page.indexOfChild(commandInput))
+        status.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val value = s?.toString()?.lowercase().orEmpty()
+                val nextState = when {
+                    listOf("error", "failed", "blocked", "warning", "needs attention").any(value::contains) -> ZeroTapSentinelView.State.WARNING
+                    listOf("complete", "success", "finished", "done").any(value::contains) -> ZeroTapSentinelView.State.SUCCESS
+                    listOf("scan", "read screen", "observ", "analys").any(value::contains) -> ZeroTapSentinelView.State.SCANNING
+                    listOf("tap", "swipe", "open", "running", "working", "step", "execut").any(value::contains) -> ZeroTapSentinelView.State.WORKING
+                    listOf("think", "loading", "planning", "waiting", "queued").any(value::contains) -> ZeroTapSentinelView.State.THINKING
+                    else -> ZeroTapSentinelView.State.IDLE
+                }
+                sentinel.setAgentState(nextState)
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
 
         commandInput.textSize = 16f
         commandInput.setTextColor(TEXT)
