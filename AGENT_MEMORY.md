@@ -1258,3 +1258,12 @@
 
 - Follow-up accessibility-service commit `938d21dfde1a11ff10a3a655b26ebefb70491a17` makes the internal ChatGPT/Gemini handoff stop before entering text when the assistant app exposes a restricted purchase/payment screen, and blocks reply-collection scrolling on those screens.
 - This is source-level hardening only. Confirm a successful build and instrumentation test run for the latest source commit before distributing an APK. Physical Samsung Galaxy Z Fold 8 validation remains outstanding.
+
+
+## ZeroTap emulator validation completed — 2026-12-19
+
+- GitHub Actions run `50542485702` completed successfully for app-code commit `938d21dfde1a11ff10a3a655b26ebefb70491a17`.
+- The Android debug APK build succeeded, the Android emulator smoke/instrumentation task completed successfully, and the runner log reports 60 tests finished with `BUILD SUCCESSFUL`.
+- APK artifact: `zerotap-ai-debug-apk`, artifact ID `17331549201`, 54,503,810 bytes, SHA-256 `435c826b75e71a8512d7da6c6bc68e83d9515291235b2e99753390a340d71af8`. Artifact retention expires 2027-01-02.
+- Emulator diagnostics artifact: `zerotap-emulator-diagnostics`, artifact ID `17331648438`.
+- This confirms emulator/build validation for the stated commit only. It does not prove purchase blocking on every app/screen or validate behavior on a physical Samsung Galaxy Z Fold 8. Do not claim unattended safety until physical-device checks are completed.
