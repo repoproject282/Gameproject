@@ -602,7 +602,7 @@ class MainActivity : Activity() {
                 val proposal = JSONObject(extractJsonObject(raw))
                 val summary = proposal.optString("summary", "").trim()
                 val updated = proposal.optString("updated_content", "")
-                if (updated.isBlank() || updated.length > MAX_TEXT_FILE_BYTES || '\\u0000' in updated) {
+                if (updated.isBlank() || updated.length > MAX_TEXT_FILE_BYTES || '\u0000' in updated) {
                     throw IllegalArgumentException("The model did not return a complete valid text file.")
                 }
                 if (updated == source) {
@@ -629,7 +629,7 @@ class MainActivity : Activity() {
         }
         previewRoot.addView(TextView(this).apply {
             text = summary.ifBlank { "ZeroTap prepared a revised version of $name." } +
-                "\\n\\nReview the proposed complete file below. Applying only updates ZeroTap's editor buffer; it does not save to Godot yet."
+                "\n\nReview the proposed complete file below. Applying only updates ZeroTap's editor buffer; it does not save to Godot yet."
             textSize = 14f
             setTextColor(0xFFE5E9F2.toInt())
         })
