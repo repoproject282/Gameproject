@@ -18,9 +18,9 @@ concurrency:
 
 jobs:
   build-debug-apk:
-    name: Build ZeroTap debug APK
+    name: Test and build ZeroTap APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -44,11 +44,22 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Run Android emulator smoke tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none"
+          script: cd zerotap-android && gradle --no-daemon --stacktrace connectedDebugAndroidTest
+
+      - name: Build installable debug APK after tests pass
         working-directory: zerotap-android
         run: gradle --no-daemon --stacktrace assembleDebug
 
-      - name: Upload installable APK
+      - name: Upload tested installable APK
         uses: actions/upload-artifact@v4
         with:
           name: zerotap-ai-debug-apk

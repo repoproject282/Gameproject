@@ -1,0 +1,81 @@
+package com.originalstudio.zerotapai
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withHint
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import org.hamcrest.Matchers.containsString
+
+@RunWith(AndroidJUnit4::class)
+class ZeroTapSmokeTest {
+
+    @Test
+    fun launchShowsCommandInputAndRunButton() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withHint("Tell ZeroTap what to do…")).check(matches(isDisplayed()))
+            onView(withText("Run")).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun setupPanelShowsModelImportAndScreenControls() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("Tools and setup  ▾")).perform(click())
+            onView(withText("Import Gemma 4 (text + screen vision)")).check(matches(isDisplayed()))
+            onView(withText("Import FastVLM Turbo (GPU • ~0.9 GB)")).check(matches(isDisplayed()))
+            onView(withText("Read screen")).check(matches(isDisplayed()))
+            onView(withText("Enable screen controls")).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun readScreenWithoutAccessibilityShowsActionableRecoveryMessage() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("Tools and setup  ▾")).perform(click())
+            onView(withText("Read screen")).perform(click())
+            onView(withText(containsString("Enable ZeroTap accessibility controls first.")))
+                .check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun installedAppDoesNotRequestInternetOrMicrophone() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_PERMISSIONS
+        )
+        val requested = info.requestedPermissions.orEmpty().toSet()
+        assertFalse("ZeroTap must not request internet access", requested.contains(Manifest.permission.INTERNET))
+        assertFalse("ZeroTap must not request microphone access", requested.contains(Manifest.permission.RECORD_AUDIO))
+    }
+
+    @Test
+    fun accessibilityServiceIsRegistered() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_SERVICES
+        )
+        val serviceNames = info.services.orEmpty().map { it.name }
+        assertNotNull("Accessibility service declaration is missing", info.services)
+        assertTrue(
+            "ZeroTapAccessibilityService must be declared in the installed APK",
+            serviceNames.any { it.endsWith("ZeroTapAccessibilityService") }
+        )
+    }
+}
