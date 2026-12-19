@@ -53,6 +53,12 @@ private fun textAfterNonWhitespaceCharacters(value: String, characterCount: Int)
 private fun normaliseChatGptAnchor(value: String): String =
     value.filterNot { it.isWhitespace() }.lowercase()
 
+internal fun chatGptPromptIsVisible(lines: List<String>, promptAnchor: String): Boolean {
+    val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
+    return normalisedAnchor.isNotBlank() &&
+        normaliseChatGptAnchor(lines.joinToString("")).contains(normalisedAnchor)
+}
+
 /** Remove only the repeated viewport overlap; preserve repeated text elsewhere. */
 private fun appendChatGptPageWithoutOverlap(target: MutableList<String>, page: List<String>) {
     val cleanPage = page.map { it.trim() }.filter { it.isNotEmpty() }
@@ -1216,8 +1222,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             chatGptReplyPages.add(lines)
         }
 
-        val promptVisible = chatGptReplyPromptAnchor.isNotBlank() &&
-            lines.joinToString(" ").contains(chatGptReplyPromptAnchor, ignoreCase = true)
+        val promptVisible = chatGptPromptIsVisible(lines, chatGptReplyPromptAnchor)
         val reachedPageLimit = chatGptReplyScrollAttempts >= MAX_CHATGPT_REPLY_SCROLL_PAGES
         val repeatedPage = chatGptReplyRepeatedPages >= 1
         val shouldScrollBack = !promptVisible && !reachedPageLimit && !repeatedPage

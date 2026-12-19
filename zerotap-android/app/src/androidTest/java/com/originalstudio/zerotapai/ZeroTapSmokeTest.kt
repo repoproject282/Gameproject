@@ -552,10 +552,27 @@ class ZeroTapSmokeTest {
             listOf("Assistant middle paragraph.", "Assistant final action."),
             listOf("Continue the user goal and create the", "complete test scene.", "Assistant opening paragraph.")
         )
+        assertTrue(chatGptPromptIsVisible(pagesBottomToTop.last(), prompt))
         val merged = mergeChatGptReplyPages(pagesBottomToTop, prompt)
         assertTrue(merged.promptBoundaryFound)
         assertTrue(merged.text.startsWith("Assistant opening paragraph."))
         assertTrue(merged.text.contains("Assistant final action."))
+    }
+
+    @Test
+    fun chatGptLivePromptVisibilityUsesNormalisedTextAndRejectsOlderPages() {
+        assertTrue(
+            chatGptPromptIsVisible(
+                listOf("Continue the user goal and create the", "complete test scene."),
+                "Continue the user goal and create the complete test scene."
+            )
+        )
+        assertFalse(
+            chatGptPromptIsVisible(
+                listOf("Only an older conversation message is visible."),
+                "The new prompt that must be found."
+            )
+        )
     }
 
     @Test
