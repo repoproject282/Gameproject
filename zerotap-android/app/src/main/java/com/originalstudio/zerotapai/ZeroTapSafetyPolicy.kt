@@ -27,11 +27,26 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\bpayment\s+method\b""", RegexOption.IGNORE_CASE)
     )
 
-    /** Checks both the intended control and visible screen context before any tap/type action. */
-    fun isRestrictedAction(actionLabel: String, visibleScreenText: String = ""): Boolean {
-        val context = "$actionLabel\n$visibleScreenText"
-        return restrictedPatterns.any { it.containsMatchIn(context) }
-    }
+    private val restrictedScreenPatterns = listOf(
+        Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bpayment(s)?\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bbilling\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bcard\s+number\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsecurity\s+code\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bcvv\b|\bcvc\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bpay\s+now\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bplace\s+order\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bconfirm\s+order\b""", RegexOption.IGNORE_CASE),
+        Regex("""\btotal\s+due\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bpayment\s+method\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsubscribe\b|\bsubscription\b""", RegexOption.IGNORE_CASE)
+    )
+
+    fun isRestrictedAction(actionLabel: String): Boolean =
+        restrictedPatterns.any { it.containsMatchIn(actionLabel) }
+
+    fun isRestrictedScreen(visibleScreenText: String): Boolean =
+        restrictedScreenPatterns.any { it.containsMatchIn(visibleScreenText) }
 
     fun isRestrictedField(fieldDescription: String): Boolean =
         isRestrictedAction(fieldDescription)
