@@ -245,6 +245,12 @@ static func _apply_preview_vertex_colors(mesh_instance: MeshInstance3D, skeleton
 	for shape_index in range(source_mesh.get_blend_shape_count()):
 		colored_mesh.add_blend_shape(source_mesh.get_blend_shape_name(shape_index))
 	var vertex_total := 0
+	# Aggregate diagnostic buckets across all mesh surfaces. These values are
+	# printed after the surface loop, so they must live at function scope.
+	var skin_vertices := 0
+	var red_vertices := 0
+	var cyan_vertices := 0
+	var blue_vertices := 0
 	for surface_index in range(source_mesh.get_surface_count()):
 		var arrays: Array = source_mesh.surface_get_arrays(surface_index)
 		if arrays.size() <= Mesh.ARRAY_VERTEX or not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array):
@@ -254,10 +260,6 @@ static func _apply_preview_vertex_colors(mesh_instance: MeshInstance3D, skeleton
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if arrays.size() > Mesh.ARRAY_WEIGHTS else PackedFloat32Array()
 		var colors := PackedColorArray()
 		colors.resize(vertices.size())
-		var skin_vertices := 0
-		var red_vertices := 0
-		var cyan_vertices := 0
-		var blue_vertices := 0
 		var influences_per_vertex := int(bones.size() / vertices.size()) if vertices.size() > 0 and weights.size() == bones.size() else 0
 		for vertex_index in range(vertices.size()):
 			var head_weight := 0.0

@@ -644,6 +644,11 @@ func _run_lifecycle_contract_self_test() -> void:
 		push_error("City emergency event lifecycle QA failed.")
 
 func _register_lifecycle_result(passed: bool, detail: String) -> void:
+	# CityEmergencyDirector is added before main.gd attaches InGameSelfTest.
+	# Defer registration until the main scene's _ready() has finished wiring QA.
+	call_deferred("_register_lifecycle_result_after_scene_ready", passed, detail)
+
+func _register_lifecycle_result_after_scene_ready(passed: bool, detail: String) -> void:
 	var scene_root := get_tree().current_scene
 	var test_runner := scene_root.get_node_or_null("InGameSelfTest") if scene_root != null else null
 	if test_runner != null and test_runner.has_method("_check"):
