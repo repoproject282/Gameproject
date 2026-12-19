@@ -1114,6 +1114,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
+        if (isRestrictedScreenOrAction(root)) {
+            root.recycle()
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No text was entered and no control was tapped.")
+            return
+        }
+
         val editor = findEditableNode(root)
         if (editor == null) {
             root.recycle()
@@ -1281,6 +1287,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * inside the application's central conversation area.
      */
     private fun performChatGptScroll(root: AccessibilityNodeInfo, backwards: Boolean): Boolean {
+        if (isRestrictedScreenOrAction(root)) {
+            postActivity("Blocked: assistant scrolling on a purchase or payment screen")
+            return false
+        }
         val scrollNode = findChatGptScrollNode(root)
         if (scrollNode != null) {
             val moved = try {
