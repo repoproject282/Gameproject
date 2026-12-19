@@ -20,7 +20,7 @@ jobs:
   build-debug-apk:
     name: Test and build ZeroTap APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -42,6 +42,10 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Build installable debug APK
+        working-directory: zerotap-android
+        run: gradle --no-daemon --stacktrace assembleDebug
+
       - name: Enable KVM for Android emulator
         run: |
           if [ -e /dev/kvm ]; then
@@ -53,25 +57,30 @@ jobs:
           fi
 
       - name: Run Android emulator smoke tests
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          cores: 4
-          ram-size: 3072M
+          cores: 2
+          ram-size: 2048M
           heap-size: 512M
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 600
           disable-animations: true
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none"
           script: |
             set +e
-            gradle --no-daemon --stacktrace -p zerotap-android connectedDebugAndroidTest
+            timeout --signal=TERM --kill-after=30s 25m gradle --no-daemon --stacktrace -p zerotap-android connectedDebugAndroidTest
             test_status=$?
             mkdir -p zerotap-android/app/build/zerotap-diagnostics
-            adb logcat -d -v threadtime > zerotap-android/app/build/zerotap-diagnostics/emulator-logcat.txt
-            adb shell dumpsys activity processes > zerotap-android/app/build/zerotap-diagnostics/activity-processes.txt 2>&1
+            if adb get-state >/dev/null 2>&1; then
+              adb logcat -d -v threadtime > zerotap-android/app/build/zerotap-diagnostics/emulator-logcat.txt
+              adb shell dumpsys activity processes > zerotap-android/app/build/zerotap-diagnostics/activity-processes.txt 2>&1
+            else
+              echo "Emulator was unavailable when diagnostics collection ran." > zerotap-android/app/build/zerotap-diagnostics/emulator-unavailable.txt
+            fi
             exit "$test_status"
 
       - name: Upload emulator test diagnostics
@@ -86,11 +95,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Build installable debug APK after tests pass
-        working-directory: zerotap-android
-        run: gradle --no-daemon --stacktrace assembleDebug
-
       - name: Upload tested installable APK
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: zerotap-ai-debug-apk
