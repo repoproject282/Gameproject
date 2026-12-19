@@ -1217,11 +1217,8 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     modelBusy = false
                     if (shouldPreserveAutonomousCheckpoint(error)) {
-                        val pauseMessage = "The local planner hit its context limit twice. I paused at the same step and preserved the original task and GPT guidance. Reopen ZeroTap to resume from this checkpoint; no project files were changed by this failed planning step."
-                        autonomousLastSpecialistReply = pauseMessage
-                        status.text = "Task paused • context limit"
-                        output.text = pauseMessage
-                        persistAutonomousCheckpoint()
+                        val pauseMessage = "The local planner hit its context limit twice. The original task and GPT guidance are preserved. ZeroTap will retry automatically with the same saved task; press Stop running to end it. No project files were changed by this failed planning step."
+                        pauseAutonomousTask(pauseMessage)
                     } else {
                         pauseAutonomousTask("I could not decide the next safe action: " + (error.localizedMessage ?: "local planning failed") + ". The same task checkpoint is being kept for an automatic retry.")
                     }
