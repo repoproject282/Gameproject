@@ -111,13 +111,13 @@ class MainActivity : Activity() {
 
         run {
             modelStatus = TextView(this).apply {
-                text = "Local AI: not installed"
+                text = "Import Gemma 4 E2B (~2.5 GB) for English + screen vision"
                 textSize = 12f
                 setTextColor(0xFFB9C7DA.toInt())
                 setPadding(0, dp(6), 0, dp(4))
             }
             toolsPanel.addView(modelStatus)
-            toolsPanel.addView(actionButton("Import local AI model") { chooseLocalModelFile() })
+            toolsPanel.addView(actionButton("Import Gemma 4 (text + screen vision)") { chooseLocalModelFile() })
             toolsPanel.addView(actionButton("Read screen") { runCommand("read screen") })
             toolsPanel.addView(actionButton("Open Godot project file") { openProjectFile() })
 
@@ -197,7 +197,12 @@ class MainActivity : Activity() {
         setContentView(outerScroll)
 
         val savedModel = File(File(filesDir, "zerotap"), "assistant.litertlm")
-        if (savedModel.exists()) loadLocalModel(savedModel)
+        if (savedModel.exists() && savedModel.length() >= MIN_MULTIMODAL_MODEL_BYTES) {
+            loadLocalModel(savedModel)
+        } else if (savedModel.exists()) {
+            modelStatus.text = "Older text-only model found. Import Gemma 4 E2B for screen vision."
+            status.text = "Offline • model update required"
+        }
     }
 
     private fun setToolsExpanded(expanded: Boolean) {
@@ -224,8 +229,9 @@ class MainActivity : Activity() {
             val modelFile = File(File(filesDir, "zerotap"), "assistant.litertlm")
             try {
                 val name = queryDisplayName(uri)
-                if (!name.lowercase(Locale.ROOT).endsWith(".litertlm")) {
-                    throw IllegalArgumentException("Choose a .litertlm model file.")
+                val normalizedName = name.lowercase(Locale.ROOT)
+                if (!normalizedName.endsWith(".litertlm") || !normalizedName.contains("gemma-4-e2b-it")) {
+                    throw IllegalArgumentException("Choose gemma-4-E2B-it.litertlm. This one model understands English and images.")
                 }
                 if (!temporary.parentFile!!.exists() && !temporary.parentFile!!.mkdirs()) {
                     throw IllegalStateException("Could not create private model storage.")
@@ -233,9 +239,12 @@ class MainActivity : Activity() {
                 contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(temporary).use { output -> input.copyTo(output) }
                 } ?: throw IllegalStateException("The selected model file cannot be read.")
-                if (temporary.length() < 1_000_000L) {
-                    throw IllegalArgumentException("The selected file is too small to be a language model.")
+                if (temporary.length() < MIN_MULTIMODAL_MODEL_BYTES) {
+                    throw IllegalArgumentException("The model download looks incomplete. Gemma 4 E2B should be about 2.5 GB.")
                 }
+                val previous = localModel
+                localModel = null
+                previous?.close()
                 if (modelFile.exists() && !modelFile.delete()) {
                     throw IllegalStateException("Could not replace the previous model.")
                 }
@@ -272,9 +281,9 @@ class MainActivity : Activity() {
             localModel = candidate
             previous?.close()
             runOnUiThread {
-                modelStatus.text = "Local AI: ready"
-                status.text = "Ready • Understanding English on this phone"
-                output.text = "Local AI is ready. Type a full sentence and press Run."
+                modelStatus.text = "Local AI: ready • text + vision"
+                status.text = "Ready • private on-device AI"
+                output.text = "ZeroTap can understand full English requests and describe your screen locally."
             }
         } catch (error: Exception) {
             try { candidate?.close() } catch (_: Exception) { }
@@ -591,6 +600,7 @@ class MainActivity : Activity() {
         private const val FILE_OPEN_REQUEST = 4103
         private const val MODEL_OPEN_REQUEST = 4104
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
+        private const val MIN_MULTIMODAL_MODEL_BYTES = 2_000_000_000L
         private val TEXT_FILE_EXTENSIONS = setOf(
             "gd", "tscn", "tres", "godot", "cfg", "json", "txt", "md",
             "gdshader", "shader", "cs", "xml", "yml", "yaml", "properties"
