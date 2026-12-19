@@ -22,3 +22,8 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 }
+
+dependencies {
+    // Bundled on-device text recognition; no cloud OCR requests at runtime.
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+}
