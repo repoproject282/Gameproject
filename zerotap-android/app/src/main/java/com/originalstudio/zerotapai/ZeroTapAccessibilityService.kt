@@ -866,7 +866,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun delegateToAssistant(appLabel: String, prompt: String, onComplete: ((String) -> Unit)? = null) {
+        val generation = automationGate.currentGeneration()
         mainHandler.post {
+            if (!isAutomationCurrent(generation)) return@post
             val previousPackage = lastExternalPackageName?.takeIf {
                 shouldRememberExternalPackage(it, packageName, knownAssistantPackages)
             }
@@ -875,19 +877,32 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 try {
                     previousLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     startActivity(previousLaunch)
-                    mainHandler.postDelayed({ analyseScreenThenAskAssistant(appLabel, prompt, onComplete) }, 1200)
+                    mainHandler.postDelayed({
+                        if (isAutomationCurrent(generation)) {
+                            analyseScreenThenAskAssistant(appLabel, prompt, onComplete, generation)
+                        }
+                    }, 1200)
                 } catch (error: Exception) {
-                    reportHandoffFailure("Could not return to the app you were using: ${error.localizedMessage ?: "unknown error"}.", onComplete)
+                    reportHandoffFailure(
+                        "Could not return to the app you were using: ${error.localizedMessage ?: "unknown error"}.",
+                        onComplete,
+                        generation
+                    )
                 }
             } else {
                 // The current task may already contain an observation from ZeroTap.
                 // Do not block GPT/Gemini handoff just because there is no safe
                 // previously remembered app to reopen.
-                startAssistantTask(appLabel, prompt, onComplete)
+                startAssistantTask(appLabel, prompt, onComplete, generation)
             }
         }
     }
-    private fun reportHandoffFailure(message: String, onComplete: ((String) -> Unit)? = null) {
+    private fun reportHandoffFailure(
+        message: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        if (!isAutomationCurrent(generation)) return
         visionBusy = false
         val diagnostic = "ZEROTAP_ERROR: $message"
         if (onComplete != null) {
@@ -901,19 +916,36 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun startChatGptTask(prompt: String, onComplete: ((String) -> Unit)? = null) {
-        startAssistantTask("ChatGPT", prompt, onComplete)
+    private fun startChatGptTask(
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        startAssistantTask("ChatGPT", prompt, onComplete, generation)
     }
 
-    private fun startAssistantTask(appLabel: String, prompt: String, onComplete: ((String) -> Unit)? = null) {
-        if (chatGptActive) { reportHandoffFailure("A request is already running in $appLabel.", onComplete); return }
+    private fun startAssistantTask(
+        appLabel: String,
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        if (!isAutomationCurrent(generation)) return
+        if (chatGptActive) {
+            reportHandoffFailure("A request is already running in $appLabel.", onComplete, generation)
+            return
+        }
         val app = packageManager.getInstalledApplications(0).firstOrNull {
             packageManager.getApplicationLabel(it).toString().contains(appLabel, true)
         }
         val launch = app?.let { packageManager.getLaunchIntentForPackage(it.packageName) }
-        if (app == null || launch == null) { reportHandoffFailure("$appLabel is not installed or Android cannot launch it.", onComplete); return }
+        if (app == null || launch == null) {
+            reportHandoffFailure("$appLabel is not installed or Android cannot launch it.", onComplete, generation)
+            return
+        }
 
         chatGptActive = true
+        chatGptSessionGeneration = generation
         chatGptPackageName = app.packageName
         knownAssistantPackages.add(app.packageName)
         chatGptPrompt = compactPlannerText(prompt, 20000)
@@ -938,32 +970,49 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         tapInput = null
         bubble?.let { safeRemoveView(it) }
         bubble = null
+        // Keep a red emergency-stop chip visible over ChatGPT/Gemini while the handoff runs.
+        showFloatingAssistant()
 
         try {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             startActivity(launch)
-            mainHandler.postDelayed({ enterChatGptPrompt(0) }, 1800)
+            mainHandler.postDelayed({
+                if (isAutomationCurrent(generation)) enterChatGptPrompt(0, generation)
+            }, 1800)
         } catch (error: Exception) {
-            finishChatGptTask("ZEROTAP_ERROR: Couldn't open $appLabel: ${error.localizedMessage ?: "unknown error"}")
+            finishChatGptTask(
+                "ZEROTAP_ERROR: Couldn't open $appLabel: ${error.localizedMessage ?: "unknown error"}",
+                generation
+            )
         }
     }
     // Screenshots are analysed entirely on-device. ChatGPT receives only text.
-    private fun analyseScreenThenAskChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
-        analyseScreenThenAskAssistant("ChatGPT", prompt, onComplete)
+    private fun analyseScreenThenAskChatGpt(
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        analyseScreenThenAskAssistant("ChatGPT", prompt, onComplete, generation)
     }
 
-    private fun analyseScreenThenAskAssistant(appLabel: String, prompt: String, onComplete: ((String) -> Unit)? = null) {
+    private fun analyseScreenThenAskAssistant(
+        appLabel: String,
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        if (!isAutomationCurrent(generation)) return
         val model = LocalLanguageModel.active
         if (model == null) {
-            reportHandoffFailure("Gemma 4 is not loaded. Import and load the local vision model before asking ZeroTap to inspect the screen.", onComplete)
+            reportHandoffFailure("Gemma 4 is not loaded. Import and load the local vision model before asking ZeroTap to inspect the screen.", onComplete, generation)
             return
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            reportHandoffFailure("Automatic screen analysis requires Android 11 or newer.", onComplete)
+            reportHandoffFailure("Automatic screen analysis requires Android 11 or newer.", onComplete, generation)
             return
         }
         if (visionBusy) {
-            reportHandoffFailure("Another screen-analysis task is already running. Wait for it to finish.", onComplete)
+            reportHandoffFailure("Another screen-analysis task is already running. Wait for it to finish.", onComplete, generation)
             return
         }
 
@@ -975,6 +1024,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         requestScreenCapture(object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
+                if (!isAutomationCurrent(generation)) {
+                    screenshot.hardwareBuffer.close()
+                    return
+                }
                 var source: Bitmap? = null
                 try {
                     val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
@@ -1008,6 +1061,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
                     visionExecutor.execute {
                         try {
+                            if (!isAutomationCurrent(generation)) return@execute
                             val description = describeScreenWithFallback(
                                 turboDescribe = TurboVisionModel.active?.let { fastVision ->
                                     { fastVision.describeScreen(imageBytes) }
@@ -1019,20 +1073,24 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                     )
                                 }
                             ).description
+                            if (!isAutomationCurrent(generation)) return@execute
                             mainHandler.post {
+                                if (!isAutomationCurrent(generation)) return@post
                                 visionBusy = false
-                                if (automationStopRequested) return@post
                                 startAssistantTask(
                                     appLabel,
                                     "$prompt\n\nSCREEN ANALYSIS BY ZEROTAP (processed locally; screenshot not sent):\n$description",
-                                    onComplete
+                                    onComplete,
+                                    generation
                                 )
                             }
                         } catch (error: Exception) {
                             mainHandler.post {
+                                if (!isAutomationCurrent(generation)) return@post
                                 reportHandoffFailure(
                                     "Gemma could not analyse the screen: ${error.localizedMessage ?: "unknown error"}. No request was sent to ChatGPT.",
-                                    onComplete
+                                    onComplete,
+                                    generation
                                 )
                             }
                         }
@@ -1041,19 +1099,24 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     source?.recycle()
                     restorePanelAfterCapture(panelView, savedParams)
                     if (panelView == null) showFloatingAssistant()
-                    reportHandoffFailure(
-                        "Android could not capture the screen: ${error.localizedMessage ?: "unknown error"}. No request was sent to ChatGPT.",
-                        onComplete
-                    )
+                    if (isAutomationCurrent(generation)) {
+                        reportHandoffFailure(
+                            "Android could not capture the screen: ${error.localizedMessage ?: "unknown error"}. No request was sent to ChatGPT.",
+                            onComplete,
+                            generation
+                        )
+                    }
                 }
             }
 
             override fun onFailure(errorCode: Int) {
+                if (!isAutomationCurrent(generation)) return
                 restorePanelAfterCapture(panelView, savedParams)
                 if (panelView == null) showFloatingAssistant()
                 reportHandoffFailure(
                     "Android screenshot capture failed (error $errorCode). No request was sent to ChatGPT.",
-                    onComplete
+                    onComplete,
+                    generation
                 )
             }
         })
