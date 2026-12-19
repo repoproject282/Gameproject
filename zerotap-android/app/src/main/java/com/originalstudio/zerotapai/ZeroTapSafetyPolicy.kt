@@ -10,7 +10,7 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\bpurchase\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpayment(s)?\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bbilling\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bbilling\b|\bbilling[\s_-]+[a-z0-9_]+""", RegexOption.IGNORE_CASE),
         Regex("""\bsubscribe(d|s|r)?\b""", RegexOption.IGNORE_CASE),
         Regex("""\bsubscription(s)?\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpay\s+now\b""", RegexOption.IGNORE_CASE),
