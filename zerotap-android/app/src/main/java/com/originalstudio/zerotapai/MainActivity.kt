@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.Gravity
@@ -21,7 +23,12 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
+import java.util.concurrent.Executors
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -32,6 +39,11 @@ class MainActivity : Activity() {
     private lateinit var toolsPanel: LinearLayout
     private lateinit var toolsToggle: Button
     private lateinit var saveFileButton: Button
+    private lateinit var modelStatus: TextView
+    @Volatile private var localModel: LocalLanguageModel? = null
+    @Volatile private var modelBusy = false
+    private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var currentDocumentUri: Uri? = null
     private var currentDocumentName: String? = null
 
@@ -98,6 +110,14 @@ class MainActivity : Activity() {
         }
 
         run {
+            modelStatus = TextView(this).apply {
+                text = "Local AI: not installed"
+                textSize = 12f
+                setTextColor(0xFFB9C7DA.toInt())
+                setPadding(0, dp(6), 0, dp(4))
+            }
+            toolsPanel.addView(modelStatus)
+            toolsPanel.addView(actionButton("Import local AI model") { chooseLocalModelFile() })
             toolsPanel.addView(actionButton("Read screen") { runCommand("read screen") })
             toolsPanel.addView(actionButton("Open Godot project file") { openProjectFile() })
 
@@ -175,6 +195,9 @@ class MainActivity : Activity() {
             clipToPadding = false
         }
         setContentView(outerScroll)
+
+        val savedModel = File(File(filesDir, "zerotap"), "assistant.litertlm")
+        if (savedModel.exists()) loadLocalModel(savedModel)
     }
 
     private fun setToolsExpanded(expanded: Boolean) {
@@ -183,6 +206,85 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun chooseLocalModelFile() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, MODEL_OPEN_REQUEST)
+    }
+
+    private fun importLocalModel(uri: Uri) {
+        modelStatus.text = "Copying model into private app storage…"
+        status.text = "Importing local AI model…"
+        aiExecutor.execute {
+            val temporary = File(File(filesDir, "zerotap"), "assistant.litertlm.part")
+            val modelFile = File(File(filesDir, "zerotap"), "assistant.litertlm")
+            try {
+                val name = queryDisplayName(uri)
+                if (!name.lowercase(Locale.ROOT).endsWith(".litertlm")) {
+                    throw IllegalArgumentException("Choose a .litertlm model file.")
+                }
+                if (!temporary.parentFile!!.exists() && !temporary.parentFile!!.mkdirs()) {
+                    throw IllegalStateException("Could not create private model storage.")
+                }
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(temporary).use { output -> input.copyTo(output) }
+                } ?: throw IllegalStateException("The selected model file cannot be read.")
+                if (temporary.length() < 1_000_000L) {
+                    throw IllegalArgumentException("The selected file is too small to be a language model.")
+                }
+                if (modelFile.exists() && !modelFile.delete()) {
+                    throw IllegalStateException("Could not replace the previous model.")
+                }
+                if (!temporary.renameTo(modelFile)) {
+                    temporary.copyTo(modelFile, overwrite = true)
+                    temporary.delete()
+                }
+                runOnUiThread { modelStatus.text = "Model imported • loading on device…" }
+                loadModelOnWorker(modelFile)
+            } catch (error: Exception) {
+                temporary.delete()
+                runOnUiThread {
+                    modelStatus.text = "Local AI import failed"
+                    status.text = "Offline"
+                    output.text = "Model import failed: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+        }
+    }
+
+    private fun loadLocalModel(modelFile: File) {
+        runOnUiThread { modelStatus.text = "Local AI: loading…" }
+        aiExecutor.execute { loadModelOnWorker(modelFile) }
+    }
+
+    private fun loadModelOnWorker(modelFile: File) {
+        var candidate: LocalLanguageModel? = null
+        try {
+            candidate = LocalLanguageModel(
+                modelFile = modelFile,
+                cacheDirectory = File(cacheDir, "litertlm")
+            ).also { it.initialize() }
+            val previous = localModel
+            localModel = candidate
+            previous?.close()
+            runOnUiThread {
+                modelStatus.text = "Local AI: ready"
+                status.text = "Ready • Understanding English on this phone"
+                output.text = "Local AI is ready. Type a full sentence and press Run."
+            }
+        } catch (error: Exception) {
+            try { candidate?.close() } catch (_: Exception) { }
+            runOnUiThread {
+                modelStatus.text = "Local AI: couldn't load"
+                status.text = "Offline • rule-based commands still available"
+                output.text = "Couldn't load the local model: ${error.localizedMessage ?: "unknown error"}"
+            }
+        }
+    }
 
     private fun openProjectFile() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -284,18 +386,143 @@ class MainActivity : Activity() {
     @Deprecated("Legacy activity result used for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == FILE_OPEN_REQUEST && resultCode == RESULT_OK) {
-            val uri = data?.data
-            if (uri != null) {
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        when (requestCode) {
+            FILE_OPEN_REQUEST -> {
                 try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: SecurityException) { }
                 loadProjectFile(uri)
             }
+            MODEL_OPEN_REQUEST -> importLocalModel(uri)
         }
     }
 
     private fun runCommand(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
+        val activeModel = localModel
+        if (activeModel != null) {
+            if (modelBusy) {
+                output.text = "ZeroTap is already processing a request."
+                return
+            }
+            modelBusy = true
+            status.text = "Understanding your request locally…"
+            output.text = "Thinking on this phone…"
+            aiExecutor.execute {
+                try {
+                    val rawPlan = activeModel.understand(text)
+                    val plan = JSONObject(extractJsonObject(rawPlan))
+                    runOnUiThread {
+                        modelBusy = false
+                        executeModelPlan(plan)
+                    }
+                } catch (error: Exception) {
+                    runOnUiThread {
+                        modelBusy = false
+                        status.text = "Local AI error"
+                        output.text = "I couldn't process that request: ${error.localizedMessage ?: "unknown error"}"
+                    }
+                }
+            }
+            return
+        }
+        runBasicCommand(text)
+    }
+
+    private fun extractJsonObject(modelOutput: String): String {
+        val start = modelOutput.indexOf('{')
+        val end = modelOutput.lastIndexOf('}')
+        if (start < 0 || end <= start) throw IllegalArgumentException("The model did not return a valid action plan.")
+        return modelOutput.substring(start, end + 1)
+    }
+
+    private fun executeModelPlan(plan: JSONObject) {
+        val actions = plan.optJSONArray("actions") ?: JSONArray()
+        val reply = plan.optString("reply", "").trim()
+        executeModelAction(actions, 0, reply, mutableListOf())
+    }
+
+    private fun executeModelAction(
+        actions: JSONArray,
+        index: Int,
+        reply: String,
+        results: MutableList<String>
+    ) {
+        if (index >= actions.length()) {
+            val parts = (listOf(reply) + results).filter { it.isNotBlank() }
+            output.text = parts.joinToString("\\n\\n").ifBlank { "Done." }
+            status.text = "Ready • Local AI"
+            return
+        }
+        val action = actions.optJSONObject(index)
+        if (action == null) {
+            executeModelAction(actions, index + 1, reply, results)
+            return
+        }
+        val service = ZeroTapAccessibilityService.instance
+        when (action.optString("type")) {
+            "open_app" -> {
+                results.add(openApp(action.optString("app")))
+                mainHandler.postDelayed({ executeModelAction(actions, index + 1, reply, results) }, 800)
+            }
+            "read_screen" -> {
+                results.add(service?.readVisibleText() ?: "Enable ZeroTap screen controls first.")
+                executeModelAction(actions, index + 1, reply, results)
+            }
+            "type_text" -> {
+                val value = action.optString("text")
+                results.add(if (value.isNotEmpty() && service?.typeIntoFocusedField(value) == true) {
+                    "Text entered into the focused field."
+                } else "I couldn't find a focused text field.")
+                executeModelAction(actions, index + 1, reply, results)
+            }
+            "tap_control" -> {
+                val label = action.optString("label")
+                val risky = Regex("save|delete|remove|send|submit|buy|purchase|confirm|install|uninstall", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(label)
+                if (risky) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Confirm tap")
+                        .setMessage("ZeroTap wants to tap “$label”. Continue?")
+                        .setNegativeButton("Cancel") { _, _ ->
+                            results.add("Skipped tapping $label.")
+                            executeModelAction(actions, index + 1, reply, results)
+                        }
+                        .setPositiveButton("Tap") { _, _ ->
+                            val ok = service?.clickVisibleText(label) == true
+                            results.add(if (ok) "Tapped $label." else "Couldn't find $label.")
+                            executeModelAction(actions, index + 1, reply, results)
+                        }
+                        .show()
+                } else {
+                    val ok = label.isNotBlank() && service?.clickVisibleText(label) == true
+                    results.add(if (ok) "Tapped $label." else "Couldn't find $label.")
+                    executeModelAction(actions, index + 1, reply, results)
+                }
+            }
+            "go_back" -> {
+                val ok = service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) == true
+                results.add(if (ok) "Went back." else "Enable ZeroTap screen controls first.")
+                executeModelAction(actions, index + 1, reply, results)
+            }
+            "go_home" -> {
+                val ok = service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) == true
+                results.add(if (ok) "Went home." else "Enable ZeroTap screen controls first.")
+                executeModelAction(actions, index + 1, reply, results)
+            }
+            "respond" -> {
+                results.add(action.optString("text"))
+                executeModelAction(actions, index + 1, reply, results)
+            }
+            else -> {
+                results.add("I skipped an action I don't support.")
+                executeModelAction(actions, index + 1, reply, results)
+            }
+        }
+    }
+
+    private fun runBasicCommand(text: String) {
         status.text = "Command: $text"
         val service = ZeroTapAccessibilityService.instance
         when {
@@ -322,12 +549,12 @@ class MainActivity : Activity() {
             text.equals("go home", true) || text.equals("home", true) ->
                 output.text = if (service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) == true) "Went home." else "Enable accessibility controls first."
             text.startsWith("open ", true) || text.startsWith("switch to ", true) ->
-                openApp(text.substringAfter(if (text.startsWith("switch to ", true)) "switch to " else "open ", missingDelimiterValue = "").trim())
+                output.text = openApp(text.substringAfter(if (text.startsWith("switch to ", true)) "switch to " else "open ", missingDelimiterValue = "").trim())
             else -> output.text = "Commands: read screen, open ChatGPT, open Gemini, open Godot, tap [label], type [text], swipe x1 y1 x2 y2, go back, go home."
         }
     }
 
-    private fun openApp(label: String) {
+    private fun openApp(label: String): String {
         val wanted = when (label.lowercase(Locale.ROOT)) {
             "gpt", "chat gpt", "openai" -> "chatgpt"
             "google ai", "gemini ai" -> "gemini"
@@ -343,14 +570,25 @@ class MainActivity : Activity() {
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(launch)
-            output.text = "Opened ${pm.getApplicationLabel(match!!)}. Return to ZeroTap to read the screen."
-        } else output.text = "Couldn't find an installed app matching '$label'."
+            return "Opened ${pm.getApplicationLabel(match!!)}."
+        }
+        return "Couldn't find an installed app matching '$label'."
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
+    override fun onDestroy() {
+        aiExecutor.execute {
+            try { localModel?.close() } catch (_: Exception) { }
+            localModel = null
+        }
+        aiExecutor.shutdown()
+        super.onDestroy()
+    }
+
     companion object {
         private const val FILE_OPEN_REQUEST = 4103
+        private const val MODEL_OPEN_REQUEST = 4104
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
         private val TEXT_FILE_EXTENSIONS = setOf(
             "gd", "tscn", "tres", "godot", "cfg", "json", "txt", "md",
