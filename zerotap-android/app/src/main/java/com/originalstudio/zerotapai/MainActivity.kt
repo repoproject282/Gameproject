@@ -502,6 +502,18 @@ class MainActivity : Activity() {
             "edit_open_file" -> {
                 prepareAiFileUpdate(action.optString("instruction"))
             }
+            "ask_chatgpt" -> {
+                val prompt = action.optString("prompt")
+                if (service != null && prompt.isNotBlank()) {
+                    status.text = "Sending your task to ChatGPT…"
+                    output.text = "ChatGPT is preparing technical feedback. ZeroTap will read the visible response."
+                    service.delegateToChatGpt(prompt)
+                    return
+                } else {
+                    results.add("Enable ZeroTap screen controls and make sure ChatGPT is installed.")
+                    executeModelAction(actions, index + 1, reply, results)
+                }
+            }
             "type_text" -> {
                 val value = action.optString("text")
                 results.add(if (value.isNotEmpty() && service?.typeIntoFocusedField(value) == true) {
