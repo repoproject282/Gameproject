@@ -192,6 +192,24 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun godotIterationReviewPromptFeedsPreviousAdviceChangeAndObservedResultBackToGpt() {
+        val prompt = buildGodotIterationReviewPrompt(
+            task = "Improve flight controls and add a boost feature.",
+            fileName = "flight_controller.gd",
+            changeSummary = "Added boost input and acceleration curve.",
+            previousRecommendation = "Add a short boost burst and cooldown.",
+            observedScreen = "Godot editor shows flight_controller.gd; no visible parse error."
+        )
+        assertTrue(prompt.contains("Improve flight controls and add a boost feature."))
+        assertTrue(prompt.contains("flight_controller.gd"))
+        assertTrue(prompt.contains("Added boost input and acceleration curve."))
+        assertTrue(prompt.contains("Add a short boost burst and cooldown."))
+        assertTrue(prompt.contains("no visible parse error"))
+        assertTrue(prompt.contains("Do not assume the Godot runtime reloaded"))
+        assertTrue(prompt.contains("next concrete, highest-value improvement"))
+    }
+
+    @Test
     fun merelyMentioningGptDoesNotForceAnAssistantHandoff() {
         assertEquals(null, detectExplicitSpecialistDirective("Open the Godot project and inspect its GPT-related script."))
         assertEquals(null, detectExplicitSpecialistDirective("Open ChatGPT."))

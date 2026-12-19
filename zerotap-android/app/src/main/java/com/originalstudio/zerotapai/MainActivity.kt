@@ -77,6 +77,8 @@ class MainActivity : Activity() {
     private var autonomousStep = 0
     private var autonomousInProgress = false
     private var autonomousAwaitingSave = false
+    private var autonomousNeedsGptReview = false
+    private var autonomousLastAppliedChangeSummary = ""
     private val autonomousActionGuard = AutonomousActionGuard()
 
 
@@ -463,6 +465,8 @@ class MainActivity : Activity() {
                 ZeroTapAccessibilityService.instance?.returnToLastExternalApp()
                 if (autonomousInProgress && autonomousAwaitingSave) {
                     autonomousAwaitingSave = false
+                    autonomousNeedsGptReview = true
+                    status.text = "Saved • checking Godot and sending results to GPT…"
                     mainHandler.postDelayed({ advanceAutonomousTask() }, 850)
                 }
             }, 450)
@@ -567,6 +571,8 @@ class MainActivity : Activity() {
         autonomousStep = 0
         autonomousInProgress = true
         autonomousAwaitingSave = false
+        autonomousNeedsGptReview = false
+        autonomousLastAppliedChangeSummary = ""
         autonomousActionGuard.reset()
         commandInput.setText(task)
         status.text = "Working autonomously…"
@@ -601,6 +607,28 @@ class MainActivity : Activity() {
     }
 
     private fun planAutonomousNextStep(screenDescription: String) {
+        // Every approved Godot source-file save must be reviewed by GPT using
+        // the freshly observed post-save Godot screen before another change.
+        if (autonomousNeedsGptReview) {
+            autonomousNeedsGptReview = false
+            val prompt = buildGodotIterationReviewPrompt(
+                task = autonomousTask,
+                fileName = currentDocumentName ?: "Godot project file",
+                changeSummary = autonomousLastAppliedChangeSummary,
+                previousRecommendation = autonomousLastSpecialistReply,
+                observedScreen = screenDescription
+            )
+            val forcedReview = JSONObject()
+                .put("done", false)
+                .put("reply", "The Godot change was saved. Sending the observed result to ChatGPT for review and the next improvement.")
+                .put("actions", JSONArray().put(
+                    JSONObject().put("type", "ask_chatgpt").put("prompt", prompt)
+                ))
+            status.text = "Sending Godot results to ChatGPT…"
+            executeAutonomousPlan(forcedReview, screenDescription)
+            return
+        }
+
         val model = localModel ?: run { finishAutonomousTask("The local Gemma model is no longer available."); return }
         modelBusy = true
         status.text = "Deciding the next step from what is visible…"
@@ -755,6 +783,8 @@ class MainActivity : Activity() {
     private fun finishAutonomousTask(message: String) {
         autonomousInProgress = false
         autonomousAwaitingSave = false
+        autonomousNeedsGptReview = false
+        autonomousLastAppliedChangeSummary = ""
         autonomousTask = ""
         autonomousLastSpecialistReply = ""
         status.text = "Task paused or complete"
@@ -1030,6 +1060,7 @@ class MainActivity : Activity() {
                 aiUndoContent = original
                 fileEditor.setText(updated)
                 undoAiButton.visibility = View.VISIBLE
+                autonomousLastAppliedChangeSummary = summary.ifBlank { "Applied the proposed targeted change to $name." }
                 autonomousAwaitingSave = true
                 setToolsExpanded(true)
                 output.text = "AI changes are in the editor only. Review them, then press Save file and confirm to write $name. The autonomous task will resume after that approved save."

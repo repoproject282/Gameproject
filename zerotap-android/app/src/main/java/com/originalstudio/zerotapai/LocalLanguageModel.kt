@@ -120,6 +120,36 @@ internal fun enforceExplicitSpecialistHandoff(
 }
 
 /**
+ * Build the mandatory GPT feedback message after a Godot source-file change
+ * has been approved and saved. The current Godot screen is supplied as
+ * evidence; the reviewer must not assume that saving means runtime success.
+ */
+internal fun buildGodotIterationReviewPrompt(
+    task: String,
+    fileName: String,
+    changeSummary: String,
+    previousRecommendation: String,
+    observedScreen: String
+): String = buildString {
+    append("We are continuing one autonomous Godot development task. Do not treat this as a new unrelated request.\n\n")
+    append("ORIGINAL USER GOAL:\n").append(task.take(2500)).append("\n\n")
+    append("YOUR PREVIOUS RECOMMENDATION:\n")
+    append(previousRecommendation.take(9000).ifBlank { "No previous recommendation was captured." }).append("\n\n")
+    append("CHANGE JUST SAVED:\n")
+    append("File: ").append(fileName).append("\n")
+    append(changeSummary.take(3000).ifBlank { "A targeted Godot file change was saved." }).append("\n\n")
+    append("FRESH GODOT SCREEN OBSERVATION AFTER THE SAVE:\n")
+    append(observedScreen.take(9000)).append("\n\n")
+    append("Review the actual evidence. State what appears to have worked, what is not yet verified, and any visible errors or regressions. ")
+    append("Do not assume the Godot runtime reloaded the saved file or that a feature works merely because the file was written. ")
+    append("Give ZeroTap the next concrete, highest-value improvement or a precise verification/fix step. ")
+    append("Prefer one focused feature/change per iteration, with exact file and implementation guidance where possible. ")
+    append("Do not ask the user for advice or repeat questions answered above. ")
+    append("If the current iteration is genuinely complete, say so and explain the evidence; otherwise recommend the next step. ")
+    append("Do not claim tests or runtime results that are not visible in the supplied evidence.")
+}
+
+/**
  * One local multimodal model handles both natural-language commands and images.
  * The model is imported by the user and remains in ZeroTap's private storage.
  */
@@ -320,6 +350,9 @@ Rules:
 - Continue until the user's goal is achieved. Set done=true only when the work is actually complete, or when a real blocker prevents safe progress.
 - Do not ask the user for information, advice, or preferences when the current screen, visible app content, prior replies, or open project file already contains the answer.
 - Read visible dialog text, errors, filenames, buttons, editor content and model replies. Use that information to resolve ordinary workflow questions yourself.
+- For Godot development tasks, run an iterative development cycle rather than a one-shot answer: ask ChatGPT for the next useful feature or improvement, translate its recommendation into one focused change in the correct project file, apply and save that approved change, return to Godot, and inspect the fresh screen for visible results, errors or regressions.
+- After every approved and saved Godot source-file change, ZeroTap automatically sends ChatGPT the previous recommendation, exact file/change summary and a fresh observation of the Godot screen. Ask GPT to assess the evidence and recommend the next improvement or correction. Continue the cycle using GPT's feedback until the user's overall goal is achieved or a genuine blocker is reached.
+- Never stop just because GPT has replied, one feature has been added, or a file has been saved. Do not claim a feature works until its runtime behaviour or relevant test evidence has been observed. Keep each iteration focused and feed actual outcomes back to GPT.
 - For Godot development tasks, consult ChatGPT and/or Gemini when useful, then return to Godot and make the targeted change. Do not stop merely because a specialist answered; incorporate its reply and continue.
 - Prefer the app the user named. Switch between ChatGPT, Gemini and Godot when the task requires it; preserve the overall task while switching.
 - When ChatGPT/GPT/OpenAI or Gemini is needed, ALWAYS use ask_chatgpt or ask_gemini. NEVER use open_app for those specialist apps and never try to type into them manually. The dedicated handoff launches the app, submits the prompt using its send-control logic, waits for a fresh reply, and returns that reply to this coordinator.
