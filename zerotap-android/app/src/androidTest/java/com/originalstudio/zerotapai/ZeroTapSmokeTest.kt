@@ -124,6 +124,17 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun coordinatorUsesInstalledDropboxUiForFileTransfersWithoutRequiringAnApi() {
+        val instructions = LocalLanguageModel.ACTION_SYSTEM_INSTRUCTION
+        assertTrue(instructions.contains("ordinary installed phone app"))
+        assertTrue(instructions.contains("Android document picker"))
+        assertTrue(instructions.contains("attachment/upload limit"))
+        assertTrue(instructions.contains("Do not change a file from private/restricted"))
+        assertTrue(instructions.contains("exact item identified by name and location"))
+        assertTrue(instructions.contains("transfer ledger"))
+    }
+
+    @Test
     fun specialistAppNamesAlwaysSelectDedicatedHandoffActions() {
         assertEquals("ask_chatgpt", specialistHandoffActionForAppLabel("ChatGPT"))
         assertEquals("ask_chatgpt", specialistHandoffActionForAppLabel("OpenAI Chat GPT"))
