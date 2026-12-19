@@ -9,6 +9,7 @@ import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
 import java.io.File
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -50,6 +51,71 @@ internal fun normalizeAssistantLaunchAction(modelOutput: String, fallbackPrompt:
         modelOutput.substring(0, start) + root.toString() + modelOutput.substring(end + 1)
     } catch (_: Exception) {
         modelOutput
+    }
+}
+
+internal data class ExplicitSpecialistDirective(
+    val actionType: String,
+    val prompt: String
+)
+
+/**
+ * Recognise an explicit first-step request to consult GPT or Gemini. This
+ * avoids making the small on-device planner guess whether "open GPT, tell it
+ * continue, then do what it says" means a specialist handoff.
+ */
+internal fun detectExplicitSpecialistDirective(task: String): ExplicitSpecialistDirective? {
+    val lower = task.lowercase()
+    val chatGptMatch = Regex("\\b(chat\\s*gpt|chatgpt|gpt|openai)\\b").find(lower)
+    val geminiMatch = Regex("\\bgemini\\b").find(lower)
+    val appMatch = listOfNotNull(
+        chatGptMatch?.let { it.range.first to "ask_chatgpt" },
+        geminiMatch?.let { it.range.first to "ask_gemini" }
+    ).minByOrNull { it.first } ?: return null
+
+    val handoffIntent = Regex(
+        "\\b(tell|ask|send|message|continue|carry on|keep going|follow|review|check|help|improve|fix|analyse|analyze|do what|as it says|instructions)\\b"
+    ).containsMatchIn(lower)
+    if (!handoffIntent) return null
+
+    val prompt = when {
+        Regex("\\b(continue|carry on|keep going|follow|do what|as it says)\\b").containsMatchIn(lower) ->
+            "Continue the current task in this conversation. Give ZeroTap the next concrete action or instruction to carry out. Use the conversation context already available and do not ask the user to repeat it."
+        Regex("\\b(review|check|critique)\\b").containsMatchIn(lower) ->
+            "Review the current task and any proposed changes. Give ZeroTap concrete feedback and the next actions to carry out. Do not ask the user to repeat context already supplied."
+        else ->
+            "Help complete this user task: ${task.trim().take(1200)}. Give ZeroTap concrete next actions and do not ask the user to repeat context already supplied."
+    }
+    return ExplicitSpecialistDirective(appMatch.second, prompt)
+}
+
+/**
+ * On the first cycle, explicit user intent outranks a vague local-model guess.
+ * After the specialist has replied, leave subsequent decisions to the normal
+ * observe-decide-act loop so the same handoff is not forced repeatedly.
+ */
+internal fun enforceExplicitSpecialistHandoff(
+    modelOutput: String,
+    task: String,
+    stepNumber: Int
+): String {
+    val directive = if (stepNumber == 1) detectExplicitSpecialistDirective(task) else null
+    if (directive == null) return normalizeAssistantLaunchAction(modelOutput, task)
+
+    val start = modelOutput.indexOf('{')
+    val end = modelOutput.lastIndexOf('}')
+    if (start < 0 || end <= start) return modelOutput
+    return try {
+        val root = JSONObject(modelOutput.substring(start, end + 1))
+        val action = JSONObject()
+            .put("type", directive.actionType)
+            .put("prompt", directive.prompt)
+        root.put("done", false)
+        root.put("reply", "Starting the requested specialist handoff.")
+        root.put("actions", JSONArray().put(action))
+        modelOutput.substring(0, start) + root.toString() + modelOutput.substring(end + 1)
+    } catch (_: Exception) {
+        normalizeAssistantLaunchAction(modelOutput, task)
     }
 }
 
@@ -147,7 +213,7 @@ class LocalLanguageModel(
             append("Only report a genuine blocker when the answer cannot be observed or safely inferred.")
         }
         val modelOutput = activeConversation.sendMessage(message).contents.toString()
-        return normalizeAssistantLaunchAction(modelOutput, task)
+        return enforceExplicitSpecialistHandoff(modelOutput, task, stepNumber)
     }
 
     /** Legacy single-request entry point retained for fallback compatibility. */

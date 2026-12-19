@@ -156,5 +156,46 @@ class ZeroTapSmokeTest {
         assertEquals(output, normalizeAssistantLaunchAction(output, "unused fallback"))
     }
 
+    @Test
+    fun explicitContinueInstructionForcesChatGptOnFirstStep() {
+        val task = "Open GPT, tell it continue, then do as it says."
+        val directive = detectExplicitSpecialistDirective(task)
+        assertEquals("ask_chatgpt", directive?.actionType)
+        assertTrue(directive?.prompt?.contains("Continue the current task") == true)
+
+        val wrongPlan = """{"done":true,"actions":[{"type":"open_app","app":"Settings"}]}"""
+        val forced = enforceExplicitSpecialistHandoff(wrongPlan, task, 1)
+        assertTrue(forced.contains("\"done\":false"))
+        assertTrue(forced.contains("\"type\":\"ask_chatgpt\""))
+        assertFalse(forced.contains("\"type\":\"open_app\""))
+    }
+
+    @Test
+    fun explicitGeminiReviewInstructionRoutesToGeminiOnFirstStep() {
+        val task = "Open Gemini and ask it to review these changes."
+        val directive = detectExplicitSpecialistDirective(task)
+        assertEquals("ask_gemini", directive?.actionType)
+        val forced = enforceExplicitSpecialistHandoff(
+            """{"done":false,"actions":[{"type":"respond","text":"wrong"}]}""",
+            task,
+            1
+        )
+        assertTrue(forced.contains("\"type\":\"ask_gemini\""))
+        assertTrue(forced.contains("Review the current task"))
+    }
+
+    @Test
+    fun explicitSpecialistHandoffIsNotForcedAgainAfterFirstStep() {
+        val task = "Open GPT, tell it continue, then do as it says."
+        val ordinaryNextStep = """{"done":false,"actions":[{"type":"open_app","app":"Godot"}]}"""
+        assertEquals(ordinaryNextStep, enforceExplicitSpecialistHandoff(ordinaryNextStep, task, 2))
+    }
+
+    @Test
+    fun merelyMentioningGptDoesNotForceAnAssistantHandoff() {
+        assertEquals(null, detectExplicitSpecialistDirective("Open the Godot project and inspect its GPT-related script."))
+        assertEquals(null, detectExplicitSpecialistDirective("Open ChatGPT."))
+    }
+
 
 }
