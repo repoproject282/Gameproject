@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.os.Build
@@ -46,13 +47,26 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private val visionExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var visionBusy = false
+    private var chatGptActive = false
+    private var chatGptPackageName: String? = null
+    private var chatGptPrompt = ""
+    private var chatGptStartedAt = 0L
+    private var chatGptLastSnapshot = ""
+    private var chatGptStablePolls = 0
+    private var chatGptPolls = 0
 
     override fun onServiceConnected() {
         instance = this
         showFloatingAssistant()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* No background capture. */ }
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Only inspect UI changes while the user-started ChatGPT delegation is active.
+        if (chatGptActive && event?.packageName?.toString() == chatGptPackageName) {
+            mainHandler.removeCallbacks(chatGptPollRunnable)
+            mainHandler.postDelayed(chatGptPollRunnable, 900)
+        }
+    }
     override fun onInterrupt() { }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -235,7 +249,15 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             performGlobalAction(GLOBAL_ACTION_HOME)
                             results.add("Went home.")
                         }
-                        "open_app" -> {
+                        "ask_chatgpt" -> {
+                            val prompt = action.optString("prompt").ifBlank {
+                                "Help with this Godot development request: $request. Make reasonable assumptions and provide concrete technical feedback and code. Do not ask the user to make design decisions."
+                            }
+                            visionBusy = false
+                            startChatGptTask(prompt)
+                            return
+                        }
+                "open_app" -> {
                             val wanted = action.optString("app")
                             val apps = packageManager.getInstalledApplications(0)
                             val match = apps.firstOrNull {
@@ -264,6 +286,179 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    /**
+     * Sends the user's Run request to the installed ChatGPT app through Android
+     * accessibility. No API, API key, internet permission or ZeroTap network
+     * request is used. Reading is limited to this explicitly started session.
+     */
+    private fun startChatGptTask(prompt: String) {
+        if (chatGptActive) {
+            panelResult?.text = "Already waiting for ChatGPT to finish."
+            return
+        }
+        val app = packageManager.getInstalledApplications(0).firstOrNull {
+            packageManager.getApplicationLabel(it).toString().contains("ChatGPT", true)
+        }
+        val launch = app?.let { packageManager.getLaunchIntentForPackage(it.packageName) }
+        if (app == null || launch == null) {
+            panelResult?.text = "ChatGPT isn't installed. Install and sign in to the ChatGPT app first."
+            return
+        }
+
+        chatGptActive = true
+        chatGptPackageName = app.packageName
+        chatGptPrompt = prompt.take(12000)
+        chatGptStartedAt = System.currentTimeMillis()
+        chatGptLastSnapshot = ""
+        chatGptStablePolls = 0
+        chatGptPolls = 0
+        panelResult?.text = "Opening ChatGPT and sending your task…"
+
+        // Hide the floating panel so it cannot cover ChatGPT's message box or Send button.
+        panel?.let { windowManager?.removeView(it) }
+        panel = null
+        panelLayoutParams = null
+        panelResult = null
+        typeInput = null
+        tapInput = null
+        bubble?.let { windowManager?.removeView(it) }
+        bubble = null
+
+        try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(launch)
+            mainHandler.postDelayed({ enterChatGptPrompt(0) }, 2200)
+        } catch (error: Exception) {
+            finishChatGptTask("Couldn't open ChatGPT: ${error.localizedMessage ?: "unknown error"}")
+        }
+    }
+
+    private fun chatGptRoot(): AccessibilityNodeInfo? {
+        val root = rootInActiveWindow ?: return null
+        return if (root.packageName?.toString() == chatGptPackageName) root else {
+            root.recycle()
+            null
+        }
+    }
+
+    private fun findEditableNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        if (node.isEditable && node.isVisibleToUser && node.isEnabled) return node
+        for (index in 0 until node.childCount) {
+            val found = findEditableNode(node.getChild(index))
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun findChatGptSendNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        val text = node.text?.toString().orEmpty()
+        val description = node.contentDescription?.toString().orEmpty()
+        val resource = node.viewIdResourceName.orEmpty()
+        val label = "$text $description $resource".lowercase()
+        val looksLikeSend = label.contains("send") || label.contains("submit")
+        if (looksLikeSend && node.isClickable && node.isEnabled && node.isVisibleToUser) return node
+        for (index in 0 until node.childCount) {
+            val found = findChatGptSendNode(node.getChild(index))
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun enterChatGptPrompt(attempt: Int) {
+        if (!chatGptActive) return
+        val root = chatGptRoot()
+        val editor = findEditableNode(root)
+        if (editor == null) {
+            root?.recycle()
+            if (attempt >= 18) {
+                finishChatGptTask("ChatGPT opened, but its message box wasn't available. Make sure you're signed in and the chat screen has loaded.")
+            } else {
+                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1) }, 1100)
+            }
+            return
+        }
+
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, chatGptPrompt)
+        }
+        val typed = editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (!typed) {
+            root?.recycle()
+            finishChatGptTask("ChatGPT's message box did not accept the task text.")
+            return
+        }
+        mainHandler.postDelayed({
+            if (!chatGptActive) return@postDelayed
+            val currentRoot = chatGptRoot()
+            val send = findChatGptSendNode(currentRoot)
+            val clicked = send?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            currentRoot?.recycle()
+            if (clicked) {
+                chatGptStartedAt = System.currentTimeMillis()
+                mainHandler.postDelayed(chatGptPollRunnable, 1800)
+            } else {
+                finishChatGptTask("I entered the task in ChatGPT but couldn't identify its Send button. The draft is left open for you.")
+            }
+        }, 650)
+        root?.recycle()
+    }
+
+    private val chatGptPollRunnable = object : Runnable {
+        override fun run() {
+            if (!chatGptActive) return
+            chatGptPolls++
+            if (chatGptPolls > 150 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
+                finishChatGptTask("ChatGPT hasn't finished within three minutes. Its screen is left open; try Run again when it has answered.")
+                return
+            }
+
+            val root = chatGptRoot()
+            if (root == null) {
+                mainHandler.postDelayed(this, 1200)
+                return
+            }
+            val lines = linkedSetOf<String>()
+            fun collect(node: AccessibilityNodeInfo?) {
+                if (node == null || lines.size >= 350) return
+                node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+                node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+                for (index in 0 until node.childCount) collect(node.getChild(index))
+            }
+            collect(root)
+            root.recycle()
+
+            val snapshot = lines.joinToString("\n").take(18000)
+            val lower = snapshot.lowercase()
+            val generating = lower.contains("stop generating") ||
+                lower.contains("stop response") || lower.contains("stop streaming")
+            val elapsed = System.currentTimeMillis() - chatGptStartedAt
+            if (!generating && elapsed >= 9000L && snapshot.length > chatGptPrompt.length + 25) {
+                if (snapshot == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
+                if (chatGptStablePolls >= 3) {
+                    finishChatGptTask(snapshot)
+                    return
+                }
+            } else {
+                chatGptStablePolls = 0
+            }
+            chatGptLastSnapshot = snapshot
+            mainHandler.postDelayed(this, 1500)
+        }
+    }
+
+    private fun finishChatGptTask(result: String) {
+        if (!chatGptActive) return
+        chatGptActive = false
+        mainHandler.removeCallbacks(chatGptPollRunnable)
+        chatGptPackageName = null
+        chatGptPrompt = ""
+        showFloatingAssistant()
+        showPanel()
+        panelResult?.text = result.take(14000)
     }
 
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
