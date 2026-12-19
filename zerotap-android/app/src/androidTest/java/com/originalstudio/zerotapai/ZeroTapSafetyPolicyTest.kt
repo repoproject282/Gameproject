@@ -1,0 +1,36 @@
+package com.originalstudio.zerotapai
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ZeroTapSafetyPolicyTest {
+    @Test
+    fun blocksPurchaseAndPaymentActions() {
+        listOf("Buy", "Purchase", "Subscribe", "Pay now", "Place order", "Confirm order", "Donate")
+            .forEach { label -> assertTrue("Expected to block: $label", ZeroTapSafetyPolicy.isRestrictedAction(label)) }
+    }
+
+    @Test
+    fun blocksCheckoutScreenEvenWhenTargetButtonLooksHarmless() {
+        assertTrue(ZeroTapSafetyPolicy.isRestrictedScreen("Checkout\\nPayment method\\nContinue"))
+        assertTrue(ZeroTapSafetyPolicy.isRestrictedScreen("Card number\\nExpiry date\\nSecurity code"))
+    }
+
+    @Test
+    fun blocksPaymentFieldNames() {
+        listOf("card_number", "billing_postcode", "cvv", "payment_method")
+            .forEach { field -> assertTrue("Expected to block field: $field", ZeroTapSafetyPolicy.isRestrictedField(field)) }
+    }
+
+    @Test
+    fun allowsOrdinaryAppActionsAndFields() {
+        assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Open Godot"))
+        assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Save project"))
+        assertFalse(ZeroTapSafetyPolicy.isRestrictedScreen("Settings\\nAccessibility\\nDisplay"))
+        assertFalse(ZeroTapSafetyPolicy.isRestrictedField("project_name"))
+    }
+}
