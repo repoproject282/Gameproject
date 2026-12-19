@@ -16,15 +16,26 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\bpay\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\bplace\s+order\b""", RegexOption.IGNORE_CASE),
         Regex("""\bconfirm\s+order\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bcomplete\s+(purchase|order)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bconfirm\s+purchase\b""", RegexOption.IGNORE_CASE),
+        Regex("""\badd\s+to\s+(cart|basket)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bproceed\s+to\s+checkout\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bcontinue\s+to\s+payment\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bstart\s+(a\s+)?(free\s+)?trial\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bfree\s+trial\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bupgrade\s+(plan|account)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bunlock\s+premium\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcard\s+number\b""", RegexOption.IGNORE_CASE),
         Regex("""\bsecurity\s+code\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcvv\b|\bcvc\b""", RegexOption.IGNORE_CASE),
         Regex("""\bexpiry\s+date\b""", RegexOption.IGNORE_CASE),
-        Regex("""\brenew\s+now\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bdonate\b|\bdonation\b""", RegexOption.IGNORE_CASE),
+        Regex("""\brenew(\s+now)?\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bdonate\b|\bdonation\b|\btip\b""", RegexOption.IGNORE_CASE),
         Regex("""\bin[- ]app\s+purchase(s)?\b""", RegexOption.IGNORE_CASE),
         Regex("""\btotal\s+due\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bpayment\s+method\b""", RegexOption.IGNORE_CASE)
+        Regex("""\bpayment\s+method\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsubmit\s+payment\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bconfirm\s+payment\b""", RegexOption.IGNORE_CASE)
     )
 
     private val restrictedScreenPatterns = listOf(
@@ -39,7 +50,13 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\bconfirm\s+order\b""", RegexOption.IGNORE_CASE),
         Regex("""\btotal\s+due\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpayment\s+method\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bsubscribe\b|\bsubscription\b""", RegexOption.IGNORE_CASE)
+        Regex("""\bsubscribe\b|\bsubscription\b""", RegexOption.IGNORE_CASE),
+        Regex("""\badd\s+to\s+(cart|basket)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bfree\s+trial\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bupgrade\s+(plan|account)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bunlock\s+premium\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bstart\s+(a\s+)?(free\s+)?trial\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsubmit\s+payment\b|\bconfirm\s+payment\b""", RegexOption.IGNORE_CASE)
     )
 
     fun isRestrictedAction(actionLabel: String): Boolean =
