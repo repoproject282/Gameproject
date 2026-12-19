@@ -1187,7 +1187,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val merged = mergeChatGptReplyPages(
             pagesBottomToTop = chatGptReplyPages,
             promptAnchor = chatGptReplyPromptAnchor,
-            maxChars = 24000
+            maxChars = 22000
         )
         val result = if (merged.promptBoundaryFound && merged.text.isNotBlank()) {
             "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary.\n\n" +
