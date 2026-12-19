@@ -1065,6 +1065,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panel = null
         panelLayoutParams = null
         panelResult = null
+        panelActivityLog = null
+        panelRunSummary = null
         typeInput = null
         tapInput = null
         bubble?.let { safeRemoveView(it) }
@@ -1971,6 +1973,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         bubble = null
         panelLayoutParams = null
         panelResult = null
+        panelActivityLog = null
+        panelRunSummary = null
         typeInput = null
         tapInput = null
 
@@ -2191,6 +2195,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         visionExecutor.shutdownNow()
         panel = null
         panelActivityLog = null
+        panelRunSummary = null
         bubble = null
         panelLayoutParams = null
         if (instance === this) instance = null
