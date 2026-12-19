@@ -342,6 +342,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptResultCallback = onComplete
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""
+        chatGptBaselineLines = emptySet()
         chatGptStablePolls = 0
         chatGptPolls = 0
         panelResult?.text = "Opening ChatGPT and sending your task…"
@@ -370,7 +371,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val model = LocalLanguageModel.active
         if (model == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             val reason = if (model == null) "The local vision model is not loaded." else "Screen capture requires Android 11 or newer."
-            startChatGptTask("$prompt\\n\\nZeroTap could not analyse the screen: $reason", onComplete = onComplete)
+            startChatGptTask("$prompt\n\nZeroTap could not analyse the screen: $reason", onComplete = onComplete)
             return
         }
         if (visionBusy) {
@@ -414,7 +415,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             mainHandler.post {
                                 visionBusy = false
                                 startChatGptTask(
-                                    "$prompt\\n\\nSCREEN ANALYSIS BY ZEROTAP (processed locally; screenshot not sent):\\n$description",
+                                    "$prompt\n\nSCREEN ANALYSIS BY ZEROTAP (processed locally; screenshot not sent):\n$description",
                                     onComplete = onComplete
                                 )
                             }
@@ -422,7 +423,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             mainHandler.post {
                                 visionBusy = false
                                 startChatGptTask(
-                                    "$prompt\\n\\nZeroTap local screen analysis failed: ${error.localizedMessage ?: "unknown error"}. Proceed without screen description.",
+                                    "$prompt\n\nZeroTap local screen analysis failed: ${error.localizedMessage ?: "unknown error"}. Proceed without screen description.",
                                     onComplete = onComplete
                                 )
                             }
@@ -432,13 +433,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     source?.recycle()
                     restorePanelAfterCapture(panelView, savedParams)
                     visionBusy = false
-                    startChatGptTask("$prompt\\n\\nZeroTap could not capture the screen: ${error.localizedMessage ?: "unknown error"}.", attachCurrentScreen = false)
+                    startChatGptTask("$prompt\n\nZeroTap could not capture the screen: ${error.localizedMessage ?: "unknown error"}.", onComplete = onComplete)
                 }
             }
             override fun onFailure(errorCode: Int) {
                 restorePanelAfterCapture(panelView, savedParams)
                 visionBusy = false
-                startChatGptTask("$prompt\\n\\nZeroTap screen capture failed ($errorCode).", attachCurrentScreen = false)
+                startChatGptTask("$prompt\n\nZeroTap screen capture failed ($errorCode).", onComplete = onComplete)
             }
         })
     }
@@ -556,13 +557,25 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private fun enterChatGptPrompt(attempt: Int) {
         if (!chatGptActive) return
         val root = chatGptRoot()
+        if (root == null) {
+            if (attempt >= 24) {
+                finishChatGptTask("ChatGPT did not expose its chat screen to Android accessibility. Open a normal chat and try again.")
+            } else {
+                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1) }, 900)
+            }
+            return
+        }
+
+        // Record the page before the new prompt is inserted; this lets the
+        // response reader distinguish a fresh answer from old conversation text.
+        chatGptBaselineLines = collectChatGptLines(root)
         val editor = findEditableNode(root)
         if (editor == null) {
-            root?.recycle()
-            if (attempt >= 18) {
-                finishChatGptTask("ChatGPT opened, but its message box wasn't available. Make sure you're signed in and the chat screen has loaded.")
+            root.recycle()
+            if (attempt >= 24) {
+                finishChatGptTask("ChatGPT's message box wasn't found. Make sure you're signed in and open a normal chat.")
             } else {
-                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1) }, 1100)
+                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1) }, 900)
             }
             return
         }
@@ -571,53 +584,67 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, chatGptPrompt)
         }
         val typed = editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        editor.recycle()
+        root.recycle()
         if (!typed) {
-            root?.recycle()
-            finishChatGptTask("ChatGPT's message box did not accept the task text.")
+            finishChatGptTask("ChatGPT's message box did not accept the text. No message was sent.")
             return
         }
-        mainHandler.postDelayed({
-            if (!chatGptActive) return@postDelayed
-            val currentRoot = chatGptRoot()
-            val send = findChatGptSendNode(currentRoot)
-            var clicked = send?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-            send?.recycle()
-            currentRoot?.recycle()
 
-            // ChatGPT's send icon can be absent from the accessibility tree on
-            // some app versions. First try the keyboard's semantic Enter action.
-            if (!clicked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val retryRoot = chatGptRoot()
-                val retryEditor = findEditableNode(retryRoot)
-                clicked = retryEditor?.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER) == true
-                retryEditor?.recycle()
-                retryRoot?.recycle()
-            }
+        // Give Compose/WebView a moment to update its Send control after typing.
+        mainHandler.postDelayed({ submitChatGptPrompt(0) }, 850)
+    }
 
-            // Re-query after IME submission; the UI may have changed.
-            if (!clicked) {
-                val finalRoot = chatGptRoot()
-                val finalSend = findChatGptSendNode(finalRoot)
-                clicked = finalSend?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
-                finalSend?.recycle()
-                finalRoot?.recycle()
+    private fun submitChatGptPrompt(attempt: Int) {
+        if (!chatGptActive) return
+        val root = chatGptRoot()
+        if (root == null) {
+            if (attempt >= 8) {
+                finishChatGptTask("ChatGPT closed or changed screens before the message could be sent.")
+            } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1) }, 700)
+            return
+        }
+
+        var submitted = false
+        val send = findChatGptSendNode(root)
+        if (send != null) {
+            submitted = send.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            if (!submitted) submitted = tapNodeCenter(send)
+            send.recycle()
+        }
+
+        if (!submitted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val editor = findEditableNode(root)
+            if (editor != null) {
+                // This invokes the input control's Send/Done IME action, not a
+                // guessed screen coordinate or ordinary newline keystroke.
+                submitted = editor.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)
+                editor.recycle()
             }
-            if (clicked) {
-                chatGptStartedAt = System.currentTimeMillis()
-                mainHandler.postDelayed(chatGptPollRunnable, 1800)
-            } else {
-                finishChatGptTask("I entered your message, but Android did not expose ChatGPT's Send control or Enter action. The draft is still open; please tap Send manually.")
-            }
-        }, 900)
-        root?.recycle()
+        }
+        root.recycle()
+
+        if (!submitted && attempt < 7) {
+            mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1) }, 700)
+            return
+        }
+        if (!submitted) {
+            finishChatGptTask("I entered your message, but ChatGPT did not expose a working Send button or keyboard Send action. Your draft is still open; no send was confirmed.")
+            return
+        }
+
+        chatGptStartedAt = System.currentTimeMillis()
+        chatGptLastSnapshot = ""
+        chatGptStablePolls = 0
+        mainHandler.postDelayed(chatGptPollRunnable, 1600)
     }
 
     private val chatGptPollRunnable = object : Runnable {
         override fun run() {
             if (!chatGptActive) return
             chatGptPolls++
-            if (chatGptPolls > 150 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
-                finishChatGptTask("ChatGPT hasn't finished within three minutes. Its screen is left open; try Run again when it has answered.")
+            if (chatGptPolls > 120 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
+                finishChatGptTask("ChatGPT did not produce a readable response within three minutes. Its screen is left open.")
                 return
             }
 
@@ -626,32 +653,34 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 mainHandler.postDelayed(this, 1200)
                 return
             }
-            val lines = linkedSetOf<String>()
-            fun collect(node: AccessibilityNodeInfo?) {
-                if (node == null || lines.size >= 350) return
-                node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
-                node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
-                for (index in 0 until node.childCount) collect(node.getChild(index))
-            }
-            collect(root)
+            val lines = collectChatGptLines(root)
             root.recycle()
 
             val snapshot = lines.joinToString("\n").take(18000)
             val lower = snapshot.lowercase()
             val generating = lower.contains("stop generating") ||
-                lower.contains("stop response") || lower.contains("stop streaming")
+                lower.contains("stop response") || lower.contains("stop streaming") ||
+                lower.contains("cancel response")
+            val newLines = lines.filter { line ->
+                line !in chatGptBaselineLines &&
+                    !line.contains(chatGptPrompt.take(80), ignoreCase = true) &&
+                    line.length >= 18
+            }
+            val response = newLines.joinToString("\n").take(16000).trim()
             val elapsed = System.currentTimeMillis() - chatGptStartedAt
-            if (!generating && elapsed >= 9000L && snapshot.length > chatGptPrompt.length + 25) {
-                if (snapshot == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
+
+            if (!generating && elapsed >= 4500L && response.length >= 50) {
+                if (response == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
                 if (chatGptStablePolls >= 3) {
-                    finishChatGptTask(snapshot)
+                    finishChatGptTask(response)
                     return
                 }
             } else {
                 chatGptStablePolls = 0
             }
-            chatGptLastSnapshot = snapshot
-            mainHandler.postDelayed(this, 1500)
+
+            chatGptLastSnapshot = response
+            mainHandler.postDelayed(this, 1400)
         }
     }
 
@@ -661,6 +690,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         mainHandler.removeCallbacks(chatGptPollRunnable)
         chatGptPackageName = null
         chatGptPrompt = ""
+        chatGptBaselineLines = emptySet()
         val callback = chatGptResultCallback
         chatGptResultCallback = null
         showFloatingAssistant()
