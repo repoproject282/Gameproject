@@ -306,9 +306,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 knownAssistantPackages.add(app.packageName)
             }
         }
-        if (getSharedPreferences("zerotap_autonomous_checkpoint", MODE_PRIVATE).getBoolean("in_progress", false)) {
+        val checkpoint = getSharedPreferences("zerotap_autonomous_checkpoint", MODE_PRIVATE)
+        if (checkpoint.getBoolean("in_progress", false)) {
             autonomousRunActive = true
             automationGate.begin()
+            currentTaskSummary = safeOverlayText(checkpoint.getString("task", "").orEmpty(), 120)
+            currentActionSummary = "Resuming saved task"
+            latestUpdateSummary = "Restored from saved checkpoint"
+            runStateSummary = "Recovering"
         }
         showFloatingAssistant()
     }
