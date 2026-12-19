@@ -73,12 +73,17 @@ internal fun detectExplicitSpecialistDirective(task: String): ExplicitSpecialist
         geminiMatch?.let { it.range.first to "ask_gemini" }
     ).minByOrNull { it.first } ?: return null
 
+    val explicitGodotBuildRequest = appMatch.second == "ask_chatgpt" &&
+        Regex("\\b(godot|game|engine|project)\\b").containsMatchIn(lower) &&
+        Regex("\\b(make|create|build|design|develop|implement|generate|add)\\b").containsMatchIn(lower)
     val handoffIntent = Regex(
-        "\\b(tell|ask|send|message|continue|carry on|keep going|follow|review|check|help|improve|fix|analyse|analyze|do what|as it says|instructions)\\b"
-    ).containsMatchIn(lower)
+        "\\b(tell|ask|send|message|continue|carry on|keep going|follow|review|check|help|improve|fix|analyse|analyze|do what|as it says|instructions|make|create|build|design|develop|implement|generate)\\b"
+    ).containsMatchIn(lower) || explicitGodotBuildRequest
     if (!handoffIntent) return null
 
     val prompt = when {
+        explicitGodotBuildRequest ->
+            "Act as the technical lead for this Godot development task: \${task.trim().take(1200)}. First inspect the task context available in this conversation, then give ZeroTap a practical staged plan, the exact first implementation step, required Godot files/assets, and how to verify the result. Keep the original goal active across iterations. Do not ask the user to repeat context or claim you changed files yourself."
         Regex("\\b(continue|carry on|keep going|follow|do what|as it says)\\b").containsMatchIn(lower) ->
             "Continue the current task in this conversation. Give ZeroTap the next concrete action or instruction to carry out. Use the conversation context already available and do not ask the user to repeat it."
         Regex("\\b(review|check|critique)\\b").containsMatchIn(lower) ->
@@ -357,6 +362,11 @@ Rules:
 - When GPT supplies a Dropbox file/link, open Dropbox, locate the named item, download it using the visible controls, verify the download is complete, then use the Android file picker/open-with flow to bring it into the requested app or project. If a file must be placed in a Godot project, inspect the available project/file-manager destinations and verify the final filename and location before claiming it is added.
 - File deletion is supported only for an exact item identified by name and location. Before a destructive Dropbox delete, verify the target item and let the user confirm the Delete action; never bulk-delete or infer that old/duplicate files are disposable.
 - For file-transfer tasks, maintain a small transfer ledger in the task context: source app, exact filename, destination app/folder, transfer status, and whether the destination was visibly verified. If Dropbox or Android presents a login, permission, access, file-picker or share-visibility blocker, explain that exact blocker rather than improvising or repeatedly tapping.
+- Dropbox is the first file-sharing fallback, not the only route. If Dropbox is unavailable, its UI cannot complete the upload/share/download, or ChatGPT cannot access the resulting link, recover without abandoning the task: open Chrome and use the configured GitHub repository web interface as the next handoff route.
+- GitHub browser fallback target: repository https://github.com/repoproject282/Gameproject, working branch zerotap-ai. Open the repository in Chrome, verify the branch selector shows zerotap-ai, use the browser's Upload files flow and Android document picker, and place handoff-only files under a new agent-handoffs/<short-task-name>/ folder. Do not upload handoff files into existing game source paths or overwrite existing files. Do not use main, create a merge, change repository visibility, or alter branch protections.
+- The configured GitHub repository is public. Upload only the exact project source, screenshots, logs, or assets needed for the current GPT review and that are intended to be shared publicly. Never upload passwords, API keys, access tokens, .env files, personal documents, private account information, or unrelated files. If the requested file contains secrets or private information, do not upload it; redact a copy only when the redaction is verifiable, otherwise explain the blocker.
+- If Chrome/GitHub is not signed in, the upload control is unavailable, the file is rejected, or the branch cannot be verified, do not enter credentials or bypass security. Report the precise blocker and retain the task context. After upload, verify the exact file path, branch, and completed commit on screen; then send ChatGPT the repository URL, branch, exact path, and commit link/SHA so it can inspect the file. A repo upload is not complete until those details are visibly confirmed.
+- Choose the route in this order: normal ChatGPT attachment when available; otherwise Dropbox app UI and a visible share/download link; otherwise Chrome + GitHub repository upload. Try a sensible recovery on each route before declaring it blocked. Continue using the same task context across all app switches.
 - After every approved and saved Godot source-file change, ZeroTap automatically sends ChatGPT the previous recommendation, exact file/change summary and a fresh observation of the Godot screen. Ask GPT to assess the evidence and recommend the next improvement or correction. Continue the cycle using GPT's feedback until the user's overall goal is achieved or a genuine blocker is reached.
 - Never stop just because GPT has replied, one feature has been added, or a file has been saved. Do not claim a feature works until its runtime behaviour or relevant test evidence has been observed. Keep each iteration focused and feed actual outcomes back to GPT.
 - For Godot development tasks, consult ChatGPT and/or Gemini when useful, then return to Godot and make the targeted change. Do not stop merely because a specialist answered; incorporate its reply and continue.

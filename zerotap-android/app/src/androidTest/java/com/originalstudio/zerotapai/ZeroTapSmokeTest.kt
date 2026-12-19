@@ -135,6 +135,20 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun coordinatorFallsBackFromDropboxToChromeAndConfiguredGithubBranch() {
+        val instructions = LocalLanguageModel.ACTION_SYSTEM_INSTRUCTION
+        assertTrue(instructions.contains("Dropbox is the first file-sharing fallback, not the only route"))
+        assertTrue(instructions.contains("open Chrome"))
+        assertTrue(instructions.contains("https://github.com/repoproject282/Gameproject"))
+        assertTrue(instructions.contains("working branch zerotap-ai"))
+        assertTrue(instructions.contains("agent-handoffs/<short-task-name>/"))
+        assertTrue(instructions.contains("The configured GitHub repository is public"))
+        assertTrue(instructions.contains("Never upload passwords, API keys, access tokens"))
+        assertTrue(instructions.contains("exact file path, branch, and completed commit"))
+        assertTrue(instructions.contains("normal ChatGPT attachment when available"))
+    }
+
+    @Test
     fun specialistAppNamesAlwaysSelectDedicatedHandoffActions() {
         assertEquals("ask_chatgpt", specialistHandoffActionForAppLabel("ChatGPT"))
         assertEquals("ask_chatgpt", specialistHandoffActionForAppLabel("OpenAI Chat GPT"))
@@ -179,6 +193,23 @@ class ZeroTapSmokeTest {
         assertTrue(forced.contains("\"done\":false"))
         assertTrue(forced.contains("\"type\":\"ask_chatgpt\""))
         assertFalse(forced.contains("\"type\":\"open_app\""))
+    }
+
+    @Test
+    fun explicitGptAndGodotCreationRequestStartsWithDetailedGptHandoff() {
+        val task = "Use GPT and Godot to make me a 3D custom holo foil skin effect for an unlockable skin."
+        val directive = detectExplicitSpecialistDirective(task)
+        assertEquals("ask_chatgpt", directive?.actionType)
+        assertTrue(directive?.prompt?.contains("technical lead for this Godot development task") == true)
+        assertTrue(directive?.prompt?.contains("3D custom holo foil skin effect") == true)
+
+        val forced = enforceExplicitSpecialistHandoff(
+            """{"done":true,"actions":[]}""",
+            task,
+            1
+        )
+        assertTrue(forced.contains("\"type\":\"ask_chatgpt\""))
+        assertTrue(forced.contains("staged plan"))
     }
 
     @Test
