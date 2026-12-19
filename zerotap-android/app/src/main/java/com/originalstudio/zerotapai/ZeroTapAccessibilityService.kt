@@ -789,7 +789,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 if (!editor.isFocused) {
                     editor.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
                 }
-                submitted = editor.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER)
                 editor.recycle()
             }
         }
