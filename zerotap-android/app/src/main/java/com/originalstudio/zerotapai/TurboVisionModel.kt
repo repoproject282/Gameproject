@@ -21,7 +21,7 @@ import java.io.File
 class TurboVisionModel(
     context: Context,
     modelFile: File,
-    cacheDirectory: File
+    private val cacheDirectory: File
 ) : AutoCloseable {
     private val engine = Engine(
         EngineConfig(
@@ -82,5 +82,4 @@ You are ZeroTap Turbo, a fast private screen-perception model. Describe only the
 """
     }
 
-    private val cacheDirectory: File = cacheDirectory
 }
