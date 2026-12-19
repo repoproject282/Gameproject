@@ -34,8 +34,22 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0
+          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;29.0.14206865
           accept-android-sdk-licenses: true
+
+      - name: Install verified QVAC Android vision runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="0.27.0"
+          archive="qvac-sdk-android-vision-${version}-maven.zip"
+          sums="qvac-sdk-kotlin-${version}-SHA256SUMS"
+          base="https://github.com/tetherto/qvac/releases/download/sdk-v${version}"
+          curl --fail --location --retry 3 "$base/$archive" -o "$RUNNER_TEMP/$archive"
+          curl --fail --location --retry 3 "$base/$sums" -o "$RUNNER_TEMP/$sums"
+          (cd "$RUNNER_TEMP" && sha256sum --check --ignore-missing "$sums")
+          mkdir -p "$GITHUB_WORKSPACE/zerotap-android/qvac-maven-repository"
+          unzip -q "$RUNNER_TEMP/$archive" -d "$GITHUB_WORKSPACE/zerotap-android/qvac-maven-repository"
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -45,7 +59,7 @@ jobs:
       - name: Build installable debug APK
         timeout-minutes: 25
         working-directory: zerotap-android
-        run: gradle --no-daemon --stacktrace --max-workers=2 assembleDebug
+        run: gradle --no-daemon --stacktrace --max-workers=2 assembleStandardDebug assembleVisionPsy2Debug
 
       - name: Enable KVM for Android emulator
         run: |
@@ -72,7 +86,7 @@ jobs:
           disable-animations: true
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none"
           script: |
-            set +e; timeout --signal=TERM --kill-after=30s 25m gradle --no-daemon --stacktrace --max-workers=2 -p zerotap-android connectedDebugAndroidTest; test_status=$?; mkdir -p zerotap-android/app/build/zerotap-diagnostics; (adb get-state >/dev/null 2>&1 && adb logcat -d -v threadtime > zerotap-android/app/build/zerotap-diagnostics/emulator-logcat.txt && adb shell dumpsys activity processes > zerotap-android/app/build/zerotap-diagnostics/activity-processes.txt 2>&1) || echo "Emulator was unavailable when diagnostics collection ran." > zerotap-android/app/build/zerotap-diagnostics/emulator-unavailable.txt; exit "$test_status"
+            set +e; timeout --signal=TERM --kill-after=30s 25m gradle --no-daemon --stacktrace --max-workers=2 -p zerotap-android connectedStandardDebugAndroidTest; test_status=$?; mkdir -p zerotap-android/app/build/zerotap-diagnostics; (adb get-state >/dev/null 2>&1 && adb logcat -d -v threadtime > zerotap-android/app/build/zerotap-diagnostics/emulator-logcat.txt && adb shell dumpsys activity processes > zerotap-android/app/build/zerotap-diagnostics/activity-processes.txt 2>&1) || echo "Emulator was unavailable when diagnostics collection ran." > zerotap-android/app/build/zerotap-diagnostics/emulator-unavailable.txt; exit "$test_status"
 
       - name: Upload emulator test diagnostics
         if: always()
@@ -91,6 +105,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: zerotap-ai-debug-apk
-          path: zerotap-android/app/build/outputs/apk/debug/app-debug.apk
+          path: zerotap-android/app/build/outputs/apk/standard/debug/app-standard-debug.apk
           if-no-files-found: error
           retention-days: 14
