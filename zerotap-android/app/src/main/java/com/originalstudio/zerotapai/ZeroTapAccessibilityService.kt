@@ -7,6 +7,8 @@ import android.content.ClipboardManager
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Display
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -22,6 +24,8 @@ import android.widget.TextView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
 
 /**
  * User-enabled Android accessibility bridge.
@@ -39,6 +43,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var focusedTargetInput: AccessibilityNodeInfo? = null
     private var panelLayoutParams: WindowManager.LayoutParams? = null
     private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val visionExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var visionBusy = false
 
     override fun onServiceConnected() {
         instance = this
@@ -107,6 +114,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             panelResult?.text = readVisibleText().take(5000)
         })
         root.addView(makeButton("OCR THIS SCREEN (OFFLINE)") { readScreenWithOcr() })
+        root.addView(makeButton("ASK LOCAL AI ABOUT SCREEN") { readScreenWithVision() })
         typeInput = EditText(this).apply {
             hint = "Text or code to type into the app"
             setTextColor(0xFFFFFFFF.toInt())
@@ -228,6 +236,108 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         })
     }
 
+    /**
+     * Captures the display only after the user presses the visual-analysis button.
+     * The screenshot is compressed in memory and sent to the already-loaded local
+     * multimodal model. It is never written to disk or sent over the network.
+     */
+    private fun readScreenWithVision() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            panelResult?.text = "On-device screen capture requires Android 11 or newer."
+            return
+        }
+        val model = LocalLanguageModel.active
+        if (model == null) {
+            panelResult?.text = "Import Gemma 4 E2B in ZeroTap → Tools first."
+            return
+        }
+        if (visionBusy) {
+            panelResult?.text = "ZeroTap is already analysing a screenshot."
+            return
+        }
+
+        visionBusy = true
+        panelResult?.text = "Capturing screen for private on-device analysis…"
+        val panelView = panel
+        val savedParams = panelLayoutParams
+        if (panelView != null) windowManager?.removeView(panelView)
+
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                var sourceBitmap: Bitmap? = null
+                try {
+                    val hardwareBuffer = screenshot.hardwareBuffer
+                    try {
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
+                        sourceBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        hardwareBitmap?.recycle()
+                    } finally {
+                        hardwareBuffer.close()
+                    }
+                    restorePanelAfterCapture(panelView, savedParams)
+
+                    val source = sourceBitmap
+                    if (source == null) {
+                        visionBusy = false
+                        panelResult?.text = "Couldn't prepare the screenshot for local AI."
+                        return
+                    }
+
+                    // Keep the screenshot detailed enough for UI text while limiting memory use.
+                    val longestSide = maxOf(source.width, source.height)
+                    val scale = minOf(1f, 1600f / longestSide.toFloat())
+                    val prepared = if (scale < 1f) {
+                        Bitmap.createScaledBitmap(
+                            source,
+                            (source.width * scale).toInt().coerceAtLeast(1),
+                            (source.height * scale).toInt().coerceAtLeast(1),
+                            true
+                        )
+                    } else source
+                    if (prepared !== source) source.recycle()
+
+                    val imageBytes = ByteArrayOutputStream().use { output ->
+                        if (!prepared.compress(Bitmap.CompressFormat.JPEG, 86, output)) {
+                            throw IllegalStateException("Could not encode the screenshot.")
+                        }
+                        output.toByteArray()
+                    }
+                    prepared.recycle()
+
+                    panelResult?.text = "The local vision model is reading the screen…"
+                    visionExecutor.execute {
+                        try {
+                            val answer = model.describeImage(
+                                imageBytes,
+                                "Please explain what is visible on this Android screen. Identify the app or editor, read important visible text, and describe any error messages or controls relevant to the user. Be concise and do not guess at unreadable text."
+                            ).trim().ifBlank { "The model did not return a screen description." }
+                            mainHandler.post {
+                                visionBusy = false
+                                panelResult?.text = answer.take(12000)
+                            }
+                        } catch (error: Exception) {
+                            mainHandler.post {
+                                visionBusy = false
+                                panelResult?.text = "Local screen analysis failed: ${error.localizedMessage ?: "unknown error"}"
+                            }
+                        }
+                    }
+                } catch (error: Exception) {
+                    sourceBitmap?.recycle()
+                    restorePanelAfterCapture(panelView, savedParams)
+                    visionBusy = false
+                    panelResult?.text = "Couldn't analyse this screenshot: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                restorePanelAfterCapture(panelView, savedParams)
+                visionBusy = false
+                panelResult?.text = "Android couldn't capture this screen (error $errorCode). Check that screen capture is allowed."
+            }
+        })
+    }
+
     private fun restorePanelAfterCapture(view: LinearLayout?, params: WindowManager.LayoutParams?) {
         if (view != null && params != null && panel === view && view.parent == null) {
             try { windowManager?.addView(view, params) } catch (_: Exception) { }
@@ -310,6 +420,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         focusedTargetInput?.recycle()
         focusedTargetInput = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) textRecognizer.close()
+        visionExecutor.shutdownNow()
         panel = null
         bubble = null
         panelLayoutParams = null
