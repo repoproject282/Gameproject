@@ -67,12 +67,11 @@ jobs:
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none"
           script: |
             set +e
-            cd zerotap-android
-            gradle --no-daemon --stacktrace connectedDebugAndroidTest
+            gradle --no-daemon --stacktrace -p zerotap-android connectedDebugAndroidTest
             test_status=$?
-            mkdir -p app/build/zerotap-diagnostics
-            adb logcat -d -v threadtime > app/build/zerotap-diagnostics/emulator-logcat.txt
-            adb shell dumpsys activity processes > app/build/zerotap-diagnostics/activity-processes.txt 2>&1
+            mkdir -p zerotap-android/app/build/zerotap-diagnostics
+            adb logcat -d -v threadtime > zerotap-android/app/build/zerotap-diagnostics/emulator-logcat.txt
+            adb shell dumpsys activity processes > zerotap-android/app/build/zerotap-diagnostics/activity-processes.txt 2>&1
             exit "$test_status"
 
       - name: Upload emulator test diagnostics
