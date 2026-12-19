@@ -509,6 +509,46 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun chatGptReplyPagesAreMergedFromTopToBottomAndDeduplicated() {
+        val prompt = "Continue the user goal and create the isolated holographic foil test."
+        val pagesBottomToTop = listOf(
+            listOf("GPT middle section", "GPT final instruction", "Copy"),
+            listOf("GPT opening section", "GPT middle section"),
+            listOf("Old unrelated chat history", prompt, "GPT opening section")
+        )
+        val merged = mergeChatGptReplyPages(pagesBottomToTop, prompt)
+        assertTrue(merged.promptBoundaryFound)
+        assertTrue(merged.text.indexOf("GPT opening section") < merged.text.indexOf("GPT middle section"))
+        assertTrue(merged.text.indexOf("GPT middle section") < merged.text.indexOf("GPT final instruction"))
+        assertFalse(merged.text.contains("Old unrelated chat history"))
+        assertEquals(1, Regex("GPT middle section").findAll(merged.text).count())
+    }
+
+    @Test
+    fun chatGptReplyPagesReportIncompleteWhenPromptBoundaryWasNotFound() {
+        val pages = listOf(
+            listOf("Only the currently visible tail of the answer."),
+            listOf("An older message from the conversation.")
+        )
+        val merged = mergeChatGptReplyPages(pages, "The unique new prompt anchor.")
+        assertFalse(merged.promptBoundaryFound)
+        assertTrue(merged.text.isEmpty())
+    }
+
+    @Test
+    fun chatGptReplyPageMergePreservesOpeningAndFinalInstructionsWhenBounded() {
+        val prompt = "Please review this complete project task."
+        val pages = listOf(
+            listOf("Final exact next action: run the scene on the device."),
+            listOf(prompt, "Opening design instruction.")
+        )
+        val merged = mergeChatGptReplyPages(pages, prompt, maxChars = 90)
+        assertTrue(merged.promptBoundaryFound)
+        assertTrue(merged.text.startsWith("Opening design instruction."))
+        assertTrue(merged.text.contains("Final exact next action"))
+    }
+
+    @Test
     fun longChatGptHandoffPreservesOriginalGoalAndFinalInstructions() {
         val prompt = "ORIGINAL USER GOAL: build and visually test the holofoil material.\n" +
             "SCREEN AND FILE MIDDLE: " + "temporary context ".repeat(3000) +

@@ -29,6 +29,56 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
+internal data class ChatGptReplyMerge(
+    val text: String,
+    val promptBoundaryFound: Boolean
+)
+
+/**
+ * Accessibility exposes only the current ChatGPT viewport on some app versions.
+ * Pages are supplied in bottom-to-top order; use the new user prompt as a hard
+ * boundary so older conversation history is never mistaken for the new answer.
+ */
+internal fun mergeChatGptReplyPages(
+    pagesBottomToTop: List<List<String>>,
+    promptAnchor: String,
+    maxChars: Int = 24000
+): ChatGptReplyMerge {
+    if (promptAnchor.isBlank() || maxChars <= 0) {
+        return ChatGptReplyMerge("", promptBoundaryFound = false)
+    }
+
+    val collected = linkedSetOf<String>()
+    var boundaryFound = false
+    val anchorPrefix = promptAnchor.take(20)
+    for (page in pagesBottomToTop.asReversed()) {
+        if (!boundaryFound) {
+            val combinedPage = page.joinToString(" ")
+            if (!combinedPage.contains(promptAnchor, ignoreCase = true)) continue
+            boundaryFound = true
+            val anchorLineIndex = page.indexOfFirst {
+                it.contains(anchorPrefix, ignoreCase = true)
+            }
+            val responseLines = if (anchorLineIndex >= 0) page.drop(anchorLineIndex + 1) else emptyList()
+            responseLines.map(String::trim).filter(String::isNotEmpty).forEach(collected::add)
+        } else {
+            page.map(String::trim).filter(String::isNotEmpty).forEach(collected::add)
+        }
+    }
+
+    if (!boundaryFound) return ChatGptReplyMerge("", promptBoundaryFound = false)
+    val completeText = collected.joinToString("\n")
+    if (completeText.length <= maxChars) {
+        return ChatGptReplyMerge(completeText, promptBoundaryFound = true)
+    }
+
+    val marker = "\n[…middle of the GPT reply omitted to fit the handoff limit…]\n"
+    val available = (maxChars - marker.length).coerceAtLeast(0)
+    val head = (available * 2) / 3
+    val bounded = completeText.take(head) + marker + completeText.takeLast(available - head)
+    return ChatGptReplyMerge(bounded, promptBoundaryFound = true)
+}
+
 private val ZERO_TAP_NON_TARGET_PACKAGE_FRAGMENTS = setOf(
     "com.android.systemui",
     "launcher",
@@ -100,6 +150,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptStablePolls = 0
     private var chatGptPolls = 0
     private var chatGptResultCallback: ((String) -> Unit)? = null
+    private val chatGptReplyPages = mutableListOf<List<String>>()
+    private var chatGptReplyScrollAttempts = 0
+    private var chatGptReplyReading = false
+    private var chatGptReplyLastPageFingerprint = ""
+    private var chatGptReplyRepeatedPages = 0
+    private var chatGptReplyPromptAnchor = ""
+    private var chatGptReplyRootRetries = 0
     @Volatile private var lastExternalPackageName: String? = null
 
     override fun onServiceConnected() {
@@ -538,6 +595,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptBaselineLines = emptySet()
         chatGptStablePolls = 0
         chatGptPolls = 0
+        chatGptReplyPages.clear()
+        chatGptReplyScrollAttempts = 0
+        chatGptReplyReading = false
+        chatGptReplyLastPageFingerprint = ""
+        chatGptReplyRepeatedPages = 0
+        chatGptReplyPromptAnchor = ""
+        chatGptReplyRootRetries = 0
 
         panel?.let { safeRemoveView(it) }
         panel = null
@@ -968,7 +1032,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (!generating && elapsed >= 4500L && response.length >= 50) {
                 if (response == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
                 if (chatGptStablePolls >= 3) {
-                    finishChatGptTask(response)
+                    beginChatGptFullReplyRead()
                     return
                 }
             } else {
@@ -980,6 +1044,147 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun findChatGptScrollNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0L
+
+        fun visit(current: AccessibilityNodeInfo?) {
+            if (current == null) return
+            if (current.isScrollable && current.isVisibleToUser) {
+                val bounds = Rect()
+                current.getBoundsInScreen(bounds)
+                val area = bounds.width().coerceAtLeast(0).toLong() *
+                    bounds.height().coerceAtLeast(0).toLong()
+                if (area > bestArea) {
+                    best?.recycle()
+                    best = AccessibilityNodeInfo.obtain(current)
+                    bestArea = area
+                }
+            }
+            for (index in 0 until current.childCount) {
+                val child = current.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+            }
+        }
+
+        visit(node)
+        return best
+    }
+
+    private fun beginChatGptFullReplyRead() {
+        if (!chatGptActive || chatGptReplyReading) return
+        chatGptReplyReading = true
+        chatGptReplyPages.clear()
+        chatGptReplyScrollAttempts = 0
+        chatGptReplyLastPageFingerprint = ""
+        chatGptReplyRepeatedPages = 0
+        chatGptReplyRootRetries = 0
+        chatGptReplyPromptAnchor = chatGptPrompt.take(40).trim()
+        collectNextChatGptReplyPage()
+    }
+
+    /**
+     * Start at the newest visible answer, then scroll backwards until the
+     * current user prompt is found. This reads long replies across viewports
+     * while excluding all older messages in the same ChatGPT conversation.
+     */
+    private fun collectNextChatGptReplyPage() {
+        if (!chatGptActive || !chatGptReplyReading) return
+        val root = chatGptRoot()
+        if (root == null) {
+            if (chatGptReplyRootRetries++ < 3) {
+                mainHandler.postDelayed({ collectNextChatGptReplyPage() }, 450)
+            } else {
+                finishChatGptFullReplyRead()
+            }
+            return
+        }
+
+        val lines = collectChatGptLines(root).toList()
+        val fingerprint = lines.joinToString("\u0000").hashCode().toString()
+        if (fingerprint == chatGptReplyLastPageFingerprint) {
+            chatGptReplyRepeatedPages++
+        } else {
+            chatGptReplyRepeatedPages = 0
+        }
+        chatGptReplyLastPageFingerprint = fingerprint
+        chatGptReplyPages.add(lines)
+
+        val promptVisible = chatGptReplyPromptAnchor.isNotBlank() &&
+            lines.joinToString(" ").contains(chatGptReplyPromptAnchor, ignoreCase = true)
+        val reachedPageLimit = chatGptReplyScrollAttempts >= MAX_CHATGPT_REPLY_SCROLL_PAGES
+        val repeatedPage = chatGptReplyRepeatedPages >= 1
+        val scrollNode = if (!promptVisible && !reachedPageLimit && !repeatedPage) {
+            findChatGptScrollNode(root)
+        } else null
+        val scrolled = try {
+            scrollNode?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+        } finally {
+            scrollNode?.recycle()
+            root.recycle()
+        }
+
+        if (scrolled) {
+            chatGptReplyScrollAttempts++
+            mainHandler.postDelayed({ collectNextChatGptReplyPage() }, 350)
+        } else {
+            finishChatGptFullReplyRead()
+        }
+    }
+
+    private fun finishChatGptFullReplyRead() {
+        if (!chatGptActive || !chatGptReplyReading) return
+        val merged = mergeChatGptReplyPages(
+            pagesBottomToTop = chatGptReplyPages,
+            promptAnchor = chatGptReplyPromptAnchor,
+            maxChars = 24000
+        )
+        val result = if (merged.promptBoundaryFound && merged.text.isNotBlank()) {
+            "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary.\n\n" +
+                merged.text
+        } else {
+            "CHATGPT_CONTEXT_INCOMPLETE: ZeroTap could not locate the latest user prompt while scrolling. " +
+                "Only the visible reply portion is available; do not assume missing GPT instructions were read.\n\n" +
+                chatGptLastSnapshot
+        }
+        restoreChatGptReplyToBottom(result, 0)
+    }
+
+    /** Return ChatGPT to its newest message before handing control back to ZeroTap. */
+    private fun restoreChatGptReplyToBottom(result: String, attempts: Int) {
+        if (!chatGptActive || !chatGptReplyReading) return
+        if (attempts >= MAX_CHATGPT_REPLY_SCROLL_PAGES + 2) {
+            chatGptReplyReading = false
+            finishChatGptTask(result)
+            return
+        }
+        val root = chatGptRoot()
+        if (root == null) {
+            chatGptReplyReading = false
+            finishChatGptTask(result)
+            return
+        }
+        val scrollNode = findChatGptScrollNode(root)
+        val moved = try {
+            scrollNode?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+        } finally {
+            scrollNode?.recycle()
+            root.recycle()
+        }
+        if (moved) {
+            mainHandler.postDelayed({ restoreChatGptReplyToBottom(result, attempts + 1) }, 180)
+        } else {
+            chatGptReplyReading = false
+            finishChatGptTask(result)
+        }
+    }
+
+    private companion object {
+        const val MAX_CHATGPT_REPLY_SCROLL_PAGES = 18
+    }
+
     private fun finishChatGptTask(result: String) {
         if (!chatGptActive) return
         chatGptActive = false
@@ -987,6 +1192,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptPackageName = null
         chatGptPrompt = ""
         chatGptBaselineLines = emptySet()
+        chatGptReplyReading = false
+        chatGptReplyPages.clear()
         val callback = chatGptResultCallback
         chatGptResultCallback = null
         showFloatingAssistant()
@@ -997,10 +1204,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             startActivity(returnIntent)
-            mainHandler.postDelayed({ callback(result.take(18000)) }, 700)
+            mainHandler.postDelayed({ callback(result.take(24000)) }, 700)
         } else {
             showPanel()
-            panelResult?.text = result.take(14000)
+            panelResult?.text = result.take(24000)
         }
     }
 

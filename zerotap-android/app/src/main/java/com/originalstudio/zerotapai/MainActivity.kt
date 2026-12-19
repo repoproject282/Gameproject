@@ -1286,9 +1286,9 @@ class MainActivity : Activity() {
                 status.text = if (type == "ask_gemini") "Consulting Gemini…" else "Consulting ChatGPT…"
                 output.text = "The specialist is helping with the current step. ZeroTap will inspect the app again after the reply and continue the task."
                 val callback: (String) -> Unit = { result ->
-                    autonomousLastSpecialistReply = result.take(12000)
+                    autonomousLastSpecialistReply = result.take(24000)
                     if (!result.startsWith("ZEROTAP_ERROR:")) {
-                        autonomousLastSpecialistGuidance = result.take(12000)
+                        autonomousLastSpecialistGuidance = result.take(24000)
                     }
                     persistAutonomousCheckpoint()
                     if (result.startsWith("ZEROTAP_ERROR:")) {
