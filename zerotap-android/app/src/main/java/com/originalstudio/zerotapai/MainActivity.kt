@@ -286,6 +286,19 @@ class MainActivity : Activity() {
             topMargin = dp(12)
         })
 
+        ZeroTapUiStyle.apply(
+            page = page,
+            title = title,
+            status = status,
+            commandInput = commandInput,
+            runButton = runButton,
+            stopButton = stopRunningButton,
+            toolsToggle = toolsToggle,
+            toolsPanel = toolsPanel,
+            resultScroll = resultScroll,
+            output = output
+        )
+
         val outerScroll = ScrollView(this).apply {
             addView(page)
             clipToPadding = false

@@ -1,0 +1,175 @@
+package com.originalstudio.zerotapai
+
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/**
+ * Small, dependency-free visual system for ZeroTap's native screen.
+ * Keeps the first view focused on the task while setup actions stay collapsed.
+ */
+internal object ZeroTapUiStyle {
+    private const val BACKGROUND = 0xFF090D14.toInt()
+    private const val SURFACE = 0xFF121B28.toInt()
+    private const val SURFACE_RAISED = 0xFF172334.toInt()
+    private const val BORDER = 0xFF2A3A50.toInt()
+    private const val TEXT = 0xFFF1F5FB.toInt()
+    private const val MUTED = 0xFF9AAAC0.toInt()
+    private const val BLUE = 0xFF2F79E8.toInt()
+    private const val BLUE_BORDER = 0xFF6599F1.toInt()
+    private const val RED_SURFACE = 0xFF351D25.toInt()
+    private const val RED_BORDER = 0xFF80404B.toInt()
+    private const val RED_TEXT = 0xFFFFB8C0.toInt()
+
+    fun apply(
+        page: LinearLayout,
+        title: TextView,
+        status: TextView,
+        commandInput: EditText,
+        runButton: Button,
+        stopButton: Button,
+        toolsToggle: Button,
+        toolsPanel: LinearLayout,
+        resultScroll: ScrollView,
+        output: TextView
+    ) {
+        val density = page.resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        page.setPadding(dp(22), dp(28), dp(22), dp(24))
+        page.setBackgroundColor(BACKGROUND)
+
+        title.textSize = 30f
+        title.setTextColor(TEXT)
+        title.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        title.letterSpacing = -0.02f
+        title.setPadding(0, 0, 0, dp(5))
+
+        status.textSize = 12f
+        status.setTextColor(0xFFB7D0F2.toInt())
+        status.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        status.background = rounded(SURFACE_RAISED, BORDER, dp(12).toFloat())
+        status.setPadding(dp(11), dp(7), dp(11), dp(7))
+
+        commandInput.textSize = 16f
+        commandInput.setTextColor(TEXT)
+        commandInput.setHintTextColor(MUTED)
+        commandInput.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        commandInput.setPadding(dp(15), dp(14), dp(15), dp(14))
+        commandInput.background = rounded(SURFACE, BORDER, dp(16).toFloat())
+        commandInput.minHeight = dp(112)
+        commandInput.setLineSpacing(dp(2).toFloat(), 1f)
+
+        stylePrimaryButton(runButton, dp, BLUE, BLUE_BORDER, TEXT)
+        stylePrimaryButton(stopButton, dp, RED_SURFACE, RED_BORDER, RED_TEXT)
+        runButton.minHeight = dp(54)
+        stopButton.minHeight = dp(48)
+
+        toolsToggle.minHeight = dp(46)
+        toolsToggle.setTextColor(0xFFC4D0E0.toInt())
+        toolsToggle.textSize = 13f
+        toolsToggle.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        toolsToggle.background = rounded(SURFACE, BORDER, dp(13).toFloat())
+
+        toolsPanel.setPadding(dp(12), dp(10), dp(12), dp(10))
+        toolsPanel.background = rounded(SURFACE, BORDER, dp(16).toFloat())
+        styleNestedViews(toolsPanel, dp)
+
+        output.textSize = 14f
+        output.setTextColor(0xFFDCE5F1.toInt())
+        output.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        output.setPadding(dp(16), dp(15), dp(16), dp(15))
+        output.background = rounded(SURFACE, BORDER, dp(16).toFloat())
+        output.minHeight = dp(120)
+        resultScroll.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        resultScroll.clipToPadding = false
+
+        addSectionLabel(page, "YOUR TASK", 2, dp)
+        val resultIndex = page.indexOfChild(resultScroll)
+        addSectionLabel(page, "ACTIVITY", resultIndex, dp)
+
+        setTopMargin(commandInput, dp(6))
+        setTopMargin(runButton, dp(12))
+        setTopMargin(stopButton, dp(7))
+        setTopMargin(toolsToggle, dp(14))
+        setTopMargin(toolsPanel, dp(6))
+        setTopMargin(resultScroll, dp(7))
+    }
+
+    private fun stylePrimaryButton(
+        button: Button,
+        dp: (Int) -> Int,
+        fill: Int,
+        stroke: Int,
+        foreground: Int
+    ) {
+        button.isAllCaps = false
+        button.textSize = 15f
+        button.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        button.setTextColor(foreground)
+        button.background = rounded(fill, stroke, dp(15).toFloat())
+        button.setPadding(dp(14), dp(10), dp(14), dp(10))
+        button.elevation = dp(1).toFloat()
+    }
+
+    private fun styleNestedViews(parent: ViewGroup, dp: (Int) -> Int) {
+        for (index in 0 until parent.childCount) {
+            val child = parent.getChildAt(index)
+            when (child) {
+                is Button -> {
+                    child.isAllCaps = false
+                    child.textSize = 13f
+                    child.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    child.setTextColor(0xFFD4DFEE.toInt())
+                    child.background = rounded(SURFACE_RAISED, BORDER, dp(11).toFloat())
+                    child.minHeight = dp(44)
+                }
+                is EditText -> {
+                    child.setTextColor(TEXT)
+                    child.setHintTextColor(MUTED)
+                    child.background = rounded(SURFACE_RAISED, BORDER, dp(12).toFloat())
+                }
+                is TextView -> {
+                    child.setTextColor(0xFFB8C7D9.toInt())
+                }
+                is ViewGroup -> styleNestedViews(child, dp)
+            }
+        }
+    }
+
+    private fun addSectionLabel(
+        page: LinearLayout,
+        label: String,
+        index: Int,
+        dp: (Int) -> Int
+    ) {
+        val caption = TextView(page.context).apply {
+            text = label
+            textSize = 10f
+            letterSpacing = 0.12f
+            setTextColor(0xFF91A2B8.toInt())
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setPadding(dp(2), dp(7), 0, dp(5))
+        }
+        page.addView(caption, index.coerceIn(0, page.childCount))
+    }
+
+    private fun setTopMargin(view: View, margin: Int) {
+        val params = view.layoutParams as? LinearLayout.LayoutParams ?: return
+        params.topMargin = margin
+        view.layoutParams = params
+    }
+
+    private fun rounded(fill: Int, stroke: Int, radius: Float): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = radius
+            setStroke(1, stroke)
+        }
+}
