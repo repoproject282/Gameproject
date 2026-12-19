@@ -1306,7 +1306,18 @@ class MainActivity : Activity() {
                 if (isScreenObservationError(screen)) {
                     pauseAutonomousTask("I could not read the current app screen: ${screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim()}")
                 } else {
-                    planAutonomousNextStep(screen)
+                    val controls = service.describeInteractiveControls()
+                    val touchContext = buildString {
+                        append(screen)
+                        append("\\n\\nVISIBLE INTERACTIVE CONTROLS (Android screen-pixel bounds):\\n")
+                        append(controls)
+                        append("\\nChoose semantic tap_control when a visible label is available. ")
+                        append("For canvas/editor controls that have no accessibility label, use tap_at with x and y from the bounds or screenshot. ")
+                        append("Use swipe with start_x, start_y, end_x, end_y and optional duration_ms for scrolling or drag gestures. ")
+                        append("After every gesture, observe the resulting screen before choosing another action. ")
+                        append("Never tap purchase, payment, checkout, subscription, or financial controls.")
+                    }
+                    planAutonomousNextStep(touchContext)
                 }
             }
         }, if (returned) 1000L else 250L)
