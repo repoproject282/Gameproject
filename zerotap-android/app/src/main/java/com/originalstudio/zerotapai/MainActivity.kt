@@ -97,7 +97,7 @@ class MainActivity : Activity() {
             }
         }
 
-        rootFileTools@ run {
+        run {
             toolsPanel.addView(actionButton("Read screen") { runCommand("read screen") })
             toolsPanel.addView(actionButton("Open Godot project file") { openProjectFile() })
 
