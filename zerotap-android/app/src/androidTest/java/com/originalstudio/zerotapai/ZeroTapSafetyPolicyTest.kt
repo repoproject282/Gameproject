@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 class ZeroTapSafetyPolicyTest {
     @Test
     fun blocksPurchaseAndPaymentActions() {
-        listOf("Buy", "Purchase", "Subscribe", "Pay now", "Place order", "Confirm order", "Donate")
+        listOf("Buy", "Purchase", "Subscribe", "Pay now", "Place order", "Confirm order", "Donate", "Add to cart", "Add to basket", "Start free trial", "Upgrade plan")
             .forEach { label -> assertTrue("Expected to block: $label", ZeroTapSafetyPolicy.isRestrictedAction(label)) }
     }
 
