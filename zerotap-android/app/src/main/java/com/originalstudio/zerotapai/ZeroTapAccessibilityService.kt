@@ -291,7 +291,15 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (shouldRememberExternalPackage(eventPackage, packageName, knownAssistantPackages) &&
             eventPackage != chatGptPackageName
         ) {
-            lastExternalPackageName = eventPackage
+            if (lastExternalPackageName != eventPackage) {
+                lastExternalPackageName = eventPackage
+                val appLabel = try {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(eventPackage, 0)).toString()
+                } catch (_: Exception) {
+                    eventPackage
+                }
+                postActivity("App in focus: $appLabel")
+            }
         }
     }
     override fun onInterrupt() { }
