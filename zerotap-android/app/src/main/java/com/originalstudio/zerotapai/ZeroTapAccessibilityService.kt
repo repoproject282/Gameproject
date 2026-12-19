@@ -54,6 +54,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptLastSnapshot = ""
     private var chatGptStablePolls = 0
     private var chatGptPolls = 0
+    private var chatGptResultCallback: ((String) -> Unit)? = null
 
     override fun onServiceConnected() {
         instance = this
@@ -295,11 +296,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * accessibility. No API, API key, internet permission or ZeroTap network
      * request is used. Reading is limited to this explicitly started session.
      */
-    fun delegateToChatGpt(prompt: String) {
-        mainHandler.post { startChatGptTask(prompt) }
+    fun delegateToChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
+        mainHandler.post { startChatGptTask(prompt, onComplete) }
     }
 
-    private fun startChatGptTask(prompt: String) {
+    private fun startChatGptTask(prompt: String, onComplete: ((String) -> Unit)? = null) {
         if (chatGptActive) {
             panelResult?.text = "Already waiting for ChatGPT to finish."
             return
@@ -315,7 +316,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         chatGptActive = true
         chatGptPackageName = app.packageName
-        chatGptPrompt = prompt.take(12000)
+        chatGptPrompt = prompt.take(20000)
+        chatGptResultCallback = onComplete
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""
         chatGptStablePolls = 0
@@ -462,9 +464,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         mainHandler.removeCallbacks(chatGptPollRunnable)
         chatGptPackageName = null
         chatGptPrompt = ""
+        val callback = chatGptResultCallback
+        chatGptResultCallback = null
         showFloatingAssistant()
-        showPanel()
-        panelResult?.text = result.take(14000)
+        if (callback != null) {
+            // Bring ZeroTap back so its open Godot-file preview can be presented
+            // after ChatGPT has finished. The callback runs on the service main thread.
+            val returnIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            startActivity(returnIntent)
+            mainHandler.postDelayed({ callback(result.take(18000)) }, 700)
+        } else {
+            showPanel()
+            panelResult?.text = result.take(14000)
+        }
     }
 
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
