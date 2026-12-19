@@ -1,21 +1,13 @@
 package com.originalstudio.zerotapai
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
-import android.provider.OpenableColumns
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -35,7 +27,6 @@ class MainActivity : Activity() {
     private lateinit var fileLabel: TextView
     private var currentDocumentUri: Uri? = null
     private var currentDocumentName: String? = null
-    private var speechRecognizer: SpeechRecognizer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -103,7 +94,6 @@ class MainActivity : Activity() {
             clipboard.setPrimaryClip(ClipData.newPlainText("ZeroTap screen text", output.text))
             toast("Result copied")
         })
-        root.addView(actionButton("Speak a command") { startVoiceInput() })
         root.addView(actionButton("Enable accessibility controls") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
@@ -210,83 +200,6 @@ class MainActivity : Activity() {
         setOnClickListener { action() }
     }
 
-    private fun startVoiceInput() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            toast("Offline voice commands require Android 12 or newer. Typed commands remain available.")
-            return
-        }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION_REQUEST)
-            return
-        }
-        startOnDeviceVoiceRecognition()
-    }
-
-    private fun startOnDeviceVoiceRecognition() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-            output.text = "No on-device speech recognizer is installed. ZeroTap will not use an online speech service."
-            return
-        }
-        try {
-            speechRecognizer?.destroy()
-            speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
-                setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) { status.text = "Listening on device…" }
-                    override fun onBeginningOfSpeech() { status.text = "Listening…" }
-                    override fun onRmsChanged(rmsdB: Float) { }
-                    override fun onBufferReceived(buffer: ByteArray?) { }
-                    override fun onEndOfSpeech() { status.text = "Processing speech on device…" }
-                    override fun onError(error: Int) {
-                        output.text = "Offline speech recognition failed (code $error). No network fallback was used."
-                        speechRecognizer?.destroy()
-                        speechRecognizer = null
-                    }
-                    override fun onResults(results: Bundle?) {
-                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                        speechRecognizer?.destroy()
-                        speechRecognizer = null
-                        if (!spoken.isNullOrBlank()) runCommand(spoken)
-                        else output.text = "No command was recognised."
-                    }
-                    override fun onPartialResults(partialResults: Bundle?) { }
-                    override fun onEvent(eventType: Int, params: Bundle?) { }
-                })
-            }
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            }
-            speechRecognizer?.startListening(intent)
-        } catch (error: Exception) {
-            speechRecognizer?.destroy()
-            speechRecognizer = null
-            output.text = "On-device voice unavailable: ${error.localizedMessage ?: "unknown error"}"
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == AUDIO_PERMISSION_REQUEST) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-                startOnDeviceVoiceRecognition()
-            } else {
-                toast("Microphone permission is needed for voice commands.")
-            }
-        }
-    }
-
-    override fun onDestroy() {
-        speechRecognizer?.destroy()
-        speechRecognizer = null
-        super.onDestroy()
-    }
-
     @Deprecated("Legacy activity result used for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -357,7 +270,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val FILE_OPEN_REQUEST = 4103
-        private const val AUDIO_PERMISSION_REQUEST = 4104
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
         private val TEXT_FILE_EXTENSIONS = setOf(
             "gd", "tscn", "tres", "godot", "cfg", "json", "txt", "md",
