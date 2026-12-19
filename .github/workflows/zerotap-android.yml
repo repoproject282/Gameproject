@@ -43,8 +43,9 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build installable debug APK
+        timeout-minutes: 25
         working-directory: zerotap-android
-        run: gradle --no-daemon --stacktrace assembleDebug
+        run: gradle --no-daemon --stacktrace --max-workers=2 assembleDebug
 
       - name: Enable KVM for Android emulator
         run: |
@@ -72,7 +73,7 @@ jobs:
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none"
           script: |
             set +e
-            timeout --signal=TERM --kill-after=30s 25m gradle --no-daemon --stacktrace -p zerotap-android connectedDebugAndroidTest
+            timeout --signal=TERM --kill-after=30s 25m gradle --no-daemon --stacktrace --max-workers=2 -p zerotap-android connectedDebugAndroidTest
             test_status=$?
             mkdir -p zerotap-android/app/build/zerotap-diagnostics
             if adb get-state >/dev/null 2>&1; then
