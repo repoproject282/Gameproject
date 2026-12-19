@@ -512,7 +512,7 @@ class MainActivity : Activity() {
                         if (selectedName != null && selectedSource != null) {
                             append("\n\nThe user has this Godot project file open in ZeroTap: ")
                             append(selectedName)
-                            append(". Use it as the target for specific advice. Do not ask the user for design choices. ")
+                            append(". Treat this as the working file. Do not ask the user questions or request advice; make reasonable assumptions and provide the concrete change. ")
                             append("Provide a targeted implementation and exact code changes.\n")
                             append("<<<CURRENT_GODOT_FILE>>>\n")
                             append(selectedSource.take(9000))
