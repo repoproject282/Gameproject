@@ -856,9 +856,26 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     val value = request.substringAfter(' ')
                     if (typeIntoFocusedField(value)) "Text entered." else "Focus a text field before opening ZeroTap."
                 }
+                request.equals("controls", true) || request.equals("list controls", true) ||
+                    request.equals("inspect controls", true) -> describeInteractiveControls()
                 request.startsWith("tap ", true) || request.startsWith("click ", true) -> {
-                    val label = request.substringAfter(' ')
-                    if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label."
+                    val label = request.substringAfter(' ').trim()
+                    val coordinates = Regex("""^(-?\\d+(?:\\.\\d+)?)\\s*[, ]\\s*(-?\\d+(?:\\.\\d+)?)$""").matchEntire(label)
+                    if (coordinates != null) {
+                        val ok = tapAt(coordinates.groupValues[1].toFloat(), coordinates.groupValues[2].toFloat())
+                        if (ok) "Coordinate tap dispatched." else "Coordinate tap rejected or failed."
+                    } else {
+                        if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label."
+                    }
+                }
+                request.startsWith("swipe ", true) -> {
+                    val values = Regex("""-?\\d+(?:\\.\\d+)?""").findAll(request).map { it.value.toFloat() }.toList()
+                    if (values.size < 4) {
+                        "Use: swipe startX,startY to endX,endY"
+                    } else {
+                        val ok = swipe(values[0], values[1], values[2], values[3])
+                        if (ok) "Swipe dispatched." else "Swipe rejected or failed."
+                    }
                 }
                 request.equals("back", true) || request.equals("go back", true) -> {
                     performGlobalAction(GLOBAL_ACTION_BACK)
@@ -888,6 +905,23 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         "type_text" -> {
                             val value = action.optString("text")
                             results.add(if (typeIntoFocusedField(value)) "Text entered." else "No focused text field found.")
+                        }
+                        "describe_controls" -> results.add(describeInteractiveControls())
+                        "tap_at" -> {
+                            val x = action.optDouble("x", Double.NaN).toFloat()
+                            val y = action.optDouble("y", Double.NaN).toFloat()
+                            val ok = x.isFinite() && y.isFinite() && tapAt(x, y)
+                            results.add(if (ok) "Coordinate tap dispatched." else "Coordinate tap rejected or failed.")
+                        }
+                        "swipe" -> {
+                            val sx = action.optDouble("start_x", Double.NaN).toFloat()
+                            val sy = action.optDouble("start_y", Double.NaN).toFloat()
+                            val ex = action.optDouble("end_x", Double.NaN).toFloat()
+                            val ey = action.optDouble("end_y", Double.NaN).toFloat()
+                            val duration = action.optLong("duration_ms", 350L).coerceIn(120L, 1200L)
+                            val ok = listOf(sx, sy, ex, ey).all { it.isFinite() } &&
+                                swipe(sx, sy, ex, ey, duration)
+                            results.add(if (ok) "Swipe dispatched." else "Swipe rejected or failed.")
                         }
                         "tap_control" -> {
                             val label = action.optString("label")
