@@ -302,7 +302,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun startChatGptTask(prompt: String, onComplete: ((String) -> Unit)? = null) {
         if (chatGptActive) {
-            panelResult?.text = "Already waiting for ChatGPT to finish."
+            val message = "Already waiting for ChatGPT to finish."
+            panelResult?.text = message
+            onComplete?.invoke(message)
             return
         }
         val app = packageManager.getInstalledApplications(0).firstOrNull {
@@ -310,7 +312,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         val launch = app?.let { packageManager.getLaunchIntentForPackage(it.packageName) }
         if (app == null || launch == null) {
-            panelResult?.text = "ChatGPT isn't installed. Install and sign in to the ChatGPT app first."
+            val message = "ChatGPT isn't installed. Install and sign in to the ChatGPT app first."
+            panelResult?.text = message
+            onComplete?.invoke(message)
             return
         }
 
