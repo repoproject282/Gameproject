@@ -2,10 +2,8 @@ package com.originalstudio.zerotapai
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import androidx.core.content.FileProvider
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.os.Build
@@ -27,8 +25,6 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 /**
@@ -317,10 +313,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * request is used. Reading is limited to this explicitly started session.
      */
     fun delegateToChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
-        mainHandler.post { startChatGptTask(prompt, onComplete) }
+        mainHandler.post { analyseScreenThenAskChatGpt(prompt, onComplete) }
     }
 
-    private fun startChatGptTask(prompt: String, onComplete: ((String) -> Unit)? = null, attachCurrentScreen: Boolean = true) {
+    private fun startChatGptTask(prompt: String, onComplete: ((String) -> Unit)? = null) {
         if (chatGptActive) {
             val message = "Already waiting for ChatGPT to finish."
             panelResult?.text = message
@@ -358,26 +354,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         bubble?.let { windowManager?.removeView(it) }
         bubble = null
 
-        if (attachCurrentScreen) {
-            captureAndShareScreenToChatGpt(app.packageName)
-        } else {
-            try {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                startActivity(launch)
-                mainHandler.postDelayed({ enterChatGptPrompt(0) }, 2200)
-            } catch (error: Exception) {
-                finishChatGptTask("Couldn't open ChatGPT: ${error.localizedMessage ?: "unknown error"}")
-            }
+        try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(launch)
+            mainHandler.postDelayed({ enterChatGptPrompt(0) }, 1800)
+        } catch (error: Exception) {
+            finishChatGptTask("Couldn't open ChatGPT: ${error.localizedMessage ?: "unknown error"}")
         }
     }
 
-
     // Screen capture and vision analysis stay on-device. ChatGPT receives text only.
-    private fun analyseScreenThenAskChatGpt(prompt: String) {
+    private fun analyseScreenThenAskChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
         val model = LocalLanguageModel.active
         if (model == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             val reason = if (model == null) "The local vision model is not loaded." else "Screen capture requires Android 11 or newer."
-            startChatGptTask("$prompt\\n\\nZeroTap could not analyse the screen: $reason", attachCurrentScreen = false)
+            startChatGptTask("$prompt\\n\\nZeroTap could not analyse the screen: $reason", onComplete = onComplete)
             return
         }
         if (visionBusy) {
@@ -422,7 +413,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 visionBusy = false
                                 startChatGptTask(
                                     "$prompt\\n\\nSCREEN ANALYSIS BY ZEROTAP (processed locally; screenshot not sent):\\n$description",
-                                    attachCurrentScreen = false
+                                    onComplete = onComplete
                                 )
                             }
                         } catch (error: Exception) {
@@ -430,7 +421,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 visionBusy = false
                                 startChatGptTask(
                                     "$prompt\\n\\nZeroTap local screen analysis failed: ${error.localizedMessage ?: "unknown error"}. Proceed without screen description.",
-                                    attachCurrentScreen = false
+                                    onComplete = onComplete
                                 )
                             }
                         }
@@ -448,80 +439,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 startChatGptTask("$prompt\\n\\nZeroTap screen capture failed ($errorCode).", attachCurrentScreen = false)
             }
         })
-    }
-
-    // Captures the screen after the user explicitly presses Run, then shares
-    // the image to the installed ChatGPT app. ZeroTap itself makes no network request.
-    private fun captureAndShareScreenToChatGpt(packageName: String) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            openChatGptWithoutImage(packageName, "Automatic screen sharing needs Android 11 or newer.")
-            return
-        }
-        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
-            override fun onSuccess(screenshot: ScreenshotResult) {
-                var bitmap: Bitmap? = null
-                try {
-                    val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
-                    try {
-                        bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
-                    } finally {
-                        hardware?.recycle()
-                        screenshot.hardwareBuffer.close()
-                    }
-                    val captured = bitmap ?: throw IllegalStateException("Screenshot could not be prepared.")
-                    val directory = File(cacheDir, "screen-share")
-                    if (!directory.exists() && !directory.mkdirs()) {
-                        throw IllegalStateException("Could not create the screenshot cache.")
-                    }
-                    val imageFile = File(directory, "current-screen.jpg")
-                    FileOutputStream(imageFile).use { stream ->
-                        if (!captured.compress(Bitmap.CompressFormat.JPEG, 88, stream)) {
-                            throw IllegalStateException("Screenshot encoding failed.")
-                        }
-                    }
-                    captured.recycle()
-                    bitmap = null
-                    val imageUri = FileProvider.getUriForFile(
-                        this@ZeroTapAccessibilityService,
-                        "${this@ZeroTapAccessibilityService.packageName}.fileprovider",
-                        imageFile
-                    )
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "image/jpeg"
-                        putExtra(Intent.EXTRA_STREAM, imageUri)
-                        clipData = ClipData.newUri(contentResolver, "Current screen", imageUri)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        setPackage(packageName)
-                    }
-                    startActivity(shareIntent)
-                    // ChatGPT opens the shared image first; then ZeroTap enters the
-                    // engineering prompt into its composer and sends the combined request.
-                    mainHandler.postDelayed({ enterChatGptPrompt(0) }, 3200)
-                } catch (error: Exception) {
-                    bitmap?.recycle()
-                    openChatGptWithoutImage(
-                        packageName,
-                        "Could not attach the screen image (${error.localizedMessage ?: "unknown error"}). Sending text only."
-                    )
-                }
-            }
-
-            override fun onFailure(errorCode: Int) {
-                openChatGptWithoutImage(packageName, "Screen capture failed ($errorCode). Sending text only.")
-            }
-        })
-    }
-
-    private fun openChatGptWithoutImage(packageName: String, reason: String) {
-        try {
-            val launch = packageManager.getLaunchIntentForPackage(packageName)
-                ?: throw IllegalStateException("ChatGPT launch activity unavailable.")
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            startActivity(launch)
-            mainHandler.postDelayed({ enterChatGptPrompt(0) }, 2200)
-        } catch (error: Exception) {
-            finishChatGptTask("Couldn't open ChatGPT: ${error.localizedMessage ?: reason}")
-        }
     }
 
     private fun chatGptRoot(): AccessibilityNodeInfo? {
