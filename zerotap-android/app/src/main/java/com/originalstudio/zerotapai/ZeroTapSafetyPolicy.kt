@@ -69,7 +69,8 @@ internal object ZeroTapSafetyPolicy {
         restrictedPatterns.any { it.containsMatchIn(actionLabel) }
 
     fun isRestrictedScreen(visibleScreenText: String): Boolean =
-        restrictedScreenPatterns.any { it.containsMatchIn(visibleScreenText) }
+        restrictedScreenPatterns.any { it.containsMatchIn(visibleScreenText) } ||
+            restrictedPatterns.any { it.containsMatchIn(visibleScreenText) }
 
     fun isRestrictedField(fieldDescription: String): Boolean =
         isRestrictedAction(fieldDescription)
