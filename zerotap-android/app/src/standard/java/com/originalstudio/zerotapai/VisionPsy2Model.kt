@@ -16,7 +16,7 @@ internal class VisionPsy2Model(
         throw UnsupportedOperationException("VisionPsy2 requires the ARM64 VisionPsy2 build.")
     }
 
-    fun describeScreen(imageBytes: ByteArray): String =
+    fun describeScreen(imageBytes: ByteArray, stillCurrent: () -> Boolean): String =
         throw UnsupportedOperationException("VisionPsy2 is not included in the standard build.")
 
     fun cancelCurrentInference() = Unit
