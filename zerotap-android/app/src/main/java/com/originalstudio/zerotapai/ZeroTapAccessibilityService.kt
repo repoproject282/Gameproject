@@ -292,6 +292,28 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
     override fun onInterrupt() { }
 
+    private fun isRestrictedScreenOrAction(root: AccessibilityNodeInfo?, actionLabel: String = ""): Boolean {
+        if (ZeroTapSafetyPolicy.isRestrictedAction(actionLabel)) return true
+        if (root == null) return false
+        val visibleText = StringBuilder()
+        var visited = 0
+        fun collect(node: AccessibilityNodeInfo?) {
+            if (node == null || visited >= 400) return
+            visited++
+            node.text?.toString()?.takeIf { it.isNotBlank() }?.let { visibleText.append(it).append('\n') }
+            node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { visibleText.append(it).append('\n') }
+            node.viewIdResourceName?.takeIf { it.isNotBlank() }?.let { visibleText.append(it).append('\n') }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child)
+                child.recycle()
+                if (visited >= 400) break
+            }
+        }
+        collect(root)
+        return ZeroTapSafetyPolicy.isRestrictedScreen(visibleText.toString())
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun safeAddView(view: View, params: WindowManager.LayoutParams): Boolean {
@@ -1633,6 +1655,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     fun clickVisibleText(label: String): Boolean {
         val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
             ?: rootInActiveWindow ?: return false
+        // This is the final enforcement point for all model/task-driven text taps.
+        // A blocked action is never retried through another route.
+        if (isRestrictedScreenOrAction(root, label)) {
+            root.recycle()
+            return false
+        }
         val matches = root.findAccessibilityNodeInfosByText(label)
         val target = matches.firstOrNull { it.isClickable } ?: matches.firstOrNull()
         var node = target
@@ -1659,6 +1687,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val root = windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }?.root ?: rootInActiveWindow ?: return false
+        // Do not enter text on checkout/payment screens, even when a task prompt asks.
+        if (isRestrictedScreenOrAction(root)) {
+            root.recycle()
+            return false
+        }
         var target: AccessibilityNodeInfo? = null
         val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
         if (focused != null && focused.isEditable && focused.isEnabled) {
@@ -1667,6 +1700,17 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             target = findEditableNode(root)
         }
         if (target == null) {
+            root.recycle()
+            return false
+        }
+        val fieldDescription = listOf(
+            target.text?.toString().orEmpty(),
+            target.contentDescription?.toString().orEmpty(),
+            target.viewIdResourceName.orEmpty(),
+            target.hintText?.toString().orEmpty()
+        ).joinToString(" ")
+        if (ZeroTapSafetyPolicy.isRestrictedField(fieldDescription)) {
+            target.recycle()
             root.recycle()
             return false
         }
