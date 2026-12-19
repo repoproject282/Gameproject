@@ -30,6 +30,8 @@ internal fun describeScreenWithFallback(
             }
         } catch (_: Exception) {
             // Fall through to the required Gemma vision path.
+        } catch (_: LinkageError) {
+            // Optional native accelerator failures must not crash the Gemma path.
         }
     }
 
@@ -56,22 +58,40 @@ class TurboVisionModel(
     modelFile: File,
     private val cacheDirectory: File
 ) : AutoCloseable {
-    private val engine = Engine(
-        EngineConfig(
-            modelPath = modelFile.absolutePath,
-            backend = Backend.GPU(),
-            visionBackend = Backend.GPU(),
-            cacheDir = cacheDirectory.absolutePath
-        )
-    )
+    private var engine: Engine? = null
 
     @Synchronized
     fun initialize() {
         if (!cacheDirectoryReady(cacheDirectory)) {
             throw IllegalStateException("Could not prepare the Turbo model cache directory.")
         }
-        engine.initialize()
-        active = this
+        var candidate: Engine? = null
+        try {
+            val createdEngine = Engine(
+                EngineConfig(
+                    modelPath = modelFile.absolutePath,
+                    backend = Backend.GPU(),
+                    visionBackend = Backend.GPU(),
+                    cacheDir = cacheDirectory.absolutePath
+                )
+            )
+            candidate = createdEngine
+            createdEngine.initialize()
+            engine = createdEngine
+            active = this
+        } catch (error: Exception) {
+            try { candidate?.close() } catch (_: Exception) { }
+            throw IllegalStateException(
+                "FastVLM could not initialize. Gemma will remain available.",
+                error
+            )
+        } catch (error: LinkageError) {
+            try { candidate?.close() } catch (_: Exception) { }
+            throw IllegalStateException(
+                "FastVLM native runtime is unavailable. Gemma will remain available.",
+                error
+            )
+        }
     }
 
     /**
@@ -80,7 +100,9 @@ class TurboVisionModel(
      */
     @Synchronized
     fun describeScreen(imageBytes: ByteArray): String {
-        val current = engine.createConversation(
+        val activeEngine = engine
+            ?: throw IllegalStateException("FastVLM is not initialized.")
+        val current = activeEngine.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(SCREEN_SYSTEM_INSTRUCTION),
                 samplerConfig = SamplerConfig(topK = 16, topP = 0.85, temperature = 0.1),
@@ -102,7 +124,9 @@ class TurboVisionModel(
     @Synchronized
     override fun close() {
         if (active === this) active = null
-        engine.close()
+        val currentEngine = engine
+        engine = null
+        currentEngine?.close()
     }
 
     private fun cacheDirectoryReady(directory: File): Boolean {
