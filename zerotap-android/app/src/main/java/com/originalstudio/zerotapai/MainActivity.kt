@@ -1,63 +1,85 @@
 package com.originalstudio.zerotapai
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.view.Gravity
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
-    private lateinit var command: TextView
+    private lateinit var output: TextView
+    private lateinit var commandInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28, 36, 28, 36)
+            setPadding(22, 28, 22, 20)
             setBackgroundColor(0xFF090B12.toInt())
         }
         val title = TextView(this).apply {
             text = "ZEROTAP AI"
-            textSize = 28f
+            textSize = 27f
             setTextColor(0xFF77A9FF.toInt())
+            gravity = Gravity.CENTER
         }
         status = TextView(this).apply {
-            text = "Your assistant. Your device. Your control."
-            textSize = 15f
-            setTextColor(0xFFE5E9F2.toInt())
-            setPadding(0, 18, 0, 24)
+            text = "On-device assistant • No ZeroTap internet access"
+            textSize = 13f
+            setTextColor(0xFFB9C7DA.toInt())
+            setPadding(0, 10, 0, 14)
         }
-        command = TextView(this).apply {
-            text = "Try: read screen, tap Settings, type hello"
-            textSize = 16f
+        commandInput = EditText(this).apply {
+            hint = "Type a command: read screen, open Godot, tap Play, type ..."
             setTextColor(0xFFFFFFFF.toInt())
-            setPadding(0, 12, 0, 20)
+            setHintTextColor(0xFF8793A5.toInt())
+            setSingleLine(false)
+            minLines = 2
+            setPadding(14, 12, 14, 12)
+            setBackgroundColor(0xFF1A2230.toInt())
         }
+        val scroll = ScrollView(this)
+        output = TextView(this).apply {
+            text = "Ready. Open ChatGPT or Gemini, then return here to read its visible response.\n\nCommands: read screen • open ChatGPT • open Gemini • open Godot • tap [label] • type [text] • swipe x1 y1 x2 y2"
+            textSize = 14f
+            setTextColor(0xFFE5E9F2.toInt())
+            setPadding(12, 12, 12, 12)
+        }
+        scroll.addView(output)
         root.addView(title)
         root.addView(status)
-        root.addView(command)
+        root.addView(commandInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(actionButton("Run typed command") { runCommand(commandInput.text.toString()) })
+        root.addView(actionButton("Read visible screen text") { runCommand("read screen") })
+        root.addView(actionButton("Copy latest result") {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("ZeroTap screen text", output.text))
+            toast("Result copied")
+        })
+        root.addView(actionButton("Speak a command") { startVoiceInput() })
         root.addView(actionButton("Enable accessibility controls") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
         root.addView(actionButton("Allow floating assistant") {
             if (!Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            } else toast("Overlay permission is already enabled")
+            } else toast("Overlay permission is enabled; floating controls are coming next.")
         })
-        root.addView(actionButton("Speak a command") { startVoiceInput() })
-        root.addView(actionButton("Read visible screen text") { runCommand("read screen") })
-        root.addView(actionButton("Open Android settings") {
-            startActivity(Intent(Settings.ACTION_SETTINGS))
-        })
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
     }
 
@@ -87,45 +109,57 @@ class MainActivity : Activity() {
     }
 
     private fun runCommand(raw: String) {
-        command.text = "Command: $raw"
-        val service = ZeroTapAccessibilityService.instance
         val text = raw.trim()
+        if (text.isEmpty()) return
+        status.text = "Command: $text"
+        val service = ZeroTapAccessibilityService.instance
         when {
             text.equals("read screen", true) || text.equals("read this screen", true) -> {
-                val result = service?.readVisibleText() ?: "Enable ZeroTap accessibility controls first."
-                command.text = result.take(2500)
+                output.text = service?.readVisibleText() ?: "Enable ZeroTap accessibility controls first."
             }
             text.startsWith("type ", true) -> {
                 val value = text.substringAfter(' ')
                 val ok = service?.typeIntoFocusedField(value) == true
-                toast(if (ok) "Text entered" else "No editable field is focused, or this app blocks text entry")
+                output.text = if (ok) "Text entered into the focused field." else "No editable field is focused. Use the target app's field with ZeroTap's floating controls (being added), or open the app and focus a field first."
             }
             text.startsWith("tap ", true) || text.startsWith("click ", true) -> {
                 val label = text.substringAfter(' ')
                 val ok = service?.clickVisibleText(label) == true
-                toast(if (ok) "Tapped $label" else "Couldn't find an accessible control named $label")
+                output.text = if (ok) "Tapped: $label" else "Couldn't find an accessible control named: $label"
             }
-            text.contains("go back", true) || text.equals("back", true) -> {
-                service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                    ?: toast("Enable ZeroTap accessibility controls first")
+            text.startsWith("swipe ", true) -> {
+                val values = text.substringAfter(' ').split(Regex("[,\\s]+")).mapNotNull { it.toFloatOrNull() }
+                val ok = values.size == 4 && service?.swipe(values[0], values[1], values[2], values[3]) == true
+                output.text = if (ok) "Swipe gesture sent." else "Use: swipe x1 y1 x2 y2 (screen pixel coordinates)."
             }
-            text.contains("go home", true) || text.equals("home", true) -> {
-                service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
-                    ?: toast("Enable ZeroTap accessibility controls first")
-            }
-            text.startsWith("open ", true) -> openApp(text.substringAfter(' ').trim())
-            else -> toast("Try: read screen, tap Settings, type hello, go home, or open [app name].")
+            text.equals("go back", true) || text.equals("back", true) ->
+                output.text = if (service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) == true) "Went back." else "Enable accessibility controls first."
+            text.equals("go home", true) || text.equals("home", true) ->
+                output.text = if (service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) == true) "Went home." else "Enable accessibility controls first."
+            text.startsWith("open ", true) || text.startsWith("switch to ", true) ->
+                openApp(text.substringAfter(if (text.startsWith("switch to ", true)) "switch to " else "open ", missingDelimiterValue = "").trim())
+            else -> output.text = "Commands: read screen, open ChatGPT, open Gemini, open Godot, tap [label], type [text], swipe x1 y1 x2 y2, go back, go home."
         }
     }
 
     private fun openApp(label: String) {
+        val wanted = when (label.lowercase(Locale.ROOT)) {
+            "gpt", "chat gpt", "openai" -> "chatgpt"
+            "google ai", "gemini ai" -> "gemini"
+            else -> label.lowercase(Locale.ROOT)
+        }
         val pm = packageManager
         val candidates = pm.getInstalledApplications(0)
         val match = candidates.firstOrNull {
-            pm.getApplicationLabel(it).toString().equals(label, ignoreCase = true)
+            val appLabel = pm.getApplicationLabel(it).toString().lowercase(Locale.ROOT)
+            appLabel == wanted || appLabel.contains(wanted)
         }
         val launch = match?.let { pm.getLaunchIntentForPackage(it.packageName) }
-        if (launch != null) startActivity(launch) else toast("Couldn't find an app named $label")
+        if (launch != null) {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launch)
+            output.text = "Opened ${pm.getApplicationLabel(match!!)}. Return to ZeroTap to read the screen."
+        } else output.text = "Couldn't find an installed app matching '$label'."
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
