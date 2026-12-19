@@ -336,7 +336,7 @@ class MainActivity : Activity() {
             loadVisionPsy2Model(savedVisionPsy2, savedVisionPsy2Projector)
         }
         if (restoredTaskCheckpoint) {
-            ZeroTapAccessibilityService.instance?.beginAutonomousRun()
+            ZeroTapAccessibilityService.instance?.beginAutonomousRun(autonomousTask)
             startAutonomousKeepAlive()
         }
         if (intent?.action == ACTION_STOP_AUTONOMOUS_TASK) {
@@ -1101,7 +1101,7 @@ class MainActivity : Activity() {
         autonomousLastSpecialistGuidance = ""
         autonomousStep = 0L
         autonomousInProgress = true
-        ZeroTapAccessibilityService.instance?.beginAutonomousRun()
+        ZeroTapAccessibilityService.instance?.beginAutonomousRun(autonomousTask)
         autonomousAwaitingSave = false
         autonomousNeedsGptReview = false
         autonomousLastAppliedChangeSummary = ""
