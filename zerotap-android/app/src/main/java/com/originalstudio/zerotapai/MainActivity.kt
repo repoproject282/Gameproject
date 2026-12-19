@@ -339,6 +339,11 @@ class MainActivity : Activity() {
             aiUndoContent = null
             undoAiButton.visibility = View.GONE
             toast("File saved")
+            // After an approved save, switch back to the app the user was
+            // working in (normally Godot) so they can inspect the updated file.
+            mainHandler.postDelayed({
+                ZeroTapAccessibilityService.instance?.returnToLastExternalApp()
+            }, 450)
         } catch (error: Exception) {
             output.text = "Save failed: ${error.localizedMessage ?: "unknown error"}"
         }
