@@ -8,6 +8,9 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -70,6 +73,43 @@ internal fun buildSpecialistGuidanceContext(guidance: String, latestActionResult
 }
 
 
+
+
+/** Identify a failed local screen observation separately from ordinary visible screen text. */
+internal fun isScreenObservationError(description: String): Boolean =
+    description.startsWith("SCREEN_OBSERVATION_ERROR:")
+
+/** Reduce a screenshot's pixel payload for a one-time vision retry after context exhaustion. */
+internal fun downsampleJpegForContext(imageBytes: ByteArray, maxDimension: Int = 960): ByteArray {
+    if (imageBytes.isEmpty() || maxDimension < 256) return imageBytes
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, bounds)
+        val largestDimension = maxOf(bounds.outWidth, bounds.outHeight)
+        if (largestDimension <= maxDimension || largestDimension <= 0) return imageBytes
+
+        var sampleSize = 1
+        while (largestDimension / sampleSize > maxDimension && sampleSize < 16) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val decoded = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, options)
+            ?: return imageBytes
+        try {
+            ByteArrayOutputStream().use { output ->
+                if (!decoded.compress(Bitmap.CompressFormat.JPEG, 80, output)) {
+                    imageBytes
+                } else {
+                    output.toByteArray()
+                }
+            }
+        } finally {
+            decoded.recycle()
+        }
+    } catch (_: Exception) {
+        imageBytes
+    }
+}
 
 internal const val MAX_LOCAL_EDIT_SOURCE_CHARS = 4000
 internal const val MAX_LOCAL_EDIT_INSTRUCTION_CHARS = 1200
@@ -447,9 +487,35 @@ class LocalLanguageModel(
         }
     }
 
-    /** Each screen gets a fresh vision conversation; image history must never accumulate. */
+    /** Each screen gets a fresh vision conversation; retry once with fewer pixels if needed. */
     @Synchronized
     fun describeImage(imageBytes: ByteArray, prompt: String): String {
+        return try {
+            sendFreshVisionTurn(imageBytes, prompt)
+        } catch (error: Exception) {
+            if (!isLiteRtContextWindowExhaustion(error)) throw error
+            val smallerImage = downsampleJpegForContext(imageBytes)
+            if (smallerImage.isEmpty() || smallerImage.contentEquals(imageBytes)) {
+                throw IllegalStateException(
+                    "This screenshot exceeded Gemma's available vision context. No prior screenshot history was retained.",
+                    error
+                )
+            }
+            try {
+                sendFreshVisionTurn(smallerImage, prompt)
+            } catch (retryError: Exception) {
+                if (isLiteRtContextWindowExhaustion(retryError)) {
+                    throw IllegalStateException(
+                        "The screenshot still exceeded Gemma's vision context after an automatic lower-resolution retry. No prior screenshot history was retained.",
+                        retryError
+                    )
+                }
+                throw retryError
+            }
+        }
+    }
+
+    private fun sendFreshVisionTurn(imageBytes: ByteArray, prompt: String): String {
         val visionTurn = engine.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(VISION_SYSTEM_INSTRUCTION),
@@ -464,14 +530,6 @@ class LocalLanguageModel(
                     Content.Text(prompt.take(500))
                 )
             ).contents.toString()
-        } catch (error: Exception) {
-            if (isLiteRtContextWindowExhaustion(error)) {
-                throw IllegalStateException(
-                    "This single screenshot exceeded Gemma's available vision context. The image was not added to any persistent conversation; capture a lower-resolution screen and retry.",
-                    error
-                )
-            }
-            throw error
         } finally {
             visionTurn.close()
         }

@@ -391,4 +391,12 @@ class ZeroTapSmokeTest {
     }
 
 
+
+    @Test
+    fun screenObservationFailuresAreDistinguishedFromNormalScreenText() {
+        assertTrue(isScreenObservationError("SCREEN_OBSERVATION_ERROR: context window exhausted"))
+        assertFalse(isScreenObservationError("Godot editor is open with no visible errors."))
+    }
+
+
 }

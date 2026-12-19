@@ -1011,6 +1011,18 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun pauseAutonomousTask(message: String) {
+        if (!autonomousInProgress) {
+            status.text = "Task paused"
+            output.text = message
+            return
+        }
+        autonomousLastSpecialistReply = message
+        status.text = "Task paused • checkpoint preserved"
+        output.text = message + "\nThe task and GPT guidance are saved. Reopen ZeroTap after resolving the blocker to resume."
+        persistAutonomousCheckpoint()
+    }
+
     private fun advanceAutonomousTask() {
         if (!autonomousInProgress || autonomousAwaitingSave) return
         persistAutonomousCheckpoint()
@@ -1020,7 +1032,7 @@ class MainActivity : Activity() {
         }
         val service = ZeroTapAccessibilityService.instance
         if (service == null) {
-            finishAutonomousTask("ZeroTap accessibility is not enabled, so I cannot switch apps or inspect their screens.")
+            pauseAutonomousTask("ZeroTap accessibility is not enabled, so I cannot inspect the current app. Enable its screen controls, then reopen ZeroTap; the task has been preserved.")
             return
         }
         status.text = "Observing the current app • step ${autonomousStep + 1}"
@@ -1029,8 +1041,8 @@ class MainActivity : Activity() {
             if (!autonomousInProgress || autonomousAwaitingSave) return@postDelayed
             service.captureCurrentScreenDescription { screen ->
                 if (!autonomousInProgress || autonomousAwaitingSave) return@captureCurrentScreenDescription
-                if (screen.startsWith("SCREEN_OBSERVATION_ERROR:")) {
-                    finishAutonomousTask("I could not read the current app screen: ${screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim()}")
+                if (isScreenObservationError(screen)) {
+                    pauseAutonomousTask("I could not read the current app screen: ${screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim()}")
                 } else {
                     planAutonomousNextStep(screen)
                 }
@@ -1061,7 +1073,7 @@ class MainActivity : Activity() {
             return
         }
 
-        val model = localModel ?: run { finishAutonomousTask("The local Gemma model is no longer available."); return }
+        val model = localModel ?: run { pauseAutonomousTask("The local Gemma model is unavailable. Reload the model, then reopen ZeroTap; the task has been preserved."); return }
         modelBusy = true
         status.text = "Deciding the next step from what is visible…"
         aiExecutor.execute {
@@ -1132,7 +1144,7 @@ class MainActivity : Activity() {
         val service = ZeroTapAccessibilityService.instance
         when (type) {
             "ask_chatgpt", "ask_gemini" -> {
-                if (service == null) { finishAutonomousTask("Accessibility disconnected before I could contact the specialist app."); return }
+                if (service == null) { pauseAutonomousTask("Accessibility disconnected before I could contact the specialist app. Re-enable ZeroTap screen controls and reopen it; the task has been preserved."); return }
                 val prompt = action.optString("prompt").ifBlank { autonomousTask }
                 val handoffPrompt = buildString {
                     append("Continue this user goal autonomously: ").append(autonomousTask).append("\n\n")
