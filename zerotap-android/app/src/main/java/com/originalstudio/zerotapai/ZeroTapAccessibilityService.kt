@@ -1593,6 +1593,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             onComplete("SCREEN_OBSERVATION_ERROR: Android 11 or newer is required for local screen capture."); return
         }
         if (visionBusy) { onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running."); return }
+        val safetyRoot = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow
+        if (isRestrictedScreenOrAction(safetyRoot)) {
+            safetyRoot?.recycle()
+            postActivity("Blocked: screen reading on a purchase or payment screen")
+            onComplete("SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected. ZeroTap will not inspect or interact with it.")
+            return
+        }
+        safetyRoot?.recycle()
 
         visionBusy = true
         val oldPanel = panel
@@ -1688,6 +1698,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val appWindow = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
         val root = appWindow?.root ?: rootInActiveWindow
             ?: return "No accessible screen content. Open the target app and try again."
+        if (isRestrictedScreenOrAction(root)) {
+            postActivity("Blocked: screen reading on a purchase or payment screen")
+            root.recycle()
+            return "SAFETY_BLOCKED: Purchase/payment screen detected. Screen content was not read."
+        }
         val lines = linkedSetOf<String>()
         fun walk(node: AccessibilityNodeInfo?) {
             if (node == null || lines.size >= 250) return
