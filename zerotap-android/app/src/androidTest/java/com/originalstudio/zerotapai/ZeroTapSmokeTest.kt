@@ -473,7 +473,8 @@ class ZeroTapSmokeTest {
     fun localGemmaHasAnExplicitEightKContextSingleImageAndBoundedPlannerOutputBudget() {
         assertEquals(8192, LOCAL_MODEL_CONTEXT_TOKENS)
         assertEquals(1, LOCAL_MODEL_MAX_IMAGES)
-        assertEquals(256, LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS)
+        assertEquals(256, LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS)
+        assertEquals(LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS, LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS)
     }
 
     @Test
