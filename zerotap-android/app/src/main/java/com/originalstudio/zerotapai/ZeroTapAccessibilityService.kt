@@ -39,30 +39,59 @@ internal data class ChatGptReplyMerge(
  * Pages are supplied in bottom-to-top order; use the new user prompt as a hard
  * boundary so older conversation history is never mistaken for the new answer.
  */
+private fun normaliseChatGptAnchor(value: String): String =
+    value.filterNot { it.isWhitespace() }.lowercase()
+
+/** Remove only the repeated viewport overlap; preserve repeated text elsewhere. */
+private fun appendChatGptPageWithoutOverlap(target: MutableList<String>, page: List<String>) {
+    val cleanPage = page.map { it.trim() }.filter { it.isNotEmpty() }
+    if (cleanPage.isEmpty()) return
+    val targetNormalised = target.map { normaliseChatGptAnchor(it) }
+    val pageNormalised = cleanPage.map { normaliseChatGptAnchor(it) }
+    val maxOverlap = minOf(targetNormalised.size, pageNormalised.size, 30)
+    var overlap = 0
+    for (candidate in maxOverlap downTo 1) {
+        if (targetNormalised.takeLast(candidate) == pageNormalised.take(candidate)) {
+            overlap = candidate
+            break
+        }
+    }
+    target.addAll(cleanPage.drop(overlap))
+}
+
 internal fun mergeChatGptReplyPages(
     pagesBottomToTop: List<List<String>>,
     promptAnchor: String,
     maxChars: Int = 24000
 ): ChatGptReplyMerge {
-    if (promptAnchor.isBlank() || maxChars <= 0) {
+    val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
+    if (normalisedAnchor.isBlank() || maxChars <= 0) {
         return ChatGptReplyMerge("", promptBoundaryFound = false)
     }
 
-    val collected = linkedSetOf<String>()
+    val collected = mutableListOf<String>()
     var boundaryFound = false
-    val anchorPrefix = promptAnchor.take(20)
     for (page in pagesBottomToTop.asReversed()) {
         if (!boundaryFound) {
-            val combinedPage = page.joinToString(" ")
-            if (!combinedPage.contains(promptAnchor, ignoreCase = true)) continue
+            val normalisedLines = page.map { normaliseChatGptAnchor(it) }
+            val anchorStart = normalisedLines.joinToString("").indexOf(normalisedAnchor)
+            if (anchorStart < 0) continue
+
             boundaryFound = true
-            val anchorLineIndex = page.indexOfFirst {
-                it.contains(anchorPrefix, ignoreCase = true)
+            val anchorEnd = anchorStart + normalisedAnchor.length
+            var consumed = 0
+            var anchorEndLine = -1
+            for (index in normalisedLines.indices) {
+                consumed += normalisedLines[index].length
+                if (anchorEnd <= consumed) {
+                    anchorEndLine = index
+                    break
+                }
             }
-            val responseLines = if (anchorLineIndex >= 0) page.drop(anchorLineIndex + 1) else emptyList()
-            responseLines.map { it.trim() }.filter { it.isNotEmpty() }.forEach { collected.add(it) }
+            val responseLines = if (anchorEndLine >= 0) page.drop(anchorEndLine + 1) else emptyList()
+            appendChatGptPageWithoutOverlap(collected, responseLines)
         } else {
-            page.map { it.trim() }.filter { it.isNotEmpty() }.forEach { collected.add(it) }
+            appendChatGptPageWithoutOverlap(collected, page)
         }
     }
 

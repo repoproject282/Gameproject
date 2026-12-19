@@ -530,7 +530,7 @@ class ZeroTapSmokeTest {
     }
 
     @Test
-    fun chatGptReplyPagesAreMergedFromTopToBottomAndDeduplicated() {
+    fun chatGptReplyPagesAreMergedInReadingOrderAndOnlyViewportOverlapIsRemoved() {
         val prompt = "Continue the user goal and create the isolated holographic foil test."
         val pagesBottomToTop = listOf(
             listOf("GPT middle section", "GPT final instruction", "Copy"),
@@ -543,6 +543,33 @@ class ZeroTapSmokeTest {
         assertTrue(merged.text.indexOf("GPT middle section") < merged.text.indexOf("GPT final instruction"))
         assertFalse(merged.text.contains("Old unrelated chat history"))
         assertEquals(1, Regex("GPT middle section").findAll(merged.text).count())
+    }
+
+    @Test
+    fun chatGptPromptBoundaryCanBeSplitAcrossAccessibilityTextNodes() {
+        val prompt = "Continue the user goal and create the complete test scene."
+        val pagesBottomToTop = listOf(
+            listOf("Assistant middle paragraph.", "Assistant final action."),
+            listOf("Continue the user goal and create the", "complete test scene.", "Assistant opening paragraph.")
+        )
+        val merged = mergeChatGptReplyPages(pagesBottomToTop, prompt)
+        assertTrue(merged.promptBoundaryFound)
+        assertTrue(merged.text.startsWith("Assistant opening paragraph."))
+        assertTrue(merged.text.contains("Assistant final action."))
+    }
+
+    @Test
+    fun chatGptReplyMergePreservesRepeatedInstructionsOutsideViewportOverlap() {
+        val prompt = "Review the implementation and provide exact next steps."
+        val repeated = "Important: preserve the original user task."
+        val pagesBottomToTop = listOf(
+            listOf(repeated, "Final next action."),
+            listOf("Older conversation", prompt, repeated, "Intermediate action.")
+        )
+        val merged = mergeChatGptReplyPages(pagesBottomToTop, prompt)
+        assertTrue(merged.promptBoundaryFound)
+        assertEquals(2, Regex("Important: preserve the original user task.").findAll(merged.text).count())
+        assertTrue(merged.text.indexOf(repeated) < merged.text.lastIndexOf(repeated))
     }
 
     @Test
