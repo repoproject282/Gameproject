@@ -3,12 +3,47 @@ package com.originalstudio.zerotapai
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
-import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
 import java.io.File
+
+internal data class ScreenPerceptionResult(
+    val description: String,
+    val usedGemmaFallback: Boolean
+)
+
+/**
+ * Prefer FastVLM for quick screen perception, but don't let an optional Turbo
+ * failure stall the autonomous loop while the required Gemma model is loaded.
+ */
+internal fun describeScreenWithFallback(
+    turboDescribe: (() -> String)?,
+    gemmaDescribe: () -> String
+): ScreenPerceptionResult {
+    if (turboDescribe != null) {
+        try {
+            val turboResult = turboDescribe().trim()
+            if (turboResult.isNotBlank()) {
+                return ScreenPerceptionResult(turboResult, usedGemmaFallback = false)
+            }
+        } catch (_: Exception) {
+            // Fall through to the required Gemma vision path.
+        }
+    }
+
+    val gemmaResult = gemmaDescribe().trim()
+    if (gemmaResult.isBlank()) {
+        throw IllegalStateException("Neither FastVLM nor Gemma produced a reliable screen description.")
+    }
+    val description = if (turboDescribe != null) {
+        "FastVLM was unavailable for this screenshot; Gemma fallback used.\n" + gemmaResult
+    } else {
+        gemmaResult
+    }
+    return ScreenPerceptionResult(description, usedGemmaFallback = turboDescribe != null)
+}
 
 /**
  * Optional FastVLM-0.5B screen-perception accelerator.
@@ -29,7 +64,6 @@ class TurboVisionModel(
             cacheDir = cacheDirectory.absolutePath
         )
     )
-    private var conversation: Conversation? = null
 
     @Synchronized
     fun initialize() {
@@ -37,32 +71,37 @@ class TurboVisionModel(
             throw IllegalStateException("Could not prepare the Turbo model cache directory.")
         }
         engine.initialize()
-        conversation = engine.createConversation(
+        active = this
+    }
+
+    /**
+     * Each screenshot gets a fresh conversation so previous screens cannot
+     * accumulate and exhaust the context during a continuous autonomous run.
+     */
+    @Synchronized
+    fun describeScreen(imageBytes: ByteArray): String {
+        val current = engine.createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(SCREEN_SYSTEM_INSTRUCTION),
                 samplerConfig = SamplerConfig(topK = 16, topP = 0.85, temperature = 0.1),
                 maxOutputToken = 256
             )
         )
-        active = this
-    }
-
-    @Synchronized
-    fun describeScreen(imageBytes: ByteArray): String {
-        val current = conversation ?: throw IllegalStateException("Turbo screen model is not loaded.")
-        return current.sendMessage(
-            Contents.of(
-                Content.ImageBytes(imageBytes),
-                Content.Text("Describe this current Android app screen for an autonomous assistant. Read visible text, identify the current app and state, list the most relevant visible controls, and state the single best next action. Be concise and do not guess.")
-            )
-        ).contents.toString()
+        return try {
+            current.sendMessage(
+                Contents.of(
+                    Content.ImageBytes(imageBytes),
+                    Content.Text("Describe this current Android app screen for an autonomous assistant. Read visible text, identify the current app and state, list the most relevant visible controls, and state the single best next action. Be concise and do not guess.")
+                )
+            ).contents.toString()
+        } finally {
+            current.close()
+        }
     }
 
     @Synchronized
     override fun close() {
         if (active === this) active = null
-        conversation?.close()
-        conversation = null
         engine.close()
     }
 

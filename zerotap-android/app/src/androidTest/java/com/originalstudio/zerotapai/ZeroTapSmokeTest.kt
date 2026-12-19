@@ -508,6 +508,52 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun turboScreenPerceptionUsesGemmaFallbackWhenTurboThrows() {
+        var gemmaCalls = 0
+        val result = describeScreenWithFallback(
+            turboDescribe = { throw IllegalStateException("Turbo context exhausted") },
+            gemmaDescribe = {
+                gemmaCalls += 1
+                "Godot editor is open."
+            }
+        )
+        assertTrue(result.usedGemmaFallback)
+        assertTrue(result.description.contains("Gemma fallback used"))
+        assertTrue(result.description.contains("Godot editor is open."))
+        assertEquals(1, gemmaCalls)
+    }
+
+    @Test
+    fun turboScreenPerceptionUsesGemmaFallbackWhenTurboReturnsBlank() {
+        var gemmaCalls = 0
+        val result = describeScreenWithFallback(
+            turboDescribe = { "   " },
+            gemmaDescribe = {
+                gemmaCalls += 1
+                "Dropbox file picker is visible."
+            }
+        )
+        assertTrue(result.usedGemmaFallback)
+        assertTrue(result.description.contains("Dropbox file picker is visible."))
+        assertEquals(1, gemmaCalls)
+    }
+
+    @Test
+    fun successfulTurboScreenPerceptionDoesNotCallGemma() {
+        var gemmaCalls = 0
+        val result = describeScreenWithFallback(
+            turboDescribe = { "Godot project manager is open." },
+            gemmaDescribe = {
+                gemmaCalls += 1
+                "Unexpected fallback."
+            }
+        )
+        assertFalse(result.usedGemmaFallback)
+        assertEquals("Godot project manager is open.", result.description)
+        assertEquals(0, gemmaCalls)
+    }
+
+    @Test
     fun foregroundRunServiceIsNotConfiguredToStopWhenAppTaskIsRemoved() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val info = context.packageManager.getServiceInfo(

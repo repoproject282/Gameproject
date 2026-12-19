@@ -617,10 +617,17 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
                     visionExecutor.execute {
                         try {
-                            val description = model.describeImage(
-                                imageBytes,
-                                "You are ZeroTap's private on-device screen reader. Describe the visible app, important text, controls, errors, editor state and task context accurately. Do not guess."
-                            ).trim().ifBlank { "No reliable screen description was produced." }
+                            val description = describeScreenWithFallback(
+                                turboDescribe = TurboVisionModel.active?.let { fastVision ->
+                                    { fastVision.describeScreen(imageBytes) }
+                                },
+                                gemmaDescribe = {
+                                    model.describeImage(
+                                        imageBytes,
+                                        "You are ZeroTap's private on-device screen reader. Describe the visible app, important text, controls, errors, editor state and task context accurately. Do not guess."
+                                    )
+                                }
+                            ).description
                             mainHandler.post {
                                 visionBusy = false
                                 startAssistantTask(
@@ -1210,12 +1217,17 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     prepared.recycle()
                     visionExecutor.execute {
                         val description = try {
-                            val turbo = TurboVisionModel.active
-                            if (turbo != null) {
-                                turbo.describeScreen(bytes).trim().ifBlank { "Turbo did not produce a reliable screen description." }
-                            } else {
-                                model.describeImage(bytes, "Describe the current Android app screen for ZeroTap autonomous coordination. Read visible text, tabs, dialogs, errors, filenames, editor content and controls. State what appears to be happening and the most useful next visible action. Do not guess.").trim().ifBlank { "No reliable screen description was produced." }
-                            }
+                            describeScreenWithFallback(
+                                turboDescribe = TurboVisionModel.active?.let { fastVision ->
+                                    { fastVision.describeScreen(bytes) }
+                                },
+                                gemmaDescribe = {
+                                    model.describeImage(
+                                        bytes,
+                                        "Describe the current Android app screen for ZeroTap autonomous coordination. Read visible text, tabs, dialogs, errors, filenames, editor content and controls. State what appears to be happening and the most useful next visible action. Do not guess."
+                                    )
+                                }
+                            ).description
                         } catch (error: Exception) { "SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Local screen analysis failed."}" }
                         mainHandler.post {
                             visionBusy = false
