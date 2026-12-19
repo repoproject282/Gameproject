@@ -73,7 +73,10 @@ internal fun mergeChatGptReplyPages(
     }
 
     val marker = "\n[…middle of the GPT reply omitted to fit the handoff limit…]\n"
-    val available = (maxChars - marker.length).coerceAtLeast(0)
+    if (maxChars <= marker.length) {
+        return ChatGptReplyMerge(completeText.take(maxChars), promptBoundaryFound = true)
+    }
+    val available = maxChars - marker.length
     val head = (available * 2) / 3
     val bounded = completeText.take(head) + marker + completeText.takeLast(available - head)
     return ChatGptReplyMerge(bounded, promptBoundaryFound = true)
@@ -1003,7 +1006,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private val chatGptPollRunnable = object : Runnable {
         override fun run() {
-            if (!chatGptActive) return
+            if (!chatGptActive || chatGptReplyReading) return
             chatGptPolls++
             if (chatGptPolls > 120 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
                 finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a readable response within three minutes. Its screen is left open.")
@@ -1123,6 +1126,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         } else null
         val scrolled = try {
             scrollNode?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
+        } catch (_: Exception) {
+            false
         } finally {
             scrollNode?.recycle()
             root.recycle()
@@ -1171,6 +1176,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val scrollNode = findChatGptScrollNode(root)
         val moved = try {
             scrollNode?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
+        } catch (_: Exception) {
+            false
         } finally {
             scrollNode?.recycle()
             root.recycle()
