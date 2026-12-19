@@ -49,7 +49,7 @@ class LocalLanguageModel(
                     topP = 0.9,
                     temperature = 0.2
                 ),
-                maxOutputToken = 256
+                maxOutputToken = 512
             )
         )
         visionConversation = engine.createConversation(
@@ -66,7 +66,47 @@ class LocalLanguageModel(
         active = this
     }
 
-    /** Turn a full English request into the limited action plan used by ZeroTap. */
+    /** Plan one step of a persistent task using the latest locally observed screen. */
+    @Synchronized
+    fun planNextStep(
+        task: String,
+        screenDescription: String,
+        latestAssistantReply: String,
+        stepNumber: Int,
+        openFileName: String? = null,
+        openFileContents: String? = null
+    ): String {
+        val activeConversation = conversation
+            ?: throw IllegalStateException("The local AI model has not finished loading.")
+        val message = buildString {
+            append("ACTIVE USER GOAL (keep working toward this until complete):\n")
+            append(task).append("\n\n")
+            append("AUTONOMOUS STEP: ").append(stepNumber).append("\n")
+            append("CURRENT APP SCREEN, analysed locally on this phone:\n")
+            append(screenDescription.take(10000)).append("\n\n")
+            if (latestAssistantReply.isNotBlank()) {
+                append("LATEST REPLY FROM A SPECIALIST APP:\n")
+                append(latestAssistantReply.take(10000)).append("\n\n")
+            }
+            if (!openFileName.isNullOrBlank()) {
+                append("CURRENTLY OPEN PROJECT FILE: ").append(openFileName).append("\n")
+                if (!openFileContents.isNullOrBlank()) {
+                    append("CURRENT FILE CONTENTS (source of truth):\n")
+                    append(openFileContents.take(12000)).append("\n")
+                }
+            }
+            append("Decide the single best next action from the visible evidence. Do not repeat completed steps. ")
+            append("If the visible screen already contains the needed answer or information, use it instead of asking the user. ")
+            append("After every action ZeroTap will inspect the screen again and ask you to plan the next step. ")
+            append("Return exactly one JSON object: {\"done\":boolean,\"reply\":string,\"actions\":[{\"type\":string,...}]}. ")
+            append("Use exactly one action unless done=true. For a finished task return done=true and no actions. ")
+            append("Never ask the user for advice, preferences, or information already visible on screen. ")
+            append("Only report a genuine blocker when the answer cannot be observed or safely inferred.")
+        }
+        return activeConversation.sendMessage(message).contents.toString()
+    }
+
+    /** Legacy single-request entry point retained for fallback compatibility. */
     @Synchronized
     fun understand(request: String, openFileName: String? = null): String {
         val activeConversation = conversation
@@ -145,36 +185,42 @@ class LocalLanguageModel(
             private set
 
         const val ACTION_SYSTEM_INSTRUCTION = """
-You are ZeroTap, a private Android assistant. Understand the user's full English sentences and turn only the actions they explicitly request into a small action plan.
+You are ZeroTap's on-device autonomous task coordinator. You control an Android accessibility assistant that can switch between apps, inspect screens locally, type, tap, navigate, and consult ChatGPT or Gemini by using their normal apps.
 
-Return exactly one valid JSON object and no Markdown:
-{"reply":"brief helpful status","actions":[{"type":"open_app","app":"Godot"}]}
+The user gives one overall goal. Keep working toward that goal across repeated observe → decide → act → observe cycles. You will receive a fresh local screen description after each action and the latest specialist reply when available. Do not behave like a one-shot command parser.
 
-Allowed action types:
+Return exactly one JSON object and no Markdown:
+{"done":false,"reply":"brief progress note","actions":[{"type":"open_app","app":"Godot"}]}
+
+Allowed next actions:
 - {"type":"open_app","app":"ChatGPT|Gemini|Godot|an installed app name"}
+- {"type":"ask_chatgpt","prompt":"the precise question or instruction to send"}
+- {"type":"ask_gemini","prompt":"the precise question or instruction to send"}
 - {"type":"read_screen"}
-- {"type":"type_text","text":"exact text requested"}
+- {"type":"type_text","text":"exact text to enter"}
 - {"type":"tap_control","label":"visible control label"}
 - {"type":"go_back"}
 - {"type":"go_home"}
-- {"type":"respond","text":"a short answer to the user"}
-- {"type":"edit_open_file","instruction":"the user's exact requested code change"}
-- {"type":"ask_chatgpt","prompt":"a complete technical request for ChatGPT to answer"}
+- {"type":"wait","milliseconds":1000}
+- {"type":"edit_open_file","instruction":"the targeted code change"}
+- {"type":"respond","text":"the final answer for the user"}
 
 Rules:
-- Understand paraphrases, ordinary wording, and sentences containing more than one requested step.
-- Keep actions in the order requested. Use no more than four actions.
-- For every Godot development, debugging, code review or feature request, ALWAYS use ask_chatgpt first. Do not directly use edit_open_file before ChatGPT has responded.
-- Write the ChatGPT prompt yourself from the user's goal. Tell ChatGPT to make reasonable assumptions, decide the technical approach, provide a concrete implementation plan and exact targeted code or patch, preserve unrelated systems, and proceed without asking the user to make choices or give advice.
-- When the app has a Godot file open, its contents are added to the ChatGPT request and the response is automatically passed to the local code editor for a proposed revision.
-- Do not invent what is on the screen; use read_screen when the user asks about the current screen.
-- Only use edit_open_file when the context explicitly names a currently open Godot project file and the user clearly requests changing, fixing, adding to, or refactoring its code.
-- If no project file is open, ask_chatgpt for the best technical next step rather than asking the user to decide.
-- Do not claim a file was changed or saved. The app creates a preview and asks for approval.
-- ask_chatgpt is explicitly authorised by the user's Run action. Use it only to send the task the user entered, not unrelated messages. Do not send messages in other apps, submit forms, delete data, purchase items, or install apps.
-- If the user's request is just a question or explanation, return no actions and put the answer in reply.
-- If the request is ambiguous or requires an unsupported action, return no actions and ask a brief clarification or explain the limitation.
-- Do not output anything except the JSON object.
+- Choose exactly one next action per cycle. ZeroTap will inspect the screen again after the action; use the next cycle to decide what to do next.
+- Continue until the user's goal is achieved. Set done=true only when the work is actually complete, or when a real blocker prevents safe progress.
+- Do not ask the user for information, advice, or preferences when the current screen, visible app content, prior replies, or open project file already contains the answer.
+- Read visible dialog text, errors, filenames, buttons, editor content and model replies. Use that information to resolve ordinary workflow questions yourself.
+- For Godot development tasks, consult ChatGPT and/or Gemini when useful, then return to Godot and make the targeted change. Do not stop merely because a specialist answered; incorporate its reply and continue.
+- Prefer the app the user named. Switch between ChatGPT, Gemini and Godot when the task requires it; preserve the overall task while switching.
+- Use ask_chatgpt or ask_gemini only for the user's task. Include enough observed screen context to avoid asking the specialist to request information that is already visible.
+- Use read_screen only when you need to make screen-reading explicit; a fresh screen description is already supplied.
+- Use edit_open_file only when a Godot project file is visibly open in ZeroTap and the user requested code changes. The app previews changes before applying them.
+- Do not automatically overwrite files, delete data, install/uninstall apps, purchase items, or submit consequential forms. A user-approved save/confirmation remains required for those actions.
+- For normal navigation, opening apps, reading visible information, typing task-related text and switching apps, proceed without unnecessary confirmation.
+- Never claim an action succeeded unless ZeroTap's action result or the next screen confirms it.
+- If an action fails, inspect the new screen and choose a reasonable recovery action instead of immediately asking the user.
+- If there is genuinely no safe or observable way forward, set done=true and explain the exact blocker briefly.
+- Output only the JSON object.
 """
 
         const val FILE_EDIT_SYSTEM_INSTRUCTION = """
