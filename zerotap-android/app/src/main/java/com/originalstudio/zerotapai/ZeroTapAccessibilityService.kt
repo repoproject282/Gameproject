@@ -3,18 +3,162 @@ package com.originalstudio.zerotapai
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 
 /**
  * User-enabled Android accessibility bridge.
- * Screen text is queried only when requested; no background capture or upload.
+ * Screen text is queried only on demand; no background capture or upload.
+ * The accessibility overlay lets the user read and act on another app without
+ * switching away from ChatGPT, Gemini, or Godot.
  */
 class ZeroTapAccessibilityService : AccessibilityService() {
-    override fun onServiceConnected() { instance = this }
+    private var windowManager: WindowManager? = null
+    private var bubble: TextView? = null
+    private var panel: LinearLayout? = null
+    private var panelResult: TextView? = null
+    private var typeInput: EditText? = null
+    private var tapInput: EditText? = null
+
+    override fun onServiceConnected() {
+        instance = this
+        showFloatingAssistant()
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { /* No background capture. */ }
     override fun onInterrupt() { }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun showFloatingAssistant() {
+        if (bubble != null) return
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val chip = TextView(this).apply {
+            text = "ZT"
+            textSize = 17f
+            setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xFF246BCE.toInt())
+                setStroke(dp(2), 0xFFB8D7FF.toInt())
+            }
+            setOnClickListener { showPanel() }
+        }
+        val params = WindowManager.LayoutParams(
+            dp(54), dp(54),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(12)
+            y = dp(170)
+        }
+        windowManager?.addView(chip, params)
+        bubble = chip
+    }
+
+    private fun showPanel() {
+        if (panel != null) return
+        bubble?.let { windowManager?.removeView(it) }
+        bubble = null
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0xF0182030.toInt())
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0xFF568BD2.toInt())
+            }
+        }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        header.addView(TextView(this).apply {
+            text = "ZEROTAP • QUICK CONTROL"
+            textSize = 13f
+            setTextColor(0xFF8DBBFF.toInt())
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        header.addView(makeButton("×") { hidePanel() })
+        root.addView(header)
+
+        root.addView(makeButton("READ THIS APP'S SCREEN") {
+            panelResult?.text = readVisibleText().take(5000)
+        })
+        typeInput = EditText(this).apply {
+            hint = "Text or code to type into the app"
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF9AAAC0.toInt())
+            setBackgroundColor(0xFF29364A.toInt())
+            minLines = 2
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        root.addView(typeInput)
+        root.addView(makeButton("TYPE INTO FOCUSED FIELD") {
+            val value = typeInput?.text?.toString().orEmpty()
+            panelResult?.text = if (value.isNotEmpty() && typeIntoFocusedField(value)) "Text entered." else "Focus an editable field in the app first, then try again."
+        })
+        tapInput = EditText(this).apply {
+            hint = "Accessible button or control label"
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF9AAAC0.toInt())
+            setSingleLine(true)
+            setBackgroundColor(0xFF29364A.toInt())
+        }
+        root.addView(tapInput)
+        root.addView(makeButton("TAP MATCHING CONTROL") {
+            val label = tapInput?.text?.toString().orEmpty()
+            panelResult?.text = if (label.isNotBlank() && clickVisibleText(label)) "Tapped: $label" else "Couldn't find that accessible control."
+        })
+        root.addView(makeButton("GO BACK") {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            panelResult?.text = "Back action sent."
+        })
+        panelResult = TextView(this).apply {
+            text = "Keep this panel open over ChatGPT, Gemini, or Godot."
+            textSize = 12f
+            setTextColor(0xFFE4EAF4.toInt())
+            setPadding(0, dp(10), 0, dp(6))
+        }
+        root.addView(panelResult)
+        val params = WindowManager.LayoutParams(
+            dp(320), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(8)
+            y = dp(130)
+        }
+        windowManager?.addView(root, params)
+        panel = root
+    }
+
+    private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
+        text = label
+        textSize = 11f
+        isAllCaps = false
+        setOnClickListener { action() }
+    }
+
+    private fun hidePanel() {
+        panel?.let { windowManager?.removeView(it) }
+        panel = null
+        panelResult = null
+        typeInput = null
+        tapInput = null
+        showFloatingAssistant()
+    }
 
     fun readVisibleText(): String {
         val appWindow = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
@@ -59,7 +203,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun swipe(startX: Float, startY: Float, endX: Float, endY: Float): Boolean {
-        if (android.os.Build.VERSION.SDK_INT < 24) return false
         val path = Path().apply {
             moveTo(startX, startY)
             lineTo(endX, endY)
@@ -71,6 +214,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        panel?.let { windowManager?.removeView(it) }
+        bubble?.let { windowManager?.removeView(it) }
+        panel = null
+        bubble = null
         if (instance === this) instance = null
         super.onDestroy()
     }
