@@ -1283,3 +1283,14 @@
 - Follow-up source commit `b63f54b793b4ad4193ac783ec15f1497c762b589` changes the collapsed bubble to a two-zone pill: the status text opens task details; a dedicated red Stop button immediately requests cancellation while a run is active and is disabled while idle. Long-press emergency stop remains available.
 - Source commit `ba452850455e130a5a159f63edaa403b9891d039` restores the saved task summary and recovering state when the accessibility service reconnects after process/service interruption.
 - Latest app-source revision at this checkpoint: `ba452850455e130a5a159f63edaa403b9891d039`. The Android workflow was queued for the preceding overlay revision `b63f54b793b4ad4193ac783ec15f1497c762b589`; the exact latest revision still needs its own build/emulator result before sign-off. No physical Fold 8 validation is claimed.
+
+
+## ZeroTap Android tap/swipe and app navigation — 2026-12-19
+
+- Source changes are on `zerotap-ai` only. `ZeroTapAccessibilityService.kt` now exposes a safe interactive-control inventory (labels, Android screen-pixel bounds, clickable/scrollable/editable/enabled flags; editable field contents are not returned), semantic text taps with safer node cleanup, coordinate taps, and bounded coordinate swipes (120–1200 ms).
+- Coordinate taps and swipes are restricted to the active application window and are rejected when the foreground screen is classified as purchase/payment. The existing safety policy remains the final guard. No purchase, payment, checkout or subscription controls may be tapped.
+- The overlay status touch handler now captures ACTION_DOWN, supports reliable drag tracking and opens the panel on a non-drag tap; the separate one-tap Stop button is unchanged.
+- Manual commands without an imported model include `controls`, `tap label`, `tap x,y`, and `swipe startX,startY to endX,endY`.
+- MainActivity autonomous and local-plan executors accept `describe_controls`, `tap_at {x,y}`, and `swipe {start_x,start_y,end_x,end_y,duration_ms}`. Each gesture returns to the observe-screen loop before the next planned action. Fresh screen context includes interactive control bounds and explicit planner guidance for semantic taps, canvas coordinate taps, swipes and switching between Godot and ChatGPT using `open_app`.
+- Latest source commits: service `63f13b84aa5408939d51bf49ed10a085813954c9`; MainActivity `63f13b84aa5408939d51bf49ed10a085813954c9` (both paths were updated in the same final commit sequence; verify individual file blob history if exact per-file commit attribution is required). Build/test result is pending for the latest head. Earlier builds for intermediate touch commits were cancelled by newer pushes; do not treat those as verification.
+- Important limitation: dispatchGesture success means Android accepted the gesture, not that the intended UI action completed. ZeroTap must inspect the next screen and verify state before reporting success. Physical Fold 8 validation remains required.
