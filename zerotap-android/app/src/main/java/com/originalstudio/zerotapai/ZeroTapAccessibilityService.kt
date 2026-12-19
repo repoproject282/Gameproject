@@ -2,6 +2,8 @@ package com.originalstudio.zerotapai
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.Path
 import android.graphics.Bitmap
 import android.os.Build
@@ -34,6 +36,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var panelResult: TextView? = null
     private var typeInput: EditText? = null
     private var tapInput: EditText? = null
+    private var focusedTargetInput: AccessibilityNodeInfo? = null
+    private var panelLayoutParams: WindowManager.LayoutParams? = null
     private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
     override fun onServiceConnected() {
@@ -77,6 +81,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun showPanel() {
         if (panel != null) return
+        rememberFocusedInput()
         bubble?.let { windowManager?.removeView(it) }
         bubble = null
 
@@ -138,6 +143,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             setPadding(0, dp(10), 0, dp(6))
         }
         root.addView(panelResult)
+        root.addView(makeButton("COPY RESULT TO CLIPBOARD") {
+            val value = panelResult?.text?.toString().orEmpty()
+            if (value.isNotBlank()) {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("ZeroTap screen text", value))
+                panelResult?.text = "Copied result to clipboard."
+            }
+        })
         val params = WindowManager.LayoutParams(
             dp(320), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -150,6 +163,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         windowManager?.addView(root, params)
         panel = root
+        panelLayoutParams = params
     }
 
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
@@ -162,9 +176,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private fun hidePanel() {
         panel?.let { windowManager?.removeView(it) }
         panel = null
+        panelLayoutParams = null
         panelResult = null
         typeInput = null
         tapInput = null
+        focusedTargetInput?.recycle()
+        focusedTargetInput = null
         showFloatingAssistant()
     }
 
@@ -178,12 +195,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
         panelResult?.text = "Reading screen locally…"
+        val panelView = panel
+        val savedParams = panelLayoutParams
+        if (panelView != null) windowManager?.removeView(panelView)
         takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
                 val bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
                 hardware?.recycle()
                 screenshot.hardwareBuffer.close()
+                restorePanelAfterCapture(panelView, savedParams)
                 if (bitmap == null) {
                     panelResult?.text = "Couldn't prepare the screen image for OCR."
                     return
@@ -201,9 +222,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
 
             override fun onFailure(errorCode: Int) {
+                restorePanelAfterCapture(panelView, savedParams)
                 panelResult?.text = "Android couldn't capture this screen (error $errorCode). Check that screen capture is allowed."
             }
         })
+    }
+
+    private fun restorePanelAfterCapture(view: LinearLayout?, params: WindowManager.LayoutParams?) {
+        if (view != null && params != null && panel === view && view.parent == null) {
+            try { windowManager?.addView(view, params) } catch (_: Exception) { }
+        }
     }
 
     fun readVisibleText(): String {
@@ -238,14 +266,31 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return false
     }
 
+    private fun rememberFocusedInput() {
+        focusedTargetInput?.recycle()
+        focusedTargetInput = null
+        val appRoot = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow
+        val focused = appRoot?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focused != null) focusedTargetInput = AccessibilityNodeInfo.obtain(focused)
+    }
+
     fun typeIntoFocusedField(value: String): Boolean {
         val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
-            ?: rootInActiveWindow ?: return false
-        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            ?: rootInActiveWindow
+        val retained = focusedTargetInput
+        val focused = if (retained != null && retained.refresh()) retained
+        else root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
         }
-        return focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        val success = focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (success) {
+            focusedTargetInput?.recycle()
+            focusedTargetInput = null
+        }
+        return success
     }
 
     fun swipe(startX: Float, startY: Float, endX: Float, endY: Float): Boolean {
@@ -262,9 +307,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         panel?.let { windowManager?.removeView(it) }
         bubble?.let { windowManager?.removeView(it) }
+        focusedTargetInput?.recycle()
+        focusedTargetInput = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) textRecognizer.close()
         panel = null
         bubble = null
+        panelLayoutParams = null
         if (instance === this) instance = null
         super.onDestroy()
     }

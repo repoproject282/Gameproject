@@ -1,15 +1,21 @@
 package com.originalstudio.zerotapai
 
+import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
-import android.app.AlertDialog
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.provider.OpenableColumns
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -18,6 +24,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 
 class MainActivity : Activity() {
@@ -27,6 +34,8 @@ class MainActivity : Activity() {
     private lateinit var fileEditor: EditText
     private lateinit var fileLabel: TextView
     private var currentDocumentUri: Uri? = null
+    private var currentDocumentName: String? = null
+    private var speechRecognizer: SpeechRecognizer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -136,7 +145,7 @@ class MainActivity : Activity() {
             contentResolver.openOutputStream(uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
                 it.write(fileEditor.text.toString())
             } ?: throw IllegalStateException("The selected document cannot be written.")
-            output.text = "Saved selected project file."
+            output.text = "Saved ${currentDocumentName ?: "selected project file"}."
             toast("File saved")
         } catch (error: Exception) {
             output.text = "Save failed: ${error.localizedMessage ?: "unknown error"}"
@@ -145,19 +154,54 @@ class MainActivity : Activity() {
 
     private fun loadProjectFile(uri: Uri) {
         try {
-            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IllegalStateException("The selected document cannot be read.")
-            if (bytes.size > 2 * 1024 * 1024) {
-                toast("For safety, ZeroTap currently opens text files up to 2 MB.")
-                return
+            val name = queryDisplayName(uri)
+            val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+            if (extension !in TEXT_FILE_EXTENSIONS) {
+                throw IllegalArgumentException("Unsupported file type. Open a text project file such as .gd, .tscn, .tres, .cfg, .json or .gdshader.")
+            }
+            val bytes = readBoundedTextFile(uri)
+            val contents = String(bytes, Charsets.UTF_8)
+            if ('\u0000' in contents) {
+                throw IllegalArgumentException("This appears to be a binary file, not editable text.")
             }
             currentDocumentUri = uri
-            fileEditor.setText(String(bytes, Charsets.UTF_8))
-            fileLabel.text = "Editing: ${uri.lastPathSegment ?: "selected file"}"
+            currentDocumentName = name
+            fileEditor.setText(contents)
+            fileLabel.text = "Editing: $name"
             output.text = "File opened. Review changes, then explicitly confirm before saving."
         } catch (error: Exception) {
             output.text = "Open failed: ${error.localizedMessage ?: "unknown error"}"
         }
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (column >= 0) cursor.getString(column)?.let { return it }
+            }
+        }
+        return uri.lastPathSegment ?: "selected file"
+    }
+
+    private fun readBoundedTextFile(uri: Uri): ByteArray {
+        val result = ByteArrayOutputStream()
+        val input = contentResolver.openInputStream(uri)
+            ?: throw IllegalStateException("The selected document cannot be read.")
+        input.use { stream ->
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > MAX_TEXT_FILE_BYTES) {
+                    throw IllegalArgumentException("For safety, ZeroTap opens text files up to 2 MB.")
+                }
+                result.write(buffer, 0, count)
+            }
+        }
+        return result.toByteArray()
     }
 
     private fun actionButton(label: String, action: () -> Unit) = Button(this).apply {
@@ -167,13 +211,80 @@ class MainActivity : Activity() {
     }
 
     private fun startVoiceInput() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "What should I do?")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            toast("Offline voice commands require Android 12 or newer. Typed commands remain available.")
+            return
         }
-        try { startActivityForResult(intent, VOICE_REQUEST) }
-        catch (_: Exception) { toast("No speech recognition service is available") }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), AUDIO_PERMISSION_REQUEST)
+            return
+        }
+        startOnDeviceVoiceRecognition()
+    }
+
+    private fun startOnDeviceVoiceRecognition() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            !SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
+            output.text = "No on-device speech recognizer is installed. ZeroTap will not use an online speech service."
+            return
+        }
+        try {
+            speechRecognizer?.destroy()
+            speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(this).apply {
+                setRecognitionListener(object : RecognitionListener {
+                    override fun onReadyForSpeech(params: Bundle?) { status.text = "Listening on device…" }
+                    override fun onBeginningOfSpeech() { status.text = "Listening…" }
+                    override fun onRmsChanged(rmsdB: Float) { }
+                    override fun onBufferReceived(buffer: ByteArray?) { }
+                    override fun onEndOfSpeech() { status.text = "Processing speech on device…" }
+                    override fun onError(error: Int) {
+                        output.text = "Offline speech recognition failed (code $error). No network fallback was used."
+                        speechRecognizer?.destroy()
+                        speechRecognizer = null
+                    }
+                    override fun onResults(results: Bundle?) {
+                        val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                        speechRecognizer?.destroy()
+                        speechRecognizer = null
+                        if (!spoken.isNullOrBlank()) runCommand(spoken)
+                        else output.text = "No command was recognised."
+                    }
+                    override fun onPartialResults(partialResults: Bundle?) { }
+                    override fun onEvent(eventType: Int, params: Bundle?) { }
+                })
+            }
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            }
+            speechRecognizer?.startListening(intent)
+        } catch (error: Exception) {
+            speechRecognizer?.destroy()
+            speechRecognizer = null
+            output.text = "On-device voice unavailable: ${error.localizedMessage ?: "unknown error"}"
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == AUDIO_PERMISSION_REQUEST) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                startOnDeviceVoiceRecognition()
+            } else {
+                toast("Microphone permission is needed for voice commands.")
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        speechRecognizer?.destroy()
+        speechRecognizer = null
+        super.onDestroy()
     }
 
     @Deprecated("Legacy activity result used for broad Android compatibility")
@@ -185,10 +296,6 @@ class MainActivity : Activity() {
                 try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: SecurityException) { }
                 loadProjectFile(uri)
             }
-        }
-        if (requestCode == VOICE_REQUEST && resultCode == RESULT_OK) {
-            val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) runCommand(spoken)
         }
     }
 
@@ -204,7 +311,7 @@ class MainActivity : Activity() {
             text.startsWith("type ", true) -> {
                 val value = text.substringAfter(' ')
                 val ok = service?.typeIntoFocusedField(value) == true
-                output.text = if (ok) "Text entered into the focused field." else "No editable field is focused. Use the target app's field with ZeroTap's floating controls (being added), or open the app and focus a field first."
+                output.text = if (ok) "Text entered into the focused field." else "No editable field is focused. Focus a text field before opening the floating panel, then type from the panel."
             }
             text.startsWith("tap ", true) || text.startsWith("click ", true) -> {
                 val label = text.substringAfter(' ')
@@ -248,5 +355,13 @@ class MainActivity : Activity() {
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
-    companion object { private const val VOICE_REQUEST = 4102; private const val FILE_OPEN_REQUEST = 4103 }
+    companion object {
+        private const val FILE_OPEN_REQUEST = 4103
+        private const val AUDIO_PERMISSION_REQUEST = 4104
+        private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
+        private val TEXT_FILE_EXTENSIONS = setOf(
+            "gd", "tscn", "tres", "godot", "cfg", "json", "txt", "md",
+            "gdshader", "shader", "cs", "xml", "yml", "yaml", "properties"
+        )
+    }
 }
