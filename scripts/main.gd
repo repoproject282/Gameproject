@@ -247,18 +247,21 @@ func _ready() -> void:
 			var qa_environment := qa_world.environment
 			qa_environment.ambient_light_source = Environment.AMBIENT_SOURCE_BG
 			qa_environment.ambient_light_energy = 0.82
-			qa_environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+			qa_environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 			qa_environment.tonemap_exposure = 1.08
 			qa_environment.adjustment_enabled = true
-			qa_environment.adjustment_brightness = 1.01
-			qa_environment.adjustment_contrast = 1.08
-			qa_environment.adjustment_saturation = 1.20
+			qa_environment.adjustment_brightness = 1.02
+			qa_environment.adjustment_contrast = 1.03
+			qa_environment.adjustment_saturation = 1.06
+			var qa_twilight_horizon := Color(0.205, 0.315, 0.485)
+			qa_environment.fog_light_color = qa_twilight_horizon
+			qa_environment.fog_light_energy = 0.82
 			if qa_environment.sky != null and qa_environment.sky.sky_material is ProceduralSkyMaterial:
 				var qa_sky := qa_environment.sky.sky_material as ProceduralSkyMaterial
-				qa_sky.sky_top_color = Color(0.035, 0.085, 0.20)
-				qa_sky.sky_horizon_color = Color(0.92, 0.47, 0.30)
-				qa_sky.ground_bottom_color = Color(0.035, 0.045, 0.075)
-				qa_sky.ground_horizon_color = Color(0.26, 0.24, 0.31)
+				qa_sky.sky_top_color = Color(0.055, 0.080, 0.185)
+				qa_sky.sky_horizon_color = qa_twilight_horizon
+				qa_sky.ground_bottom_color = Color(0.024, 0.035, 0.076)
+				qa_sky.ground_horizon_color = qa_twilight_horizon
 			print("QA_LIGHTING_PROFILE=PASS|PROFILE=CITY_ART_DIRECTION|AMBIENT=0.82|EXPOSURE=1.08")
 		else:
 			push_error("QA city lighting profile could not resolve the gameplay WorldEnvironment.")

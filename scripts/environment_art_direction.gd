@@ -17,11 +17,11 @@ static func ensure_sky(root: Node3D) -> void:
 	var configure_environment := world == null or world.name == "GameplayWorldEnvironment"
 	if configure_environment:
 		var sky_material := ProceduralSkyMaterial.new()
-		sky_material.sky_top_color = Color(0.14, 0.30, 0.58)
-		sky_material.sky_horizon_color = Color(0.58, 0.66, 0.78)
-		sky_material.sky_curve = 0.22
-		sky_material.ground_bottom_color = Color(0.12, 0.14, 0.18)
-		sky_material.ground_horizon_color = Color(0.58, 0.66, 0.78)
+		sky_material.sky_top_color = Color(0.055, 0.080, 0.185)
+		sky_material.sky_horizon_color = Color(0.205, 0.315, 0.485)
+		sky_material.sky_curve = 0.24
+		sky_material.ground_bottom_color = Color(0.024, 0.035, 0.076)
+		sky_material.ground_horizon_color = sky_material.sky_horizon_color
 		sky_material.ground_curve = 0.18
 		sky_material.sun_angle_max = 22.0
 		sky_material.sun_curve = 0.10
@@ -35,25 +35,25 @@ static func ensure_sky(root: Node3D) -> void:
 		# with background-derived ambient fill and ACES. Use a restrained color-fill
 		# plus Filmic exposure compensation on Mobile only; keep Compatibility unchanged.
 		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if mobile_forward_profile else Environment.AMBIENT_SOURCE_BG
-		environment.ambient_light_color = Color(0.54, 0.62, 0.78)
-		environment.ambient_light_energy = 0.94 if mobile_forward_profile else 0.82
+		environment.ambient_light_color = Color(0.44, 0.55, 0.76)
+		environment.ambient_light_energy = 1.12 if mobile_forward_profile else 0.82
 		environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
-		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC if mobile_forward_profile else Environment.TONE_MAPPER_ACES
-		environment.tonemap_exposure = 1.28 if mobile_forward_profile else 1.08
+		environment.tonemap_mode = Environment.TONE_MAPPER_ACES
+		environment.tonemap_exposure = 1.32 if mobile_forward_profile else 1.08
 		environment.fog_enabled = true
 		environment.fog_light_color = sky_material.sky_horizon_color
-		environment.fog_light_energy = 0.60 if mobile_forward_profile else 0.58
-		environment.fog_density = 0.00105
-		environment.fog_depth_begin = 140.0
+		environment.fog_light_energy = 0.82 if mobile_forward_profile else 0.68
+		environment.fog_density = 0.00095
+		environment.fog_depth_begin = 120.0
 		environment.fog_depth_end = 520.0
-		environment.fog_sky_affect = 0.82
+		environment.fog_sky_affect = 0.88
 		environment.glow_enabled = true
-		environment.glow_intensity = 0.20
-		environment.glow_bloom = 0.07
-		environment.glow_hdr_threshold = 1.35
+		environment.glow_intensity = 0.24
+		environment.glow_bloom = 0.06
+		environment.glow_hdr_threshold = 1.48
 		environment.adjustment_enabled = true
-		environment.adjustment_brightness = 1.02 if mobile_forward_profile else 1.00
-		environment.adjustment_contrast = 1.00 if mobile_forward_profile else 1.02
+		environment.adjustment_brightness = 1.04 if mobile_forward_profile else 1.00
+		environment.adjustment_contrast = 1.03 if mobile_forward_profile else 1.02
 		environment.adjustment_saturation = 1.06 if mobile_forward_profile else 1.05
 		if world == null:
 			world = WorldEnvironment.new()
@@ -77,17 +77,17 @@ static func ensure_sky(root: Node3D) -> void:
 		key_light.name = "ArtDirection_KeyLight"
 		root.add_child(key_light)
 	key_light.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
-	key_light.light_color = Color(1.0, 0.94, 0.86)
-	key_light.light_energy = 1.68 if RenderingServer.get_current_rendering_method() == "mobile" else 1.55
+	key_light.light_color = Color(0.68, 0.80, 1.0)
+	key_light.light_energy = 1.62 if RenderingServer.get_current_rendering_method() == "mobile" else 1.55
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_max_distance = 92.0
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	key_light.directional_shadow_split_1 = 0.08
 	key_light.directional_shadow_split_2 = 0.22
 	key_light.directional_shadow_split_3 = 0.48
-	key_light.shadow_bias = 0.045
-	key_light.shadow_normal_bias = 1.0
-	key_light.shadow_blur = 1.0
+	key_light.shadow_bias = 0.040
+	key_light.shadow_normal_bias = 0.90
+	key_light.shadow_blur = 0.70
 	if OS.get_cmdline_user_args().has("--capture-visuals-clip"):
 		var surface_kinds: Array[String] = ["asphalt", "concrete", "pavers", "brick", "glass", "metal", "foliage", "wood", "paint"]
 		var sample_materials: Array[StandardMaterial3D] = []
@@ -173,7 +173,8 @@ static func surface_roughness_texture(kind: String) -> Texture2D:
 			var value := 0.78
 			match kind:
 				"asphalt":
-					value = 0.94 + grain * 0.025 + fine * 0.012
+					# Damp broad patches with finer roughness variation for wet-road highlights.
+					value = 0.62 + grain * 0.095 + fine * 0.040
 				"concrete":
 					value = 0.91 + grain * 0.035 + fine * 0.012
 				"pavers":
