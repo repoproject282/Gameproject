@@ -254,7 +254,9 @@ internal class ZeroTapAutomationGate {
  */
 class ZeroTapAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
-    private var bubble: TextView? = null
+    private var bubble: LinearLayout? = null
+    private var bubbleStatus: TextView? = null
+    private var bubbleStop: TextView? = null
     private var panel: LinearLayout? = null
     private var panelResult: TextView? = null
     private var panelActivityLog: TextView? = null
@@ -410,20 +412,31 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun refreshFloatingAssistant() {
-        bubble?.apply {
-            val busy = isOverlayBusy()
+        val busy = isOverlayBusy()
+        bubbleStatus?.apply {
             text = if (busy) "● " + currentActionSummary.take(24) else "ZeroTap • " + currentActionSummary.take(18)
             contentDescription = if (busy) {
-                "ZeroTap running. Current action: " + currentActionSummary + ". Tap to expand activity and Stop controls. Long press for emergency stop."
+                "ZeroTap running. Current action: " + currentActionSummary + ". Tap to expand task details."
             } else {
                 "ZeroTap status: " + currentActionSummary + ". Tap to open the activity panel."
             }
+        }
+        bubbleStop?.apply {
+            isEnabled = busy
+            contentDescription = if (busy) "Stop ZeroTap immediately" else "No active ZeroTap run"
+            setTextColor(if (busy) 0xFFFFFFFF.toInt() else 0xFF9AAAC0.toInt())
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(22).toFloat()
-                setColor(if (busy) 0xEE8B2929.toInt() else 0xEE205A9E.toInt())
-                setStroke(dp(1), if (busy) 0xFFFFB8B8.toInt() else 0xFFB8D7FF.toInt())
+                cornerRadius = dp(16).toFloat()
+                setColor(if (busy) 0xFFC62828.toInt() else 0xFF29384B.toInt())
+                setStroke(dp(1), if (busy) 0xFFFFB7B7.toInt() else 0xFF43536A.toInt())
             }
+        }
+        bubble?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(22).toFloat()
+            setColor(if (busy) 0xEE301F27.toInt() else 0xEE17304C.toInt())
+            setStroke(dp(1), if (busy) 0xFFFFB8B8.toInt() else 0xFF8DBBFF.toInt())
         }
     }
 
@@ -513,15 +526,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         VisionPsy2Model.active?.cancelCurrentInference()
         focusedTargetInput?.recycle()
         focusedTargetInput = null
-        bubble?.apply {
-            text = activityStatus.take(18)
-            contentDescription = "ZeroTap stopped. Tap to open the assistant."
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xFF246BCE.toInt())
-                setStroke(dp(2), 0xFFB8D7FF.toInt())
-            }
-        }
+        refreshFloatingAssistant()
         postActivity("Stopped by user")
     }
 
@@ -550,20 +555,36 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private fun showFloatingAssistant() {
         if (bubble != null) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        val chip = TextView(this).apply {
+        val chip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+        }
+        val statusLabel = TextView(this).apply {
             textSize = 11f
             maxLines = 2
             setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER_VERTICAL or Gravity.START
-            setPadding(dp(14), dp(8), dp(14), dp(8))
+            setPadding(dp(10), dp(7), dp(8), dp(7))
             setOnClickListener { showPanel() }
             setOnLongClickListener {
                 if (isOverlayBusy()) requestEmergencyStop() else showPanel()
                 true
             }
         }
+        val stopControl = TextView(this).apply {
+            text = "STOP"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener {
+                if (isOverlayBusy()) requestEmergencyStop()
+            }
+        }
+        chip.addView(statusLabel, LinearLayout.LayoutParams(0, dp(46), 1f))
+        chip.addView(stopControl, LinearLayout.LayoutParams(dp(58), dp(42)))
         val params = WindowManager.LayoutParams(
-            dp(224), dp(56),
+            dp(258), dp(56),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
@@ -578,7 +599,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         var startX = params.x
         var startY = params.y
         var dragging = false
-        chip.setOnTouchListener { _, event ->
+        statusLabel.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -614,6 +635,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         if (!safeAddView(chip, params)) return
         bubble = chip
+        bubbleStatus = statusLabel
+        bubbleStop = stopControl
         refreshFloatingAssistant()
     }
 
@@ -622,6 +645,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         rememberFocusedInput()
         bubble?.let { safeRemoveView(it) }
         bubble = null
+        bubbleStatus = null
+        bubbleStop = null
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1071,6 +1096,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         tapInput = null
         bubble?.let { safeRemoveView(it) }
         bubble = null
+        bubbleStatus = null
+        bubbleStop = null
         // Keep a red emergency-stop chip visible over ChatGPT/Gemini while the handoff runs.
         showFloatingAssistant()
 
@@ -1809,6 +1836,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val bubbleView = bubble
         if (bubbleView != null) safeRemoveView(bubbleView)
         bubble = null
+        bubbleStatus = null
+        bubbleStop = null
         requestScreenCapture(object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
@@ -1971,6 +2000,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (oldBubble != null) safeRemoveView(oldBubble)
         panel = null
         bubble = null
+        bubbleStatus = null
+        bubbleStop = null
         panelLayoutParams = null
         panelResult = null
         panelActivityLog = null
@@ -2197,6 +2228,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelActivityLog = null
         panelRunSummary = null
         bubble = null
+        bubbleStatus = null
+        bubbleStop = null
         panelLayoutParams = null
         if (instance === this) instance = null
         super.onDestroy()
