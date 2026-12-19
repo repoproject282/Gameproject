@@ -404,6 +404,25 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * accessibility. No API, API key, internet permission or ZeroTap network
      * request is used. Reading is limited to this explicitly started session.
      */
+    fun openAppByLabel(label: String): Boolean {
+        if (label.isBlank()) return false
+        val wanted = when (label.lowercase()) {
+            "gpt", "chat gpt", "openai" -> "chatgpt"
+            "google ai", "gemini ai" -> "gemini"
+            else -> label.lowercase()
+        }
+        val app = packageManager.getInstalledApplications(0).firstOrNull {
+            val appLabel = packageManager.getApplicationLabel(it).toString().lowercase()
+            appLabel == wanted || appLabel.contains(wanted)
+        } ?: return false
+        val launch = packageManager.getLaunchIntentForPackage(app.packageName) ?: return false
+        return try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(launch)
+            true
+        } catch (_: Exception) { false }
+    }
+
     /** Return to the app that was active before ZeroTap/ChatGPT handled the task. */
     fun returnToLastExternalApp(): Boolean {
         val target = lastExternalPackageName ?: return false
