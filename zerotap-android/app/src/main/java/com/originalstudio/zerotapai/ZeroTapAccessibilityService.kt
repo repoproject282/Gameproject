@@ -549,7 +549,18 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val resource = node.viewIdResourceName.orEmpty()
         val label = "$text $description $resource".lowercase()
         val looksLikeSend = label.contains("send") || label.contains("submit")
-        if (looksLikeSend && node.isClickable && node.isEnabled && node.isVisibleToUser) return node
+        if (looksLikeSend && node.isEnabled && node.isVisibleToUser) {
+            if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
+                return node
+            }
+            var parent = node.parent
+            while (parent != null) {
+                if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) return parent
+                val next = parent.parent
+                parent.recycle()
+                parent = next
+            }
+        }
         for (index in 0 until node.childCount) {
             val found = findChatGptSendNode(node.getChild(index))
             if (found != null) return found
@@ -584,15 +595,35 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (!chatGptActive) return@postDelayed
             val currentRoot = chatGptRoot()
             val send = findChatGptSendNode(currentRoot)
-            val clicked = send?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            var clicked = send?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+            send?.recycle()
             currentRoot?.recycle()
+
+            // ChatGPT's send icon can be absent from the accessibility tree on
+            // some app versions. First try the keyboard's semantic Enter action.
+            if (!clicked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val retryRoot = chatGptRoot()
+                val retryEditor = findEditableNode(retryRoot)
+                clicked = retryEditor?.performAction(AccessibilityNodeInfo.ACTION_IME_ENTER) == true
+                retryEditor?.recycle()
+                retryRoot?.recycle()
+            }
+
+            // Re-query after IME submission; the UI may have changed.
+            if (!clicked) {
+                val finalRoot = chatGptRoot()
+                val finalSend = findChatGptSendNode(finalRoot)
+                clicked = finalSend?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                finalSend?.recycle()
+                finalRoot?.recycle()
+            }
             if (clicked) {
                 chatGptStartedAt = System.currentTimeMillis()
                 mainHandler.postDelayed(chatGptPollRunnable, 1800)
             } else {
-                finishChatGptTask("I entered the task in ChatGPT but couldn't identify its Send button. The draft is left open for you.")
+                finishChatGptTask("I entered your message, but Android did not expose ChatGPT's Send control or Enter action. The draft is still open; please tap Send manually.")
             }
-        }, 650)
+        }, 900)
         root?.recycle()
     }
 
