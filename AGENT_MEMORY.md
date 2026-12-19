@@ -1252,3 +1252,9 @@
 - GitHub Actions run `50541785197` built the earlier source successfully but its emulator-test step was cancelled before completion; no APK artifact was uploaded.
 - The current source build/test run is `50542423242`, attached to `134e5a6b6ca38ec2a82a6bf9f9010efaf9c4e7a7`. Its build and emulator outcomes must be checked before claiming validation or sharing an APK.
 - The safety policy has not been validated on a physical Samsung Galaxy Z Fold 8. Do not describe ZeroTap as proven safe for unattended use until emulator tests complete and physical-device testing confirms the blocked-screen, no-tap, no-type, and recovery behavior.
+
+
+## ZeroTap assistant interaction guard — 2026-12-19
+
+- Follow-up accessibility-service commit `938d21dfde1a11ff10a3a655b26ebefb70491a17` makes the internal ChatGPT/Gemini handoff stop before entering text when the assistant app exposes a restricted purchase/payment screen, and blocks reply-collection scrolling on those screens.
+- This is source-level hardening only. Confirm a successful build and instrumentation test run for the latest source commit before distributing an APK. Physical Samsung Galaxy Z Fold 8 validation remains outstanding.
