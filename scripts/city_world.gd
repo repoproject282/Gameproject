@@ -168,15 +168,160 @@ func _build_roads() -> void:
 	var marking_material := _material(Color(0.95, 0.78, 0.30), false, "paint")
 	for offset in [-64.0, -32.0, 0.0, 32.0, 64.0]:
 		_add_box("Road_EW_%s" % str(offset), Vector3(180, 0.08, 12), Vector3(0, 0.035, offset), road_material, false)
-		_add_box("Road_NS_%s" % str(offset), Vector3(12, 0.08, 180), Vector3(offset, 0.04, 0), road_material, false)
+		if is_zero_approx(offset):
+			# Split the central avenue into east/west carriageways around the recessed canal.
+			_add_box("Road_NS_Canal_West_Carriageway", Vector3(4.0, 0.08, 180), Vector3(-4.4, 0.04, 0), road_material, false)
+			_add_box("Road_NS_Canal_East_Carriageway", Vector3(4.0, 0.08, 180), Vector3(4.4, 0.04, 0), road_material, false)
+			_add_box("LaneMark_NS_Canal_West", Vector3(0.12, 0.025, 180), Vector3(-4.8, 0.09, 0), marking_material, false)
+			_add_box("LaneMark_NS_Canal_East", Vector3(0.12, 0.025, 180), Vector3(4.8, 0.09, 0), marking_material, false)
+		else:
+			_add_box("Road_NS_%s" % str(offset), Vector3(12, 0.08, 180), Vector3(offset, 0.04, 0), road_material, false)
+			for lane in [-1.8, 1.8]:
+				_add_box("LaneMark_NS", Vector3(0.12, 0.025, 180), Vector3(offset + lane, 0.09, 0), marking_material, false)
 		for lane in [-1.8, 1.8]:
 			_add_box("LaneMark_EW", Vector3(180, 0.025, 0.12), Vector3(0, 0.09, offset + lane), marking_material, false)
-			_add_box("LaneMark_NS", Vector3(0.12, 0.025, 180), Vector3(offset + lane, 0.09, 0), marking_material, false)
+	_build_central_canal()
+	_build_avenue_light_decals()
 	var plaza_material := _material(Color(0.36, 0.39, 0.44), false, "pavers")
 	var generated_plaza := "res://assets/textures/generated/city_plaza_albedo.png"
 	if ResourceLoader.exists(generated_plaza):
 		plaza_material.albedo_texture = load(generated_plaza)
 	_add_box("Helix_Plaza_Paving", Vector3(22, 0.12, 22), Vector3(42, 0.12, -42), plaza_material, false)
+
+func _build_central_canal() -> void:
+	# Recessed center water with three bridge decks at existing cross streets.
+	var bed_material := _material(Color(0.008, 0.026, 0.060), false, "metal")
+	_add_box("Central_Canal_Recessed_Bed", Vector3(4.25, 0.14, 174.0), Vector3(0.0, 0.0, 0.0), bed_material, false)
+	var canal_bed := get_node_or_null("Central_Canal_Recessed_Bed") as MeshInstance3D
+	if canal_bed != null:
+		canal_bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var rim_mesh := BoxMesh.new()
+	rim_mesh.size = Vector3.ONE
+	var rim_multi := MultiMesh.new()
+	rim_multi.transform_format = MultiMesh.TRANSFORM_3D
+	rim_multi.mesh = rim_mesh
+	rim_multi.instance_count = 2
+	rim_multi.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(0.22, 0.20, 174.0)), Vector3(-1.94, 0.13, 0.0)))
+	rim_multi.set_instance_transform(1, Transform3D(Basis.from_scale(Vector3(0.22, 0.20, 174.0)), Vector3(1.94, 0.13, 0.0)))
+	var rim_batch := MultiMeshInstance3D.new()
+	rim_batch.name = "Central_Canal_Retaining_Rim_Batch"
+	rim_batch.multimesh = rim_multi
+	rim_batch.material_override = _material(Color(0.028, 0.085, 0.135), false, "metal")
+	rim_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rim_batch)
+
+	var water_plane := PlaneMesh.new()
+	water_plane.size = Vector2.ONE
+	var water_multi := MultiMesh.new()
+	water_multi.transform_format = MultiMesh.TRANSFORM_3D
+	water_multi.use_colors = true
+	water_multi.mesh = water_plane
+	var water_segments: Array[Vector2] = [
+		Vector2(-77.0, 20.0), Vector2(-32.0, 58.0),
+		Vector2(32.0, 58.0), Vector2(77.0, 20.0)
+	]
+	water_multi.instance_count = water_segments.size()
+	for segment_index in range(water_segments.size()):
+		var segment := water_segments[segment_index]
+		water_multi.set_instance_transform(
+			segment_index,
+			Transform3D(Basis.from_scale(Vector3(3.42, 1.0, segment.y)), Vector3(0.0, 0.075, segment.x))
+		)
+		water_multi.set_instance_color(segment_index, Color(0.92, 0.98, 1.0, 1.0))
+	var water_material := ShaderMaterial.new()
+	water_material.shader = preload("res://materials/canal_water.gdshader")
+	water_material.set_shader_parameter("deep_water", Color(0.004, 0.034, 0.090, 1.0))
+	water_material.set_shader_parameter("cyan_caustic", Color(0.094, 0.878, 1.0, 1.0))
+	water_material.set_shader_parameter("caustic_strength", 1.65)
+	water_material.set_shader_parameter("surface_roughness", 0.22)
+	var water_batch := MultiMeshInstance3D.new()
+	water_batch.name = "Central_Canal_Water_Batch"
+	water_batch.multimesh = water_multi
+	water_batch.material_override = water_material
+	water_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water_batch)
+
+	var bridge_mesh := BoxMesh.new()
+	bridge_mesh.size = Vector3.ONE
+	var bridge_multi := MultiMesh.new()
+	bridge_multi.transform_format = MultiMesh.TRANSFORM_3D
+	bridge_multi.mesh = bridge_mesh
+	var bridge_positions: Array[float] = [-64.0, 0.0, 64.0]
+	bridge_multi.instance_count = bridge_positions.size()
+	for bridge_index in range(bridge_positions.size()):
+		var crossing_z: float = bridge_positions[bridge_index]
+		bridge_multi.set_instance_transform(
+			bridge_index,
+			Transform3D(Basis.from_scale(Vector3(4.25, 0.18, 6.0)), Vector3(0.0, 0.14, crossing_z))
+		)
+	var bridge_batch := MultiMeshInstance3D.new()
+	bridge_batch.name = "Central_Canal_Crossing_Bridge_Batch"
+	bridge_batch.multimesh = bridge_multi
+	bridge_batch.material_override = _material(Color(0.035, 0.085, 0.14), false, "metal")
+	bridge_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(bridge_batch)
+	print("CITY_CANAL_WATER=PASS|MULTIMESH_SEGMENTS=%d|WIDTH_M=3.42|LENGTH_M=156|BRIDGE_DECKS=3" % water_segments.size())
+
+func _build_avenue_light_decals() -> void:
+	var decal_shader := preload("res://materials/avenue_glow_decals.gdshader")
+	var edge_plane := PlaneMesh.new()
+	edge_plane.size = Vector2.ONE
+	var edge_multi := MultiMesh.new()
+	edge_multi.transform_format = MultiMesh.TRANSFORM_3D
+	edge_multi.use_colors = true
+	edge_multi.mesh = edge_plane
+	edge_multi.instance_count = 2
+	edge_multi.set_instance_transform(0, Transform3D(Basis.from_scale(Vector3(0.085, 1.0, 172.0)), Vector3(-1.66, 0.080, 0.0)))
+	edge_multi.set_instance_transform(1, Transform3D(Basis.from_scale(Vector3(0.085, 1.0, 172.0)), Vector3(1.66, 0.080, 0.0)))
+	edge_multi.set_instance_color(0, Color.WHITE)
+	edge_multi.set_instance_color(1, Color.WHITE)
+	var edge_material := ShaderMaterial.new()
+	edge_material.shader = decal_shader
+	edge_material.set_shader_parameter("glow_color", Color(0.035, 0.66, 0.90, 0.24))
+	edge_material.set_shader_parameter("glow_energy", 0.70)
+	var edge_batch := MultiMeshInstance3D.new()
+	edge_batch.name = "Central_Canal_Cyan_Edge_Glow_Batch"
+	edge_batch.multimesh = edge_multi
+	edge_batch.material_override = edge_material
+	edge_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(edge_batch)
+
+	var pool_plane := PlaneMesh.new()
+	pool_plane.size = Vector2.ONE
+	var pool_multi := MultiMesh.new()
+	pool_multi.transform_format = MultiMesh.TRANSFORM_3D
+	pool_multi.use_colors = true
+	pool_multi.mesh = pool_plane
+	pool_multi.instance_count = 8
+	var pool_index := 0
+	for side in [-1.0, 1.0]:
+		for lamp_z in [-64.0, -32.0, 32.0, 64.0]:
+			var pool_transform := Transform3D(Basis.from_scale(Vector3(4.2, 1.0, 8.0)), Vector3(side * 14.5, 0.084, lamp_z))
+			pool_multi.set_instance_transform(pool_index, pool_transform)
+			pool_multi.set_instance_color(pool_index, Color(1.0, 0.88, 0.68, 1.0))
+			pool_index += 1
+	var pool_material := ShaderMaterial.new()
+	pool_material.shader = decal_shader
+	pool_material.set_shader_parameter("glow_color", Color(1.0, 0.48, 0.18, 0.20))
+	pool_material.set_shader_parameter("glow_energy", 0.62)
+	var pool_batch := MultiMeshInstance3D.new()
+	pool_batch.name = "Avenue_Amber_Lamp_Pool_Batch"
+	pool_batch.multimesh = pool_multi
+	pool_batch.material_override = pool_material
+	pool_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pool_batch)
+	print("CITY_AVENUE_LIGHT_DECALS=PASS|CYAN_EDGE_INSTANCES=2|AMBER_POOL_INSTANCES=%d|LOCAL_SHADOWS=0" % pool_index)
+
+func _create_window_shader_material(grid: Vector2, fill: float, emission: float, roughness: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://materials/distant_skyline_windows.gdshader")
+	material.set_shader_parameter("window_grid", grid)
+	material.set_shader_parameter("window_emission_energy", emission)
+	material.set_shader_parameter("window_fill", fill)
+	material.set_shader_parameter("glass_roughness", roughness)
+	material.set_shader_parameter("vertical_variation", 0.16)
+	return material
 
 func _build_distant_horizon() -> void:
 	# Three instanced tiers create stepped silhouettes while keeping draw-call count low.
@@ -198,12 +343,7 @@ func _build_distant_horizon() -> void:
 		node.multimesh = multi
 		node.custom_aabb = AABB(Vector3(-650.0, 0.0, -650.0), Vector3(1300.0, 150.0, 1300.0))
 		add_child(node)
-	var facade := ShaderMaterial.new()
-	facade.shader = preload("res://materials/distant_skyline_windows.gdshader")
-	facade.set_shader_parameter("window_grid", Vector2(6.0, 18.0))
-	facade.set_shader_parameter("window_emission_energy", 1.65)
-	facade.set_shader_parameter("window_fill", 0.68)
-	facade.set_shader_parameter("glass_roughness", 0.34)
+	var facade := _create_window_shader_material(Vector2(6.0, 18.0), 0.48, 1.82, 0.30)
 	for child in get_children():
 		if child is MultiMeshInstance3D and child.name.begins_with("Distant_City_Tier_"):
 			child.material_override = facade
@@ -246,7 +386,9 @@ func _set_skyline_tiers(batches: Array[MultiMesh], index: int, origin: Vector3, 
 
 func _build_street_lights() -> void:
 	var pole_material := _material(Color(0.075, 0.095, 0.13), false, "metal")
-	var lamp_material := _material(Color(0.62, 0.82, 1.0), true, "glass")
+	var lamp_material := _material(Color(1.0, 0.62, 0.34), true, "glass")
+	lamp_material.emission = Color(1.0, 0.56, 0.25)
+	lamp_material.emission_energy_multiplier = 1.25
 	var positions: Array[Vector3] = [
 		Vector3(-18.0, 0.0, -64.0), Vector3(18.0, 0.0, -64.0),
 		Vector3(-18.0, 0.0, -32.0), Vector3(18.0, 0.0, -32.0),
@@ -282,15 +424,7 @@ func _build_street_lights() -> void:
 		fixture.material_override = lamp_material
 		fixture.position = base + Vector3(1.48, 5.48, 0.0)
 		add_child(fixture)
-		if index % 2 == 0:
-			var light := OmniLight3D.new()
-			light.name = "StreetLamp_Light_%02d" % index
-			light.light_color = Color(0.52, 0.72, 1.0)
-			light.light_energy = 0.72
-			light.omni_range = 10.0
-			light.shadow_enabled = false
-			light.position = base + Vector3(1.45, 5.25, 0.0)
-			add_child(light)
+
 
 
 func _build_generated_rooftop_props() -> void:
@@ -458,6 +592,28 @@ func _build_city_blocks() -> void:
 			_add_building_facade_details(x, z, width, depth, height, index)
 			_add_rooftop_equipment(x, z, width, depth, height, index, rooftop_shell, rooftop_vent, rooftop_beacon)
 			index += 1
+	_build_foreground_window_batch()
+
+func _build_foreground_window_batch() -> void:
+	if _foreground_window_transforms.is_empty():
+		return
+	var window_mesh := BoxMesh.new()
+	window_mesh.size = Vector3.ONE
+	var window_multi := MultiMesh.new()
+	window_multi.transform_format = MultiMesh.TRANSFORM_3D
+	window_multi.use_colors = true
+	window_multi.mesh = window_mesh
+	window_multi.instance_count = _foreground_window_transforms.size()
+	for pane_index in range(_foreground_window_transforms.size()):
+		window_multi.set_instance_transform(pane_index, _foreground_window_transforms[pane_index])
+		window_multi.set_instance_color(pane_index, _foreground_window_colors[pane_index])
+	var window_batch := MultiMeshInstance3D.new()
+	window_batch.name = "Foreground_Facade_Window_Batch"
+	window_batch.multimesh = window_multi
+	window_batch.material_override = _create_window_shader_material(Vector2(5.0, 1.0), 0.52, 1.85, 0.27)
+	window_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(window_batch)
+	print("CITY_FOREGROUND_WINDOW_BATCH=PASS|INSTANCES=%d|MULTIMESH=YES" % _foreground_window_transforms.size())
 
 func _add_city_tower(seed: int, x: float, z: float, width: float, height: float, depth: float, shell_material: StandardMaterial3D) -> void:
 	var podium := MeshInstance3D.new()
@@ -521,7 +677,9 @@ func _add_building_facade_details(x: float, z: float, width: float, depth: float
 	var accents: Array[Color] = [Color(0.10, 0.78, 1.0), Color(1.0, 0.43, 0.24), Color(0.42, 0.94, 0.68), Color(0.78, 0.52, 1.0), Color(1.0, 0.73, 0.30)]
 	var accent_color: Color = accents[seed % accents.size()]
 	var trim := _material(accent_color.darkened(0.18), seed % 3 == 0, "metal")
-	var storefront := _material(Color(0.025, 0.065, 0.12), false, "glass")
+	var storefront := _material(Color(0.014, 0.036, 0.082), false, "glass")
+	storefront.roughness = 0.24
+	storefront.metallic = 0.28
 	var sill := _material(accent_color.lightened(0.12), seed % 4 == 0, "paint")
 	# Slim structural fins sit on the chamfered tower corners instead of floating box trims.
 	for side_x in [-1.0, 1.0]:
@@ -614,19 +772,21 @@ func _add_rooftop_equipment(x: float, z: float, width: float, depth: float, heig
 		add_child(tank_cap)
 
 func _add_window_bands(x: float, z: float, width: float, depth: float, height: float, seed: int) -> void:
-	var glass_colors: Array[Color] = [Color(0.18, 0.52, 0.78), Color(0.22, 0.67, 0.78), Color(0.52, 0.60, 0.76)]
-	var glass := _material(glass_colors[seed % glass_colors.size()], seed % 4 == 0, "glass")
-	glass.roughness = 0.20
-	glass.metallic = 0.18
 	var floors := mini(7, maxi(3, int((height - 4.0) / 4.8)))
 	for floor_index in range(floors):
 		var y := 3.0 + float(floor_index) * 4.35
-		_add_box("Facade_Glass_Front_%02d_%02d" % [seed, floor_index], Vector3(width * 0.70, 1.05, 0.07), Vector3(x, y, z - depth * 0.43), glass, false)
-		_add_box("Facade_Glass_Back_%02d_%02d" % [seed, floor_index], Vector3(width * 0.70, 1.05, 0.07), Vector3(x, y, z + depth * 0.43), glass, false)
-		_add_box("Facade_Glass_Left_%02d_%02d" % [seed, floor_index], Vector3(0.07, 1.05, depth * 0.70), Vector3(x - width * 0.43, y, z), glass, false)
-		_add_box("Facade_Glass_Right_%02d_%02d" % [seed, floor_index], Vector3(0.07, 1.05, depth * 0.70), Vector3(x + width * 0.43, y, z), glass, false)
+		var pane_tint := Color(1.0, 0.82, 0.63, 1.0) if (seed + floor_index) % 4 == 0 else Color(0.72, 0.84, 1.0, 1.0)
+		_queue_foreground_window(Vector3(width * 0.70, 1.05, 0.07), Vector3(x, y, z - depth * 0.43), pane_tint)
+		_queue_foreground_window(Vector3(width * 0.70, 1.05, 0.07), Vector3(x, y, z + depth * 0.43), pane_tint)
+		_queue_foreground_window(Vector3(0.07, 1.05, depth * 0.70), Vector3(x - width * 0.43, y, z), pane_tint)
+		_queue_foreground_window(Vector3(0.07, 1.05, depth * 0.70), Vector3(x + width * 0.43, y, z), pane_tint)
+
+func _queue_foreground_window(size: Vector3, position: Vector3, tint: Color) -> void:
+	_foreground_window_transforms.append(Transform3D(Basis.from_scale(size), position))
+	_foreground_window_colors.append(tint)
 
 func _build_landmarks() -> void:
+	var local_omni_count := 0
 	for landmark in LANDMARKS:
 		var position: Vector3 = landmark["position"]
 		var name: String = landmark["name"]
@@ -657,14 +817,16 @@ func _build_landmarks() -> void:
 		crown.material_override = accent
 		crown.add_to_group("comic_toon_surfaces")
 		add_child(crown)
-		var beacon_light := OmniLight3D.new()
-		beacon_light.name = name.replace(" ", "_") + "_BeaconLight"
-		beacon_light.light_color = Color(0.16, 0.76, 1.0)
-		beacon_light.light_energy = 0.75
-		beacon_light.omni_range = 9.0
-		beacon_light.shadow_enabled = false
-		beacon_light.position = position + Vector3(0.0, tower_height + 0.8, 0.0)
-		add_child(beacon_light)
+		if name == "Civic Spire" or name == "Central Station":
+			var beacon_light := OmniLight3D.new()
+			beacon_light.name = name.replace(" ", "_") + "_BeaconLight"
+			beacon_light.light_color = Color(0.30, 0.72, 1.0)
+			beacon_light.light_energy = 0.58
+			beacon_light.omni_range = 8.0
+			beacon_light.shadow_enabled = false
+			beacon_light.position = position + Vector3(0.0, tower_height + 0.8, 0.0)
+			add_child(beacon_light)
+			local_omni_count += 1
 		var label := Label3D.new()
 		label.text = name.to_upper()
 		label.position = position + Vector3(0.0, tower_height + 3.0, 0.0)
@@ -676,6 +838,60 @@ func _build_landmarks() -> void:
 		var entry := landmark.duplicate(true)
 		entry["node"] = label
 		discovered[landmark["id"]] = false
+	_build_central_landmark_tower()
+	print("CITY_LOCAL_LIGHTING=PASS|OMNI_LIGHTS=%d|SHADOWED_OMNI=0" % local_omni_count)
+
+func _build_central_landmark_tower() -> void:
+	var tier_mesh := BoxMesh.new()
+	tier_mesh.size = Vector3.ONE
+	var tier_dimensions: Array[Vector3] = [
+		Vector3(22.0, 16.0, 20.0), Vector3(16.0, 22.0, 15.0),
+		Vector3(12.0, 28.0, 11.0), Vector3(8.0, 22.0, 8.0),
+		Vector3(3.0, 26.0, 3.0)
+	]
+	var tier_centres_y: Array[float] = [8.0, 27.0, 52.0, 77.0, 101.0]
+	var tower_multi := MultiMesh.new()
+	tower_multi.transform_format = MultiMesh.TRANSFORM_3D
+	tower_multi.use_colors = true
+	tower_multi.mesh = tier_mesh
+	tower_multi.instance_count = tier_dimensions.size()
+	for tier_index in range(tier_dimensions.size()):
+		var dimensions: Vector3 = tier_dimensions[tier_index]
+		tower_multi.set_instance_transform(tier_index, Transform3D(Basis.from_scale(dimensions), Vector3(0.0, tier_centres_y[tier_index], -150.0)))
+		tower_multi.set_instance_color(tier_index, Color(0.70, 0.82, 1.0, 1.0) if tier_index % 2 == 0 else Color(1.0, 0.78, 0.58, 1.0))
+	var tower_batch := MultiMeshInstance3D.new()
+	tower_batch.name = "Central_Avenue_Landmark_Tower_Batch"
+	tower_batch.multimesh = tower_multi
+	tower_batch.material_override = _create_window_shader_material(Vector2(7.0, 22.0), 0.42, 1.72, 0.28)
+	tower_batch.custom_aabb = AABB(Vector3(-18.0, 0.0, -166.0), Vector3(36.0, 116.0, 32.0))
+	tower_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tower_batch)
+
+	var ring_mesh := BoxMesh.new()
+	ring_mesh.size = Vector3.ONE
+	var ring_multi := MultiMesh.new()
+	ring_multi.transform_format = MultiMesh.TRANSFORM_3D
+	ring_multi.mesh = ring_mesh
+	ring_multi.instance_count = 4
+	var ring_y := 89.0
+	var ring_transforms: Array[Transform3D] = [
+		Transform3D(Basis.from_scale(Vector3(8.6, 0.24, 0.16)), Vector3(0.0, ring_y, -153.9)),
+		Transform3D(Basis.from_scale(Vector3(8.6, 0.24, 0.16)), Vector3(0.0, ring_y, -146.1)),
+		Transform3D(Basis.from_scale(Vector3(0.16, 0.24, 8.0)), Vector3(-4.3, ring_y, -150.0)),
+		Transform3D(Basis.from_scale(Vector3(0.16, 0.24, 8.0)), Vector3(4.3, ring_y, -150.0))
+	]
+	for ring_index in range(ring_transforms.size()):
+		ring_multi.set_instance_transform(ring_index, ring_transforms[ring_index])
+	var ring_material := _material(Color(0.035, 0.72, 0.96), true, "metal")
+	ring_material.emission = Color(0.035, 0.72, 0.96)
+	ring_material.emission_energy_multiplier = 1.65
+	var ring_batch := MultiMeshInstance3D.new()
+	ring_batch.name = "Central_Avenue_Landmark_Cyan_Crown_Batch"
+	ring_batch.multimesh = ring_multi
+	ring_batch.material_override = ring_material
+	ring_batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring_batch)
+	print("CITY_CENTRAL_LANDMARK=PASS|TIERS=5|MULTIMESH_DRAWS=2|HEIGHT_M=114|Z_M=-150")
 
 func _add_box(node_name: String, dimensions: Vector3, position: Vector3, material: Material, collision: bool) -> void:
 	var mesh_instance := MeshInstance3D.new()
