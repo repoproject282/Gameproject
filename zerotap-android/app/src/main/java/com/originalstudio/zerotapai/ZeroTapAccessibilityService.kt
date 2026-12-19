@@ -49,6 +49,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var visionBusy = false
     private var chatGptActive = false
     private var chatGptPackageName: String? = null
+    private var knownChatGptPackageName: String? = null
     private var chatGptPrompt = ""
     private var chatGptStartedAt = 0L
     private var chatGptLastSnapshot = ""
@@ -80,7 +81,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             !eventPackage.contains("inputmethod", ignoreCase = true) &&
             !eventPackage.contains("keyboard", ignoreCase = true) &&
             !eventPackage.contains("honeyboard", ignoreCase = true) &&
-            eventPackage != chatGptPackageName
+            eventPackage != chatGptPackageName &&
+            eventPackage != knownChatGptPackageName
         ) {
             lastExternalPackageName = eventPackage
         }
@@ -386,6 +388,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         chatGptActive = true
         chatGptPackageName = app.packageName
+        knownChatGptPackageName = app.packageName
         chatGptPrompt = prompt.take(20000)
         chatGptResultCallback = onComplete
         chatGptStartedAt = System.currentTimeMillis()
@@ -629,9 +632,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             node.contentDescription?.toString().orEmpty(),
             node.viewIdResourceName.orEmpty()
         ).joinToString(" ").trim().lowercase()
-        val isImeAction = label.contains("send") || label == "enter" ||
-            label.contains("send key") || label.contains("action key") ||
-            label == "go" || label == "done"
+        val isImeAction = label.contains("send") || label.contains("enter") ||
+            label.contains("action key") || label == "go" || label == "done"
         if (isImeAction && node.isEnabled && node.isVisibleToUser) {
             if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
                 return AccessibilityNodeInfo.obtain(node)
