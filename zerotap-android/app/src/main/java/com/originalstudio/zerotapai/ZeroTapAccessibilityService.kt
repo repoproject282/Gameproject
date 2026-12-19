@@ -515,6 +515,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 parent.recycle()
                 parent = next
             }
+            // Keep a copy even when Android exposes the Send icon but does not
+            // mark it clickable; the caller can tap its reported screen bounds.
+            return AccessibilityNodeInfo.obtain(node)
         }
         for (index in 0 until node.childCount) {
             val child = node.getChild(index) ?: continue
@@ -545,8 +548,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val bounds = Rect()
         node.getBoundsInScreen(bounds)
         if (bounds.isEmpty || bounds.width() < 2 || bounds.height() < 2) return false
+        val centerX = bounds.exactCenterX()
+        val centerY = bounds.exactCenterY()
         val path = Path().apply {
-            moveTo(bounds.exactCenterX(), bounds.exactCenterY())
+            moveTo(centerX, centerY)
+            lineTo(centerX + 1f, centerY + 1f)
         }
         val gesture = GestureDescription.Builder()
             .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
