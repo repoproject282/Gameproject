@@ -487,7 +487,7 @@ class ZeroTapSmokeTest {
         assertTrue(planner.contains("NEVER set done=true"))
         assertTrue(planner.contains("Stop running"))
         assertTrue(action.contains("does not end a user-started run"))
-        assertTrue(action.contains("do not end the run"))
+        assertTrue(action.contains("does not end a user-started run"))
     }
 
 

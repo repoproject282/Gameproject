@@ -973,7 +973,7 @@ class MainActivity : Activity() {
         refreshAutonomousRunControls()
         startAutonomousKeepAlive()
         status.text = "Working autonomously…"
-        output.text = "Starting task. ZeroTap will inspect the current app, choose the next action, and keep going until it is complete or genuinely blocked."
+        output.text = "Starting task. ZeroTap will keep working across apps and continue through milestones until you press Stop running."
         advanceAutonomousTask()
     }
 
@@ -1401,6 +1401,7 @@ class MainActivity : Activity() {
     private fun finishAutonomousTask(message: String) {
         // Non-user completion signals are milestones only. The explicit Stop
         // button is the sole path that clears the active task checkpoint.
+        autonomousActionGuard.reset()
         continueAfterMilestone(message, "")
     }
 
