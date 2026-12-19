@@ -222,10 +222,38 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelLayoutParams = params
     }
 
+    private fun launchTaskCoordinator(request: String) {
+        panel?.let { safeRemoveView(it) }
+        bubble?.let { safeRemoveView(it) }
+        panel = null
+        bubble = null
+        panelLayoutParams = null
+        panelResult = null
+        typeInput = null
+        tapInput = null
+
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(MainActivity.EXTRA_AUTONOMOUS_TASK, request)
+        }
+        try { startActivity(intent) } catch (error: Exception) {
+            showFloatingAssistant()
+            showPanel()
+            panelResult?.text = "Could not start the task coordinator: ${error.localizedMessage ?: "unknown error"}"
+        }
+    }
+
     private fun runPanelCommand() {
         val request = typeInput?.text?.toString()?.trim().orEmpty()
         if (request.isBlank()) {
             panelResult?.text = "Type a request first."
+            return
+        }
+
+        // All natural-language requests use the same persistent coordinator.
+        // It observes the screen between every action and specialist handoff.
+        if (LocalLanguageModel.active != null) {
+            launchTaskCoordinator(request)
             return
         }
 
