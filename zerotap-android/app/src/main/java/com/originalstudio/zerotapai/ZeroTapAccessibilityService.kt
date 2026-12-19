@@ -1294,21 +1294,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
-    private fun enterChatGptPrompt(attempt: Int) {
-        if (!chatGptActive) return
+    private fun enterChatGptPrompt(attempt: Int, generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
         val root = chatGptRoot()
         if (root == null) {
             if (attempt >= 24) {
-                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not expose its chat screen to Android accessibility. Open a normal chat and try again.")
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not expose its chat screen to Android accessibility. Open a normal chat and try again.", generation)
             } else {
-                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1) }, 900)
+                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1, generation) }, 900)
             }
             return
         }
 
         if (isRestrictedScreenOrAction(root)) {
             root.recycle()
-            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No text was entered and no control was tapped.")
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No text was entered and no control was tapped.", generation)
             return
         }
 
@@ -1316,9 +1316,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (editor == null) {
             root.recycle()
             if (attempt >= 24) {
-                finishChatGptTask("ZEROTAP_ERROR: ChatGPT's message box wasn't found. Make sure you're signed in and open a normal chat.")
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT's message box wasn't found. Make sure you're signed in and open a normal chat.", generation)
             } else {
-                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1) }, 900)
+                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1, generation) }, 900)
             }
             return
         }
@@ -1330,27 +1330,27 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         editor.recycle()
         root.recycle()
         if (!typed) {
-            finishChatGptTask("ZEROTAP_ERROR: ChatGPT's message box did not accept the text. No message was sent.")
+            finishChatGptTask("ZEROTAP_ERROR: ChatGPT's message box did not accept the text. No message was sent.", generation)
             return
         }
 
         // Give Compose/WebView a moment to update its Send control after typing.
-        mainHandler.postDelayed({ submitChatGptPrompt(0) }, 850)
+        mainHandler.postDelayed({ submitChatGptPrompt(0, generation) }, 850)
     }
 
-    private fun submitChatGptPrompt(attempt: Int) {
-        if (!chatGptActive) return
+    private fun submitChatGptPrompt(attempt: Int, generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
         val root = chatGptRoot()
         if (root == null) {
             if (attempt >= 8) {
-                finishChatGptTask("ZEROTAP_ERROR: ChatGPT closed or changed screens before the message could be sent.")
-            } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1) }, 700)
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT closed or changed screens before the message could be sent.", generation)
+            } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
             return
         }
 
         if (isRestrictedScreenOrAction(root)) {
             root.recycle()
-            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No message was sent and no control was tapped.")
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No message was sent and no control was tapped.", generation)
             return
         }
 
@@ -1386,11 +1386,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         root.recycle()
 
         if (!submitted && attempt < 7) {
-            mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1) }, 700)
+            mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
             return
         }
         if (!submitted) {
-            finishChatGptTask("ZEROTAP_ERROR: I entered your message, but ChatGPT did not expose a working Send button or keyboard Send action. Your draft is still open; no send was confirmed.")
+            finishChatGptTask("ZEROTAP_ERROR: I entered your message, but ChatGPT did not expose a working Send button or keyboard Send action. Your draft is still open; no send was confirmed.", generation)
             return
         }
 
@@ -1402,10 +1402,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private val chatGptPollRunnable = object : Runnable {
         override fun run() {
-            if (!chatGptActive || chatGptReplyReading) return
+            val generation = chatGptSessionGeneration
+            if (!chatGptActive || !isAutomationCurrent(generation) || chatGptReplyReading) return
             chatGptPolls++
             if (chatGptPolls > 120 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
-                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a readable response within three minutes. Its screen is left open.")
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a readable response within three minutes. Its screen is left open.", generation)
                 return
             }
 
@@ -1432,7 +1433,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (!generating && elapsed >= 4500L && response.length >= 50) {
                 if (response == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
                 if (chatGptStablePolls >= 3) {
-                    beginChatGptFullReplyRead()
+                    beginChatGptFullReplyRead(generation)
                     return
                 }
             } else {
@@ -1523,8 +1524,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun beginChatGptFullReplyRead() {
-        if (!chatGptActive || chatGptReplyReading) return
+    private fun beginChatGptFullReplyRead(generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation) || chatGptReplyReading) return
         chatGptReplyReading = true
         chatGptReplyPages.clear()
         chatGptReplyScrollAttempts = 0
@@ -1532,7 +1533,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyRepeatedPages = 0
         chatGptReplyRootRetries = 0
         chatGptReplyPromptAnchor = chatGptPrompt.take(40).trim()
-        collectNextChatGptReplyPage()
+        collectNextChatGptReplyPage(generation)
     }
 
     /**
@@ -1540,14 +1541,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * current user prompt is found. This reads long replies across viewports
      * while excluding all older messages in the same ChatGPT conversation.
      */
-    private fun collectNextChatGptReplyPage() {
-        if (!chatGptActive || !chatGptReplyReading) return
+    private fun collectNextChatGptReplyPage(generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation) || !chatGptReplyReading) return
         val root = chatGptRoot()
         if (root == null) {
             if (chatGptReplyRootRetries++ < 3) {
                 mainHandler.postDelayed({ collectNextChatGptReplyPage() }, 450)
             } else {
-                finishChatGptFullReplyRead()
+                finishChatGptFullReplyRead(generation)
             }
             return
         }
@@ -1579,8 +1580,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun finishChatGptFullReplyRead() {
-        if (!chatGptActive || !chatGptReplyReading) return
+    private fun finishChatGptFullReplyRead(generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation) || !chatGptReplyReading) return
         val merged = mergeChatGptReplyPages(
             pagesBottomToTop = chatGptReplyPages,
             promptAnchor = chatGptReplyPromptAnchor,
@@ -1594,7 +1595,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 "Only the visible reply portion is available; do not assume missing GPT instructions were read.\n\n" +
                 chatGptLastSnapshot
         }
-        restoreChatGptReplyToBottom(result, 0)
+        restoreChatGptReplyToBottom(result, 0, generation)
     }
 
     /** Return ChatGPT to its newest message before handing control back to ZeroTap. */
@@ -1624,8 +1625,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun finishChatGptTask(result: String) {
-        if (!chatGptActive) return
+    private fun finishChatGptTask(result: String, generation: Long = chatGptSessionGeneration) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
         chatGptActive = false
         mainHandler.removeCallbacks(chatGptPollRunnable)
         chatGptPackageName = null
@@ -1642,7 +1643,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             startActivity(returnIntent)
-            mainHandler.postDelayed({ callback(result.take(24000)) }, 700)
+            mainHandler.postDelayed({ if (isAutomationCurrent(generation)) callback(result.take(24000)) }, 700)
         } else {
             showPanel()
             panelResult?.text = result.take(24000)
