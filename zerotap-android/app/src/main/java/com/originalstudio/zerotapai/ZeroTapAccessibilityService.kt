@@ -56,6 +56,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptStablePolls = 0
     private var chatGptPolls = 0
     private var chatGptResultCallback: ((String) -> Unit)? = null
+    @Volatile private var lastExternalPackageName: String? = null
 
     override fun onServiceConnected() {
         instance = this
@@ -63,10 +64,25 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Only inspect UI changes while the user-started ChatGPT delegation is active.
-        if (chatGptActive && event?.packageName?.toString() == chatGptPackageName) {
+        val eventPackage = event?.packageName?.toString() ?: return
+        // Read ChatGPT only while a user-started delegation is active.
+        if (chatGptActive && eventPackage == chatGptPackageName) {
             mainHandler.removeCallbacks(chatGptPollRunnable)
             mainHandler.postDelayed(chatGptPollRunnable, 900)
+            return
+        }
+
+        // Remember the app the user was working in before opening ZeroTap.
+        // Ignore ZeroTap itself, ChatGPT, Android system UI, launchers and keyboards.
+        if (eventPackage != packageName &&
+            !eventPackage.startsWith("com.android.systemui") &&
+            !eventPackage.contains("launcher", ignoreCase = true) &&
+            !eventPackage.contains("inputmethod", ignoreCase = true) &&
+            !eventPackage.contains("keyboard", ignoreCase = true) &&
+            !eventPackage.contains("honeyboard", ignoreCase = true) &&
+            eventPackage != chatGptPackageName
+        ) {
+            lastExternalPackageName = eventPackage
         }
     }
     override fun onInterrupt() { }
@@ -315,7 +331,29 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * request is used. Reading is limited to this explicitly started session.
      */
     fun delegateToChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
-        mainHandler.post { analyseScreenThenAskChatGpt(prompt, onComplete) }
+        mainHandler.post {
+            val previousPackage = lastExternalPackageName
+                ?.takeIf { it != packageName && it != chatGptPackageName }
+            val previousLaunch = previousPackage?.let { packageManager.getLaunchIntentForPackage(it) }
+            if (previousPackage != null && previousLaunch != null) {
+                try {
+                    previousLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    startActivity(previousLaunch)
+                    // Let the previous app resume before the on-demand screenshot.
+                    mainHandler.postDelayed({ analyseScreenThenAskChatGpt(prompt, onComplete) }, 1200)
+                } catch (error: Exception) {
+                    reportHandoffFailure(
+                        "Could not return to the app you were using: ${error.localizedMessage ?: "unknown error"}. Open the target app and try again.",
+                        onComplete
+                    )
+                }
+            } else {
+                reportHandoffFailure(
+                    "Open Godot or the app you want ZeroTap to inspect first, then return to ZeroTap and press Run.",
+                    onComplete
+                )
+            }
+        }
     }
 
     private fun reportHandoffFailure(message: String, onComplete: ((String) -> Unit)? = null) {
@@ -409,6 +447,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         screenshot.hardwareBuffer.close()
                     }
                     restorePanelAfterCapture(panelView, savedParams)
+                    if (panelView == null) showFloatingAssistant()
                     val bitmap = source ?: throw IllegalStateException("Could not prepare the screenshot.")
                     val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height).toFloat())
                     val prepared = if (scale < 1f) {
@@ -454,6 +493,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 } catch (error: Exception) {
                     source?.recycle()
                     restorePanelAfterCapture(panelView, savedParams)
+                    if (panelView == null) showFloatingAssistant()
                     reportHandoffFailure(
                         "Android could not capture the screen: ${error.localizedMessage ?: "unknown error"}. No request was sent to ChatGPT.",
                         onComplete
@@ -463,6 +503,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
             override fun onFailure(errorCode: Int) {
                 restorePanelAfterCapture(panelView, savedParams)
+                if (panelView == null) showFloatingAssistant()
                 reportHandoffFailure(
                     "Android screenshot capture failed (error $errorCode). No request was sent to ChatGPT.",
                     onComplete
@@ -837,6 +878,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val panelView = panel
         val savedParams = panelLayoutParams
         if (panelView != null) windowManager?.removeView(panelView)
+        val bubbleView = bubble
+        if (bubbleView != null) windowManager?.removeView(bubbleView)
+        bubble = null
         takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
                 val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
