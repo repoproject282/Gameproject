@@ -22,6 +22,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -235,6 +236,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var bubble: TextView? = null
     private var panel: LinearLayout? = null
     private var panelResult: TextView? = null
+    private var panelActivityLog: TextView? = null
+    private var activityStatus: String = "Ready"
+    private val activityHistory = mutableListOf<String>()
     private var typeInput: EditText? = null
     private var tapInput: EditText? = null
     private var focusedTargetInput: AccessibilityNodeInfo? = null
@@ -316,6 +320,34 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    /**
+     * Adds a user-visible status event. Callers must pass short action summaries,
+     * never screen dumps, prompts, credentials, or typed field contents.
+     */
+    fun postActivity(message: String) {
+        val safeMessage = message
+            .replace(Regex("""[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"""), "[email hidden]")
+            .replace(Regex("""\b(?:\d[ -]?){13,19}\b"""), "[number hidden]")
+            .take(140)
+            .ifBlank { "Working" }
+        mainHandler.post {
+            activityStatus = safeMessage
+            val stamp = android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis())
+            activityHistory.add("$stamp  $safeMessage")
+            while (activityHistory.size > 60) activityHistory.removeAt(0)
+            bubble?.apply {
+                text = safeMessage.take(18)
+                contentDescription = "ZeroTap activity: $safeMessage. Tap to view the activity log."
+            }
+            panelActivityLog?.text = activityHistory.takeLast(20).joinToString("\n")
+            if (bubble == null && panel == null) showFloatingAssistant()
+        }
+    }
+
+    private fun refreshActivityLog() {
+        panelActivityLog?.text = activityHistory.takeLast(20).joinToString("\n")
+    }
+
     private fun safeAddView(view: View, params: WindowManager.LayoutParams): Boolean {
         val manager = windowManager ?: return false
         return try {
@@ -339,10 +371,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (bubble != null) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val chip = TextView(this).apply {
-            text = "ZT"
-            textSize = 17f
+            text = activityStatus.take(18)
+            textSize = 9.5f
+            maxLines = 3
             setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER
+            contentDescription = "ZeroTap activity: $activityStatus. Tap to view the activity log."
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0xFF246BCE.toInt())
@@ -351,7 +385,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             setOnClickListener { showPanel() }
         }
         val params = WindowManager.LayoutParams(
-            dp(54), dp(54),
+            dp(64), dp(64),
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
@@ -427,6 +461,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         root.addView(panelResult)
 
+        val activityScroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(0xFF182536.toInt())
+            addView(TextView(this@ZeroTapAccessibilityService).apply {
+                textSize = 11f
+                setTextColor(0xFFD5E0EF.toInt())
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                panelActivityLog = this
+                text = activityHistory.takeLast(20).joinToString("\n").ifBlank { "Activity will appear here while ZeroTap works." }
+            })
+        }
+        root.addView(activityScroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(116)
+        ).apply { topMargin = dp(8) })
+
         val params = WindowManager.LayoutParams(
             dp(320), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -444,11 +493,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun launchTaskCoordinator(request: String) {
         panel?.let { safeRemoveView(it) }
-        bubble?.let { safeRemoveView(it) }
+        // Keep the compact activity bubble visible while MainActivity coordinates
+        // work across other apps. It remains a normal user-dismissable overlay.
         panel = null
-        bubble = null
         panelLayoutParams = null
         panelResult = null
+        panelActivityLog = null
         typeInput = null
         tapInput = null
 
@@ -1376,6 +1426,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panel = null
         panelLayoutParams = null
         panelResult = null
+        panelActivityLog = null
         typeInput = null
         tapInput = null
         focusedTargetInput?.recycle()
@@ -1746,6 +1797,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) textRecognizer.close()
         visionExecutor.shutdownNow()
         panel = null
+        panelActivityLog = null
         bubble = null
         panelLayoutParams = null
         if (instance === this) instance = null
