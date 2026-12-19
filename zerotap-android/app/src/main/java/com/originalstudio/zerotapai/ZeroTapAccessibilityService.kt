@@ -97,8 +97,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun safeAddView(view: View, params: WindowManager.LayoutParams): Boolean {
+        val manager = windowManager ?: return false
         return try {
-            windowManager?.addView(view, params)
+            manager.addView(view, params)
             true
         } catch (_: Exception) {
             false
@@ -435,7 +436,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptPolls = 0
 
         // Hide the floating UI before switching apps so it cannot cover ChatGPT.
-        panel?.let { windowManager?.removeView(it) }
+        panel?.let { safeRemoveView(it) }
         panel = null
         panelLayoutParams = null
         panelResult = null
@@ -920,7 +921,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelResult?.text = "Reading screen locally…"
         val panelView = panel
         val savedParams = panelLayoutParams
-        if (panelView != null) windowManager?.removeView(panelView)
+        if (panelView != null) safeRemoveView(panelView)
         val bubbleView = bubble
         if (bubbleView != null) safeRemoveView(bubbleView)
         bubble = null
@@ -1058,7 +1059,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun restorePanelAfterCapture(view: LinearLayout?, params: WindowManager.LayoutParams?) {
         if (view != null && params != null && panel === view && view.parent == null) {
-            try { windowManager?.addView(view, params) } catch (_: Exception) { }
+            safeAddView(view, params)
         }
     }
 
