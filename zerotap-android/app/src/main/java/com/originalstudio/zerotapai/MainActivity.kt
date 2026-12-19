@@ -1309,7 +1309,7 @@ class MainActivity : Activity() {
                     val controls = service.describeInteractiveControls()
                     val touchContext = buildString {
                         append(screen)
-                        append("\\n\\nVISIBLE INTERACTIVE CONTROLS (Android screen-pixel bounds):\\n")
+                        append("\n\nVISIBLE INTERACTIVE CONTROLS (Android screen-pixel bounds):\n")
                         append(controls)
                         append("\\nChoose semantic tap_control when a visible label is available. ")
                         append("For canvas/editor controls that have no accessibility label, use tap_at with x and y from the bounds or screenshot. ")
