@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 1437a65bfd94d1d522c046410aa0ce67a71984cf
+- Memory checkpoint base SHA: 35548d9d463de3871ce4eb46f43f003ba8d825f3
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1196,5 +1196,5 @@
 
 ## Godot 4.8 editor startup repair — 2026-12-19
 - On development HEAD 29e18f432f65, repaired three editor parse blockers: city street prop loading no longer hard-preloads optional ModKit GLBs and creates procedural placeholders when their Git LFS payloads are unavailable; campaign destination QA comparison now has an explicit bool type; KinemIQ manifest directory entry is declared in function scope before both directory scans.
-- The two ModKit GLB repository entries are Git LFS pointer files (crate object SHA-256 ac0db53157216c7818a9a117e6874522e2ab764e59b32165adfm3b1092167b2c8, size 22,464; debris object SHA-256 ab143b62862e2127758f56461930f628a626957fb89fbeb225a4893e5074d36d, size 78,740). Actual LFS payload availability and visual appearance remain unverified; fallback geometry keeps editor startup from being blocked by missing objects.
+- The two ModKit GLB repository entries are Git LFS pointer files (crate object SHA-256 ac0db53157216c7818a9a117e6874522e2ab764e59b32165adf3b1092167b2c8, size 22,464; debris object SHA-256 ab143b62862e2127758f56461930f628a626957fb89fbeb225a4893e5074d36d, size 78,740). Actual LFS payload availability and visual appearance remain unverified; fallback geometry keeps editor startup from being blocked by missing objects.
 - Repair commits: ee2924d (city prop fallback), 35914a6 (campaign QA type), 29e18f4 (manifest scope). Godot headless CI and Android ARM64 debug APK workflows were queued on the resulting development HEAD; results pending at memory update time. Do not claim editor runtime or Fold 8 validation until evidenced.
