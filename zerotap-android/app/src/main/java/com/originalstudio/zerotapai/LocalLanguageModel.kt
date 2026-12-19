@@ -89,7 +89,7 @@ internal fun detectExplicitSpecialistDirective(task: String): ExplicitSpecialist
     if (implicitGodotLead) {
         return ExplicitSpecialistDirective(
             "ask_chatgpt",
-            "Act as the technical lead and reviewer for this Godot development task: \${task.trim().take(1200)}. Give ZeroTap a staged plan and exact first action. Keep reviewing each reported result, tell ZeroTap what to do next, and do not ask the user to repeat context."
+            "Act as the technical lead and reviewer for this Godot development task: ${task.trim().take(1200)}. Give ZeroTap a staged plan and exact first action. Keep reviewing each reported result, tell ZeroTap what to do next, and do not ask the user to repeat context."
         )
     }
     val appMatch = listOfNotNull(
