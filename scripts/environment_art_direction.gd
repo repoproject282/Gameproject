@@ -30,14 +30,19 @@ static func ensure_sky(root: Node3D) -> void:
 		var environment := Environment.new()
 		environment.background_mode = Environment.BG_SKY
 		environment.sky = sky
-		environment.ambient_light_source = Environment.AMBIENT_SOURCE_BG
-		environment.ambient_light_energy = 0.82
+		var mobile_forward_profile := RenderingServer.get_current_rendering_method() == "mobile"
+		# Forward Mobile's measured capture was materially darker than Compatibility
+		# with background-derived ambient fill and ACES. Use a restrained color-fill
+		# plus Filmic exposure compensation on Mobile only; keep Compatibility unchanged.
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR if mobile_forward_profile else Environment.AMBIENT_SOURCE_BG
+		environment.ambient_light_color = Color(0.54, 0.62, 0.78)
+		environment.ambient_light_energy = 0.94 if mobile_forward_profile else 0.82
 		environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
-		environment.tonemap_mode = Environment.TONE_MAPPER_ACES
-		environment.tonemap_exposure = 1.08
+		environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC if mobile_forward_profile else Environment.TONE_MAPPER_ACES
+		environment.tonemap_exposure = 1.28 if mobile_forward_profile else 1.08
 		environment.fog_enabled = true
 		environment.fog_light_color = sky_material.sky_horizon_color
-		environment.fog_light_energy = 0.58
+		environment.fog_light_energy = 0.60 if mobile_forward_profile else 0.58
 		environment.fog_density = 0.00105
 		environment.fog_depth_begin = 140.0
 		environment.fog_depth_end = 520.0
@@ -47,9 +52,9 @@ static func ensure_sky(root: Node3D) -> void:
 		environment.glow_bloom = 0.07
 		environment.glow_hdr_threshold = 1.35
 		environment.adjustment_enabled = true
-		environment.adjustment_brightness = 1.00
-		environment.adjustment_contrast = 1.02
-		environment.adjustment_saturation = 1.05
+		environment.adjustment_brightness = 1.02 if mobile_forward_profile else 1.00
+		environment.adjustment_contrast = 1.00 if mobile_forward_profile else 1.02
+		environment.adjustment_saturation = 1.06 if mobile_forward_profile else 1.05
 		if world == null:
 			world = WorldEnvironment.new()
 			world.name = "WorldEnvironment"
@@ -73,7 +78,7 @@ static func ensure_sky(root: Node3D) -> void:
 		root.add_child(key_light)
 	key_light.rotation_degrees = Vector3(-38.0, -32.0, 0.0)
 	key_light.light_color = Color(1.0, 0.94, 0.86)
-	key_light.light_energy = 1.55
+	key_light.light_energy = 1.68 if RenderingServer.get_current_rendering_method() == "mobile" else 1.55
 	key_light.shadow_enabled = true
 	key_light.directional_shadow_max_distance = 92.0
 	key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
