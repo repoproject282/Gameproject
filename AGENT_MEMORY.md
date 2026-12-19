@@ -1201,3 +1201,13 @@
 - Added instrumentation coverage for Samsung sidegesture/Good Lock exclusions and normal app eligibility; corrected the action-loop guard test expectation that failed on prior CI.
 - Validation status at this note: source commit is on `zerotap-ai`; CI run `50517333913` is pending/in progress. No claim of passing emulator tests, APK publication, or physical Samsung Galaxy Z Fold 8 verification.
 - Next verification: inspect CI run `50517333913`; if successful, manually test the installed APK on the Fold 8 for “open ChatGPT → send Continue → read answer → continue task” with the One Hand Operation+ screen not being relaunched.
+
+## ZeroTap specialist-app routing — 2026-12-19
+
+- Source commit `5a23d2640392deb783a45e8b2b68ca815ec90750` updates the local task planner so generic model output `open_app(ChatGPT/GPT/OpenAI/Gemini)` is normalized to the dedicated `ask_chatgpt` or `ask_gemini` handoff action.
+- Dedicated handoff remains responsible for opening the specialist app, entering and submitting the actual prompt, polling for a fresh response, and returning it to the autonomous coordinator. Godot and other ordinary apps continue through `open_app`.
+- The planner prompt now explicitly prohibits generic app-opening/manual typing for ChatGPT and Gemini.
+- Added instrumentation regression tests for ChatGPT/Gemini label classification, normalization and unchanged Godot launches.
+- The previous Samsung gesture exclusion fix passed the full configured GitHub Actions emulator smoke suite and produced debug APK artifact `17321224718` for source commit `cdbb3830adc691f3283fb13b34d43d24a1f9676c`.
+- Validation for this second routing change: commit exists on `zerotap-ai`; no new workflow run/status is visible yet. Do not claim this change is tested or published until CI confirms.
+- Physical Galaxy Z Fold 8 verification remains outstanding.
