@@ -378,28 +378,29 @@ class LocalLanguageModel(
         val failures = mutableListOf<String>()
 
         for ((label, languageBackend, visionBackend) in attempts) {
-            val candidate = Engine(
-                EngineConfig(
-                    modelPath = modelPath,
-                    backend = languageBackend,
-                    visionBackend = visionBackend,
-                    maxNumTokens = LOCAL_MODEL_CONTEXT_TOKENS,
-                    maxNumImages = LOCAL_MODEL_MAX_IMAGES,
-                    cacheDir = cachePath
-                )
-            )
+            var candidate: Engine? = null
             try {
+                candidate = Engine(
+                    EngineConfig(
+                        modelPath = modelPath,
+                        backend = languageBackend,
+                        visionBackend = visionBackend,
+                        maxNumTokens = LOCAL_MODEL_CONTEXT_TOKENS,
+                        maxNumImages = LOCAL_MODEL_MAX_IMAGES,
+                        cacheDir = cachePath
+                    )
+                )
                 candidate.initialize()
                 engine = candidate
                 activeBackendName = label
                 active = this
                 return
             } catch (error: Exception) {
-                failures.add("$label: \${error.localizedMessage ?: error.javaClass.simpleName}")
-                try { candidate.close() } catch (_: Exception) { }
+                failures.add("$label: ${error.localizedMessage ?: error.javaClass.simpleName}")
+                try { candidate?.close() } catch (_: Exception) { }
             } catch (error: LinkageError) {
-                failures.add("$label: \${error.localizedMessage ?: error.javaClass.simpleName}")
-                try { candidate.close() } catch (_: Exception) { }
+                failures.add("$label: ${error.localizedMessage ?: error.javaClass.simpleName}")
+                try { candidate?.close() } catch (_: Exception) { }
             }
         }
 
