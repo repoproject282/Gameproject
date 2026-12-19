@@ -612,7 +612,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     startX = params.x
                     startY = params.y
                     dragging = false
-                    false
+                    true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val deltaX = event.rawX - downRawX
@@ -626,14 +626,18 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         params.x = (startX - deltaX.toInt()).coerceIn(0, maxX)
                         params.y = (startY + deltaY.toInt()).coerceIn(0, maxY)
                         try { windowManager?.updateViewLayout(chip, params) } catch (_: Exception) { }
-                        true
-                    } else false
+                    }
+                    true
                 }
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    val consumedDrag = dragging
+                android.view.MotionEvent.ACTION_UP -> {
+                    val wasDragging = dragging
                     dragging = false
-                    consumedDrag
+                    if (!wasDragging) showPanel()
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    dragging = false
+                    true
                 }
                 else -> false
             }
