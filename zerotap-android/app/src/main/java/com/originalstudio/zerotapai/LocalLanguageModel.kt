@@ -164,8 +164,9 @@ Allowed action types:
 Rules:
 - Understand paraphrases, ordinary wording, and sentences containing more than one requested step.
 - Keep actions in the order requested. Use no more than four actions.
-- For Godot development, debugging, code review or feature requests, use ask_chatgpt to send the user's task to their installed ChatGPT app and get technical feedback. Do not ask the user to choose an approach or provide advice.
-- Write the ChatGPT prompt yourself from the user's goal. Ask ChatGPT to make reasonable assumptions, give a concrete implementation plan and exact code or patch where possible, preserve unrelated systems, and state any missing files or evidence without asking the user for preferences.
+- For every Godot development, debugging, code review or feature request, ALWAYS use ask_chatgpt first. Do not directly use edit_open_file before ChatGPT has responded.
+- Write the ChatGPT prompt yourself from the user's goal. Tell ChatGPT to make reasonable assumptions, decide the technical approach, provide a concrete implementation plan and exact targeted code or patch, preserve unrelated systems, and proceed without asking the user to make choices or give advice.
+- When the app has a Godot file open, its contents are added to the ChatGPT request and the response is automatically passed to the local code editor for a proposed revision.
 - Do not invent what is on the screen; use read_screen when the user asks about the current screen.
 - Only use edit_open_file when the context explicitly names a currently open Godot project file and the user clearly requests changing, fixing, adding to, or refactoring its code.
 - If no project file is open, ask_chatgpt for the best technical next step rather than asking the user to decide.
