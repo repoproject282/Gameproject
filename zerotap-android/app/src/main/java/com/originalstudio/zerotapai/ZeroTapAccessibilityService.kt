@@ -464,6 +464,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyPromptAnchor = ""
         chatGptResultCallback = null
         visionBusy = false
+        VisionPsy2Model.active?.cancelCurrentInference()
         focusedTargetInput?.recycle()
         focusedTargetInput = null
         bubble?.apply {
@@ -1065,17 +1066,25 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     visionExecutor.execute {
                         try {
                             if (!isAutomationCurrent(generation)) return@execute
-                            val description = describeScreenWithFallback(
-                                turboDescribe = TurboVisionModel.active?.let { fastVision ->
-                                    { fastVision.describeScreen(imageBytes) }
-                                },
-                                gemmaDescribe = {
-                                    model.describeImage(
-                                        imageBytes,
-                                        "You are ZeroTap's private on-device screen reader. Describe the visible app, important text, controls, errors, editor state and task context accurately. Do not guess."
-                                    )
-                                }
-                            ).description
+                            val visionPsy2Description = try {
+                                VisionPsy2Model.active?.describeScreen(imageBytes)
+                            } catch (error: Exception) {
+                                if (!isAutomationCurrent(generation)) return@execute
+                                null
+                            }
+                            if (!isAutomationCurrent(generation)) return@execute
+                            val description = visionPsy2Description?.takeIf { it.isNotBlank() }
+                                ?: describeScreenWithFallback(
+                                    turboDescribe = TurboVisionModel.active?.let { fastVision ->
+                                        { fastVision.describeScreen(imageBytes) }
+                                    },
+                                    gemmaDescribe = {
+                                        model.describeImage(
+                                            imageBytes,
+                                            "You are ZeroTap's private on-device screen reader. Describe the visible app, important text, controls, errors, editor state and task context accurately. Do not guess."
+                                        )
+                                    }
+                                ).description
                             if (!isAutomationCurrent(generation)) return@execute
                             mainHandler.post {
                                 if (!isAutomationCurrent(generation)) return@post
