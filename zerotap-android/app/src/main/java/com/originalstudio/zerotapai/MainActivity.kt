@@ -617,7 +617,7 @@ class MainActivity : Activity() {
             }
             "tap_control" -> {
                 val label = action.optString("label").trim()
-                val risky = Regex("delete|remove|purchase|buy|install|uninstall|factory reset|overwrite|save file", RegexOption.IGNORE_CASE).containsMatchIn(label)
+                val risky = Regex("save|delete|remove|purchase|buy|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
                 if (risky) {
                     AlertDialog.Builder(this)
                         .setTitle("Confirm consequential action")
