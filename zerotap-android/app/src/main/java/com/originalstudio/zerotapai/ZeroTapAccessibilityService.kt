@@ -225,6 +225,27 @@ internal fun shouldRememberExternalPackage(
     return ZERO_TAP_NON_TARGET_PACKAGE_FRAGMENTS.none { normalized.contains(it) }
 }
 
+internal class ZeroTapAutomationGate {
+    @Volatile private var generation = 0L
+    @Volatile private var stopped = true
+
+    @Synchronized
+    fun begin(): Long {
+        generation += 1L
+        stopped = false
+        return generation
+    }
+
+    @Synchronized
+    fun stop(): Long {
+        generation += 1L
+        stopped = true
+        return generation
+    }
+
+    fun currentGeneration(): Long = generation
+    fun isCurrent(token: Long): Boolean = !stopped && generation == token
+}
 /**
  * User-enabled Android accessibility bridge.
  * Screen text is queried only on demand; no background capture or upload.
@@ -247,9 +268,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private val visionExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var visionBusy = false
-    @Volatile private var automationStopRequested = false
     @Volatile private var autonomousRunActive = false
+    private val automationGate = ZeroTapAutomationGate()
+    private var chatGptSessionGeneration = 0L
     private var chatGptActive = false
+    private fun isAutomationCurrent(generation: Long): Boolean = automationGate.isCurrent(generation)
     private var chatGptPackageName: String? = null
     private val knownAssistantPackages = mutableSetOf<String>()
     private var chatGptPrompt = ""
@@ -275,6 +298,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (label.contains("ChatGPT", true) || label.contains("Gemini", true)) {
                 knownAssistantPackages.add(app.packageName)
             }
+        }
+        if (getSharedPreferences("zerotap_autonomous_checkpoint", MODE_PRIVATE).getBoolean("in_progress", false)) {
+            autonomousRunActive = true
+            automationGate.begin()
         }
         showFloatingAssistant()
     }
@@ -401,9 +428,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     /** Called when MainActivity begins a new user-authorised autonomous run. */
     fun beginAutonomousRun() {
-        automationStopRequested = false
-        mainHandler.post {
-            autonomousRunActive = true
+        automationGate.begin()
+        autonomousRunActive = true
+        if (bubble == null) {
+            showFloatingAssistant()
+        } else {
             bubble?.apply {
                 text = "STOP"
                 contentDescription = "ZeroTap is running. Tap here to stop all automation immediately."
@@ -416,35 +445,34 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** Cancels delayed assistant handoffs and prevents queued local-model actions. */
+    /** Invalidate queued tasks synchronously so callbacks cannot revive after Stop. */
     fun cancelActiveAutomation() {
-        automationStopRequested = true
+        automationGate.stop()
         autonomousRunActive = false
-        mainHandler.post {
-            chatGptActive = false
-            mainHandler.removeCallbacks(chatGptPollRunnable)
-            chatGptPackageName = null
-            chatGptPrompt = ""
-            chatGptReplyReading = false
-            chatGptReplyPages.clear()
-            chatGptReplyLastPage = null
-            chatGptReplyRepeatedPages = 0
-            chatGptReplyPromptAnchor = ""
-            chatGptResultCallback = null
-            visionBusy = false
-            focusedTargetInput?.recycle()
-            focusedTargetInput = null
-            bubble?.apply {
-                text = activityStatus.take(18)
-                contentDescription = "ZeroTap stopped. Tap to open the assistant."
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0xFF246BCE.toInt())
-                    setStroke(dp(2), 0xFFB8D7FF.toInt())
-                }
+        chatGptActive = false
+        mainHandler.removeCallbacks(chatGptPollRunnable)
+        chatGptSessionGeneration = 0L
+        chatGptPackageName = null
+        chatGptPrompt = ""
+        chatGptReplyReading = false
+        chatGptReplyPages.clear()
+        chatGptReplyLastPage = null
+        chatGptReplyRepeatedPages = 0
+        chatGptReplyPromptAnchor = ""
+        chatGptResultCallback = null
+        visionBusy = false
+        focusedTargetInput?.recycle()
+        focusedTargetInput = null
+        bubble?.apply {
+            text = activityStatus.take(18)
+            contentDescription = "ZeroTap stopped. Tap to open the assistant."
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xFF246BCE.toInt())
+                setStroke(dp(2), 0xFFB8D7FF.toInt())
             }
-            postActivity("Stopped by user")
         }
+        postActivity("Stopped by user")
     }
 
     private fun requestEmergencyStop() {
