@@ -26,6 +26,7 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\bupgrade\s+(plan|account)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bunlock\s+premium\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcard[\s_-]+number\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bcredit[\s_-]+card[\s_-]+number\b""", RegexOption.IGNORE_CASE),
         Regex("""\bsecurity[\s_-]+code\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcvv\b|\bcvc\b""", RegexOption.IGNORE_CASE),
         Regex("""\bexpiry[\s_-]+date\b""", RegexOption.IGNORE_CASE),
