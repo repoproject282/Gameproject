@@ -37,8 +37,8 @@ class MainActivity : Activity() {
             setPadding(0, 18, 0, 24)
         }
         command = TextView(this).apply {
-            text = "Say a command to get started."
-            textSize = 17f
+            text = "Try: read screen, tap Settings, type hello"
+            textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(0, 12, 0, 20)
         }
@@ -54,6 +54,7 @@ class MainActivity : Activity() {
             } else toast("Overlay permission is already enabled")
         })
         root.addView(actionButton("Speak a command") { startVoiceInput() })
+        root.addView(actionButton("Read visible screen text") { runCommand("read screen") })
         root.addView(actionButton("Open Android settings") {
             startActivity(Intent(Settings.ACTION_SETTINGS))
         })
@@ -81,28 +82,39 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == VOICE_REQUEST && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!spoken.isNullOrBlank()) {
-                command.text = "Heard: $spoken"
-                handleSafeCommand(spoken)
-            }
+            if (!spoken.isNullOrBlank()) runCommand(spoken)
         }
     }
 
-    private fun handleSafeCommand(raw: String) {
-        val text = raw.lowercase(Locale.getDefault())
+    private fun runCommand(raw: String) {
+        command.text = "Command: $raw"
+        val service = ZeroTapAccessibilityService.instance
+        val text = raw.trim()
         when {
-            text.contains("go back") || text == "back" -> {
-                ZeroTapAccessibilityService.instance?.performGlobalAction(
-                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK
-                ) ?: toast("Enable ZeroTap accessibility controls first")
+            text.equals("read screen", true) || text.equals("read this screen", true) -> {
+                val result = service?.readVisibleText() ?: "Enable ZeroTap accessibility controls first."
+                command.text = result.take(2500)
             }
-            text.contains("go home") || text == "home" -> {
-                ZeroTapAccessibilityService.instance?.performGlobalAction(
-                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
-                ) ?: toast("Enable ZeroTap accessibility controls first")
+            text.startsWith("type ", true) -> {
+                val value = text.substringAfter(' ')
+                val ok = service?.typeIntoFocusedField(value) == true
+                toast(if (ok) "Text entered" else "No editable field is focused, or this app blocks text entry")
             }
-            text.startsWith("open ") -> openApp(text.removePrefix("open ").trim())
-            else -> toast("MVP: try “go back”, “go home”, or “open [app name]”.")
+            text.startsWith("tap ", true) || text.startsWith("click ", true) -> {
+                val label = text.substringAfter(' ')
+                val ok = service?.clickVisibleText(label) == true
+                toast(if (ok) "Tapped $label" else "Couldn't find an accessible control named $label")
+            }
+            text.contains("go back", true) || text.equals("back", true) -> {
+                service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                    ?: toast("Enable ZeroTap accessibility controls first")
+            }
+            text.contains("go home", true) || text.equals("home", true) -> {
+                service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+                    ?: toast("Enable ZeroTap accessibility controls first")
+            }
+            text.startsWith("open ", true) -> openApp(text.substringAfter(' ').trim())
+            else -> toast("Try: read screen, tap Settings, type hello, go home, or open [app name].")
         }
     }
 
