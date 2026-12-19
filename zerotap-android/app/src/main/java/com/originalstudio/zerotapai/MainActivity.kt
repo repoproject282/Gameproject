@@ -833,38 +833,47 @@ class MainActivity : Activity() {
      * Ask the on-device model for a complete replacement of the selected Godot
      * text file. The result is previewed first and is never saved automatically.
      */
+    private fun reportAiEditBlocker(message: String) {
+        output.text = message
+        if (autonomousInProgress) {
+            autonomousAwaitingSave = false
+            autonomousLastSpecialistReply = message
+            mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
+        }
+    }
+
     private fun prepareAiFileUpdate(instruction: String) {
         val uri = currentDocumentUri
         val name = currentDocumentName
         val model = localModel
         if (uri == null || name.isNullOrBlank() || fileEditor.visibility != View.VISIBLE) {
-            output.text = "Open the Godot script you want to change using Tools, then repeat your request."
+            reportAiEditBlocker("No editable Godot file is open in ZeroTap yet.")
             return
         }
         val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
         if (extension !in GODOT_EDITABLE_EXTENSIONS) {
-            output.text = "AI code changes are limited to Godot scripts, scenes, resources and configuration files."
+            reportAiEditBlocker("This file type cannot be edited by the Godot code workflow.")
             return
         }
         if (model == null) {
-            output.text = "Import and load the local AI model before asking ZeroTap to edit code."
+            reportAiEditBlocker("The local code model is unavailable.")
             return
         }
         val source = fileEditor.text.toString()
         if (source.isBlank()) {
-            output.text = "The selected project file is empty."
+            reportAiEditBlocker("The selected project file is empty.")
             return
         }
         if (source.length > MAX_AI_EDIT_SOURCE_CHARS) {
-            output.text = "This file is too large for one safe AI edit (limit 40,000 characters). Open a smaller script or ask for a narrower section."
+            reportAiEditBlocker("The selected file is larger than the safe editing limit. A smaller targeted file is needed.")
             return
         }
         if (instruction.isBlank()) {
-            output.text = "Tell ZeroTap what you want changed in $name."
+            reportAiEditBlocker("The local planner did not provide a concrete change instruction.")
             return
         }
         if (modelBusy) {
-            output.text = "ZeroTap is already processing a request."
+            reportAiEditBlocker("Another local model operation is still running.")
             return
         }
 
