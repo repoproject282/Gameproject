@@ -449,7 +449,7 @@ class ZeroTapSmokeTest {
             ActivityScenario.launch(MainActivity::class.java).use {
                 onView(withText("Stop running")).perform(scrollTo()).check(matches(isDisplayed())).perform(click())
                 onView(withText(containsString("Stopped by you"))).perform(scrollTo()).check(matches(isDisplayed()))
-                assertFalse("Explicit Stop must clear the active checkpoint", prefs.getBoolean("in_progress", true))
+                assertFalse("Explicit Stop must remove the active checkpoint", prefs.contains("in_progress"))
             }
         } finally {
             prefs.edit().clear().commit()
