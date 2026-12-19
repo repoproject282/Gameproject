@@ -510,14 +510,14 @@ class MainActivity : Activity() {
                     val completePrompt = buildString {
                         append(prompt)
                         if (selectedName != null && selectedSource != null) {
-                            append("\\n\\nThe user has this Godot project file open in ZeroTap: ")
+                            append("\n\nThe user has this Godot project file open in ZeroTap: ")
                             append(selectedName)
                             append(". Use it as the target for specific advice. Do not ask the user for design choices. ")
-                            append("Provide a targeted implementation and exact code changes.\\n")
-                            append("<<<CURRENT_GODOT_FILE>>>\\n")
+                            append("Provide a targeted implementation and exact code changes.\n")
+                            append("<<<CURRENT_GODOT_FILE>>>\n")
                             append(selectedSource.take(9000))
-                            if (selectedSource.length > 9000) append("\\n[File excerpt truncated; do not assume omitted code.]")
-                            append("\\n<<<END_CURRENT_GODOT_FILE>>>")
+                            if (selectedSource.length > 9000) append("\n[File excerpt truncated; do not assume omitted code.]")
+                            append("\n<<<END_CURRENT_GODOT_FILE>>>")
                         }
                     }
                     status.text = "Sending your task to ChatGPT…"
@@ -526,8 +526,8 @@ class MainActivity : Activity() {
                         if (currentDocumentUri != null && selectedName != null && fileEditor.visibility == View.VISIBLE) {
                             prepareAiFileUpdate(
                                 "Implement the user's original request in $selectedName using ChatGPT's technical feedback below. " +
-                                    "Keep the change targeted, preserve unrelated behavior, and resolve the code concretely.\\n\\n" +
-                                    "CHATGPT FEEDBACK:\\n" + feedback
+                                    "Keep the change targeted, preserve unrelated behavior, and resolve the code concretely.\n\n" +
+                                    "CHATGPT FEEDBACK:\n" + feedback
                             )
                         } else {
                             status.text = "ChatGPT feedback received"
