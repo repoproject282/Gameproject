@@ -51,7 +51,12 @@ jobs:
 
       - name: Accept Android SDK licences
         shell: bash
-        run: yes | sdkmanager --licenses || test "$?" -eq 141
+        shell: bash
+        run: |
+          set +e
+          yes | sdkmanager --licenses
+          SDK_STATUS=${PIPESTATUS[1]}
+          exit "$SDK_STATUS"
 
       - name: Install Android SDK packages
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
