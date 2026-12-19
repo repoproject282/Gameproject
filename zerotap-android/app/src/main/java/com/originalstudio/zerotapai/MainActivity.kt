@@ -48,6 +48,15 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentDocumentUri: Uri? = null
     private var currentDocumentName: String? = null
+    private var pendingAutonomousTask: String? = null
+    private var autonomousTask: String = ""
+    private var autonomousLastSpecialistReply: String = ""
+    private var autonomousStep = 0
+    private var autonomousInProgress = false
+    private var autonomousAwaitingSave = false
+    private var autonomousLastAction = ""
+    private var autonomousRepeatedActionCount = 0
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -215,6 +224,28 @@ class MainActivity : Activity() {
             modelStatus.text = "Older text-only model found. Import Gemma 4 E2B for screen vision."
             status.text = "Offline • model update required"
         }
+        acceptTaskIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptTaskIntent(intent)
+    }
+
+    private fun acceptTaskIntent(source: Intent?) {
+        val task = source?.getStringExtra(EXTRA_AUTONOMOUS_TASK)?.trim().orEmpty()
+        if (task.isBlank()) return
+        source?.removeExtra(EXTRA_AUTONOMOUS_TASK)
+        pendingAutonomousTask = task
+        commandInput.setText(task)
+        if (localModel != null) {
+            pendingAutonomousTask = null
+            startAutonomousTask(task)
+        } else {
+            status.text = "Loading local task coordinator…"
+            output.text = "Your task is queued. ZeroTap will start it as soon as Gemma is ready."
+        }
     }
 
     private fun setToolsExpanded(expanded: Boolean) {
@@ -295,7 +326,12 @@ class MainActivity : Activity() {
             runOnUiThread {
                 modelStatus.text = "Local AI: ready • text + vision"
                 status.text = "Ready • private on-device AI"
-                output.text = "ZeroTap can understand full English requests and describe your screen locally."
+                output.text = "ZeroTap is ready to coordinate apps and continue tasks autonomously."
+                val queued = pendingAutonomousTask
+                if (!queued.isNullOrBlank()) {
+                    pendingAutonomousTask = null
+                    startAutonomousTask(queued)
+                }
             }
         } catch (error: Exception) {
             try { candidate?.close() } catch (_: Exception) { }
@@ -427,6 +463,212 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun startAutonomousTask(task: String) {
+        if (task.isBlank()) return
+        if (autonomousInProgress) {
+            output.text = "ZeroTap is already working on a task. It will finish that task before starting another."
+            return
+        }
+        if (localModel == null) {
+            pendingAutonomousTask = task
+            status.text = "Local model required"
+            output.text = "Import and load Gemma 4 once. Your task is queued until the on-device coordinator is ready."
+            return
+        }
+        autonomousTask = task
+        autonomousLastSpecialistReply = ""
+        autonomousStep = 0
+        autonomousInProgress = true
+        autonomousAwaitingSave = false
+        autonomousLastAction = ""
+        autonomousRepeatedActionCount = 0
+        commandInput.setText(task)
+        status.text = "Working autonomously…"
+        output.text = "Starting task. ZeroTap will inspect the current app, choose the next action, and keep going until it is complete or genuinely blocked."
+        advanceAutonomousTask()
+    }
+
+    private fun advanceAutonomousTask() {
+        if (!autonomousInProgress || autonomousAwaitingSave) return
+        if (autonomousStep >= MAX_AUTONOMOUS_STEPS) {
+            finishAutonomousTask("I reached the safe step limit without confirming completion. The last observed screen and actions are shown above; the task has been paused rather than repeating indefinitely.")
+            return
+        }
+        val service = ZeroTapAccessibilityService.instance
+        if (service == null) {
+            finishAutonomousTask("ZeroTap accessibility is not enabled, so I cannot switch apps or inspect their screens.")
+            return
+        }
+        status.text = "Observing the current app • step ${autonomousStep + 1}"
+        val returned = service.returnToLastExternalApp()
+        mainHandler.postDelayed({
+            if (!autonomousInProgress || autonomousAwaitingSave) return@postDelayed
+            service.captureCurrentScreenDescription { screen ->
+                if (!autonomousInProgress || autonomousAwaitingSave) return@captureCurrentScreenDescription
+                if (screen.startsWith("SCREEN_OBSERVATION_ERROR:")) {
+                    finishAutonomousTask("I could not read the current app screen: ${screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim()}")
+                } else {
+                    planAutonomousNextStep(screen)
+                }
+            }
+        }, if (returned) 1000L else 250L)
+    }
+
+    private fun planAutonomousNextStep(screenDescription: String) {
+        val model = localModel ?: run { finishAutonomousTask("The local Gemma model is no longer available."); return }
+        modelBusy = true
+        status.text = "Deciding the next step from what is visible…"
+        aiExecutor.execute {
+            try {
+                val openName = currentDocumentName?.takeIf { currentDocumentUri != null }
+                val openContents = openName?.let { fileEditor.text.toString() }
+                val raw = model.planNextStep(
+                    task = autonomousTask,
+                    screenDescription = screenDescription,
+                    latestAssistantReply = autonomousLastSpecialistReply,
+                    stepNumber = autonomousStep + 1,
+                    openFileName = openName,
+                    openFileContents = openContents
+                )
+                val plan = JSONObject(extractJsonObject(raw))
+                runOnUiThread {
+                    modelBusy = false
+                    executeAutonomousPlan(plan, screenDescription)
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    modelBusy = false
+                    finishAutonomousTask("I could not decide the next safe action: ${error.localizedMessage ?: "local planning failed"}.")
+                }
+            }
+        }
+    }
+
+    private fun executeAutonomousPlan(plan: JSONObject, screenDescription: String) {
+        if (!autonomousInProgress) return
+        val reply = plan.optString("reply", "").trim()
+        val actions = plan.optJSONArray("actions") ?: JSONArray()
+        if (plan.optBoolean("done", false) || actions.length() == 0) {
+            finishAutonomousTask(reply.ifBlank { "The coordinator reports that the task is complete." })
+            return
+        }
+        val action = actions.optJSONObject(0)
+        if (action == null) { finishAutonomousTask("The local planner returned an invalid next action."); return }
+        val type = action.optString("type")
+        val argument = when (type) {
+            "open_app" -> action.optString("app")
+            "ask_chatgpt", "ask_gemini" -> action.optString("prompt")
+            "tap_control" -> action.optString("label")
+            "type_text" -> action.optString("text")
+            "edit_open_file" -> action.optString("instruction")
+            else -> ""
+        }
+        val fingerprint = "$type:$argument"
+        if (fingerprint == autonomousLastAction) autonomousRepeatedActionCount++
+        else { autonomousLastAction = fingerprint; autonomousRepeatedActionCount = 0 }
+        if (autonomousRepeatedActionCount >= 3) {
+            finishAutonomousTask("I detected the same action repeating without progress. I stopped to avoid getting stuck in a loop.")
+            return
+        }
+        autonomousStep++
+        val service = ZeroTapAccessibilityService.instance
+        when (type) {
+            "ask_chatgpt", "ask_gemini" -> {
+                if (service == null) { finishAutonomousTask("Accessibility disconnected before I could contact the specialist app."); return }
+                val prompt = action.optString("prompt").ifBlank { autonomousTask }
+                val handoffPrompt = buildString {
+                    append("Continue this user goal autonomously: ").append(autonomousTask).append("\n\n")
+                    append("Current screen observed locally by ZeroTap:\n").append(screenDescription.take(8000)).append("\n\n")
+                    append("Task-specific request for you:\n").append(prompt)
+                    append("\n\nUse the supplied screen context. Do not ask the user for information that is already visible. Give concrete next steps or a direct answer.")
+                }
+                status.text = if (type == "ask_gemini") "Consulting Gemini…" else "Consulting ChatGPT…"
+                output.text = "The specialist is helping with the current step. ZeroTap will inspect the app again after the reply and continue the task."
+                val callback: (String) -> Unit = { result ->
+                    autonomousLastSpecialistReply = result.take(12000)
+                    if (result.startsWith("ZEROTAP_ERROR:")) {
+                        status.text = "Recovering from app handoff issue…"
+                    } else {
+                        status.text = "Specialist replied • continuing"
+                    }
+                    mainHandler.postDelayed({ advanceAutonomousTask() }, 900)
+                }
+                if (type == "ask_gemini") service.delegateToGemini(handoffPrompt, callback)
+                else service.delegateToChatGpt(handoffPrompt, callback)
+            }
+            "open_app" -> {
+                val result = openApp(action.optString("app"))
+                autonomousLastSpecialistReply = result
+                status.text = result
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 1000)
+            }
+            "tap_control" -> {
+                val label = action.optString("label").trim()
+                val risky = Regex("delete|remove|purchase|buy|install|uninstall|factory reset|overwrite|save file", RegexOption.IGNORE_CASE).containsMatchIn(label)
+                if (risky) {
+                    AlertDialog.Builder(this)
+                        .setTitle("Confirm consequential action")
+                        .setMessage("ZeroTap wants to tap “$label”. This could change or remove data.")
+                        .setNegativeButton("Cancel") { _, _ -> finishAutonomousTask("Paused because the consequential action was not approved.") }
+                        .setPositiveButton("Continue") { _, _ ->
+                            val ok = service?.clickVisibleText(label) == true
+                            autonomousLastSpecialistReply = if (ok) "Tapped $label." else "The visible control $label could not be tapped."
+                            mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                        }.show()
+                } else {
+                    val ok = label.isNotBlank() && service?.clickVisibleText(label) == true
+                    autonomousLastSpecialistReply = if (ok) "Tapped $label." else "Could not find or tap the visible control: $label."
+                    mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                }
+            }
+            "type_text" -> {
+                val value = action.optString("text")
+                val ok = value.isNotEmpty() && service?.typeIntoFocusedField(value) == true
+                autonomousLastSpecialistReply = if (ok) "Entered the requested text into the focused field." else "No focused text field accepted the requested text."
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+            }
+            "go_back" -> {
+                val ok = service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) == true
+                autonomousLastSpecialistReply = if (ok) "Went back." else "Back action was unavailable."
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+            }
+            "go_home" -> {
+                val ok = service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) == true
+                autonomousLastSpecialistReply = if (ok) "Went to Home." else "Home action was unavailable."
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+            }
+            "wait" -> {
+                val delay = action.optLong("milliseconds", 1000L).coerceIn(300L, 5000L)
+                autonomousLastSpecialistReply = "Waited ${delay}ms for the screen to update."
+                mainHandler.postDelayed({ advanceAutonomousTask() }, delay)
+            }
+            "read_screen" -> {
+                autonomousLastSpecialistReply = screenDescription
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 250)
+            }
+            "edit_open_file" -> {
+                if (currentDocumentUri == null || currentDocumentName.isNullOrBlank()) {
+                    autonomousLastSpecialistReply = "No project file is open in ZeroTap yet. The visible screen did not expose a selected editable source file."
+                    mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
+                } else {
+                    autonomousAwaitingSave = true
+                    prepareAiFileUpdate(action.optString("instruction").ifBlank { autonomousTask })
+                }
+            }
+            "respond" -> finishAutonomousTask(action.optString("text").ifBlank { reply })
+            else -> finishAutonomousTask("The planner selected an action ZeroTap does not support yet: $type.")
+        }
+    }
+
+    private fun finishAutonomousTask(message: String) {
+        autonomousInProgress = false
+        autonomousAwaitingSave = false
+        autonomousTask = ""
+        autonomousLastSpecialistReply = ""
+        status.text = "Task paused or complete"
+        output.text = message
+    }
+
     private fun runCommand(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
@@ -436,29 +678,7 @@ class MainActivity : Activity() {
                 it.substringAfterLast('.', "").lowercase(Locale.ROOT) in GODOT_EDITABLE_EXTENSIONS
         }
         if (activeModel != null) {
-            if (modelBusy) {
-                output.text = "ZeroTap is already processing a request."
-                return
-            }
-            modelBusy = true
-            status.text = "Understanding your request locally…"
-            output.text = "Thinking on this phone…"
-            aiExecutor.execute {
-                try {
-                    val rawPlan = activeModel.understand(text, openGodotFile)
-                    val plan = JSONObject(extractJsonObject(rawPlan))
-                    runOnUiThread {
-                        modelBusy = false
-                        executeModelPlan(plan)
-                    }
-                } catch (error: Exception) {
-                    runOnUiThread {
-                        modelBusy = false
-                        status.text = "Local AI error"
-                        output.text = "I couldn't process that request: ${error.localizedMessage ?: "unknown error"}"
-                    }
-                }
-            }
+            startAutonomousTask(text)
             return
         }
         runBasicCommand(text)
@@ -784,6 +1004,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_AUTONOMOUS_TASK = "com.originalstudio.zerotapai.EXTRA_AUTONOMOUS_TASK"
+        private const val MAX_AUTONOMOUS_STEPS = 16
         private const val FILE_OPEN_REQUEST = 4103
         private const val MODEL_OPEN_REQUEST = 4104
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
