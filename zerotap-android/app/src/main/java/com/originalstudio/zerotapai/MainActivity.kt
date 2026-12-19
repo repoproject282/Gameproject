@@ -314,7 +314,7 @@ class MainActivity : Activity() {
     private fun loadTurboModelOnWorker(modelFile: File) {
         var candidate: TurboVisionModel? = null
         try {
-            candidate = TurboVisionModel(applicationContext, modelFile, File(cacheDir, "fastvlm-gpu")).also { it.initialize() }
+            candidate = TurboVisionModel(modelFile, File(cacheDir, "fastvlm-gpu")).also { it.initialize() }
             val previous = turboVisionModel
             turboVisionModel = candidate
             previous?.close()
