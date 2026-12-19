@@ -101,64 +101,54 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 setStroke(dp(1), 0xFF568BD2.toInt())
             }
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
         header.addView(TextView(this).apply {
-            text = "ZEROTAP • QUICK CONTROL"
-            textSize = 13f
+            text = "ZEROTAP"
+            textSize = 16f
             setTextColor(0xFF8DBBFF.toInt())
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         header.addView(makeButton("×") { hidePanel() })
         root.addView(header)
 
-        root.addView(makeButton("READ THIS APP'S SCREEN") {
-            panelResult?.text = readVisibleText().take(5000)
-        })
-        root.addView(makeButton("OCR THIS SCREEN (OFFLINE)") { readScreenWithOcr() })
-        root.addView(makeButton("ASK LOCAL AI ABOUT SCREEN") { readScreenWithVision() })
         typeInput = EditText(this).apply {
-            hint = "Text or code to type into the app"
+            hint = "What would you like me to do?"
+            textSize = 16f
             setTextColor(0xFFFFFFFF.toInt())
             setHintTextColor(0xFF9AAAC0.toInt())
             setBackgroundColor(0xFF29364A.toInt())
             minLines = 2
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            maxLines = 4
+            gravity = Gravity.TOP or Gravity.START
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                    runPanelCommand()
+                    true
+                } else false
+            }
         }
-        root.addView(typeInput)
-        root.addView(makeButton("TYPE INTO FOCUSED FIELD") {
-            val value = typeInput?.text?.toString().orEmpty()
-            panelResult?.text = if (value.isNotEmpty() && typeIntoFocusedField(value)) "Text entered." else "Focus an editable field in the app first, then try again."
-        })
-        tapInput = EditText(this).apply {
-            hint = "Accessible button or control label"
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFF9AAAC0.toInt())
-            setSingleLine(true)
-            setBackgroundColor(0xFF29364A.toInt())
-        }
-        root.addView(tapInput)
-        root.addView(makeButton("TAP MATCHING CONTROL") {
-            val label = tapInput?.text?.toString().orEmpty()
-            panelResult?.text = if (label.isNotBlank() && clickVisibleText(label)) "Tapped: $label" else "Couldn't find that accessible control."
-        })
-        root.addView(makeButton("GO BACK") {
-            performGlobalAction(GLOBAL_ACTION_BACK)
-            panelResult?.text = "Back action sent."
-        })
+        root.addView(typeInput, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(8) })
+
+        root.addView(makeButton("Run") { runPanelCommand() }.apply {
+            textSize = 15f
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(8) })
+
         panelResult = TextView(this).apply {
-            text = "Keep this panel open over ChatGPT, Gemini, or Godot."
-            textSize = 12f
+            text = "Try: “Read this screen” or “Open Godot”."
+            textSize = 13f
             setTextColor(0xFFE4EAF4.toInt())
-            setPadding(0, dp(10), 0, dp(6))
+            setPadding(dp(2), dp(10), dp(2), dp(4))
         }
         root.addView(panelResult)
-        root.addView(makeButton("COPY RESULT TO CLIPBOARD") {
-            val value = panelResult?.text?.toString().orEmpty()
-            if (value.isNotBlank()) {
-                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("ZeroTap screen text", value))
-                panelResult?.text = "Copied result to clipboard."
-            }
-        })
+
         val params = WindowManager.LayoutParams(
             dp(320), WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -172,6 +162,108 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         windowManager?.addView(root, params)
         panel = root
         panelLayoutParams = params
+    }
+
+    private fun runPanelCommand() {
+        val request = typeInput?.text?.toString()?.trim().orEmpty()
+        if (request.isBlank()) {
+            panelResult?.text = "Type a request first."
+            return
+        }
+        val screenRequest = Regex(
+            ".*\\b(read|look at|describe|explain|what is on|what's on|analyse|analyze|understand)\\b.*\\b(screen|this|here|display)\\b.*",
+            RegexOption.IGNORE_CASE
+        ).matches(request) || request.equals("read screen", true) ||
+            request.equals("read this app", true) || request.equals("what is on my screen", true)
+
+        if (screenRequest) {
+            if (LocalLanguageModel.active != null) readScreenWithVision()
+            else readScreenWithOcr()
+            return
+        }
+
+        val model = LocalLanguageModel.active
+        if (model == null) {
+            panelResult?.text = when {
+                request.startsWith("type ", true) -> {
+                    val value = request.substringAfter(' ')
+                    if (typeIntoFocusedField(value)) "Text entered." else "Focus a text field before opening ZeroTap."
+                }
+                request.startsWith("tap ", true) || request.startsWith("click ", true) -> {
+                    val label = request.substringAfter(' ')
+                    if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label."
+                }
+                request.equals("back", true) || request.equals("go back", true) -> {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                    "Went back."
+                }
+                else -> "Import the local AI model to understand full English requests."
+            }
+            return
+        }
+        if (visionBusy) {
+            panelResult?.text = "ZeroTap is already working. Please wait."
+            return
+        }
+        visionBusy = true
+        panelResult?.text = "Thinking on this phone…"
+        visionExecutor.execute {
+            try {
+                val raw = model.understand(request)
+                val json = raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1)
+                val plan = org.json.JSONObject(json)
+                val actions = plan.optJSONArray("actions") ?: org.json.JSONArray()
+                val results = mutableListOf<String>()
+                val reply = plan.optString("reply", "").trim()
+                for (i in 0 until actions.length()) {
+                    val action = actions.optJSONObject(i) ?: continue
+                    when (action.optString("type")) {
+                        "read_screen" -> results.add(readVisibleText())
+                        "type_text" -> {
+                            val value = action.optString("text")
+                            results.add(if (typeIntoFocusedField(value)) "Text entered." else "No focused text field found.")
+                        }
+                        "tap_control" -> {
+                            val label = action.optString("label")
+                            results.add(if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label.")
+                        }
+                        "go_back" -> {
+                            performGlobalAction(GLOBAL_ACTION_BACK)
+                            results.add("Went back.")
+                        }
+                        "go_home" -> {
+                            performGlobalAction(GLOBAL_ACTION_HOME)
+                            results.add("Went home.")
+                        }
+                        "open_app" -> {
+                            val wanted = action.optString("app")
+                            val apps = packageManager.getInstalledApplications(0)
+                            val match = apps.firstOrNull {
+                                packageManager.getApplicationLabel(it).toString().contains(wanted, true)
+                            }
+                            val launch = match?.let { packageManager.getLaunchIntentForPackage(it.packageName) }
+                            if (launch != null) {
+                                launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(launch)
+                                results.add("Opened $wanted.")
+                            } else results.add("Couldn't find app $wanted.")
+                        }
+                        "respond" -> results.add(action.optString("text"))
+                    }
+                }
+                val answer = (listOf(reply) + results).filter { it.isNotBlank() }
+                    .joinToString("\\n\\n").ifBlank { "I'm not sure what action to take." }
+                mainHandler.post {
+                    visionBusy = false
+                    panelResult?.text = answer.take(10000)
+                }
+            } catch (error: Exception) {
+                mainHandler.post {
+                    visionBusy = false
+                    panelResult?.text = "Couldn't understand that: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+        }
     }
 
     private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
