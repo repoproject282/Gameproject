@@ -63,8 +63,11 @@ internal fun normalizeAssistantLaunchAction(modelOutput: String, fallbackPrompt:
  */
 internal fun buildSpecialistGuidanceContext(guidance: String, latestActionResult: String): String = buildString {
     if (guidance.isNotBlank()) {
+        if (guidance.startsWith("CHATGPT_CONTEXT_INCOMPLETE:")) {
+            append("WARNING: The latest ChatGPT reply was not fully captured after scrolling. Do not treat it as complete guidance; request a concise, self-contained restatement from ChatGPT before relying on missing details.\n")
+        }
         append("LATEST SPECIALIST REVIEW / INSTRUCTIONS (authoritative guidance; preserve its opening and final next-step instruction):\n")
-        append(compactPlannerText(guidance, 1250)).append("\n\n")
+        append(compactPlannerText(guidance, 2200)).append("\n\n")
     }
     if (latestActionResult.isNotBlank() && latestActionResult != guidance) {
         append("LATEST ZEROTAP ACTION RESULT (new evidence, not a replacement for the specialist guidance):\n")

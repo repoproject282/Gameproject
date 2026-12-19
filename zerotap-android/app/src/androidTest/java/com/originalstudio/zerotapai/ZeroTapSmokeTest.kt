@@ -509,6 +509,27 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun fullScrolledChatGptReplyMarkerAndExpandedGuidanceReachCoordinator() {
+        val guidance = "CHATGPT_FULL_REPLY_CAPTURED: " +
+            "GPT opening instruction. " + "Implementation detail. ".repeat(100) +
+            "FINAL NEXT STEP: run the visual test."
+        val context = buildSpecialistGuidanceContext(guidance, "Screenshot review complete.")
+        assertTrue(context.contains("CHATGPT_FULL_REPLY_CAPTURED"))
+        assertTrue(context.length > 1250)
+        assertTrue(context.contains("FINAL NEXT STEP: run the visual test."))
+        assertTrue(context.contains("Screenshot review complete."))
+    }
+
+    @Test
+    fun incompleteScrolledChatGptReplyRequiresFullRestatement() {
+        val guidance = "CHATGPT_CONTEXT_INCOMPLETE: Only the visible tail was read."
+        val context = buildSpecialistGuidanceContext(guidance, "Do not edit yet.")
+        assertTrue(context.contains("not fully captured"))
+        assertTrue(context.contains("self-contained restatement"))
+        assertTrue(context.contains("CHATGPT_CONTEXT_INCOMPLETE"))
+    }
+
+    @Test
     fun chatGptReplyPagesAreMergedFromTopToBottomAndDeduplicated() {
         val prompt = "Continue the user goal and create the isolated holographic foil test."
         val pagesBottomToTop = listOf(
