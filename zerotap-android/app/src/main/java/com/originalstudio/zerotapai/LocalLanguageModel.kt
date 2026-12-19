@@ -114,6 +114,8 @@ internal fun downsampleJpegForContext(imageBytes: ByteArray, maxDimension: Int =
 
 internal const val LOCAL_MODEL_CONTEXT_TOKENS = 8192
 internal const val LOCAL_MODEL_MAX_IMAGES = 1
+// Leave room for the local planner's JSON action within Gemma's fixed context window.
+internal const val LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS = 256
 
 /** Prefer the accelerated backend but retain a reliable CPU route for incompatible devices. */
 internal fun localBackendPreferenceOrder(): List<String> =
@@ -459,7 +461,7 @@ class LocalLanguageModel(
                     topP = 0.9,
                     temperature = 0.2
                 ),
-                maxOutputToken = 512
+                maxOutputToken = LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS
             )
         )
         return try {
