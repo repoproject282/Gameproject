@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 7d8ae791aca9eb83990ebdb29d2de846cf28d1c8
+- Memory checkpoint base SHA: 47cd7e24e19ef45ab208c9d666c9c7ea32c7b651
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1198,3 +1198,10 @@
 - On development HEAD 29e18f432f65, repaired three editor parse blockers: city street prop loading no longer hard-preloads optional ModKit GLBs and creates procedural placeholders when their Git LFS payloads are unavailable; campaign destination QA comparison now has an explicit bool type; KinemIQ manifest directory entry is declared in function scope before both directory scans.
 - The two ModKit GLB repository entries are Git LFS pointer files (crate object SHA-256 ac0db53157216c7818a9a117e6874522e2ab764e59b32165adf3b1092167b2c8, size 22,464; debris object SHA-256 ab143b62862e2127758f56461930f628a626957fb89fbeb225a4893e5074d36d, size 78,740). Actual LFS payload availability and visual appearance remain unverified; fallback geometry keeps editor startup from being blocked by missing objects.
 - Repair commits: ee2924d (city prop fallback), 35914a6 (campaign QA type), 29e18f4 (manifest scope), 7d8ae79 (detect unhydrated LFS pointers before attempting GLB import). Godot headless CI and Android ARM64 debug APK workflows were queued on the resulting development HEAD; results pending at memory update time. Do not claim editor runtime or Fold 8 validation until evidenced.
+
+
+## Godot editor delivery follow-up — 2026-12-19
+- Exact current source HEAD before this checkpoint: 47cd7e24e19ef45ab208c9d666c9c7ea32c7b651. The ModKit street prop loader now checks the first 40 bytes for a Git LFS pointer before calling ResourceLoader.load; missing or unhydrated source models use the procedural fallback without attempting to parse a pointer as glTF.
+- Godot CI run 50544474753 on 47cd7e24e19e was interrupted during project import by a subsequent workflow rerun targeting an older SHA; no failure from the current GDScript changes was established. The memory audit passed. The APK run 50544474752 was likewise cancelled before export. Do not claim a complete exact-HEAD pass or a new APK until a fresh run completes.
+- android-apk.yml creates a complete, LFS-hydrated source archive and APK bundle after Godot 4.8 import and ARM64 export. This is the preferred editor-ready delivery because a plain GitHub source ZIP may contain LFS pointers rather than the model payloads.
+- Latest editor readiness remains: source parse repairs committed; import/launch on older pre-LFS-guard source had succeeded in CI, while the latest exact-HEAD import, gameplay self-tests and fresh Android ARM64 export remain to be rerun without interrupting current workflows. No physical Fold 8 validation claim.
