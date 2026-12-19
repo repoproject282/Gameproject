@@ -242,6 +242,9 @@ class MainActivity : Activity() {
         }
         setContentView(outerScroll)
 
+        val restoredTaskCheckpoint = restoreAutonomousCheckpoint()
+        restoreSelectedProjectFile()
+
         val savedModel = File(File(filesDir, "zerotap"), "assistant.litertlm")
         if (savedModel.exists() && savedModel.length() >= MIN_MULTIMODAL_MODEL_BYTES) {
             loadLocalModel(savedModel)
@@ -251,7 +254,7 @@ class MainActivity : Activity() {
         }
         val savedTurbo = File(File(filesDir, "zerotap"), "fastvlm-gpu.litertlm")
         if (savedTurbo.exists() && savedTurbo.length() >= MIN_TURBO_MODEL_BYTES) loadTurboModel(savedTurbo)
-        acceptTaskIntent(intent)
+        if (!restoredTaskCheckpoint) acceptTaskIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -411,10 +414,20 @@ class MainActivity : Activity() {
                 modelStatus.text = "Local AI: ready • text + vision"
                 status.text = "Ready • private on-device AI"
                 output.text = "ZeroTap is ready to coordinate apps and continue tasks autonomously."
-                val queued = pendingAutonomousTask
-                if (!queued.isNullOrBlank()) {
-                    pendingAutonomousTask = null
-                    startAutonomousTask(queued)
+                if (autonomousInProgress && autonomousTask.isNotBlank()) {
+                    if (autonomousAwaitingSave) {
+                        output.text = "Recovered task and unsaved edit. Review the restored file, then confirm Save file to continue."
+                    } else {
+                        output.text = "Recovered task. Re-reading the current app before continuing."
+                        mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
+                    }
+                } else {
+                    val queued = pendingAutonomousTask
+                    if (!queued.isNullOrBlank()) {
+                        pendingAutonomousTask = null
+                        clearPendingAutonomousTask()
+                        startAutonomousTask(queued)
+                    }
                 }
             }
         } catch (error: Exception) {
@@ -459,13 +472,19 @@ class MainActivity : Activity() {
             aiUndoContent = null
             undoAiButton.visibility = View.GONE
             toast("File saved")
-            // After an approved save, switch back to the app the user was
-            // working in (normally Godot) so they can inspect the updated file.
+            pendingEditDraftFile().delete()
+            getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit().remove(KEY_DRAFT_URI).apply()
+            val resumeAfterSave = autonomousInProgress && autonomousAwaitingSave
+            if (resumeAfterSave) {
+                autonomousAwaitingSave = false
+                autonomousNeedsGptReview = true
+                persistAutonomousCheckpoint()
+            }
+            // Return to Godot only after the write has completed, then review
+            // the fresh screen in ChatGPT before planning another iteration.
             mainHandler.postDelayed({
                 ZeroTapAccessibilityService.instance?.returnToLastExternalApp()
-                if (autonomousInProgress && autonomousAwaitingSave) {
-                    autonomousAwaitingSave = false
-                    autonomousNeedsGptReview = true
+                if (resumeAfterSave && autonomousInProgress) {
                     status.text = "Saved • checking Godot and sending results to GPT…"
                     mainHandler.postDelayed({ advanceAutonomousTask() }, 850)
                 }
@@ -489,9 +508,27 @@ class MainActivity : Activity() {
             }
             currentDocumentUri = uri
             currentDocumentName = name
+            getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
+                .putString(KEY_DOCUMENT_URI, uri.toString())
+                .putString(KEY_DOCUMENT_NAME, name)
+                .apply()
             aiUndoContent = null
             undoAiButton.visibility = View.GONE
-            fileEditor.setText(contents)
+            val pendingDraft = pendingEditDraftFile()
+            val savedDraftUri = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
+                .getString(KEY_DRAFT_URI, null)
+            if (autonomousAwaitingSave && pendingDraft.exists() && savedDraftUri == uri.toString()) {
+                fileEditor.setText(pendingDraft.readText(Charsets.UTF_8))
+                output.text = "Restored the approved, unsaved edit for $name. Review it and confirm Save file to continue."
+            } else {
+                if (autonomousAwaitingSave && savedDraftUri != uri.toString()) {
+                    autonomousAwaitingSave = false
+                    autonomousLastSpecialistReply = "The previous unsaved draft belonged to a different file. The selected source file was reloaded; prepare the edit again before saving."
+                    pendingDraft.delete()
+                    persistAutonomousCheckpoint()
+                }
+                fileEditor.setText(contents)
+            }
             fileLabel.text = "Editing: $name"
             fileLabel.visibility = View.VISIBLE
             fileEditor.visibility = View.VISIBLE
@@ -562,6 +599,7 @@ class MainActivity : Activity() {
         }
         if (localModel == null) {
             pendingAutonomousTask = task
+            persistPendingAutonomousTask(task)
             status.text = "Local model required"
             output.text = "Import and load Gemma 4 once. Your task is queued until the on-device coordinator is ready."
             return
@@ -573,15 +611,117 @@ class MainActivity : Activity() {
         autonomousAwaitingSave = false
         autonomousNeedsGptReview = false
         autonomousLastAppliedChangeSummary = ""
+        autonomousStartedAtMs = System.currentTimeMillis()
         autonomousActionGuard.reset()
+        clearPendingAutonomousTask()
+        persistAutonomousCheckpoint()
         commandInput.setText(task)
         status.text = "Working autonomously…"
         output.text = "Starting task. ZeroTap will inspect the current app, choose the next action, and keep going until it is complete or genuinely blocked."
         advanceAutonomousTask()
     }
 
+    private fun persistPendingAutonomousTask(task: String) {
+        getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_PENDING_TASK, task)
+            .apply()
+    }
+
+    private fun clearPendingAutonomousTask() {
+        getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
+            .remove(KEY_PENDING_TASK)
+            .apply()
+    }
+
+    private fun persistAutonomousCheckpoint() {
+        if (!autonomousInProgress || autonomousTask.isBlank()) return
+        getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_TASK, autonomousTask)
+            .putInt(KEY_STEP, autonomousStep)
+            .putString(KEY_LAST_REPLY, autonomousLastSpecialistReply.take(12000))
+            .putBoolean(KEY_IN_PROGRESS, true)
+            .putBoolean(KEY_AWAITING_SAVE, autonomousAwaitingSave)
+            .putBoolean(KEY_NEEDS_GPT_REVIEW, autonomousNeedsGptReview)
+            .putString(KEY_LAST_CHANGE, autonomousLastAppliedChangeSummary)
+            .putLong(KEY_STARTED_AT, autonomousStartedAtMs)
+            .apply()
+    }
+
+    private fun clearAutonomousCheckpoint() {
+        getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
+            .remove(KEY_TASK)
+            .remove(KEY_STEP)
+            .remove(KEY_LAST_REPLY)
+            .remove(KEY_IN_PROGRESS)
+            .remove(KEY_AWAITING_SAVE)
+            .remove(KEY_NEEDS_GPT_REVIEW)
+            .remove(KEY_LAST_CHANGE)
+            .remove(KEY_STARTED_AT)
+            .remove(KEY_DRAFT_URI)
+            .apply()
+    }
+
+    private fun restoreAutonomousCheckpoint(): Boolean {
+        val prefs = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
+        val task = prefs.getString(KEY_TASK, null)?.takeIf { it.isNotBlank() }
+        if (task == null || !prefs.getBoolean(KEY_IN_PROGRESS, false)) {
+            pendingAutonomousTask = prefs.getString(KEY_PENDING_TASK, null)
+            return false
+        }
+        autonomousTask = task
+        autonomousStep = prefs.getInt(KEY_STEP, 0).coerceIn(0, MAX_AUTONOMOUS_STEPS)
+        autonomousLastSpecialistReply = prefs.getString(KEY_LAST_REPLY, "").orEmpty()
+        autonomousInProgress = true
+        autonomousAwaitingSave = prefs.getBoolean(KEY_AWAITING_SAVE, false)
+        autonomousNeedsGptReview = prefs.getBoolean(KEY_NEEDS_GPT_REVIEW, false)
+        autonomousLastAppliedChangeSummary = prefs.getString(KEY_LAST_CHANGE, "").orEmpty()
+        autonomousStartedAtMs = prefs.getLong(KEY_STARTED_AT, System.currentTimeMillis())
+        autonomousActionGuard.reset()
+        commandInput.setText(task)
+        status.text = "Recovered task checkpoint • loading local model"
+        output.text = if (autonomousAwaitingSave) {
+            "ZeroTap recovered an approved edit that still needs your Save file confirmation. Reopening the selected project file and restoring its draft."
+        } else {
+            "ZeroTap recovered your unfinished task at step $autonomousStep. It will re-read the current screen before deciding what to do next."
+        }
+        return true
+    }
+
+    private fun restoreSelectedProjectFile() {
+        val uri = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
+            .getString(KEY_DOCUMENT_URI, null) ?: return
+        try {
+            loadProjectFile(Uri.parse(uri))
+        } catch (error: Exception) {
+            output.text = "The saved project-file permission is no longer available. Reopen the required file from Tools and setup. Task progress is preserved."
+        }
+    }
+
+    private fun pendingEditDraftFile(): File {
+        val directory = File(filesDir, "zerotap")
+        if (!directory.exists()) directory.mkdirs()
+        return File(directory, "autonomous-edit.pending")
+    }
+
+    private fun writePendingEditDraft(contents: String): Boolean {
+        return try {
+            val target = pendingEditDraftFile()
+            val temporary = File(target.parentFile, target.name + ".tmp")
+            temporary.writeText(contents, Charsets.UTF_8)
+            if (target.exists() && !target.delete()) throw IllegalStateException("Could not replace recovery draft.")
+            if (!temporary.renameTo(target)) {
+                temporary.copyTo(target, overwrite = true)
+                temporary.delete()
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun advanceAutonomousTask() {
         if (!autonomousInProgress || autonomousAwaitingSave) return
+        persistAutonomousCheckpoint()
         if (autonomousStep >= MAX_AUTONOMOUS_STEPS) {
             finishAutonomousTask("I reached the safe step limit without confirming completion. The last observed screen and actions are shown above; the task has been paused rather than repeating indefinitely.")
             return
@@ -683,6 +823,7 @@ class MainActivity : Activity() {
             return
         }
         autonomousStep++
+        persistAutonomousCheckpoint()
         val service = ZeroTapAccessibilityService.instance
         when (type) {
             "ask_chatgpt", "ask_gemini" -> {
@@ -706,6 +847,7 @@ class MainActivity : Activity() {
                 output.text = "The specialist is helping with the current step. ZeroTap will inspect the app again after the reply and continue the task."
                 val callback: (String) -> Unit = { result ->
                     autonomousLastSpecialistReply = result.take(12000)
+                    persistAutonomousCheckpoint()
                     if (result.startsWith("ZEROTAP_ERROR:")) {
                         status.text = "Recovering from app handoff issue…"
                     } else {
@@ -787,6 +929,10 @@ class MainActivity : Activity() {
         autonomousLastAppliedChangeSummary = ""
         autonomousTask = ""
         autonomousLastSpecialistReply = ""
+        autonomousStep = 0
+        autonomousStartedAtMs = 0L
+        clearAutonomousCheckpoint()
+        pendingEditDraftFile().delete()
         status.text = "Task paused or complete"
         output.text = message
     }
@@ -1057,11 +1203,19 @@ class MainActivity : Activity() {
                 if (autonomousInProgress) finishAutonomousTask("The proposed file edit was declined. The task was paused without saving.")
             }
             .setPositiveButton("Apply to editor") { _, _ ->
+                if (!writePendingEditDraft(updated)) {
+                    toast("Could not save a recovery copy of this edit. The file was not changed.")
+                    return@setPositiveButton
+                }
                 aiUndoContent = original
                 fileEditor.setText(updated)
                 undoAiButton.visibility = View.VISIBLE
                 autonomousLastAppliedChangeSummary = summary.ifBlank { "Applied the proposed targeted change to $name." }
                 autonomousAwaitingSave = true
+                getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
+                    .putString(KEY_DRAFT_URI, currentDocumentUri?.toString())
+                    .apply()
+                persistAutonomousCheckpoint()
                 setToolsExpanded(true)
                 output.text = "AI changes are in the editor only. Review them, then press Save file and confirm to write $name. The autonomous task will resume after that approved save."
                 status.text = "Review required • Not saved"
@@ -1135,7 +1289,13 @@ class MainActivity : Activity() {
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
 
+    override fun onPause() {
+        if (autonomousInProgress) persistAutonomousCheckpoint()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        if (autonomousInProgress) persistAutonomousCheckpoint()
         aiExecutor.execute {
             try { localModel?.close() } catch (_: Exception) { }
             localModel = null
@@ -1146,7 +1306,20 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_AUTONOMOUS_TASK = "com.originalstudio.zerotapai.EXTRA_AUTONOMOUS_TASK"
-        private const val MAX_AUTONOMOUS_STEPS = 32
+        private const val MAX_AUTONOMOUS_STEPS = 120
+        private const val AUTONOMOUS_PREFS = "zerotap_autonomous_checkpoint"
+        private const val KEY_TASK = "task"
+        private const val KEY_PENDING_TASK = "pending_task"
+        private const val KEY_STEP = "step"
+        private const val KEY_LAST_REPLY = "last_specialist_reply"
+        private const val KEY_IN_PROGRESS = "in_progress"
+        private const val KEY_AWAITING_SAVE = "awaiting_save"
+        private const val KEY_NEEDS_GPT_REVIEW = "needs_gpt_review"
+        private const val KEY_LAST_CHANGE = "last_applied_change"
+        private const val KEY_STARTED_AT = "started_at"
+        private const val KEY_DOCUMENT_URI = "document_uri"
+        private const val KEY_DOCUMENT_NAME = "document_name"
+        private const val KEY_DRAFT_URI = "draft_uri"
         private const val FILE_OPEN_REQUEST = 4103
         private const val MODEL_OPEN_REQUEST = 4104
         private const val TURBO_MODEL_OPEN_REQUEST = 4105

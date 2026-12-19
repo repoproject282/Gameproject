@@ -31,6 +31,31 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun activeTaskCheckpointSurvivesActivityRecreation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("zerotap_autonomous_checkpoint", android.content.Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("task", "Continue the ZeroTap recovery smoke test.")
+            .putInt("step", 9)
+            .putString("last_specialist_reply", "Last verified action completed.")
+            .putBoolean("in_progress", true)
+            .putBoolean("awaiting_save", false)
+            .putBoolean("needs_gpt_review", false)
+            .putLong("started_at", System.currentTimeMillis())
+            .commit()
+
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                onView(withText(containsString("recovered your unfinished task at step 9")))
+                    .check(matches(isDisplayed()))
+                onView(withHint("Tell ZeroTap what to do…")).check(matches(isDisplayed()))
+            }
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
     fun setupPanelShowsModelImportAndScreenControls() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Tools and setup  ▾")).perform(click())
