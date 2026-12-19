@@ -69,6 +69,85 @@ internal fun buildSpecialistGuidanceContext(guidance: String, latestActionResult
     }
 }
 
+
+/** Trim model context without losing the beginning or end of an important instruction. */
+internal fun compactPlannerText(value: String, maxChars: Int): String {
+    if (maxChars <= 0 || value.isBlank()) return ""
+    if (value.length <= maxChars) return value
+    val marker = "\n[…middle context trimmed…]\n"
+    if (maxChars <= marker.length) return value.take(maxChars)
+    val available = maxChars - marker.length
+    val head = (available * 2) / 3
+    return value.take(head) + marker + value.takeLast(available - head)
+}
+
+/** Detect LiteRT-LM context exhaustion even when it is wrapped by another exception. */
+internal fun isLiteRtContextWindowExhaustion(error: Throwable): Boolean {
+    val visited = HashSet<Throwable>()
+    var current: Throwable? = error
+    while (current != null && visited.add(current)) {
+        val message = current.message.orEmpty().uppercase()
+        if (
+            "RESOURCE_EXHAUSTED" in message ||
+            "NOT ENOUGH SPACE LEFT IN THE CONTEXT WINDOW" in message ||
+            "CONTEXT WINDOW" in message ||
+            "MAXIMUM NUMBER OF TOKENS" in message
+        ) return true
+        current = current.cause
+    }
+    return false
+}
+
+/**
+ * A planner turn is intentionally stateless: only this bounded task snapshot is
+ * sent to a new LiteRT conversation. Full source is passed to the edit model only
+ * after the planner selects a targeted edit action.
+ */
+internal fun buildBoundedPlannerMessage(
+    task: String,
+    screenDescription: String,
+    latestAssistantReply: String,
+    stepNumber: Int,
+    openFileName: String? = null,
+    openFileContents: String? = null,
+    projectFilesSummary: String? = null,
+    compact: Boolean = false
+): String = buildString {
+    val taskLimit = if (compact) 500 else 900
+    val screenLimit = if (compact) 750 else 1800
+    val guidanceLimit = if (compact) 1100 else 2200
+    val projectLimit = if (compact) 350 else 900
+    val sourcePreviewLimit = if (compact) 0 else 700
+
+    append("ACTIVE USER GOAL (preserve across app switches and iterations):\n")
+    append(compactPlannerText(task, taskLimit)).append("\n\n")
+    append("AUTONOMOUS STEP: ").append(stepNumber).append("\n")
+    append("FRESH CURRENT SCREEN OBSERVATION:\n")
+    append(compactPlannerText(screenDescription, screenLimit)).append("\n\n")
+    if (latestAssistantReply.isNotBlank()) {
+        append("LATEST GPT/GEMINI GUIDANCE AND ACTION RESULT (follow the guidance unless fresh evidence makes it unsafe/impossible):\n")
+        append(compactPlannerText(latestAssistantReply, guidanceLimit)).append("\n\n")
+    }
+    if (!projectFilesSummary.isNullOrBlank()) {
+        append("GODOT PROJECT FILE INDEX (paths only; use exact existing paths):\n")
+        append(compactPlannerText(projectFilesSummary, projectLimit)).append("\n\n")
+    }
+    if (!openFileName.isNullOrBlank()) {
+        append("CURRENTLY OPEN PROJECT FILE: ").append(openFileName).append("\n")
+        append("The full source is available to the separate file-edit step; do not require it to be repeated.\n")
+        if (sourcePreviewLimit > 0 && !openFileContents.isNullOrBlank()) {
+            append("SHORT SOURCE PREVIEW (not the complete file):\n")
+            append(compactPlannerText(openFileContents, sourcePreviewLimit)).append("\n")
+        }
+    }
+    append("Choose the single best next action from the evidence; do not repeat completed steps. ")
+    append("After each action ZeroTap observes the screen again. Return exactly one JSON object: ")
+    append("{\"done\":boolean,\"reply\":string,\"actions\":[{\"type\":string,...}]}. ")
+    append("Use one action unless done=true; for completion return no actions. ")
+    append("Never ask for information already visible. Keep following GPT's latest concrete recommendation. ")
+    append("For Godot, use existing indexed paths, isolate test assets, make focused changes, and do not claim runtime success without observing it.")
+}
+
 internal data class ExplicitSpecialistDirective(
     val actionType: String,
     val prompt: String
@@ -234,7 +313,7 @@ class LocalLanguageModel(
         active = this
     }
 
-    /** Plan one step of a persistent task using the latest locally observed screen. */
+    /** Plan one step with fresh bounded context; old observations never accumulate in LiteRT history. */
     @Synchronized
     fun planNextStep(
         task: String,
@@ -245,40 +324,54 @@ class LocalLanguageModel(
         openFileContents: String? = null,
         projectFilesSummary: String? = null
     ): String {
-        val activeConversation = conversation
-            ?: throw IllegalStateException("The local AI model has not finished loading.")
-        val message = buildString {
-            append("ACTIVE USER GOAL (keep working toward this until complete):\n")
-            append(task).append("\n\n")
-            append("AUTONOMOUS STEP: ").append(stepNumber).append("\n")
-            append("CURRENT APP SCREEN, analysed locally on this phone:\n")
-            append(screenDescription.take(10000)).append("\n\n")
-            if (latestAssistantReply.isNotBlank()) {
-                append("LATEST SPECIALIST GUIDANCE AND ACTION OUTCOME:\n")
-                append(latestAssistantReply.take(12000)).append("\n\n")
-                append("You MUST preserve and follow the specialist recommendation above. Do not replace it with a different plan just because an intermediate action occurred. If it names a file or concrete action, carry it out unless fresh evidence proves it unsafe or impossible; report any blocker back to ChatGPT.\n\n")
-            }
-            if (!projectFilesSummary.isNullOrBlank()) {
-                append("GODOT PROJECT FILE INDEX (existing relative paths; source files only):\n")
-                append(projectFilesSummary.take(9000)).append("\n\n")
-            }
-            if (!openFileName.isNullOrBlank()) {
-                append("CURRENTLY OPEN PROJECT FILE: ").append(openFileName).append("\n")
-                if (!openFileContents.isNullOrBlank()) {
-                    append("CURRENT FILE CONTENTS (source of truth):\n")
-                    append(openFileContents.take(12000)).append("\n")
+        val primaryMessage = buildBoundedPlannerMessage(
+            task, screenDescription, latestAssistantReply, stepNumber,
+            openFileName, openFileContents, projectFilesSummary, compact = false
+        )
+        val modelOutput = try {
+            sendFreshPlanningTurn(primaryMessage)
+        } catch (error: Exception) {
+            if (!isLiteRtContextWindowExhaustion(error)) throw error
+
+            // A fresh conversation removes prior turns. Retry once with a smaller
+            // snapshot so unusually long screen/GPT context cannot end the task.
+            val compactMessage = buildBoundedPlannerMessage(
+                task, screenDescription, latestAssistantReply, stepNumber,
+                openFileName, openFileContents, projectFilesSummary, compact = true
+            )
+            try {
+                sendFreshPlanningTurn(compactMessage)
+            } catch (retryError: Exception) {
+                if (isLiteRtContextWindowExhaustion(retryError)) {
+                    throw IllegalStateException(
+                        "The local planner still reached its context limit after a fresh compact retry. The task context was not discarded; retry the same step after the model becomes available.",
+                        retryError
+                    )
                 }
+                throw retryError
             }
-            append("Decide the single best next action from the visible evidence. Do not repeat completed steps. ")
-            append("If the visible screen already contains the needed answer or information, use it instead of asking the user. ")
-            append("After every action ZeroTap will inspect the screen again and ask you to plan the next step. ")
-            append("Return exactly one JSON object: {\"done\":boolean,\"reply\":string,\"actions\":[{\"type\":string,...}]}. ")
-            append("Use exactly one action unless done=true. For a finished task return done=true and no actions. ")
-            append("Never ask the user for advice, preferences, or information already visible on screen. ")
-            append("Only report a genuine blocker when the answer cannot be observed or safely inferred. Never mark done while specialist instructions remain uncompleted.")
         }
-        val modelOutput = activeConversation.sendMessage(message).contents.toString()
         return enforceExplicitSpecialistHandoff(modelOutput, task, stepNumber)
+    }
+
+    /** Each decision starts with an empty conversation so previous turns cannot fill the context window. */
+    private fun sendFreshPlanningTurn(message: String): String {
+        val planningConversation = engine.createConversation(
+            ConversationConfig(
+                systemInstruction = Contents.of(PLANNING_SYSTEM_INSTRUCTION),
+                samplerConfig = SamplerConfig(
+                    topK = 20,
+                    topP = 0.9,
+                    temperature = 0.2
+                ),
+                maxOutputToken = 512
+            )
+        )
+        return try {
+            planningConversation.sendMessage(message).contents.toString()
+        } finally {
+            planningConversation.close()
+        }
     }
 
     /** Legacy single-request entry point retained for fallback compatibility. */
@@ -358,6 +451,23 @@ class LocalLanguageModel(
         @Volatile
         var active: LocalLanguageModel? = null
             private set
+
+        const val PLANNING_SYSTEM_INSTRUCTION = """
+You are ZeroTap's on-device Android task coordinator. Continue one user goal across observe → decide → act → observe cycles. GPT is the technical lead for reasoning and review; you are the phone/app operator. Preserve the latest GPT recommendation and active task while switching apps.
+
+Return exactly one JSON object, no Markdown:
+{"done":false,"reply":"brief status","actions":[{"type":"open_app","app":"Godot"}]}
+
+Choose exactly one action per cycle. Allowed types: open_app (installed non-specialist app), ask_chatgpt, ask_gemini, read_screen, type_text, tap_control, go_back, go_home, wait, edit_open_file, list_project_files, open_project_file, respond. Use the arguments appropriate to each action.
+
+Rules:
+- Do not ask for information already visible in the screen, project index, task, or specialist reply. Never claim an action succeeded without observed confirmation.
+- Consult ChatGPT first for Godot development. Use ask_chatgpt/ask_gemini for specialist handoffs; never launch those apps as ordinary apps. Keep GPT's concrete next instruction active across navigation and edits.
+- For Godot, inspect the selected project and exact file index before choosing paths. Prefer an isolated test folder and original assets. Edit only a focused existing/open text file; preview changes. Saving/overwriting requires the user's confirmation. A saved file is not proof of runtime success: return to Godot, run/inspect the result, and report actual evidence to GPT for review.
+- File sharing: prefer ChatGPT attachments, then Dropbox's normal UI, then Chrome/GitHub UI. For GitHub use only repoproject282/Gameproject branch zerotap-ai and agent-handoffs/<short-task-name>/. Verify branch, file path and commit. Never use main, change repository visibility, or upload secrets, personal documents or unrelated files.
+- Do not delete data, change sharing visibility, install/uninstall apps, or submit consequential actions without user approval. If a true blocker remains, preserve the task context and explain the precise blocker.
+- Set done=true only when the goal is evidenced complete or safe progress is genuinely blocked. Otherwise continue with one practical next action.
+""";
 
         const val ACTION_SYSTEM_INSTRUCTION = """
 You are ZeroTap's on-device autonomous task coordinator. You control an Android accessibility assistant that can switch between apps, inspect screens locally, type, tap, navigate, and consult ChatGPT or Gemini by using their normal apps.

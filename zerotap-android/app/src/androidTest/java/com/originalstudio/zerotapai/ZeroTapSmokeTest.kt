@@ -314,4 +314,58 @@ class ZeroTapSmokeTest {
     }
 
 
+
+    @Test
+    fun plannerPromptIsBoundedAndPreservesImportantContextEnds() {
+        val goal = "START " + "goal ".repeat(500) + "KEEP THIS FINAL REQUIREMENT"
+        val screen = "SCREEN_START " + "screen ".repeat(500) + "SCREEN_END"
+        val guidance = "GPT_START " + "guidance ".repeat(500) + "GPT_NEXT_ACTION"
+        val prompt = buildBoundedPlannerMessage(
+            task = goal,
+            screenDescription = screen,
+            latestAssistantReply = guidance,
+            stepNumber = 12,
+            openFileName = "agent_test_holofoil/holofoil_material.gdshader",
+            openFileContents = "SOURCE ".repeat(500),
+            projectFilesSummary = "PROJECT ".repeat(500)
+        )
+        assertTrue("Planner message must remain safely bounded", prompt.length < 8000)
+        assertTrue(prompt.contains("START"))
+        assertTrue(prompt.contains("KEEP THIS FINAL REQUIREMENT"))
+        assertTrue(prompt.contains("GPT_NEXT_ACTION"))
+        assertTrue(prompt.contains("agent_test_holofoil/holofoil_material.gdshader"))
+        assertTrue(prompt.contains("SHORT SOURCE PREVIEW"))
+        assertFalse(prompt.contains("SOURCE ".repeat(500)))
+    }
+
+    @Test
+    fun compactPlannerRetryFurtherReducesPromptWithoutDroppingTaskOrGptGuidance() {
+        val prompt = buildBoundedPlannerMessage(
+            task = "Create the holographic foil test material.",
+            screenDescription = "Visible editor error and open app context.",
+            latestAssistantReply = "GPT says inspect renderer, create isolated shader scene and run it.",
+            stepNumber = 4,
+            openFileName = "agent_test_holofoil/holofoil_material.gdshader",
+            openFileContents = "shader source".repeat(500),
+            projectFilesSummary = "res://agent_test_holofoil/holofoil_test.tscn",
+            compact = true
+        )
+        assertFalse(prompt.contains("SHORT SOURCE PREVIEW"))
+        assertTrue(prompt.contains("Create the holographic foil test material."))
+        assertTrue(prompt.contains("GPT says inspect renderer"))
+        assertTrue(prompt.contains("agent_test_holofoil/holofoil_test.tscn"))
+        assertTrue(prompt.length < 4000)
+    }
+
+    @Test
+    fun liteRtContextWindowExhaustionIsRecognizedThroughWrappedCause() {
+        val error = IllegalStateException(
+            "Planner call failed",
+            IllegalStateException("RESOURCE_EXHAUSTED: Not enough space left in the context window")
+        )
+        assertTrue(isLiteRtContextWindowExhaustion(error))
+        assertFalse(isLiteRtContextWindowExhaustion(IllegalStateException("GPU backend unavailable")))
+    }
+
+
 }
