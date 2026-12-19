@@ -531,7 +531,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptActive = true
         chatGptPackageName = app.packageName
         knownAssistantPackages.add(app.packageName)
-        chatGptPrompt = prompt.take(20000)
+        chatGptPrompt = compactPlannerText(prompt, 20000)
         chatGptResultCallback = onComplete
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""

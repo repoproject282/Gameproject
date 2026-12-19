@@ -509,6 +509,18 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun longChatGptHandoffPreservesOriginalGoalAndFinalInstructions() {
+        val prompt = "ORIGINAL USER GOAL: build and visually test the holofoil material.\n" +
+            "SCREEN AND FILE MIDDLE: " + "temporary context ".repeat(3000) +
+            "\nFINAL REVIEW REQUEST: inspect the actual result and recommend the next improvement."
+        val bounded = compactPlannerText(prompt, 20000)
+        assertTrue(bounded.length <= 20000)
+        assertTrue(bounded.startsWith("ORIGINAL USER GOAL:"))
+        assertTrue(bounded.contains("FINAL REVIEW REQUEST: inspect the actual result"))
+        assertTrue(bounded.contains("middle context trimmed"))
+    }
+
+    @Test
     fun turboScreenPerceptionUsesGemmaFallbackWhenTurboThrows() {
         var gemmaCalls = 0
         val result = describeScreenWithFallback(
