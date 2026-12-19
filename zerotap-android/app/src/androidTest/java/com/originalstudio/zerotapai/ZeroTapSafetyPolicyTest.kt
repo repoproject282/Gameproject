@@ -16,8 +16,22 @@ class ZeroTapSafetyPolicyTest {
 
     @Test
     fun blocksCheckoutScreenEvenWhenTargetButtonLooksHarmless() {
-        assertTrue(ZeroTapSafetyPolicy.isRestrictedScreen("Checkout\nPayment method\nContinue"))
-        assertTrue(ZeroTapSafetyPolicy.isRestrictedScreen("Card number\nExpiry date\nSecurity code"))
+        listOf(
+            "Checkout\nPayment method\nContinue",
+            "Card number\nExpiry date\nSecurity code",
+            "Buy now\nContinue",
+            "Purchase\nContinue",
+            "Pay\nContinue",
+            "Subscribe\nContinue",
+            "Order now\nContinue",
+            "Book now\nContinue",
+            "Get Premium\nContinue",
+            "Free trial\nContinue",
+            "Upgrade plan\nContinue",
+            "Donate\nContinue"
+        ).forEach { screen ->
+            assertTrue("Expected to block restricted screen: $screen", ZeroTapSafetyPolicy.isRestrictedScreen(screen))
+        }
     }
 
     @Test
