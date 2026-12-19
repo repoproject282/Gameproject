@@ -379,6 +379,10 @@ class MainActivity : Activity() {
             // working in (normally Godot) so they can inspect the updated file.
             mainHandler.postDelayed({
                 ZeroTapAccessibilityService.instance?.returnToLastExternalApp()
+                if (autonomousInProgress && autonomousAwaitingSave) {
+                    autonomousAwaitingSave = false
+                    mainHandler.postDelayed({ advanceAutonomousTask() }, 850)
+                }
             }, 450)
         } catch (error: Exception) {
             output.text = "Save failed: ${error.localizedMessage ?: "unknown error"}"
@@ -673,10 +677,6 @@ class MainActivity : Activity() {
         val text = raw.trim()
         if (text.isEmpty()) return
         val activeModel = localModel
-        val openGodotFile = currentDocumentName?.takeIf {
-            fileEditor.visibility == View.VISIBLE &&
-                it.substringAfterLast('.', "").lowercase(Locale.ROOT) in GODOT_EDITABLE_EXTENSIONS
-        }
         if (activeModel != null) {
             startAutonomousTask(text)
             return
@@ -883,7 +883,12 @@ class MainActivity : Activity() {
                 runOnUiThread {
                     modelBusy = false
                     status.text = "Ready • Local AI"
+                    autonomousAwaitingSave = false
                     output.text = "Couldn't prepare a safe code change: ${error.localizedMessage ?: "unknown error"}"
+                    if (autonomousInProgress) {
+                        autonomousLastSpecialistReply = output.text.toString()
+                        mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
+                    }
                 }
             }
         }
@@ -926,11 +931,17 @@ class MainActivity : Activity() {
                 aiUndoContent = original
                 fileEditor.setText(updated)
                 undoAiButton.visibility = View.VISIBLE
+                autonomousAwaitingSave = true
                 setToolsExpanded(true)
-                output.text = "AI changes are in the editor only. Review them, then press Save file and confirm to write $name."
+                output.text = "AI changes are in the editor only. Review them, then press Save file and confirm to write $name. The autonomous task will resume after that approved save."
                 status.text = "Review required • Not saved"
             }
             .create()
+        dialog.setOnCancelListener {
+            if (autonomousInProgress && !autonomousAwaitingSave) {
+                finishAutonomousTask("The proposed file edit was declined. The rest of the task was paused.")
+            }
+        }
         dialog.show()
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.92f).toInt(),
