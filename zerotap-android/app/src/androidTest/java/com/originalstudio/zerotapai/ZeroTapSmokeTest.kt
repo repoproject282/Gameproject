@@ -468,4 +468,27 @@ class ZeroTapSmokeTest {
     }
 
 
+
+    @Test
+    fun localGemmaHasAnExplicitEightKContextAndSingleImageBudget() {
+        assertEquals(8192, LOCAL_MODEL_CONTEXT_TOKENS)
+        assertEquals(1, LOCAL_MODEL_MAX_IMAGES)
+    }
+
+    @Test
+    fun localModelPrefersGpuAndFallsBackThroughCpuWithoutChangingModels() {
+        assertEquals(listOf("GPU+GPU", "CPU+GPU", "CPU+CPU"), localBackendPreferenceOrder())
+    }
+
+    @Test
+    fun plannerNeverEndsAnAutonomousRunWhenOneMilestoneIsComplete() {
+        val planner = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        val action = LocalLanguageModel.ACTION_SYSTEM_INSTRUCTION
+        assertTrue(planner.contains("NEVER set done=true"))
+        assertTrue(planner.contains("Stop running"))
+        assertTrue(action.contains("does not end a user-started run"))
+        assertTrue(action.contains("do not end the run"))
+    }
+
+
 }

@@ -33,7 +33,7 @@ dependencies {
     // Bundled on-device text recognition; no cloud OCR requests at runtime.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Local LLM runtime. The model is imported by the user and is never bundled or downloaded by ZeroTap.
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.20.0")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
 
     // Instrumented smoke tests run on an Android emulator before an APK is published.
     androidTestImplementation("androidx.test:runner:1.6.2")

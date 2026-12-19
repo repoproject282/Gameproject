@@ -111,6 +111,14 @@ internal fun downsampleJpegForContext(imageBytes: ByteArray, maxDimension: Int =
     }
 }
 
+
+internal const val LOCAL_MODEL_CONTEXT_TOKENS = 8192
+internal const val LOCAL_MODEL_MAX_IMAGES = 1
+
+/** Prefer the accelerated backend but retain a reliable CPU route for incompatible devices. */
+internal fun localBackendPreferenceOrder(): List<String> =
+    listOf("GPU+GPU", "CPU+GPU", "CPU+CPU")
+
 internal const val MAX_LOCAL_EDIT_SOURCE_CHARS = 4000
 internal const val MAX_LOCAL_EDIT_INSTRUCTION_CHARS = 1200
 
@@ -211,7 +219,7 @@ internal fun buildBoundedPlannerMessage(
     append("Choose the single best next action from the evidence; do not repeat completed steps. ")
     append("After each action ZeroTap observes the screen again. Return exactly one JSON object: ")
     append("{\"done\":boolean,\"reply\":string,\"actions\":[{\"type\":string,...}]}. ")
-    append("Use one action unless done=true; for completion return no actions. ")
+    append("Use one action. NEVER set done=true for a user-started autonomous run. A completed request is a milestone: GPT must choose the next useful verification or closely related improvement. Continue until the user presses Stop running. ")
     append("Never ask for information already visible. Keep following GPT's latest concrete recommendation. ")
     append("For Godot, use existing indexed paths, isolate test assets, make focused changes, and do not claim runtime success without observing it.")
 }
@@ -342,19 +350,63 @@ class LocalLanguageModel(
         }
     }
 
-    private val engine = Engine(
-        EngineConfig(
-            modelPath = modelFile.absolutePath,
-            backend = Backend.CPU(),
-            visionBackend = Backend.GPU(),
-            cacheDir = cacheDirectory.absolutePath
-        )
-    )
+    private val modelPath = modelFile.absolutePath
+    private val cachePath = cacheDirectory.absolutePath
+
+    @Volatile
+    private var engine: Engine? = null
+
+    @Volatile
+    var activeBackendName: String = "Not initialized"
+        private set
+
     @Synchronized
     fun initialize() {
-        engine.initialize()
-        active = this
+        if (engine != null) return
+
+        val attempts = listOf(
+            Triple("GPU+GPU", Backend.GPU(), Backend.GPU()),
+            Triple("CPU+GPU", Backend.CPU(), Backend.GPU()),
+            Triple("CPU+CPU", Backend.CPU(), Backend.CPU())
+        )
+        val failures = mutableListOf<String>()
+
+        for ((label, languageBackend, visionBackend) in attempts) {
+            val candidate = Engine(
+                EngineConfig(
+                    modelPath = modelPath,
+                    backend = languageBackend,
+                    visionBackend = visionBackend,
+                    maxNumTokens = LOCAL_MODEL_CONTEXT_TOKENS,
+                    maxNumImages = LOCAL_MODEL_MAX_IMAGES,
+                    cacheDir = cachePath
+                )
+            )
+            try {
+                candidate.initialize()
+                engine = candidate
+                activeBackendName = label
+                active = this
+                return
+            } catch (error: Exception) {
+                failures.add("$label: \${error.localizedMessage ?: error.javaClass.simpleName}")
+                try { candidate.close() } catch (_: Exception) { }
+            } catch (error: LinkageError) {
+                failures.add("$label: \${error.localizedMessage ?: error.javaClass.simpleName}")
+                try { candidate.close() } catch (_: Exception) { }
+            }
+        }
+
+        activeBackendName = "Unavailable"
+        throw IllegalStateException(
+            "Gemma could not initialize on GPU or CPU. " + failures.joinToString(" | "),
+            null
+        )
     }
+
+    private fun requireEngine(): Engine =
+        engine ?: throw IllegalStateException("The local Gemma engine is not initialized.")
+
 
     /** Plan one step with fresh bounded context; old observations never accumulate in LiteRT history. */
     @Synchronized
@@ -399,7 +451,7 @@ class LocalLanguageModel(
 
     /** Each decision starts with an empty conversation so previous turns cannot fill the context window. */
     private fun sendFreshPlanningTurn(message: String): String {
-        val planningConversation = engine.createConversation(
+        val planningConversation = requireEngine().createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(PLANNING_SYSTEM_INSTRUCTION),
                 samplerConfig = SamplerConfig(
@@ -430,7 +482,7 @@ class LocalLanguageModel(
     }
 
     private fun sendFreshActionTurn(message: String): String {
-        val actionConversation = engine.createConversation(
+        val actionConversation = requireEngine().createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(PLANNING_SYSTEM_INSTRUCTION),
                 samplerConfig = SamplerConfig(topK = 20, topP = 0.9, temperature = 0.2),
@@ -465,7 +517,7 @@ class LocalLanguageModel(
             append("Do not invent project files, node paths, class names or dependencies. ")
             append("If you cannot safely make the requested targeted change from this file alone, return the original file unchanged and explain why in summary.")
         }
-        val editConversation = engine.createConversation(
+        val editConversation = requireEngine().createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(FILE_EDIT_SYSTEM_INSTRUCTION),
                 samplerConfig = SamplerConfig(topK = 20, topP = 0.9, temperature = 0.1),
@@ -516,7 +568,7 @@ class LocalLanguageModel(
     }
 
     private fun sendFreshVisionTurn(imageBytes: ByteArray, prompt: String): String {
-        val visionTurn = engine.createConversation(
+        val visionTurn = requireEngine().createConversation(
             ConversationConfig(
                 systemInstruction = Contents.of(VISION_SYSTEM_INSTRUCTION),
                 samplerConfig = SamplerConfig(topK = 32, topP = 0.9, temperature = 0.2),
@@ -538,7 +590,10 @@ class LocalLanguageModel(
     @Synchronized
     override fun close() {
         if (active === this) active = null
-        engine.close()
+        val activeEngine = engine
+        engine = null
+        activeEngine?.close()
+        activeBackendName = "Not initialized"
     }
 
     companion object {
@@ -561,7 +616,7 @@ Rules:
 - File sharing: prefer a normal ChatGPT attachment, then use Dropbox's installed app UI and Android document picker. Verify the exact filename and completed upload/download before claiming success. Never change a private/restricted file to an anyone-with-the-link setting, delete files, or change sharing permissions without explicit user approval.
 - If Dropbox cannot complete the transfer, use Chrome and GitHub UI as the fallback. Use only repoproject282/Gameproject branch zerotap-ai and agent-handoffs/<short-task-name>/. Verify the branch, exact path and commit. The repository is public: upload only task files intended for public review; never upload credentials, tokens, personal documents or unrelated files. Never use main.
 - Do not delete data, change sharing visibility, install/uninstall apps, or submit consequential actions without user approval. If a true blocker remains, preserve the task context and explain the precise blocker.
-- Set done=true only when the goal is evidenced complete or safe progress is genuinely blocked. Otherwise continue with one practical next action.
+- NEVER set done=true for a user-started autonomous run. Treat completion of the requested feature as a milestone, report its evidence to GPT, request the next useful verification or closely related improvement, and continue until the user presses Stop running. A true temporary blocker pauses and retries with the saved checkpoint.
 """;
 
         const val ACTION_SYSTEM_INSTRUCTION = """
@@ -589,7 +644,7 @@ Allowed next actions:
 
 Rules:
 - Choose exactly one next action per cycle. ZeroTap will inspect the screen again after the action; use the next cycle to decide what to do next.
-- Continue until the user's goal is achieved. Set done=true only when the work is actually complete, or when a real blocker prevents safe progress.
+- This coordinator does not end a user-started run. Treat goal completion as a milestone, ask ChatGPT for the next useful verification or closely related improvement, and continue until the user presses Stop running. A genuine temporary blocker pauses and retries without clearing the task checkpoint.
 - Do not ask the user for information, advice, or preferences when the current screen, visible app content, prior replies, or open project file already contains the answer.
 - Read visible dialog text, errors, filenames, buttons, editor content and model replies. Use that information to resolve ordinary workflow questions yourself.
 - For Godot development tasks, run an iterative development cycle rather than a one-shot answer: ask ChatGPT for the next useful feature or improvement, translate its recommendation into one focused change in the correct project file, apply and save that approved change, return to Godot, and inspect the fresh screen for visible results, errors or regressions.
@@ -619,7 +674,7 @@ Rules:
 - For normal navigation, opening apps, reading visible information, typing task-related text and switching apps, proceed without unnecessary confirmation.
 - Never claim an action succeeded unless ZeroTap's action result or the next screen confirms it.
 - If an action fails, inspect the new screen and choose a reasonable recovery action instead of immediately asking the user.
-- If there is genuinely no safe or observable way forward, set done=true and explain the exact blocker briefly.
+- If a permission, app availability or device-level blocker prevents progress, report the exact blocker, keep the task checkpoint and wait/retry; do not end the run or discard GPT guidance. The user can press Stop running at any time.
 - Output only the JSON object.
 """
 
