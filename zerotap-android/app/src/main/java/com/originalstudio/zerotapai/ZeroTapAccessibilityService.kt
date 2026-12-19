@@ -240,7 +240,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             // send that message verbatim. Do not send the instruction describing
             // the automation itself, and do not add a screen-analysis preamble.
             val directMessage = Regex(
-                """\\btype\\s+["“']?(.+?)["”']?\\s+(?:into|in)\\s+(?:it|chat ?gpt|gpt|the chat|the conversation)\\b""",
+                """\btype\s+["“']?(.+?)["”']?\s+(?:into|in)\s+(?:it|chat ?gpt|gpt|the chat|the conversation)\b""",
                 RegexOption.IGNORE_CASE
             ).find(request)?.groupValues?.getOrNull(1)?.trim()?.trim('"', '\'', '“', '”')
 
