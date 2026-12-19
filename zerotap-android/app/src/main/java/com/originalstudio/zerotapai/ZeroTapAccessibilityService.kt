@@ -246,7 +246,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     private val visionExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var visionBusy = false
+    @Volatile private var visionBusy = false
+    @Volatile private var automationStopRequested = false
+    @Volatile private var autonomousRunActive = false
     private var chatGptActive = false
     private var chatGptPackageName: String? = null
     private val knownAssistantPackages = mutableSetOf<String>()
@@ -362,8 +364,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             activityHistory.add("$stamp  $safeMessage")
             while (activityHistory.size > 60) activityHistory.removeAt(0)
             bubble?.apply {
-                text = safeMessage.take(18)
-                contentDescription = "ZeroTap activity: $safeMessage. Tap to view the activity log."
+                text = if (autonomousRunActive || chatGptActive || visionBusy) "STOP" else safeMessage.take(18)
+                contentDescription = if (autonomousRunActive || chatGptActive || visionBusy) {
+                    "ZeroTap is running. Tap here to stop all automation immediately."
+                } else {
+                    "ZeroTap activity: $safeMessage. Tap to view the activity log."
+                }
             }
             panelActivityLog?.text = activityHistory.takeLast(20).joinToString("\n")
             if (bubble == null && panel == null) showFloatingAssistant()
@@ -393,22 +399,101 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Called when MainActivity begins a new user-authorised autonomous run. */
+    fun beginAutonomousRun() {
+        automationStopRequested = false
+        mainHandler.post {
+            autonomousRunActive = true
+            bubble?.apply {
+                text = "STOP"
+                contentDescription = "ZeroTap is running. Tap here to stop all automation immediately."
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xFFC62828.toInt())
+                    setStroke(dp(2), 0xFFFFCDD2.toInt())
+                }
+            }
+        }
+    }
+
+    /** Cancels delayed assistant handoffs and prevents queued local-model actions. */
+    fun cancelActiveAutomation() {
+        automationStopRequested = true
+        autonomousRunActive = false
+        mainHandler.post {
+            chatGptActive = false
+            mainHandler.removeCallbacks(chatGptPollRunnable)
+            chatGptPackageName = null
+            chatGptPrompt = ""
+            chatGptReplyReading = false
+            chatGptReplyPages.clear()
+            chatGptReplyLastPage = null
+            chatGptReplyRepeatedPages = 0
+            chatGptReplyPromptAnchor = ""
+            chatGptResultCallback = null
+            visionBusy = false
+            focusedTargetInput?.recycle()
+            focusedTargetInput = null
+            bubble?.apply {
+                text = activityStatus.take(18)
+                contentDescription = "ZeroTap stopped. Tap to open the assistant."
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xFF246BCE.toInt())
+                    setStroke(dp(2), 0xFFB8D7FF.toInt())
+                }
+            }
+            postActivity("Stopped by user")
+        }
+    }
+
+    private fun requestEmergencyStop() {
+        cancelActiveAutomation()
+        panel?.let { safeRemoveView(it) }
+        panel = null
+        panelLayoutParams = null
+        panelResult = null
+        panelActivityLog = null
+        typeInput = null
+        tapInput = null
+        showFloatingAssistant()
+        val stopIntent = Intent(this, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_STOP_AUTONOMOUS_TASK
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        try {
+            startActivity(stopIntent)
+        } catch (_: Exception) {
+            postActivity("Emergency stop requested. Open ZeroTap to confirm the stopped state.")
+        }
+    }
+
     private fun showFloatingAssistant() {
         if (bubble != null) return
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         val chip = TextView(this).apply {
-            text = activityStatus.take(18)
+            text = if (autonomousRunActive || chatGptActive || visionBusy) "STOP" else activityStatus.take(18)
             textSize = 9.5f
             maxLines = 3
             setTextColor(0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER
-            contentDescription = "ZeroTap activity: $activityStatus. Tap to view the activity log."
+            contentDescription = if (autonomousRunActive || chatGptActive || visionBusy) {
+                "ZeroTap is running. Tap here to stop all automation immediately."
+            } else {
+                "ZeroTap activity: $activityStatus. Tap to view the activity log."
+            }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(0xFF246BCE.toInt())
+                setColor(if (autonomousRunActive || chatGptActive || visionBusy) 0xFFC62828.toInt() else 0xFF246BCE.toInt())
                 setStroke(dp(2), 0xFFB8D7FF.toInt())
             }
-            setOnClickListener { showPanel() }
+            setOnClickListener {
+                if (autonomousRunActive || chatGptActive || visionBusy) requestEmergencyStop() else showPanel()
+            }
+            setOnLongClickListener {
+                requestEmergencyStop()
+                true
+            }
         }
         val params = WindowManager.LayoutParams(
             dp(64), dp(64),
@@ -450,6 +535,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }, LinearLayout.LayoutParams(0, dp(42), 1f))
         header.addView(makeButton("×") { hidePanel() })
         root.addView(header)
+
+        root.addView(makeButton("STOP RUNNING  •  EMERGENCY STOP") { requestEmergencyStop() }.apply {
+            textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt())
+            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFFC62828.toInt())
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+        ).apply { topMargin = dp(6) })
 
         typeInput = EditText(this).apply {
             hint = "What would you like me to do?"
@@ -545,6 +638,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             panelResult?.text = "Type a request first."
             return
         }
+        automationStopRequested = false
 
         // All natural-language requests use the same persistent coordinator.
         // It observes the screen between every action and specialist handoff.
@@ -621,13 +715,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelResult?.text = "Thinking on this phone…"
         visionExecutor.execute {
             try {
+                if (automationStopRequested) return@execute
                 val raw = model.understand(request)
+                if (automationStopRequested) return@execute
                 val json = raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1)
                 val plan = org.json.JSONObject(json)
                 val actions = plan.optJSONArray("actions") ?: org.json.JSONArray()
                 val results = mutableListOf<String>()
                 val reply = plan.optString("reply", "").trim()
                 for (i in 0 until actions.length()) {
+                    if (automationStopRequested) return@execute
                     val action = actions.optJSONObject(i) ?: continue
                     when (action.optString("type")) {
                         "read_screen" -> results.add(readVisibleText())
@@ -677,6 +774,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     .joinToString("\\n\\n").ifBlank { "I'm not sure what action to take." }
                 mainHandler.post {
                     visionBusy = false
+                    if (automationStopRequested) return@post
                     panelResult?.text = answer.take(10000)
                 }
             } catch (error: Exception) {
@@ -893,6 +991,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             ).description
                             mainHandler.post {
                                 visionBusy = false
+                                if (automationStopRequested) return@post
                                 startAssistantTask(
                                     appLabel,
                                     "$prompt\n\nSCREEN ANALYSIS BY ZEROTAP (processed locally; screenshot not sent):\n$description",

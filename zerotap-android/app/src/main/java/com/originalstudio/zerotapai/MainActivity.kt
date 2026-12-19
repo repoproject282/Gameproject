@@ -305,7 +305,10 @@ class MainActivity : Activity() {
         }
         val savedTurbo = File(File(filesDir, "zerotap"), "fastvlm-gpu.litertlm")
         if (savedTurbo.exists() && savedTurbo.length() >= MIN_TURBO_MODEL_BYTES) loadTurboModel(savedTurbo)
-        if (restoredTaskCheckpoint) startAutonomousKeepAlive()
+        if (restoredTaskCheckpoint) {
+            ZeroTapAccessibilityService.instance?.beginAutonomousRun()
+            startAutonomousKeepAlive()
+        }
         if (intent?.action == ACTION_STOP_AUTONOMOUS_TASK) {
             stopAutonomousTaskByUser()
         } else if (!restoredTaskCheckpoint) {
@@ -356,6 +359,9 @@ class MainActivity : Activity() {
         autonomousStartedAtMs = 0L
         autonomousRetryRunnable?.let { mainHandler.removeCallbacks(it) }
         autonomousRetryRunnable = null
+        pendingAutonomousTask = null
+        clearPendingAutonomousTask()
+        ZeroTapAccessibilityService.instance?.cancelActiveAutomation()
         clearAutonomousCheckpoint()
         stopAutonomousKeepAlive()
         refreshAutonomousRunControls()
@@ -966,6 +972,7 @@ class MainActivity : Activity() {
         autonomousLastSpecialistGuidance = ""
         autonomousStep = 0L
         autonomousInProgress = true
+        ZeroTapAccessibilityService.instance?.beginAutonomousRun()
         autonomousAwaitingSave = false
         autonomousNeedsGptReview = false
         autonomousLastAppliedChangeSummary = ""
