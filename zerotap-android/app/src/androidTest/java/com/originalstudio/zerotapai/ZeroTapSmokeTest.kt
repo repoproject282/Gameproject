@@ -26,9 +26,29 @@ class ZeroTapSmokeTest {
     @Test
     fun launchShowsCommandInputAndRunButton() {
         ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("YOUR TASK")).check(matches(isDisplayed()))
             onView(withHint("Tell ZeroTap what to do…")).check(matches(isDisplayed()))
             onView(withText("Run")).check(matches(isDisplayed()))
+            onView(withText("ACTIVITY")).check(matches(isDisplayed()))
         }
+    }
+
+    @Test
+    fun stopInvalidatesOldAutomationEvenAfterANewRunStarts() {
+        val gate = ZeroTapAutomationGate()
+        val firstRun = gate.begin()
+        assertTrue(gate.isCurrent(firstRun))
+
+        gate.stop()
+        assertFalse(gate.isCurrent(firstRun))
+
+        val secondRun = gate.begin()
+        assertTrue(secondRun > firstRun)
+        assertTrue(gate.isCurrent(secondRun))
+        assertFalse("A callback from the first run must never become valid again", gate.isCurrent(firstRun))
+
+        gate.stop()
+        assertFalse(gate.isCurrent(secondRun))
     }
 
     @Test

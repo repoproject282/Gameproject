@@ -331,7 +331,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
         }
     }
-    override fun onInterrupt() { }
+    override fun onInterrupt() {
+        // If Android suspends accessibility, immediately invalidate pending actions.
+        cancelActiveAutomation()
+    }
 
     private fun isRestrictedScreenOrAction(root: AccessibilityNodeInfo?, actionLabel: String = ""): Boolean {
         if (ZeroTapSafetyPolicy.isRestrictedAction(actionLabel)) return true
@@ -2058,6 +2061,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        automationGate.stop()
+        autonomousRunActive = false
+        chatGptActive = false
+        mainHandler.removeCallbacks(chatGptPollRunnable)
         panel?.let { windowManager?.removeView(it) }
         bubble?.let { windowManager?.removeView(it) }
         focusedTargetInput?.recycle()
