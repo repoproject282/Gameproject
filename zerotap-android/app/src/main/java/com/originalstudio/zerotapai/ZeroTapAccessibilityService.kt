@@ -377,7 +377,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     bitmap = null
                     val imageUri = FileProvider.getUriForFile(
                         this@ZeroTapAccessibilityService,
-                        "$packageName.fileprovider",
+                        "${this@ZeroTapAccessibilityService.packageName}.fileprovider",
                         imageFile
                     )
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
