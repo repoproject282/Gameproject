@@ -1067,7 +1067,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         try {
                             if (!isAutomationCurrent(generation)) return@execute
                             val visionPsy2Description = try {
-                                VisionPsy2Model.active?.describeScreen(imageBytes)
+                                VisionPsy2Model.active?.describeScreen(imageBytes) { isAutomationCurrent(generation) }
                             } catch (error: Exception) {
                                 if (!isAutomationCurrent(generation)) return@execute
                                 null
