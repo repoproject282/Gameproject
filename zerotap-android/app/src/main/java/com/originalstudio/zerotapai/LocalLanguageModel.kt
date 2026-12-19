@@ -22,7 +22,7 @@ class LocalLanguageModel(
         EngineConfig(
             modelPath = modelFile.absolutePath,
             backend = Backend.CPU(),
-            visionBackend = Backend.CPU(),
+            visionBackend = Backend.GPU(),
             cacheDir = cacheDirectory.absolutePath
         )
     )
