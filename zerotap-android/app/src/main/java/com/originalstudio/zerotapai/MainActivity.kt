@@ -523,10 +523,7 @@ class MainActivity : Activity() {
                     status.text = "Sending your task to ChatGPT…"
                     output.text = "ChatGPT is working on your request. ZeroTap will read its answer."
                     service.delegateToChatGpt(completePrompt) { feedback ->
-                        val failed = feedback.startsWith("ChatGPT isn't installed") ||
-                            feedback.startsWith("Couldn't open ChatGPT") ||
-                            feedback.startsWith("ChatGPT opened, but") ||
-                            feedback.startsWith("ChatGPT's message box")
+                        val failed = feedback.startsWith("ZEROTAP_ERROR:")
                         if (failed) {
                             status.text = "ChatGPT needs attention"
                             output.text = feedback
