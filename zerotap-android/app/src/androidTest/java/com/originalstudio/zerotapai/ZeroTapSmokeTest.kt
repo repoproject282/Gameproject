@@ -554,7 +554,7 @@ class ZeroTapSmokeTest {
             "func _ready():",
             "pass"
         )
-        val reply = extractFreshChatGptReplyLines(lines, emptySet(), prompt)
+        val reply = extractFreshChatGptReplyLines(lines, prompt)
         assertEquals(listOf("extends Node3D", "func _ready():", "pass"), reply)
     }
 
@@ -567,24 +567,23 @@ class ZeroTapSmokeTest {
             "func _ready():",
             "pass"
         )
-        val reply = extractFreshChatGptReplyLines(lines, emptySet(), prompt)
+        val reply = extractFreshChatGptReplyLines(lines, prompt)
         assertEquals(listOf("Assistant first sentence.", "func _ready():", "pass"), reply)
     }
 
     @Test
-    fun chatGptReplyReadinessDoesNotUseOldBaselineText() {
+    fun chatGptReplyReadinessUsesPromptBoundaryAndPreservesRepeatedCodeLines() {
         val prompt = "Please review the latest code."
+        val repeated = "extends Node3D"
         val lines = listOf(
             "Old assistant answer from before this handoff.",
             prompt,
-            "New assistant answer."
+            repeated,
+            "New assistant answer.",
+            repeated
         )
-        val reply = extractFreshChatGptReplyLines(
-            lines,
-            setOf("Old assistant answer from before this handoff."),
-            prompt
-        )
-        assertEquals(listOf("New assistant answer."), reply)
+        val reply = extractFreshChatGptReplyLines(lines, prompt)
+        assertEquals(listOf(repeated, "New assistant answer.", repeated), reply)
     }
 
     @Test

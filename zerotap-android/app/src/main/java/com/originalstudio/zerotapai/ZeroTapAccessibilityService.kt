@@ -66,12 +66,13 @@ internal fun chatGptPromptIsVisible(lines: List<String>, promptAnchor: String): 
  */
 internal fun extractFreshChatGptReplyLines(
     currentLines: List<String>,
-    baselineLines: Set<String>,
     promptAnchor: String
 ): List<String> {
     val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
     if (normalisedAnchor.isBlank()) return emptyList()
-    val freshLines = currentLines.filter { it.isNotBlank() && it !in baselineLines }
+    // The exact new prompt is the boundary: content before it is old chat,
+    // while identical text after it may be valid repeated instructions/code.
+    val freshLines = currentLines.filter { it.isNotBlank() }
     val normalisedLines = freshLines.map { normaliseChatGptAnchor(it) }
     val anchorStart = normalisedLines.joinToString("").indexOf(normalisedAnchor)
     if (anchorStart < 0) return emptyList()
@@ -248,7 +249,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptPrompt = ""
     private var chatGptStartedAt = 0L
     private var chatGptLastSnapshot = ""
-    private var chatGptBaselineLines: Set<String> = emptySet()
     private var chatGptStablePolls = 0
     private var chatGptPolls = 0
     private var chatGptResultCallback: ((String) -> Unit)? = null
@@ -694,7 +694,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptResultCallback = onComplete
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""
-        chatGptBaselineLines = emptySet()
         chatGptStablePolls = 0
         chatGptPolls = 0
         chatGptReplyPages.clear()
@@ -1016,9 +1015,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Record the page before the new prompt is inserted; this lets the
-        // response reader distinguish a fresh answer from old conversation text.
-        chatGptBaselineLines = collectChatGptLines(root)
         val editor = findEditableNode(root)
         if (editor == null) {
             root.recycle()
@@ -1125,7 +1121,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 lower.contains("cancel response")
             val responseLines = extractFreshChatGptReplyLines(
                 currentLines = lines.toList(),
-                baselineLines = chatGptBaselineLines,
                 promptAnchor = chatGptReplyPromptAnchor.ifBlank { chatGptPrompt.take(40) }
             )
             val response = responseLines.joinToString("\n").take(16000).trim()
@@ -1328,7 +1323,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         mainHandler.removeCallbacks(chatGptPollRunnable)
         chatGptPackageName = null
         chatGptPrompt = ""
-        chatGptBaselineLines = emptySet()
         chatGptReplyReading = false
         chatGptReplyPages.clear()
         val callback = chatGptResultCallback
