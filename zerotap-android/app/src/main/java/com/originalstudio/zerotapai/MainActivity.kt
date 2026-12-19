@@ -301,7 +301,7 @@ class MainActivity : Activity() {
                 loadTurboModelOnWorker(modelFile)
             } catch (error: Exception) {
                 temporary.delete()
-                runOnUiThread { status.text = "Turbo unavailable • Gemma remains active"; output.text = "FastVLM import/load failed: ${error.localizedMessage ?: "unknown error"${. Screen reading will continue with Gemma." }
+                runOnUiThread { status.text = "Turbo unavailable • Gemma remains active"; output.text = "FastVLM import/load failed: " + (error.localizedMessage ?: "unknown error") + ". Screen reading will continue with Gemma." }
             }
         }
     }
@@ -321,7 +321,7 @@ class MainActivity : Activity() {
             runOnUiThread { status.text = "Turbo eyes ready • Qualcomm NPU"; output.text = "FastVLM is ready for faster local screen checks. Gemma remains responsible for task decisions." }
         } catch (error: Exception) {
             try { candidate?.close() } catch (_: Exception) { }
-            runOnUiThread { status.text = "Turbo unavailable • Gemma fallback"; output.text = "FastVLM could not start: ${error.localizedMessage ?: "unknown error"${. ZeroTap will keep using Gemma." }
+            runOnUiThread { status.text = "Turbo unavailable • Gemma fallback"; output.text = "FastVLM could not start: " + (error.localizedMessage ?: "unknown error") + ". ZeroTap will keep using Gemma." }
         }
     }
 
