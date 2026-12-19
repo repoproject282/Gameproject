@@ -1311,9 +1311,10 @@ class MainActivity : Activity() {
                         append(screen)
                         append("\n\nVISIBLE INTERACTIVE CONTROLS (Android screen-pixel bounds):\n")
                         append(controls)
-                        append("\\nChoose semantic tap_control when a visible label is available. ")
-                        append("For canvas/editor controls that have no accessibility label, use tap_at with x and y from the bounds or screenshot. ")
-                        append("Use swipe with start_x, start_y, end_x, end_y and optional duration_ms for scrolling or drag gestures. ")
+                        append("\\nTouch action JSON: describe_controls; tap_control {label}; tap_at {x,y}; swipe {start_x,start_y,end_x,end_y,duration_ms}. ")
+                        append("Coordinates are Android screen pixels. Use semantic tap_control first; use tap_at only when a screenshot or bounds identify the exact target. ")
+                        append("Use swipe for scrolling, paging, and dragging only when the visible UI requires it. ")
+                        append("Use open_app {app:'Godot'} or open_app {app:'ChatGPT'} to switch between the user's installed apps; after switching, observe the new screen. ")
                         append("After every gesture, observe the resulting screen before choosing another action. ")
                         append("Never tap purchase, payment, checkout, subscription, or financial controls.")
                     }
