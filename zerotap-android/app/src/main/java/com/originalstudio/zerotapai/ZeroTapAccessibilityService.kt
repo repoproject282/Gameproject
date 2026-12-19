@@ -1709,6 +1709,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         // This is the final enforcement point for all model/task-driven text taps.
         // A blocked action is never retried through another route.
         if (isRestrictedScreenOrAction(root, label)) {
+            postActivity("Blocked: purchase and payment actions are not allowed")
             root.recycle()
             return false
         }
@@ -1716,9 +1717,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val target = matches.firstOrNull { it.isClickable } ?: matches.firstOrNull()
         var node = target
         while (node != null) {
-            if (node.isClickable) return node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            if (node.isClickable) {
+                val clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                postActivity(if (clicked) "Control tap completed" else "Control tap failed")
+                return clicked
+            }
             node = node.parent
         }
+        postActivity("Control not found; no tap performed")
         return false
     }
 
@@ -1740,6 +1746,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }?.root ?: rootInActiveWindow ?: return false
         // Do not enter text on checkout/payment screens, even when a task prompt asks.
         if (isRestrictedScreenOrAction(root)) {
+            postActivity("Blocked: text entry on a purchase or payment screen")
             root.recycle()
             return false
         }
@@ -1761,6 +1768,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             target.hintText?.toString().orEmpty()
         ).joinToString(" ")
         if (ZeroTapSafetyPolicy.isRestrictedField(fieldDescription)) {
+            postActivity("Blocked: payment or billing field")
             target.recycle()
             root.recycle()
             return false
@@ -1775,6 +1783,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (success) {
             focusedTargetInput?.recycle()
             focusedTargetInput = null
+            postActivity("Text entered; content hidden")
+        } else {
+            postActivity("Text entry failed")
         }
         return success
     }
