@@ -60,9 +60,9 @@ internal fun mergeChatGptReplyPages(
                 it.contains(anchorPrefix, ignoreCase = true)
             }
             val responseLines = if (anchorLineIndex >= 0) page.drop(anchorLineIndex + 1) else emptyList()
-            responseLines.map(String::trim).filter(String::isNotEmpty).forEach(collected::add)
+            responseLines.map { it.trim() }.filter { it.isNotEmpty() }.forEach { collected.add(it) }
         } else {
-            page.map(String::trim).filter(String::isNotEmpty).forEach(collected::add)
+            page.map { it.trim() }.filter { it.isNotEmpty() }.forEach { collected.add(it) }
         }
     }
 
@@ -1078,6 +1078,52 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return best
     }
 
+    /**
+     * Prefer Android's semantic scroll action. If ChatGPT's WebView does not
+     * expose a scrollable accessibility node, fall back to a controlled swipe
+     * inside the application's central conversation area.
+     */
+    private fun performChatGptScroll(root: AccessibilityNodeInfo, backwards: Boolean): Boolean {
+        val scrollNode = findChatGptScrollNode(root)
+        if (scrollNode != null) {
+            val moved = try {
+                scrollNode.performAction(
+                    if (backwards) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                    else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                )
+            } catch (_: Exception) {
+                false
+            } finally {
+                scrollNode.recycle()
+            }
+            if (moved) return true
+        }
+
+        return try {
+            val bounds = Rect()
+            root.getBoundsInScreen(bounds)
+            if (bounds.isEmpty || bounds.width() < 100 || bounds.height() < 260) return false
+            val x = bounds.centerX().toFloat()
+            val upperY = bounds.top + (bounds.height() * 0.32f)
+            val lowerY = bounds.top + (bounds.height() * 0.72f)
+            val path = Path().apply {
+                if (backwards) {
+                    moveTo(x, lowerY)
+                    lineTo(x, upperY)
+                } else {
+                    moveTo(x, upperY)
+                    lineTo(x, lowerY)
+                }
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, 220))
+                .build()
+            dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun beginChatGptFullReplyRead() {
         if (!chatGptActive || chatGptReplyReading) return
         chatGptReplyReading = true
@@ -1121,15 +1167,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             lines.joinToString(" ").contains(chatGptReplyPromptAnchor, ignoreCase = true)
         val reachedPageLimit = chatGptReplyScrollAttempts >= MAX_CHATGPT_REPLY_SCROLL_PAGES
         val repeatedPage = chatGptReplyRepeatedPages >= 1
-        val scrollNode = if (!promptVisible && !reachedPageLimit && !repeatedPage) {
-            findChatGptScrollNode(root)
-        } else null
+        val shouldScrollBack = !promptVisible && !reachedPageLimit && !repeatedPage
         val scrolled = try {
-            scrollNode?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) == true
-        } catch (_: Exception) {
-            false
+            shouldScrollBack && performChatGptScroll(root, backwards = true)
         } finally {
-            scrollNode?.recycle()
             root.recycle()
         }
 
@@ -1173,13 +1214,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             finishChatGptTask(result)
             return
         }
-        val scrollNode = findChatGptScrollNode(root)
         val moved = try {
-            scrollNode?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true
-        } catch (_: Exception) {
-            false
+            performChatGptScroll(root, backwards = false)
         } finally {
-            scrollNode?.recycle()
             root.recycle()
         }
         if (moved) {
