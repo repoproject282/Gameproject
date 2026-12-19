@@ -612,9 +612,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 else -> false
             }
         }
-        refreshFloatingAssistant()
         if (!safeAddView(chip, params)) return
         bubble = chip
+        refreshFloatingAssistant()
     }
 
     private fun showPanel() {
