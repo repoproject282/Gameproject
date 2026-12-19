@@ -81,6 +81,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             !eventPackage.contains("inputmethod", ignoreCase = true) &&
             !eventPackage.contains("keyboard", ignoreCase = true) &&
             !eventPackage.contains("honeyboard", ignoreCase = true) &&
+            !eventPackage.contains("documentsui", ignoreCase = true) &&
+            !eventPackage.contains("filemanager", ignoreCase = true) &&
+            !eventPackage.contains("myfiles", ignoreCase = true) &&
+            !eventPackage.contains("settings", ignoreCase = true) &&
             eventPackage != chatGptPackageName &&
             eventPackage != knownChatGptPackageName
         ) {
