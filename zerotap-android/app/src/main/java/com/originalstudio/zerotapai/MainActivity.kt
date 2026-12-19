@@ -30,6 +30,28 @@ import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 
+/**
+ * Stops a planner that keeps issuing the same action without making progress.
+ * Three consecutive repeats after the initial attempt are treated as a loop.
+ */
+internal class AutonomousActionGuard(private val repeatLimit: Int = 3) {
+    private var previousFingerprint: String? = null
+    private var repeatedCount = 0
+
+    fun reset() {
+        previousFingerprint = null
+        repeatedCount = 0
+    }
+
+    fun shouldStop(fingerprint: String): Boolean {
+        if (fingerprint == previousFingerprint) repeatedCount++ else {
+            previousFingerprint = fingerprint
+            repeatedCount = 0
+        }
+        return repeatedCount >= repeatLimit
+    }
+}
+
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var output: TextView
@@ -55,8 +77,7 @@ class MainActivity : Activity() {
     private var autonomousStep = 0
     private var autonomousInProgress = false
     private var autonomousAwaitingSave = false
-    private var autonomousLastAction = ""
-    private var autonomousRepeatedActionCount = 0
+    private val autonomousActionGuard = AutonomousActionGuard()
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -546,8 +567,7 @@ class MainActivity : Activity() {
         autonomousStep = 0
         autonomousInProgress = true
         autonomousAwaitingSave = false
-        autonomousLastAction = ""
-        autonomousRepeatedActionCount = 0
+        autonomousActionGuard.reset()
         commandInput.setText(task)
         status.text = "Working autonomously…"
         output.text = "Starting task. ZeroTap will inspect the current app, choose the next action, and keep going until it is complete or genuinely blocked."
@@ -630,9 +650,7 @@ class MainActivity : Activity() {
             else -> ""
         }
         val fingerprint = "$type:$argument"
-        if (fingerprint == autonomousLastAction) autonomousRepeatedActionCount++
-        else { autonomousLastAction = fingerprint; autonomousRepeatedActionCount = 0 }
-        if (autonomousRepeatedActionCount >= 3) {
+        if (autonomousActionGuard.shouldStop(fingerprint)) {
             finishAutonomousTask("I detected the same action repeating without progress. I stopped to avoid getting stuck in a loop.")
             return
         }
