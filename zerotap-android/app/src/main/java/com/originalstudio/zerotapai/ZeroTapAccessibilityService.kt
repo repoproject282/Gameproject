@@ -188,6 +188,23 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             panelResult?.text = "Type a request first."
             return
         }
+
+        // Explicit GPT requests always use the ChatGPT handoff. Do not let the
+        // local model reduce a full sentence to open_app/read_screen and lose the task.
+        val asksForChatGpt = Regex(
+            "\\b(open|use|ask|tell|send to|talk to|switch to)\\b.{0,32}\\b(chat ?gpt|gpt|chatgpt)\\b|\\b(chat ?gpt|gpt|chatgpt)\\b.{0,32}\\b(continue|help|look|read|analyse|analyze|fix|improve|do)\\b",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(request)
+        if (asksForChatGpt) {
+            val prompt = buildString {
+                append("Please carry out this user instruction using the current conversation context: ")
+                append(request)
+                append("\n\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. Inspect the attached current-screen image if present. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
+            }
+            startChatGptTask(prompt)
+            return
+        }
+
         val screenRequest = Regex(
             ".*\\b(read|look at|describe|explain|what is on|what's on|analyse|analyze|understand)\\b.*\\b(screen|this|here|display)\\b.*",
             RegexOption.IGNORE_CASE
