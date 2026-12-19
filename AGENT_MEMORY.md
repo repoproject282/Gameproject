@@ -1211,3 +1211,12 @@
 - The previous Samsung gesture exclusion fix passed the full configured GitHub Actions emulator smoke suite and produced debug APK artifact `17321224718` for source commit `cdbb3830adc691f3283fb13b34d43d24a1f9676c`.
 - Validation for this second routing change: commit exists on `zerotap-ai`; no new workflow run/status is visible yet. Do not claim this change is tested or published until CI confirms.
 - Physical Galaxy Z Fold 8 verification remains outstanding.
+
+## Explicit first-step specialist intent — 2026-12-19
+
+- Source commit `0f4d1fd08b0a1b6453f3a7c11b4d46a1d1e973c8` adds deterministic recognition of explicit first-step GPT/Gemini instructions, including “Open GPT, tell it continue, then do as it says.”
+- When that directive is present, step 1 is forced to `ask_chatgpt` or `ask_gemini` with an appropriate continuation/review prompt, regardless of an incorrect local planner guess. This override is only applied on step 1; later cycles use the normal screen-observation and task-planning loop.
+- Added instrumentation tests for GPT continuation routing, Gemini review routing, no repeated forced handoff after step 1, and no trigger on mere mention/opening of GPT.
+- CI run `50518508332` was queued for source commit `0f4d1fd08b0a1b6453f3a7c11b4d46a1d1e973c8` when this note was written. Do not claim this change passed until the workflow result is successful.
+- Previously verified: Samsung OEM gesture-target filtering passed emulator tests and generated APK artifact `17321224718` for commit `cdbb3830adc691f3283fb13b34d43d24a1f9676c`.
+- Physical Samsung Galaxy Z Fold 8 testing remains outstanding. Full ChatGPT → response → Godot → Gemini workflow remains an acceptance requirement.
