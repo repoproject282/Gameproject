@@ -1326,8 +1326,15 @@ class MainActivity : Activity() {
             }
             "tap_control" -> {
                 val label = action.optString("label").trim()
+                if (ZeroTapSafetyPolicy.isRestrictedAction(label)) {
+                    logZeroTapActivity("Blocked: purchase and payment actions are not allowed")
+                    autonomousLastSpecialistReply = "Blocked a purchase, payment, subscription, or checkout action. No tap was attempted. Choose a non-purchase alternative."
+                    persistAutonomousCheckpoint()
+                    mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                    return
+                }
                 logZeroTapActivity("Attempting visible control: ${label.take(45)}")
-                val risky = Regex("save|delete|remove|purchase|buy|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
+                val risky = Regex("save|delete|remove|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
                 if (risky) {
                     AlertDialog.Builder(this)
                         .setTitle("Confirm consequential action")
