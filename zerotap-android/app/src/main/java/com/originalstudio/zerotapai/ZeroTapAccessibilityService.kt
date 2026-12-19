@@ -236,12 +236,25 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             RegexOption.IGNORE_CASE
         ).containsMatchIn(request)
         if (asksForChatGpt) {
-            val prompt = buildString {
-                append("Please carry out this user instruction using the current conversation context: ")
-                append(request)
-                append("\n\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. Inspect the attached current-screen image if present. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
+            // When the user explicitly tells ZeroTap to type a message into GPT,
+            // send that message verbatim. Do not send the instruction describing
+            // the automation itself, and do not add a screen-analysis preamble.
+            val directMessage = Regex(
+                """\\btype\\s+["“']?(.+?)["”']?\\s+(?:into|in)\\s+(?:it|chat ?gpt|gpt|the chat|the conversation)\\b""",
+                RegexOption.IGNORE_CASE
+            ).find(request)?.groupValues?.getOrNull(1)?.trim()?.trim('"', '\'', '“', '”')
+
+            if (!directMessage.isNullOrBlank()) {
+                panelResult?.text = "Opening ChatGPT and sending: $directMessage"
+                startChatGptTask(directMessage)
+            } else {
+                val prompt = buildString {
+                    append("Please carry out this user instruction using the current conversation context: ")
+                    append(request)
+                    append("\\n\\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
+                }
+                analyseScreenThenAskChatGpt(prompt)
             }
-            analyseScreenThenAskChatGpt(prompt)
             return
         }
 
