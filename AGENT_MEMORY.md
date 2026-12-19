@@ -1267,3 +1267,12 @@
 - APK artifact: `zerotap-ai-debug-apk`, artifact ID `17331549201`, 54,503,810 bytes, SHA-256 `435c826b75e71a8512d7da6c6bc68e83d9515291235b2e99753390a340d71af8`. Artifact retention expires 2027-01-02.
 - Emulator diagnostics artifact: `zerotap-emulator-diagnostics`, artifact ID `17331648438`.
 - This confirms emulator/build validation for the stated commit only. It does not prove purchase blocking on every app/screen or validate behavior on a physical Samsung Galaxy Z Fold 8. Do not claim unattended safety until physical-device checks are completed.
+
+
+## ZeroTap live floating progress overlay — 2026-12-19
+
+- Source commits on `zerotap-ai`: `9649ba38e798412211e8871b3ddd10d46c1cb6bb` adds a live status pill, task/action/latest-update summary and draggable bubble; `59d5c86a812b398dbc3887ca26cad72d826ac4da` corrects initial bubble attachment/update order; `098d6417b4c3f1a786491989266e90210a8f1822` passes active and restored task text from MainActivity; `099930023515b751476ec606a1f132492db15b7c` clears detached panel references during app handoffs and teardown.
+- Changed only `zerotap-android/app/src/main/java/com/originalstudio/zerotapai/ZeroTapAccessibilityService.kt` and `zerotap-android/app/src/main/java/com/originalstudio/zerotapai/MainActivity.kt` for source; this memory checkpoint is the third file.
+- The collapsed pill displays the latest short progress event and can be dragged. Tap expands the panel showing STATE, TASK, NOW and LATEST plus the existing activity log and explicit emergency Stop button. Long-press remains an emergency-stop shortcut. MainActivity passes the actual task when a run starts or restores.
+- Overlay summaries are restricted to short status/task text with email, long-number and common password/API-key scrubbing; screen dumps, prompts and typed field contents are not forwarded as activity text. Existing purchase/payment safety gate and notification Stop action were not changed.
+- Validation: source edits committed; no Android build or emulator test has yet been confirmed for these overlay commits. The push-run lookup for `099930023515b751476ec606a1f132492db15b7c` returned no workflow runs. Do not claim build success or physical Galaxy Z Fold 8 verification until confirmed.
