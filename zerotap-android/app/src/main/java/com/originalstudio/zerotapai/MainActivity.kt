@@ -80,9 +80,11 @@ class MainActivity : Activity() {
     private lateinit var stopRunningButton: Button
     private lateinit var undoAiButton: Button
     private lateinit var modelStatus: TextView
+    private lateinit var visionPsy2Status: TextView
     private var aiUndoContent: String? = null
     @Volatile private var localModel: LocalLanguageModel? = null
     @Volatile private var turboVisionModel: TurboVisionModel? = null
+    @Volatile private var visionPsy2Model: VisionPsy2Model? = null
     @Volatile private var modelBusy = false
     private val aiExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -188,6 +190,16 @@ class MainActivity : Activity() {
             toolsPanel.addView(modelStatus)
             toolsPanel.addView(actionButton("Import Gemma 4 (text + screen vision)") { chooseLocalModelFile() })
             toolsPanel.addView(actionButton("Import FastVLM Turbo (GPU • ~0.9 GB)") { chooseTurboModelFile() })
+            visionPsy2Status = TextView(this).apply {
+                text = if (VisionPsy2Model.isSupported) "VisionPsy2 not imported • select both GGUF files" else "VisionPsy2 is available in the ARM64 build"
+                textSize = 12f
+                setTextColor(0xFFB9C7DA.toInt())
+                setPadding(0, dp(8), 0, dp(4))
+            }
+            toolsPanel.addView(visionPsy2Status)
+            toolsPanel.addView(actionButton("Import VisionPsy2-850M pair (GGUF)") { chooseVisionPsy2Files() }.apply {
+                visibility = if (VisionPsy2Model.isSupported) View.VISIBLE else View.GONE
+            })
             toolsPanel.addView(actionButton("Read screen") { runCommand("read screen") })
             toolsPanel.addView(actionButton("Open Godot project file") { openProjectFile() })
             toolsPanel.addView(actionButton("Choose Godot project folder") { openProjectFolder() })
@@ -318,6 +330,11 @@ class MainActivity : Activity() {
         }
         val savedTurbo = File(File(filesDir, "zerotap"), "fastvlm-gpu.litertlm")
         if (savedTurbo.exists() && savedTurbo.length() >= MIN_TURBO_MODEL_BYTES) loadTurboModel(savedTurbo)
+        val savedVisionPsy2 = File(File(filesDir, "zerotap"), VISIONPSY2_MODEL_FILE)
+        val savedVisionPsy2Projector = File(File(filesDir, "zerotap"), VISIONPSY2_PROJECTOR_FILE)
+        if (VisionPsy2Model.isSupported && savedVisionPsy2.exists() && savedVisionPsy2Projector.exists()) {
+            loadVisionPsy2Model(savedVisionPsy2, savedVisionPsy2Projector)
+        }
         if (restoredTaskCheckpoint) {
             ZeroTapAccessibilityService.instance?.beginAutonomousRun()
             startAutonomousKeepAlive()
@@ -375,6 +392,7 @@ class MainActivity : Activity() {
         pendingAutonomousTask = null
         clearPendingAutonomousTask()
         ZeroTapAccessibilityService.instance?.cancelActiveAutomation()
+        VisionPsy2Model.active?.cancelCurrentInference()
         clearAutonomousCheckpoint()
         stopAutonomousKeepAlive()
         refreshAutonomousRunControls()
@@ -421,6 +439,100 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivityForResult(intent, TURBO_MODEL_OPEN_REQUEST)
+    }
+
+    private fun chooseVisionPsy2Files() {
+        if (!VisionPsy2Model.isSupported) {
+            toast("VisionPsy2 is available only in the ARM64 build.")
+            return
+        }
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivityForResult(intent, VISIONPSY2_MODEL_OPEN_REQUEST)
+    }
+
+    private fun importVisionPsy2Files(data: Intent?) {
+        val selected = mutableListOf<Uri>()
+        data?.clipData?.let { clip ->
+            for (index in 0 until clip.itemCount) clip.getItemAt(index).uri?.let(selected::add)
+        }
+        data?.data?.let(selected::add)
+        val unique = selected.distinct()
+        if (unique.size != 2) {
+            visionPsy2Status.text = "Select exactly two files: the main VisionPsy2 GGUF and its mmproj GGUF."
+            return
+        }
+        status.text = "Importing VisionPsy2 model pair…"
+        visionPsy2Status.text = "Copying both GGUF files into private app storage…"
+        aiExecutor.execute {
+            val directory = File(filesDir, "zerotap")
+            val modelTemporary = File(directory, "$VISIONPSY2_MODEL_FILE.part")
+            val projectorTemporary = File(directory, "$VISIONPSY2_PROJECTOR_FILE.part")
+            try {
+                val namedUris = unique.map { queryDisplayName(it).lowercase(Locale.ROOT) to it }
+                val modelUri = namedUris.firstOrNull { it.first == VISIONPSY2_MODEL_FILE.lowercase(Locale.ROOT) }?.second
+                    ?: throw IllegalArgumentException("Missing VisionPsy2-850M-q4_k_m-imat.gguf. Select the main model file too.")
+                val projectorUri = namedUris.firstOrNull { it.first == VISIONPSY2_PROJECTOR_FILE.lowercase(Locale.ROOT) }?.second
+                    ?: throw IllegalArgumentException("Missing mmproj-VisionPsy2-850M-q8.gguf. Select the projector file too.")
+                if (!directory.exists() && !directory.mkdirs()) throw IllegalStateException("Could not create private model storage.")
+                for (uri in unique) {
+                    try { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
+                }
+                contentResolver.openInputStream(modelUri)?.use { input -> FileOutputStream(modelTemporary).use { output -> input.copyTo(output) } }
+                    ?: throw IllegalStateException("The main GGUF file cannot be read.")
+                contentResolver.openInputStream(projectorUri)?.use { input -> FileOutputStream(projectorTemporary).use { output -> input.copyTo(output) } }
+                    ?: throw IllegalStateException("The mmproj GGUF file cannot be read.")
+                if (modelTemporary.length() < MIN_VISIONPSY2_MODEL_BYTES) throw IllegalArgumentException("The main VisionPsy2 file looks incomplete.")
+                if (projectorTemporary.length() < MIN_VISIONPSY2_PROJECTOR_BYTES) throw IllegalArgumentException("The VisionPsy2 mmproj file looks incomplete.")
+
+                val previous = visionPsy2Model
+                visionPsy2Model = null
+                previous?.close()
+                val modelFile = File(directory, VISIONPSY2_MODEL_FILE)
+                val projectorFile = File(directory, VISIONPSY2_PROJECTOR_FILE)
+                if (modelFile.exists() && !modelFile.delete()) throw IllegalStateException("Could not replace the previous VisionPsy2 model.")
+                if (projectorFile.exists() && !projectorFile.delete()) throw IllegalStateException("Could not replace the previous VisionPsy2 projector.")
+                if (!modelTemporary.renameTo(modelFile)) { modelTemporary.copyTo(modelFile, overwrite = true); modelTemporary.delete() }
+                if (!projectorTemporary.renameTo(projectorFile)) { projectorTemporary.copyTo(projectorFile, overwrite = true); projectorTemporary.delete() }
+                loadVisionPsy2ModelOnWorker(modelFile, projectorFile)
+            } catch (error: Exception) {
+                modelTemporary.delete()
+                projectorTemporary.delete()
+                runOnUiThread {
+                    visionPsy2Status.text = "VisionPsy2 unavailable • Gemma remains the planner"
+                    output.text = "VisionPsy2 import/load failed: ${error.localizedMessage ?: "unknown error"}. Gemma remains available for screen understanding."
+                }
+            }
+        }
+    }
+
+    private fun loadVisionPsy2Model(modelFile: File, projectorFile: File) {
+        if (!VisionPsy2Model.isSupported) return
+        aiExecutor.execute { loadVisionPsy2ModelOnWorker(modelFile, projectorFile) }
+    }
+
+    private fun loadVisionPsy2ModelOnWorker(modelFile: File, projectorFile: File) {
+        var candidate: VisionPsy2Model? = null
+        try {
+            candidate = VisionPsy2Model(applicationContext, modelFile, projectorFile).also { it.initialize() }
+            val previous = visionPsy2Model
+            visionPsy2Model = candidate
+            previous?.close()
+            runOnUiThread {
+                visionPsy2Status.text = "VisionPsy2 ready • local GGUF + projector"
+                output.text = "VisionPsy2 is ready for local screenshot understanding. Gemma remains the task planner and fallback."
+            }
+        } catch (error: Exception) {
+            try { candidate?.close() } catch (_: Exception) { }
+            runOnUiThread {
+                visionPsy2Status.text = "VisionPsy2 unavailable • Gemma fallback active"
+                output.text = "VisionPsy2 could not start: ${error.localizedMessage ?: "unknown error"}. Gemma remains available."
+            }
+        }
     }
 
     private fun importTurboModel(uri: Uri) {
@@ -950,6 +1062,10 @@ class MainActivity : Activity() {
             } catch (error: Exception) {
                 output.text = "Project folder selection failed: " + (error.localizedMessage ?: "permission error")
             }
+            return
+        }
+        if (requestCode == VISIONPSY2_MODEL_OPEN_REQUEST) {
+            importVisionPsy2Files(data)
             return
         }
         val uri = data?.data ?: return
@@ -1823,10 +1939,13 @@ class MainActivity : Activity() {
             persistAutonomousCheckpoint()
         } else {
             val modelToClose = localModel
+            val visionToClose = visionPsy2Model
             localModel = null
-            if (modelToClose != null) {
+            visionPsy2Model = null
+            if (modelToClose != null || visionToClose != null) {
                 aiExecutor.execute {
-                    try { modelToClose.close() } catch (_: Exception) { }
+                    try { modelToClose?.close() } catch (_: Exception) { }
+                    try { visionToClose?.close() } catch (_: Exception) { }
                 }
             }
             aiExecutor.shutdown()
@@ -1858,6 +1977,11 @@ class MainActivity : Activity() {
         private const val MODEL_OPEN_REQUEST = 4104
         private const val TURBO_MODEL_OPEN_REQUEST = 4105
         private const val PROJECT_FOLDER_OPEN_REQUEST = 4106
+        private const val VISIONPSY2_MODEL_OPEN_REQUEST = 4107
+        private const val VISIONPSY2_MODEL_FILE = "VisionPsy2-850M-q4_k_m-imat.gguf"
+        private const val VISIONPSY2_PROJECTOR_FILE = "mmproj-VisionPsy2-850M-q8.gguf"
+        private const val MIN_VISIONPSY2_MODEL_BYTES = 200_000_000L
+        private const val MIN_VISIONPSY2_PROJECTOR_BYTES = 40_000_000L
         private const val MIN_TURBO_MODEL_BYTES = 700_000_000L
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
         private const val MAX_PROJECT_DIRECTORY_ENTRIES = 250
