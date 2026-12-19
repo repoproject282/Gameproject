@@ -451,7 +451,7 @@ class MainActivity : Activity() {
     ) {
         if (index >= actions.length()) {
             val parts = (listOf(reply) + results).filter { it.isNotBlank() }
-            output.text = parts.joinToString("\\n\\n").ifBlank { "Done." }
+            output.text = parts.joinToString("\n\n").ifBlank { "Done." }
             status.text = "Ready • Local AI"
             return
         }
@@ -550,11 +550,12 @@ class MainActivity : Activity() {
                 output.text = if (service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) == true) "Went home." else "Enable accessibility controls first."
             text.startsWith("open ", true) || text.startsWith("switch to ", true) ->
                 output.text = openApp(text.substringAfter(if (text.startsWith("switch to ", true)) "switch to " else "open ", missingDelimiterValue = "").trim())
-            else -> output.text = "Commands: read screen, open ChatGPT, open Gemini, open Godot, tap [label], type [text], swipe x1 y1 x2 y2, go back, go home."
+            else -> output.text = "I don't recognise that request yet. Import a local AI model to understand full English sentences."
         }
     }
 
     private fun openApp(label: String): String {
+        if (label.isBlank()) return "Tell me which app to open."
         val wanted = when (label.lowercase(Locale.ROOT)) {
             "gpt", "chat gpt", "openai" -> "chatgpt"
             "google ai", "gemini ai" -> "gemini"
