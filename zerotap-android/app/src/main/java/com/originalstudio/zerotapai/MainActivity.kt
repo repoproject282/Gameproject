@@ -609,9 +609,10 @@ class MainActivity : Activity() {
                 else service.delegateToChatGpt(handoffPrompt, callback)
             }
             "open_app" -> {
-                val result = openApp(action.optString("app"))
-                autonomousLastSpecialistReply = result
-                status.text = result
+                val appName = action.optString("app")
+                val opened = service?.openAppByLabel(appName) == true
+                autonomousLastSpecialistReply = if (opened) "Opened $appName." else "Could not open an installed app matching $appName."
+                status.text = autonomousLastSpecialistReply
                 mainHandler.postDelayed({ advanceAutonomousTask() }, 1000)
             }
             "tap_control" -> {
@@ -1025,7 +1026,7 @@ class MainActivity : Activity() {
 
     companion object {
         const val EXTRA_AUTONOMOUS_TASK = "com.originalstudio.zerotapai.EXTRA_AUTONOMOUS_TASK"
-        private const val MAX_AUTONOMOUS_STEPS = 16
+        private const val MAX_AUTONOMOUS_STEPS = 32
         private const val FILE_OPEN_REQUEST = 4103
         private const val MODEL_OPEN_REQUEST = 4104
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
