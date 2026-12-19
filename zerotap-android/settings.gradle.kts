@@ -1,4 +1,15 @@
 pluginManagement {
+    // Use a current D8/R8 compiler: LiteRT-LM 0.20.0 includes Java 25 class files.
+    // AGP 8.7 bundles an older D8 that fails with "Unsupported class file major version 69".
+    buildscript {
+        repositories {
+            google()
+            maven { url = uri("https://storage.googleapis.com/r8-releases/raw") }
+        }
+        dependencies {
+            classpath("com.android.tools:r8:8.13.25")
+        }
+    }
     repositories {
         google()
         // Google-hosted mirror avoids transient Maven Central HTTP 429 responses in CI.
