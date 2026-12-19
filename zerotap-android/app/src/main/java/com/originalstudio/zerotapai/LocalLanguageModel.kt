@@ -218,7 +218,8 @@ class LocalLanguageModel(
         latestAssistantReply: String,
         stepNumber: Int,
         openFileName: String? = null,
-        openFileContents: String? = null
+        openFileContents: String? = null,
+        projectFilesSummary: String? = null
     ): String {
         val activeConversation = conversation
             ?: throw IllegalStateException("The local AI model has not finished loading.")
@@ -231,6 +232,10 @@ class LocalLanguageModel(
             if (latestAssistantReply.isNotBlank()) {
                 append("LATEST REPLY FROM A SPECIALIST APP:\n")
                 append(latestAssistantReply.take(10000)).append("\n\n")
+            }
+            if (!projectFilesSummary.isNullOrBlank()) {
+                append("GODOT PROJECT FILE INDEX (existing relative paths; source files only):\n")
+                append(projectFilesSummary.take(9000)).append("\n\n")
             }
             if (!openFileName.isNullOrBlank()) {
                 append("CURRENTLY OPEN PROJECT FILE: ").append(openFileName).append("\n")
@@ -348,6 +353,8 @@ Allowed next actions:
 - {"type":"go_home"}
 - {"type":"wait","milliseconds":1000}
 - {"type":"edit_open_file","instruction":"the targeted code change"}
+- {"type":"list_project_files"}
+- {"type":"open_project_file","path":"relative/path/from/project/root.gd"}
 - {"type":"respond","text":"the final answer for the user"}
 
 Rules:
@@ -374,7 +381,9 @@ Rules:
 - When ChatGPT/GPT/OpenAI or Gemini is needed, ALWAYS use ask_chatgpt or ask_gemini. NEVER use open_app for those specialist apps and never try to type into them manually. The dedicated handoff launches the app, submits the prompt using its send-control logic, waits for a fresh reply, and returns that reply to this coordinator.
 - Use ask_chatgpt or ask_gemini only for the user's task. Include enough observed screen context to avoid asking the specialist to request information that is already visible.
 - Use read_screen only when you need to make screen-reading explicit; a fresh screen description is already supplied.
-- Use edit_open_file only when a Godot project file is visibly open in ZeroTap and the user requested code changes. The app previews changes before applying them.
+- Use list_project_files to inspect the indexed project tree before choosing an existing scene, script, resource or shader.
+- Use open_project_file with an exact relative path from the selected project root to open an existing editable file. Never invent a path; use only the project file index or an observed directory listing.
+- Use edit_open_file only when the intended Godot project file is open in ZeroTap and the user requested code changes. The app previews changes before applying them.
 - Do not automatically overwrite files, delete data, install/uninstall apps, purchase items, or submit consequential forms. A user-approved save/confirmation remains required for those actions.
 - For normal navigation, opening apps, reading visible information, typing task-related text and switching apps, proceed without unnecessary confirmation.
 - Never claim an action succeeded unless ZeroTap's action result or the next screen confirms it.

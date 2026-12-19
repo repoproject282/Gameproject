@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -52,6 +53,18 @@ internal class AutonomousActionGuard(private val repeatLimit: Int = 3) {
     }
 }
 
+internal fun normalizeProjectRelativePath(rawPath: String): String? {
+    var path = rawPath.trim().replace(92.toChar(), '/')
+    if (path.startsWith("res://")) path = path.removePrefix("res://")
+    if (path.isBlank() || path.startsWith("/")) return null
+    val segments = path.split("/")
+    if (segments.any { it.isBlank() || it == "." || it == ".." || it.contains(":") }) return null
+    return segments.joinToString("/")
+}
+
+private data class ProjectTreeEntry(val name: String, val uri: Uri, val isDirectory: Boolean)
+private data class ProjectDirectoryState(val uri: Uri, val relativePath: String)
+
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var output: TextView
@@ -71,6 +84,11 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentDocumentUri: Uri? = null
     private var currentDocumentName: String? = null
+    private var currentDocumentRelativePath: String? = null
+    @Volatile private var projectTreeUri: Uri? = null
+    private lateinit var projectFolderLabel: TextView
+    private lateinit var browseProjectFilesButton: Button
+    private val projectDirectoryStack = mutableListOf<ProjectDirectoryState>()
     private var pendingAutonomousTask: String? = null
     private var autonomousTask: String = ""
     private var autonomousLastSpecialistReply: String = ""
@@ -157,6 +175,19 @@ class MainActivity : Activity() {
             toolsPanel.addView(actionButton("Import FastVLM Turbo (GPU • ~0.9 GB)") { chooseTurboModelFile() })
             toolsPanel.addView(actionButton("Read screen") { runCommand("read screen") })
             toolsPanel.addView(actionButton("Open Godot project file") { openProjectFile() })
+            toolsPanel.addView(actionButton("Choose Godot project folder") { openProjectFolder() })
+            browseProjectFilesButton = actionButton("Browse project files") { openProjectFileBrowser() }.apply {
+                isEnabled = false
+            }
+            toolsPanel.addView(browseProjectFilesButton)
+            projectFolderLabel = TextView(this).apply {
+                text = "No project folder selected"
+                textSize = 12f
+                setTextColor(0xFFB9C7DA.toInt())
+                setPadding(0, dp(6), 0, dp(4))
+                visibility = View.GONE
+            }
+            toolsPanel.addView(projectFolderLabel)
 
             fileLabel = TextView(this).apply {
                 text = "No project file open"
@@ -244,6 +275,7 @@ class MainActivity : Activity() {
         setContentView(outerScroll)
 
         val restoredTaskCheckpoint = restoreAutonomousCheckpoint()
+        restoreSelectedProjectFolder()
         restoreSelectedProjectFile()
 
         val savedModel = File(File(filesDir, "zerotap"), "assistant.litertlm")
@@ -441,6 +473,238 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private fun openProjectFolder() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+            )
+        }
+        startActivityForResult(intent, PROJECT_FOLDER_OPEN_REQUEST)
+    }
+
+    private fun rememberProjectFolder(uri: Uri, grantedFlags: Int) {
+        if (!DocumentsContract.isTreeUri(uri)) {
+            throw IllegalArgumentException("Android did not return a project folder.")
+        }
+        val takeFlags = grantedFlags and
+            (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        if ((takeFlags and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+            throw SecurityException("Android did not grant read access to this folder.")
+        }
+        contentResolver.takePersistableUriPermission(uri, takeFlags)
+        projectTreeUri = uri
+        getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
+            .putString(KEY_PROJECT_FOLDER_URI, uri.toString())
+            .apply()
+        val root = projectRootDocumentUri()
+            ?: throw IllegalStateException("The selected project folder could not be opened.")
+        queryProjectDirectory(root)
+        projectFolderLabel.text = "Project folder: " + projectFolderDisplayName(uri)
+        projectFolderLabel.visibility = View.VISIBLE
+        browseProjectFilesButton.isEnabled = true
+        projectDirectoryStack.clear()
+        projectDirectoryStack.add(ProjectDirectoryState(root, ""))
+        output.text = "Project folder access is saved. ZeroTap can now browse its existing folders and text files. File changes still require review and confirmation before saving."
+        setToolsExpanded(true)
+        renderProjectFileBrowser()
+    }
+
+    private fun restoreSelectedProjectFolder() {
+        val saved = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
+            .getString(KEY_PROJECT_FOLDER_URI, null) ?: return
+        try {
+            val uri = Uri.parse(saved)
+            if (!DocumentsContract.isTreeUri(uri)) throw IllegalArgumentException("The saved folder reference is invalid.")
+            projectTreeUri = uri
+            val root = projectRootDocumentUri()
+                ?: throw IllegalStateException("The saved project folder is unavailable.")
+            queryProjectDirectory(root)
+            projectFolderLabel.text = "Project folder: " + projectFolderDisplayName(uri)
+            projectFolderLabel.visibility = View.VISIBLE
+            browseProjectFilesButton.isEnabled = true
+            projectDirectoryStack.clear()
+            projectDirectoryStack.add(ProjectDirectoryState(root, ""))
+        } catch (error: Exception) {
+            projectTreeUri = null
+            browseProjectFilesButton.isEnabled = false
+            projectFolderLabel.text = "Project folder permission needs to be selected again"
+            projectFolderLabel.visibility = View.VISIBLE
+            output.text = "The saved project-folder permission is no longer available. Choose the project folder again; task progress is preserved."
+        }
+    }
+
+    private fun projectFolderDisplayName(uri: Uri): String {
+        return try {
+            queryDisplayName(uri)
+        } catch (_: Exception) {
+            uri.lastPathSegment?.substringAfterLast(':')?.takeIf { it.isNotBlank() } ?: "selected folder"
+        }
+    }
+
+    private fun projectRootDocumentUri(): Uri? {
+        val tree = projectTreeUri ?: return null
+        return try {
+            val rootId = DocumentsContract.getTreeDocumentId(tree)
+            DocumentsContract.buildDocumentUriUsingTree(tree, rootId)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun openProjectFileBrowser() {
+        val root = projectRootDocumentUri()
+        if (root == null) {
+            toast("Choose the Godot project folder first.")
+            return
+        }
+        projectDirectoryStack.clear()
+        projectDirectoryStack.add(ProjectDirectoryState(root, ""))
+        renderProjectFileBrowser()
+    }
+
+    private fun renderProjectFileBrowser() {
+        val state = projectDirectoryStack.lastOrNull() ?: return
+        try {
+            val entries = queryProjectDirectory(state.uri)
+                .sortedWith(compareBy<ProjectTreeEntry> { !it.isDirectory }.thenBy { it.name.lowercase(Locale.ROOT) })
+                .take(MAX_PROJECT_DIRECTORY_ENTRIES)
+            val labels = mutableListOf<String>()
+            val choices = mutableListOf<ProjectTreeEntry?>()
+            if (state.relativePath.isNotBlank()) {
+                labels.add("../  (parent folder)")
+                choices.add(null)
+            }
+            for (entry in entries) {
+                labels.add((if (entry.isDirectory) "[Folder] " else "") + entry.name)
+                choices.add(entry)
+            }
+            if (labels.isEmpty()) {
+                AlertDialog.Builder(this)
+                    .setTitle("Empty project folder")
+                    .setMessage("There are no items in this folder.")
+                    .setPositiveButton("Close", null)
+                    .show()
+                return
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Project files - " + state.relativePath.ifBlank { "root" })
+                .setItems(labels.toTypedArray()) { _, index ->
+                    val selected = choices[index]
+                    if (selected == null) {
+                        if (projectDirectoryStack.size > 1) projectDirectoryStack.removeAt(projectDirectoryStack.lastIndex)
+                        renderProjectFileBrowser()
+                    } else if (selected.isDirectory) {
+                        val childPath = listOf(state.relativePath, selected.name)
+                            .filter { it.isNotBlank() }.joinToString("/")
+                        projectDirectoryStack.add(ProjectDirectoryState(selected.uri, childPath))
+                        renderProjectFileBrowser()
+                    } else {
+                        val relativePath = listOf(state.relativePath, selected.name)
+                            .filter { it.isNotBlank() }.joinToString("/")
+                        val extension = selected.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                        if (extension !in TEXT_FILE_EXTENSIONS) {
+                            toast("This file is not a supported editable text file. It remains in the project folder.")
+                        } else {
+                            loadProjectFile(selected.uri, relativePath)
+                        }
+                    }
+                }
+                .setNegativeButton("Close", null)
+                .setNeutralButton("Project root") { _, _ -> openProjectFileBrowser() }
+                .show()
+        } catch (error: Exception) {
+            output.text = "Could not browse the project folder: " + (error.localizedMessage ?: "document provider error")
+        }
+    }
+
+    private fun queryProjectDirectory(directoryUri: Uri): List<ProjectTreeEntry> {
+        val tree = projectTreeUri ?: throw IllegalStateException("Choose the project folder first.")
+        val parentId = DocumentsContract.getDocumentId(directoryUri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE
+        )
+        val result = mutableListOf<ProjectTreeEntry>()
+        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext() && result.size < MAX_PROJECT_DIRECTORY_ENTRIES) {
+                val id = cursor.getString(idColumn) ?: continue
+                val name = cursor.getString(nameColumn)?.trim().orEmpty()
+                if (name.isBlank()) continue
+                val mime = cursor.getString(mimeColumn)
+                val childUri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                result.add(ProjectTreeEntry(name, childUri, mime == DocumentsContract.Document.MIME_TYPE_DIR))
+            }
+        } ?: throw IllegalStateException("The selected folder cannot be listed by its document provider.")
+        return result
+    }
+
+    private fun findProjectFile(relativePath: String): Uri? {
+        val normalized = normalizeProjectRelativePath(relativePath) ?: return null
+        var directory = projectRootDocumentUri() ?: return null
+        val segments = normalized.split("/")
+        for ((index, segment) in segments.withIndex()) {
+            val match = queryProjectDirectory(directory).firstOrNull { it.name == segment } ?: return null
+            if (index < segments.lastIndex) {
+                if (!match.isDirectory) return null
+                directory = match.uri
+            } else {
+                if (match.isDirectory) return null
+                return match.uri
+            }
+        }
+        return null
+    }
+
+    private fun buildProjectFilesSummary(): String {
+        val root = projectRootDocumentUri() ?: return ""
+        val tree = projectTreeUri ?: return ""
+        return try {
+            val pending = java.util.ArrayDeque<Triple<Uri, String, Int>>()
+            val visited = mutableSetOf<String>()
+            val files = mutableListOf<String>()
+            pending.add(Triple(root, "", 0))
+            while (pending.isNotEmpty() && files.size < MAX_PROJECT_INDEX_FILES) {
+                val (directoryUri, directoryPath, depth) = pending.removeFirst()
+                val directoryId = DocumentsContract.getDocumentId(directoryUri)
+                if (!visited.add(directoryId)) continue
+                val entries = queryProjectDirectory(directoryUri)
+                for (entry in entries) {
+                    val relative = listOf(directoryPath, entry.name).filter { it.isNotBlank() }.joinToString("/")
+                    if (entry.isDirectory) {
+                        val ignored = setOf(".git", ".godot", ".import", ".gradle", "build")
+                        if (depth < MAX_PROJECT_INDEX_DEPTH && entry.name !in ignored) {
+                            pending.add(Triple(entry.uri, relative, depth + 1))
+                        }
+                    } else {
+                        val extension = entry.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                        if (entry.name.equals("project.godot", true) || extension in GODOT_EDITABLE_EXTENSIONS) {
+                            files.add(relative)
+                            if (files.size >= MAX_PROJECT_INDEX_FILES) break
+                        }
+                    }
+                }
+            }
+            val heading = "GODOT PROJECT FOLDER: " + projectFolderDisplayName(tree)
+            if (files.isEmpty()) {
+                heading + "\nNo Godot source or scene files were found in the indexed folders."
+            } else {
+                heading + "\nEXISTING PROJECT FILES (relative paths):\n" + files.sorted().joinToString("\n")
+            }
+        } catch (error: Exception) {
+            "Project folder is selected, but its file list could not be read: " +
+                (error.localizedMessage ?: "document provider error")
+        }
+    }
+
     private fun openProjectFile() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -495,7 +759,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun loadProjectFile(uri: Uri) {
+    private fun loadProjectFile(uri: Uri, relativePath: String? = null): Boolean {
         try {
             val name = queryDisplayName(uri)
             val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
@@ -509,10 +773,13 @@ class MainActivity : Activity() {
             }
             currentDocumentUri = uri
             currentDocumentName = name
-            getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
+            currentDocumentRelativePath = relativePath
+            val documentPrefs = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
                 .putString(KEY_DOCUMENT_URI, uri.toString())
                 .putString(KEY_DOCUMENT_NAME, name)
-                .apply()
+            if (relativePath.isNullOrBlank()) documentPrefs.remove(KEY_DOCUMENT_RELATIVE_PATH)
+            else documentPrefs.putString(KEY_DOCUMENT_RELATIVE_PATH, relativePath)
+            documentPrefs.apply()
             aiUndoContent = null
             undoAiButton.visibility = View.GONE
             val pendingDraft = pendingEditDraftFile()
@@ -532,18 +799,20 @@ class MainActivity : Activity() {
                 }
                 fileEditor.setText(contents)
             }
-            fileLabel.text = "Editing: $name"
+            fileLabel.text = "Editing: " + (relativePath ?: name)
             fileLabel.visibility = View.VISIBLE
             fileEditor.visibility = View.VISIBLE
             saveFileButton.visibility = View.VISIBLE
             setToolsExpanded(true)
             output.text = if (restoredDraft) {
-                "Restored the approved, unsaved edit for $name. Review it and confirm Save file to continue."
+                "Restored the approved, unsaved edit for " + name + ". Review it and confirm Save file to continue."
             } else {
                 "File opened. Review your changes, then confirm before saving."
             }
+            return true
         } catch (error: Exception) {
-            output.text = "Open failed: ${error.localizedMessage ?: "unknown error"}"
+            output.text = "Open failed: " + (error.localizedMessage ?: "unknown error")
+            return false
         }
     }
 
@@ -587,6 +856,15 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK) return
+        if (requestCode == PROJECT_FOLDER_OPEN_REQUEST) {
+            val folderUri = data?.data ?: return
+            try {
+                rememberProjectFolder(folderUri, data.flags)
+            } catch (error: Exception) {
+                output.text = "Project folder selection failed: " + (error.localizedMessage ?: "permission error")
+            }
+            return
+        }
         val uri = data?.data ?: return
         when (requestCode) {
             FILE_OPEN_REQUEST -> {
@@ -698,7 +976,9 @@ class MainActivity : Activity() {
         val uri = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
             .getString(KEY_DOCUMENT_URI, null) ?: return
         try {
-            loadProjectFile(Uri.parse(uri))
+            val relativePath = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
+                .getString(KEY_DOCUMENT_RELATIVE_PATH, null)
+            loadProjectFile(Uri.parse(uri), relativePath)
         } catch (error: Exception) {
             output.text = "The saved project-file permission is no longer available. Reopen the required file from Tools and setup. Task progress is preserved."
         }
@@ -789,7 +1069,8 @@ class MainActivity : Activity() {
                     latestAssistantReply = autonomousLastSpecialistReply,
                     stepNumber = autonomousStep + 1,
                     openFileName = openName,
-                    openFileContents = openContents
+                    openFileContents = openContents,
+                    projectFilesSummary = buildProjectFilesSummary()
                 )
                 val plan = JSONObject(extractJsonObject(raw))
                 runOnUiThread {
@@ -822,6 +1103,7 @@ class MainActivity : Activity() {
             "tap_control" -> action.optString("label")
             "type_text" -> action.optString("text")
             "edit_open_file" -> action.optString("instruction")
+            "open_project_file" -> action.optString("path")
             else -> ""
         }
         val fingerprint = "$type:$argument"
@@ -840,9 +1122,13 @@ class MainActivity : Activity() {
                     append("Continue this user goal autonomously: ").append(autonomousTask).append("\n\n")
                     append("Current screen observed locally by ZeroTap:\n").append(screenDescription.take(8000)).append("\n\n")
                     append("Task-specific request for you:\n").append(prompt)
+                    val projectSummary = buildProjectFilesSummary()
+                    if (projectSummary.isNotBlank()) append("\n\n").append(projectSummary)
                     val selectedName = currentDocumentName?.takeIf { currentDocumentUri != null }
                     if (!selectedName.isNullOrBlank()) {
-                        append("\n\nZeroTap also has this project file open: ").append(selectedName).append(". Treat it as the active working file.\n")
+                        append("\n\nZeroTap also has this project file open: ")
+                            .append(currentDocumentRelativePath ?: selectedName)
+                            .append(". Treat it as the active working file.\n")
                         append("<<<CURRENT_PROJECT_FILE>>>\n")
                         append(fileEditor.text.toString().take(12000))
                         if (fileEditor.text.length > 12000) append("\n[File excerpt truncated; do not assume missing code.]")
@@ -915,6 +1201,28 @@ class MainActivity : Activity() {
             "read_screen" -> {
                 autonomousLastSpecialistReply = screenDescription
                 mainHandler.postDelayed({ advanceAutonomousTask() }, 250)
+            }
+            "list_project_files" -> {
+                autonomousLastSpecialistReply = buildProjectFilesSummary()
+                    .ifBlank { "No Godot project folder is selected. Choose the project folder in ZeroTap Tools first." }
+                mainHandler.postDelayed({ advanceAutonomousTask() }, 250)
+            }
+            "open_project_file" -> {
+                val relativePath = normalizeProjectRelativePath(action.optString("path"))
+                val target = relativePath?.let { findProjectFile(it) }
+                if (relativePath == null || target == null) {
+                    autonomousLastSpecialistReply = "Could not open project file: " + action.optString("path") +
+                        ". Check the listed relative path or select the project folder."
+                    mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
+                } else {
+                    val opened = loadProjectFile(target, relativePath)
+                    autonomousLastSpecialistReply = if (opened) {
+                        "Opened existing Godot project file: " + relativePath + ". Its contents are now available for review and targeted edits."
+                    } else {
+                        "The project file " + relativePath + " was found but could not be opened as editable text."
+                    }
+                    mainHandler.postDelayed({ advanceAutonomousTask() }, 500)
+                }
             }
             "edit_open_file" -> {
                 if (currentDocumentUri == null || currentDocumentName.isNullOrBlank()) {
@@ -1329,11 +1637,17 @@ class MainActivity : Activity() {
         private const val KEY_DOCUMENT_URI = "document_uri"
         private const val KEY_DOCUMENT_NAME = "document_name"
         private const val KEY_DRAFT_URI = "draft_uri"
+        private const val KEY_PROJECT_FOLDER_URI = "project_folder_uri"
+        private const val KEY_DOCUMENT_RELATIVE_PATH = "document_relative_path"
         private const val FILE_OPEN_REQUEST = 4103
         private const val MODEL_OPEN_REQUEST = 4104
         private const val TURBO_MODEL_OPEN_REQUEST = 4105
+        private const val PROJECT_FOLDER_OPEN_REQUEST = 4106
         private const val MIN_TURBO_MODEL_BYTES = 700_000_000L
         private const val MAX_TEXT_FILE_BYTES = 2 * 1024 * 1024
+        private const val MAX_PROJECT_DIRECTORY_ENTRIES = 250
+        private const val MAX_PROJECT_INDEX_FILES = 120
+        private const val MAX_PROJECT_INDEX_DEPTH = 6
         private const val MIN_MULTIMODAL_MODEL_BYTES = 2_000_000_000L
         private const val MAX_AI_EDIT_SOURCE_CHARS = 40_000
         private val GODOT_EDITABLE_EXTENSIONS = setOf("gd", "tscn", "tres", "gdshader", "shader", "cfg")

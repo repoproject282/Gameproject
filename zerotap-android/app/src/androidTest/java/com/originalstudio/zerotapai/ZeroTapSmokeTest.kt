@@ -56,12 +56,24 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun projectRelativePathsAreNormalizedAndTraversalIsRejected() {
+        assertEquals("scripts/hero_controller.gd", normalizeProjectRelativePath("res://scripts\\\\hero_controller.gd"))
+        assertEquals("scenes/main.tscn", normalizeProjectRelativePath("scenes/main.tscn"))
+        assertEquals(null, normalizeProjectRelativePath("../private.txt"))
+        assertEquals(null, normalizeProjectRelativePath("res://scripts/../../private.txt"))
+        assertEquals(null, normalizeProjectRelativePath("/storage/emulated/0/private.txt"))
+        assertEquals(null, normalizeProjectRelativePath("scripts//hero.gd"))
+    }
+
+    @Test
     fun setupPanelShowsModelImportAndScreenControls() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Tools and setup  ▾")).perform(click())
             onView(withText("Import Gemma 4 (text + screen vision)")).check(matches(isDisplayed()))
             onView(withText("Import FastVLM Turbo (GPU • ~0.9 GB)")).check(matches(isDisplayed()))
             onView(withText("Read screen")).check(matches(isDisplayed()))
+            onView(withText("Choose Godot project folder")).check(matches(isDisplayed()))
+            onView(withText("Browse project files")).check(matches(isDisplayed()))
             onView(withText("Enable screen controls")).check(matches(isDisplayed()))
         }
     }
