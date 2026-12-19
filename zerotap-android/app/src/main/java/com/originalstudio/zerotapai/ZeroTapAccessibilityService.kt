@@ -666,7 +666,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             panelResult?.text = "Type a request first."
             return
         }
-        automationStopRequested = false
+        if (visionBusy) {
+            panelResult?.text = "ZeroTap is already working. Stop the current task before starting another."
+            return
+        }
+        val generation = automationGate.begin()
 
         // All natural-language requests use the same persistent coordinator.
         // It observes the screen between every action and specialist handoff.
@@ -692,14 +696,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
             if (!directMessage.isNullOrBlank()) {
                 panelResult?.text = "Opening ChatGPT and sending: $directMessage"
-                startChatGptTask(directMessage)
+                startChatGptTask(directMessage, generation = generation)
             } else {
                 val prompt = buildString {
                     append("Please carry out this user instruction using the current conversation context: ")
                     append(request)
                     append("\\n\\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
                 }
-                analyseScreenThenAskChatGpt(prompt)
+                analyseScreenThenAskChatGpt(prompt, generation = generation)
             }
             return
         }
@@ -735,24 +739,20 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             return
         }
-        if (visionBusy) {
-            panelResult?.text = "ZeroTap is already working. Please wait."
-            return
-        }
         visionBusy = true
         panelResult?.text = "Thinking on this phone…"
         visionExecutor.execute {
             try {
-                if (automationStopRequested) return@execute
+                if (!isAutomationCurrent(generation)) return@execute
                 val raw = model.understand(request)
-                if (automationStopRequested) return@execute
+                if (!isAutomationCurrent(generation)) return@execute
                 val json = raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1)
                 val plan = org.json.JSONObject(json)
                 val actions = plan.optJSONArray("actions") ?: org.json.JSONArray()
                 val results = mutableListOf<String>()
                 val reply = plan.optString("reply", "").trim()
                 for (i in 0 until actions.length()) {
-                    if (automationStopRequested) return@execute
+                    if (!isAutomationCurrent(generation)) return@execute
                     val action = actions.optJSONObject(i) ?: continue
                     when (action.optString("type")) {
                         "read_screen" -> results.add(readVisibleText())
@@ -777,8 +777,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 "Help with this Godot development request: $request. Make reasonable assumptions and provide concrete technical feedback and code. Do not ask the user to make design decisions."
                             }
                             mainHandler.post {
+                                if (!isAutomationCurrent(generation)) return@post
                                 visionBusy = false
-                                startChatGptTask(prompt)
+                                startChatGptTask(prompt, generation = generation)
                             }
                             return@execute
                         }
@@ -801,12 +802,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 val answer = (listOf(reply) + results).filter { it.isNotBlank() }
                     .joinToString("\\n\\n").ifBlank { "I'm not sure what action to take." }
                 mainHandler.post {
+                    if (!isAutomationCurrent(generation)) return@post
                     visionBusy = false
-                    if (automationStopRequested) return@post
                     panelResult?.text = answer.take(10000)
                 }
             } catch (error: Exception) {
                 mainHandler.post {
+                    if (!isAutomationCurrent(generation)) return@post
                     visionBusy = false
                     panelResult?.text = "Couldn't understand that: ${error.localizedMessage ?: "unknown error"}"
                 }
