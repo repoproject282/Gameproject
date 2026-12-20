@@ -83,7 +83,7 @@ internal class ZeroTapSentinelView @JvmOverloads constructor(
 
         // Subtle holographic scan lines.
         paint.strokeWidth = 0.6f
-        paint.color = 0x183DBDEB
+        paint.color = 0x183DBDEB.toInt()
         for (y in 13..119 step 9) canvas.drawLine(16f, y.toFloat(), 324f, y.toFloat(), paint)
 
         val pulse = 0.5f + 0.5f * sin(phase * 2f * PI).toFloat()
@@ -92,14 +92,14 @@ internal class ZeroTapSentinelView @JvmOverloads constructor(
         val cy = 63f + bob
 
         // Orbital rings and scanning sweep.
-        paint.color = 0x6657D8FF
+        paint.color = 0x6657D8FF.toInt()
         paint.strokeWidth = 1.4f
         paint.style = Paint.Style.STROKE
         canvas.drawOval(RectF(34f, 8f + bob, 148f, 120f + bob), paint)
         paint.color = 0x3357D8FF.toInt()
         canvas.drawOval(RectF(44f, 17f + bob, 138f, 111f + bob), paint)
         if (state == State.SCANNING || state == State.THINKING) {
-            paint.color = 0xAA7CEAFF
+            paint.color = 0xAA7CEAFF.toInt()
             paint.strokeWidth = 2.4f
             val sweepY = 18f + ((phase * 94f) % 94f)
             canvas.drawLine(45f, sweepY + bob, 137f, sweepY + bob, paint)
