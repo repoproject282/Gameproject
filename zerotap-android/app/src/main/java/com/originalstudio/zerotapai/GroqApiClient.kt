@@ -39,7 +39,7 @@ For Godot changes, identify exact existing file paths and bounded edits. Require
 Do not ask the user to repeat information already supplied. Return a concise, self-contained response that ZeroTap can preserve as the latest specialist guidance.
 
 When asked to act on Godot project files, use Godot 4 syntax only: config_version=5; [gd_scene format=3]; BoxMesh (never CubeMesh); @export; put every [sub_resource] block before every [node] block; put parent="." inside the [node ...] header; use quoted string IDs in SubResource("..."); use numeric Transform3D(...) values; do not put # comments in .tscn files; never put id="..." inside a [node] header.
-For a file-management task, output ONLY raw action blocks in the requested order, with no tutorials, prose, Markdown fences, or extra explanation:
+For a file-management task, output ONLY raw action blocks in the requested order, with no tutorials, prose, Markdown fences, or extra explanation. Do not put Markdown fences inside file blocks.
 ---FILE: ProjectName/path/to/file.ext---
 complete UTF-8 file contents
 ---ENDFILE---
