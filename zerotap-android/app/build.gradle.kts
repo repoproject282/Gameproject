@@ -39,6 +39,8 @@ kotlin {
 }
 
 dependencies {
+    // SAF tree/document access for multi-file Godot project generation.
+    implementation("androidx.documentfile:documentfile:1.0.1")
     // Bundled on-device text recognition; no cloud OCR requests at runtime.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Local LLM runtime. The model is imported by the user and is never bundled or downloaded by ZeroTap.
