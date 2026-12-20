@@ -44,6 +44,16 @@ class ZeroTapSafetyPolicyTest {
     }
 
     @Test
+    fun blocksStandalonePurchaseControlsForVisualCoordinateTaps() {
+        listOf("Buy", "Purchase", "Subscribe", "Pay", "Order").forEach { screen ->
+            assertTrue(
+                "Expected a coordinate tap to be blocked on screen: $screen",
+                ZeroTapSafetyPolicy.isRestrictedScreen(screen)
+            )
+        }
+    }
+
+    @Test
     fun normalChatAndGodotProseDoesNotBecomeARestrictedScreen() {
         listOf(
             "Here is a useful tip for your Godot project.",
