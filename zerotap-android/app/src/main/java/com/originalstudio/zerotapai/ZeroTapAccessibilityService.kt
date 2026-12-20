@@ -358,9 +358,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun isRestrictedScreenOrAction(root: AccessibilityNodeInfo?, actionLabel: String = ""): Boolean {
-        // ChatGPT UI chrome can contain unrelated ad/payment wording. During an
-        // explicitly started handoff, do not classify that chrome as a purchase flow.
-        if (chatGptActive && root?.packageName?.toString()?.equals(chatGptPackageName, ignoreCase = true) == true) return false
+        // ChatGPT UI chrome can contain unrelated ad/payment wording. The
+        // policy helper scopes this exception to the active ChatGPT handoff only.
         if (root?.packageName?.toString()?.equals(packageName, ignoreCase = true) == true) return false
         if (ZeroTapSafetyPolicy.isRestrictedAction(actionLabel)) return true
         if (root == null) return false
@@ -380,7 +379,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
         }
         collect(root)
-        return ZeroTapSafetyPolicy.isRestrictedScreen(visibleText.toString())
+        return ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+            packageName = root.packageName?.toString(),
+            handoffPackageName = chatGptPackageName,
+            handoffActive = chatGptActive,
+            visibleScreenText = visibleText.toString()
+        )
     }
 
     /**
