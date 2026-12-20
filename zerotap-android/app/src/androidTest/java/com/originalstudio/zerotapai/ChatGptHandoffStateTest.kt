@@ -136,6 +136,31 @@ class ChatGptHandoffStateTest {
     }
 
     @Test
+    fun visibleControlTapRequiresAnExactLabelAndOneDistinctTarget() {
+        assertTrue(isExactVisibleControlLabelMatch("Run", "Run"))
+        assertTrue(isExactVisibleControlLabelMatch(" run ", "Run"))
+        assertFalse(isExactVisibleControlLabelMatch("Run", "Stop running"))
+        assertFalse(isExactVisibleControlLabelMatch("Run", "Running"))
+        assertFalse(isExactVisibleControlLabelMatch("Run", "Run game"))
+        assertFalse(isExactVisibleControlLabelMatch("", "Run"))
+
+        assertEquals(
+            "godot-run-control",
+            uniqueVisibleControlTargetKey(listOf("godot-run-control", "godot-run-control"))
+        )
+        assertNull(uniqueVisibleControlTargetKey(listOf("godot-run-control", "godot-stop-control")))
+        assertNull(uniqueVisibleControlTargetKey(emptyList()))
+    }
+
+    @Test
+    fun visibleControlTapMustStayInTheObservedForegroundPackage() {
+        assertTrue(isExpectedForegroundPackage("org.godotengine.editor", "org.godotengine.editor"))
+        assertFalse(isExpectedForegroundPackage("com.originalstudio.zerotapai", "org.godotengine.editor"))
+        assertFalse(isExpectedForegroundPackage(null, "org.godotengine.editor"))
+        assertTrue(isExpectedForegroundPackage("org.godotengine.editor", null))
+    }
+
+    @Test
     fun recursiveRunTapIsBlockedOnlyWhenZeroTapItselfIsForeground() {
         val zeroTapScreen = "App: ZeroTap AI\nPackage: com.originalstudio.zerotapai\nActive window: ZeroTap AI"
         val godotScreen = "App: Godot\nPackage: org.godotengine.editor\nActive window: Project Manager"

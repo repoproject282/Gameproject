@@ -2370,7 +2370,7 @@ Do not add an underscore, omit a character, or alter either marker. Choose an ex
             status.text = "Tapping visible control • $label"
             output.text = "ZeroTap is attempting the requested visible control, then it will inspect the resulting screen. This is not yet confirmation that the editor opened."
             logZeroTapActivity("Attempting ChatGPT-directed visible control tap: $label")
-            val tapped = service.clickVisibleText(label)
+            val tapped = service.clickVisibleText(label, activePackage)
             if (!tapped) {
                 finishGptGodotTask("ZeroTap could not find or activate the visible control '$label'. No successful tap is being claimed.")
                 return@captureCurrentScreenDescription

@@ -300,6 +300,22 @@ internal class ZeroTapAutomationGate {
  * The accessibility overlay lets the user read and act on another app without
  * switching away from ChatGPT, Gemini, or Godot.
  */
+internal fun isExactVisibleControlLabelMatch(requestedLabel: String, candidateLabel: String?): Boolean {
+    val requested = requestedLabel.trim()
+    val candidate = candidateLabel?.trim().orEmpty()
+    return requested.isNotEmpty() && candidate.isNotEmpty() &&
+        requested.equals(candidate, ignoreCase = true)
+}
+
+internal fun uniqueVisibleControlTargetKey(candidateKeys: List<String>): String? =
+    candidateKeys.filter { it.isNotBlank() }.distinct().singleOrNull()
+
+internal fun isExpectedForegroundPackage(actualPackage: String?, expectedPackage: String?): Boolean {
+    val actual = actualPackage?.trim().orEmpty()
+    val expected = expectedPackage?.trim().orEmpty()
+    return actual.isNotEmpty() && (expected.isEmpty() || actual.equals(expected, ignoreCase = true))
+}
+
 class ZeroTapAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var bubble: LinearLayout? = null
@@ -2750,41 +2766,118 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun clickVisibleText(label: String): Boolean {
+    fun clickVisibleText(label: String, expectedPackageName: String? = null): Boolean {
         if (visualActionsStopped.get() || label.isBlank()) return false
-        val root = windows.firstOrNull {
+
+        // Never fall back to an arbitrary application or input-method window.
+        // The live foreground package must match the package seen by the planner.
+        val activeWindow = windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
-        }?.root ?: windows.firstOrNull {
-            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
-        }?.root ?: rootInActiveWindow ?: return false
-        if (isRestrictedScreenOrAction(root, label)) {
-            postActivity("Blocked: purchase and payment actions are not allowed")
-            root.recycle()
+        } ?: run {
+            postActivity("Control tap rejected: no active application window")
             return false
         }
-        val matches = root.findAccessibilityNodeInfosByText(label)
-        val target = matches.firstOrNull { it.isClickable } ?: matches.firstOrNull()
-        val ancestorCopies = mutableListOf<AccessibilityNodeInfo>()
-        var node = target
+        val root = activeWindow.root ?: return false
+        val targets = linkedMapOf<String, AccessibilityNodeInfo>()
         var clicked = false
+        var rejectionReason = "not found"
+
         try {
-            while (node != null) {
-                val current = node
-                if (current.isClickable && current.isEnabled && current.isVisibleToUser) {
-                    clicked = try { current.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
-                    if (current !== target) ancestorCopies.add(current)
-                    break
+            val activePackage = root.packageName?.toString()
+            if (!isExpectedForegroundPackage(activePackage, expectedPackageName)) {
+                rejectionReason = "foreground app changed since observation"
+                postActivity("Control tap rejected: $rejectionReason")
+                return false
+            }
+            if (isRestrictedScreenOrAction(root, label)) {
+                rejectionReason = "purchase or payment action is restricted"
+                postActivity("Blocked: purchase and payment actions are not allowed")
+                return false
+            }
+
+            fun clickableAncestor(start: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                var current: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(start)
+                while (current != null) {
+                    if (current.isClickable && current.isEnabled && current.isVisibleToUser) {
+                        return current
+                    }
+                    val parent = current.parent
+                    current.recycle()
+                    current = parent
                 }
-                val parent = current.parent
-                if (current !== target) ancestorCopies.add(current)
-                node = parent
+                return null
+            }
+
+            var visited = 0
+            fun visit(node: AccessibilityNodeInfo?) {
+                if (node == null || visited >= 500 || !node.isVisibleToUser) return
+                visited++
+                val exactLabelFound =
+                    isExactVisibleControlLabelMatch(label, node.text?.toString()) ||
+                    isExactVisibleControlLabelMatch(label, node.contentDescription?.toString()) ||
+                    isExactVisibleControlLabelMatch(label, node.viewIdResourceName)
+
+                if (exactLabelFound) {
+                    val target = clickableAncestor(node)
+                    if (target != null) {
+                        val bounds = Rect()
+                        target.getBoundsInScreen(bounds)
+                        if (bounds.isEmpty || bounds.width() < 2 || bounds.height() < 2) {
+                            target.recycle()
+                        } else {
+                            // Descendant text and its clickable parent often expose the
+                            // same control. Collapse those copies, but keep separate
+                            // controls distinct so ambiguous labels fail closed.
+                            val key = listOf(
+                                target.packageName?.toString().orEmpty(),
+                                target.className?.toString().orEmpty(),
+                                target.viewIdResourceName.orEmpty(),
+                                bounds.left.toString(),
+                                bounds.top.toString(),
+                                bounds.right.toString(),
+                                bounds.bottom.toString()
+                            ).joinToString("|")
+                            if (targets.containsKey(key)) target.recycle() else targets[key] = target
+                        }
+                    }
+                }
+
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    try {
+                        visit(child)
+                    } finally {
+                        child.recycle()
+                    }
+                    if (visited >= 500) break
+                }
+            }
+
+            visit(root)
+            val selectedKey = uniqueVisibleControlTargetKey(targets.keys.toList())
+            if (selectedKey == null) {
+                rejectionReason = if (targets.isEmpty()) "no exact enabled visible control matched" else
+                    "more than one exact clickable control matched"
+                postActivity("Control tap rejected: $rejectionReason")
+                return false
+            }
+
+            val target = targets.remove(selectedKey) ?: return false
+            try {
+                clicked = try {
+                    target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } catch (_: Exception) {
+                    false
+                }
+            } finally {
+                target.recycle()
             }
         } finally {
-            ancestorCopies.forEach { it.recycle() }
-            matches.forEach { it.recycle() }
+            targets.values.forEach { it.recycle() }
             root.recycle()
         }
-        postActivity(if (clicked) "Control tap completed" else "Control not found; no tap performed")
+
+        postActivity(if (clicked) "Exact control tap dispatched" else "Exact control activation failed; no successful tap claimed")
         return clicked
     }
     /**
