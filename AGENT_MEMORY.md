@@ -1486,3 +1486,5 @@
 - Code follow-up commit for the isolated Groq worker and new UI/manifest smoke assertions: 2ba5bafb5904e2de260d9ffff89515600c4447f4. Run Android CI against the final documentation-updated branch head before treating this work as validated.
 
 - Follow-up UI accuracy commit: 5bd40e465019101ce5fbdc148b4d474264908d60. The specialist status and ACTIVITY entry now identify Groq rather than briefly reporting a ChatGPT-app handoff when direct API mode is active.
+
+- Added explicit smoke coverage for INTERNET and POST_NOTIFICATIONS declarations while asserting RECORD_AUDIO remains absent; renamed the permission test to reflect the optional network mode. Code/test commit: fd1276580a3642339f3a23d353710f60a3e37f72.
