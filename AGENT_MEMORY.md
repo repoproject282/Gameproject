@@ -1395,3 +1395,15 @@
 - Commit `835796022cb9b4e30dba817730b36775f3a4431e` on `zerotap-ai` corrected `buildGodotIterationReviewPrompt` in `zerotap-android/app/src/main/java/com/originalstudio/zerotapai/LocalLanguageModel.kt`. Literal backslash-n separators are now real line breaks, keeping the latest action/result and fresh Godot screen observation readable to GPT.
 - The prompt now says not to assume the Godot runtime reloaded after a file edit or save, requires fresh evidence before claiming updated behaviour/assets are active, and asks GPT for exactly one concrete next action with implementation/verification instructions. Re-run Android CI on the new branch head; the earlier 65/66 result predates this fix.
 - Physical Galaxy Z Fold 8 validation remains unverified.
+
+
+## ZeroTap replaceable local AI engine and touch-planner alignment — 2026-12-20
+
+- Code commit: `ed43df66a0000565eb8810cff7470ded5e6d324b` (plus follow-ups `fafa932d5eba3872754a3aa367ac85c57ec63e1a` and `1282c425efc882893870978f94782dbb76a4bb17`).
+- Added the `LocalAiEngine` contract and `LocalAiCapability` metadata. `MainActivity` now depends on the capability interface rather than the concrete `LocalLanguageModel` class, creating a seam for testing/replacing the current LiteRT-LM/Gemma provider without rewriting orchestration. No alternative full planner/code-edit provider is wired yet.
+- Provider status exposes the active provider/backend. The status read is null-safe while a provider is being swapped or unavailable.
+- Kept the 8,192-token context and one-image limit. Kept short response output at 256 tokens; increased only planner output to 512 tokens to reduce incomplete action JSON/argument truncation.
+- Corrected the planner system contract: `describe_controls`, `tap_at`, and `swipe` are now explicitly described as supported, with semantic labels preferred and coordinate/gesture actions constrained to fresh screen evidence.
+- Added Android instrumentation assertions for the engine abstraction, planner output budget and touch-action contract.
+- Closed `TurboVisionModel` during non-autonomous `MainActivity.onDestroy()`, alongside the primary and VisionPsy2 models, to avoid retaining its native/GPU resources.
+- Validation status at the time of this note: previous prompt-correction workflow run `50608507085` passed. Workflow run `50609230706` was started for an intermediate source commit and was subject to cancellation by the subsequent teardown fix; final-head CI still needs confirmation. Do not claim physical Fold 8 testing.
