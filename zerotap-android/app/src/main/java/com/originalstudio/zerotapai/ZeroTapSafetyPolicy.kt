@@ -88,6 +88,19 @@ internal object ZeroTapSafetyPolicy {
     fun isRestrictedScreen(visibleScreenText: String): Boolean =
         restrictedScreenPatterns.any { it.containsMatchIn(visibleScreenText) }
 
+    /** ChatGPT's own ads/chrome are ignored only during an explicitly active handoff. */
+    fun isRestrictedScreenForPackage(
+        packageName: String?,
+        handoffPackageName: String?,
+        handoffActive: Boolean,
+        visibleScreenText: String
+    ): Boolean {
+        if (handoffActive && !packageName.isNullOrBlank() &&
+            packageName.equals(handoffPackageName, ignoreCase = true)
+        ) return false
+        return isRestrictedScreen(visibleScreenText)
+    }
+
     fun isRestrictedField(fieldDescription: String): Boolean =
         isRestrictedAction(fieldDescription)
     fun isSafeFocusedEditableTarget(
