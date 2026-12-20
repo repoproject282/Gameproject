@@ -1303,3 +1303,8 @@
 ## ZeroTap Android build error correction — 2026-12-20
 - CI run `50559854857` for UI refinement commit `cf8a445a1116b7690eff6ad0c6060e25d38e6154` failed at Kotlin compilation. The exact diagnostics were `ZeroTapUiStyle.kt` unresolved `textIsSelectable` and two Long-to-Int paint color assignments in `ZeroTapSentinelView.kt`.
 - Follow-up commits `96ba8202ad001fd7eb3c122a719ef812bd1ee53e` and `cbb1d656136ee44ae36038682114bb359bb88dd3` use `TextView.setTextIsSelectable(true)` and explicitly convert the two ARGB literals with `.toInt()`. These are compile-error corrections; the fresh CI run must pass before claiming a valid APK. No physical Fold 8 testing is claimed.
+
+
+## ZeroTap Sentinel follow-up compile fix — 2026-12-20
+- CI run `50560191265` reached Kotlin compilation and reported one remaining ARGB colour assignment in `ZeroTapSentinelView.kt` (line 102 at that revision). A full scan found three remaining `Paint.color` hex literals; all three now explicitly call `.toInt()` in commit `208a6cb70039ab1056fd0af34a086ca437a6fa95`.
+- Previous CI attempt was cancelled while intermediate commits were arriving; run `50560191265` failed due to the remaining colour assignment. Rebuild latest branch HEAD before considering this compile fix validated. Do not treat old APK artifacts as current.
