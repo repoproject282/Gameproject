@@ -172,7 +172,7 @@ class ZeroTapSmokeTest {
         val configured = GodotProjectWriter.ensureGodotFileLogging(original)
         assertTrue(configured.contains("[debug]"))
         assertTrue(configured.contains("file_logging/enable_file_logging=true"))
-        assertTrue(configured.contains("file_logging/log_path=\\"res://godot.log\\""))
+        assertTrue(configured.contains("file_logging/log_path=\"res://godot.log\""))
         val repeated = GodotProjectWriter.ensureGodotFileLogging(configured)
         assertEquals(1, Regex("file_logging/enable_file_logging=true").findAll(repeated).count())
         assertEquals(1, Regex("file_logging/log_path=").findAll(repeated).count())
@@ -193,7 +193,7 @@ class ZeroTapSmokeTest {
         val configured = GodotProjectWriter.ensureGodotFileLogging(original)
         assertTrue(configured.contains("gdscript/warnings/untyped_declaration=1"))
         assertTrue(configured.contains("file_logging/enable_file_logging=true"))
-        assertTrue(configured.contains("file_logging/log_path=\\"res://godot.log\\""))
+        assertTrue(configured.contains("file_logging/log_path=\"res://godot.log\""))
         assertEquals(1, Regex("\\[debug\\]").findAll(configured).count())
     }
 
