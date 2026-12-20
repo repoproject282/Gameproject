@@ -53,6 +53,26 @@ class ChatGptHandoffStateTest {
     }
 
     @Test
+    fun exactPlainTextHandoffTestReplyCanCompleteWithoutGodotActionBlocks() {
+        val task = """
+            ZERO TAP FRESH HANDOFF TEST
+
+            Reply with exactly:
+
+            ZEROTAP_FRESH_TEST: PASS
+            RESPONSE_CAPTURE: COMPLETE
+            TASK_STATUS: COMPLETE
+
+            Do not modify any project files.
+        """.trimIndent()
+        val reply = "ZEROTAP_FRESH_TEST: PASS\nRESPONSE_CAPTURE: COMPLETE\nTASK_STATUS: COMPLETE"
+        assertTrue(isExactZeroTapHandoffTestResponse(task, reply))
+        assertFalse(isExactZeroTapHandoffTestResponse(task, reply + "\nExtra text"))
+        assertFalse(isExactZeroTapHandoffTestResponse(task, reply.replace("PASS", "FAIL")))
+        assertFalse(isExactZeroTapHandoffTestResponse("ordinary Godot task", reply))
+    }
+
+    @Test
     fun replyExtractionDoesNotAcceptAReplyWhenPromptBoundaryIsMissing() {
         assertTrue(
             extractFreshChatGptReplyLines(

@@ -99,6 +99,17 @@ internal fun isRecognizedBasicZeroTapCommand(raw: String): Boolean {
 
 internal fun shouldUseGptGodotHandoff(raw: String): Boolean =
     !isRecognizedBasicZeroTapCommand(raw)
+/** Accept exact plain-text replies only for explicitly labelled ZeroTap handoff tests. */
+internal fun isExactZeroTapHandoffTestResponse(task: String, reply: String): Boolean {
+    if (!task.contains("zero tap", ignoreCase = true) ||
+        !task.contains("handoff test", ignoreCase = true)) return false
+    val expectedMatch = Regex(
+        """(?is)reply with exactly(?: these three lines and nothing else)?\s*:\s*\r?\n\s*([^\r\n]+)\r?\n\s*([^\r\n]+)\r?\n\s*([^\r\n]+)"""
+    ).find(task) ?: return false
+    val expected = (1..3).map { expectedMatch.groupValues[it].trim() }
+    val actual = reply.trim().split(Regex("\\r?\\n")).map { it.trim() }
+    return expected.all { it.isNotEmpty() } && actual.size == 3 && actual == expected
+}
 
 private data class ProjectTreeEntry(val name: String, val uri: Uri, val isDirectory: Boolean)
 private data class ProjectDirectoryState(val uri: Uri, val relativePath: String)
@@ -2187,6 +2198,11 @@ class MainActivity : Activity() {
                     }
                 }
             }, 1800L)
+            return
+        }
+
+        if (isExactZeroTapHandoffTestResponse(autonomousTask, reply)) {
+            finishGptGodotTask(reply.trim(), completed = true)
             return
         }
 
