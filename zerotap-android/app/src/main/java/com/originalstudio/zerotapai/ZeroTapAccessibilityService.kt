@@ -60,7 +60,14 @@ internal fun chatGptSubmissionConfirmed(
     composerFound: Boolean,
     composerText: String,
     generating: Boolean
-): Boolean = generating || (composerFound && composerText.isBlank())
+): Boolean =
+    (composerFound && composerText.isBlank()) || (!composerFound && generating)
+
+internal fun chatGptComposerStillContainsPrompt(composerText: String, prompt: String): Boolean {
+    val normalisedPrompt = normaliseChatGptAnchor(prompt)
+    return normalisedPrompt.isNotBlank() &&
+        normaliseChatGptAnchor(composerText).contains(normalisedPrompt)
+}
 
 internal fun chatGptPromptIsVisible(lines: List<String>, promptAnchor: String): Boolean {
     val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
@@ -302,6 +309,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptPolls = 0
     private var chatGptAwaitingSubmission = false
     private var chatGptSubmissionChecks = 0
+    private var chatGptSendAttempts = 0
     private var chatGptResultCallback: ((String) -> Unit)? = null
     private val chatGptReplyPages = mutableListOf<List<String>>()
     private var chatGptReplyScrollAttempts = 0
@@ -1269,6 +1277,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptPolls = 0
         chatGptAwaitingSubmission = false
         chatGptSubmissionChecks = 0
+        chatGptSendAttempts = 0
         chatGptReplyPages.clear()
         chatGptReplyScrollAttempts = 0
         chatGptReplyReading = false
@@ -1633,10 +1642,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val lines = linkedSetOf<String>()
         fun collect(node: AccessibilityNodeInfo?) {
             if (node == null || lines.size >= 500) return
-            // Never treat the user's still-editable composer draft as assistant output.
-            if (!node.isEditable) {
-                node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
-            }
+            // Exclude the entire editable subtree: its text and descriptions are
+            // composer data, never assistant output or a reply-boundary source.
+            if (node.isEditable) return
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
             node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
@@ -1754,9 +1763,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun submitChatGptPrompt(attempt: Int, generation: Long) {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
+        if (attempt >= 5) {
+            finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not confirm the message after five Send attempts. The draft is left open; no reply was read and no project action was taken.", generation)
+            return
+        }
         val root = chatGptRoot()
         if (root == null) {
-            if (attempt >= 8) {
+            if (attempt >= 4) {
                 finishChatGptTask("ZEROTAP_ERROR: ChatGPT closed or changed screens before the message could be sent.", generation)
             } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
             return
@@ -1768,6 +1781,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
+        chatGptSendAttempts = attempt + 1
         var submitted = false
         val send = findChatGptSendNode(root) ?: findChatGptSendSibling(root)
         if (send != null) {
@@ -1799,8 +1813,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         root.recycle()
 
-        if (!submitted && attempt < 7) {
-            mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
+        if (!submitted && chatGptSendAttempts < 5) {
+            mainHandler.postDelayed({ submitChatGptPrompt(chatGptSendAttempts, generation) }, 700)
             return
         }
         if (!submitted) {
@@ -1853,10 +1867,26 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     chatGptLastSnapshot = ""
                     chatGptStablePolls = 0
                     mainHandler.postDelayed(this, 500)
-                } else if (++chatGptSubmissionChecks >= 10) {
-                    finishChatGptTask("ZEROTAP_ERROR: Send was activated, but ChatGPT did not clear the draft or show a generating state within five seconds. No reply was read and no project action was taken.", generation)
                 } else {
-                    mainHandler.postDelayed(this, 500)
+                    chatGptSubmissionChecks++
+                    val composerStillHasPrompt =
+                        chatGptComposerStillContainsPrompt(composerText, chatGptPrompt)
+                    if (!generating && composerStillHasPrompt && chatGptSubmissionChecks >= 5) {
+                        if (chatGptSendAttempts < 5) {
+                            // Retry only when the complete original draft is still in the
+                            // composer and no generation indicator is present.
+                            chatGptSubmissionChecks = 0
+                            mainHandler.postDelayed({
+                                submitChatGptPrompt(chatGptSendAttempts, generation)
+                            }, 250)
+                        } else {
+                            finishChatGptTask("ZEROTAP_ERROR: The original draft remained in ChatGPT after five Send attempts. No reply was read and no project action was taken.", generation)
+                        }
+                    } else if (chatGptSubmissionChecks >= 10) {
+                        finishChatGptTask("ZEROTAP_ERROR: ChatGPT submission could not be verified. The composer state was ambiguous, so ZeroTap stopped without reading a reply or taking project action.", generation)
+                    } else {
+                        mainHandler.postDelayed(this, 500)
+                    }
                 }
                 return
             }
