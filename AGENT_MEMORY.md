@@ -1453,3 +1453,12 @@
 - Corrected prompt newlines, safe overlay removal, accessibility-node recycling, nested result scrolling, and the YOUR TASK label insertion index.
 - Removed unused action prompt text, duplicate safety pattern, and unused MainActivity action-execution methods after checking references.
 - Android build and emulator smoke-test evidence must be taken from the GitHub Actions ZeroTap Android APK workflow; do not claim success before the run completes.
+
+
+## ZeroTap false-positive payment-screen guard — 2026-12-20
+
+- Removed standalone `tip` and `pay` matches and narrowed renewal, donation, billing, and subscription matches to explicit transaction phrases.
+- Screen detection now uses a dedicated strict list of checkout/payment controls and sensitive payment fields; ordinary mentions of payment, subscription, or billing no longer classify a screen as checkout.
+- Accessibility safety checks explicitly bypass ZeroTap's own `com.originalstudio.zerotapai` package. ChatGPT, Gemini, and Godot ordinary prose such as "tip", "plan", or "subscription" is not blocked by the screen detector.
+- Confirmed `YOUR TASK` is already inserted at `page.indexOfChild(commandInput)`, immediately above the task input after the Sentinel view; no UI source change was needed.
+- Validation required: run Android build and emulator smoke tests against the resulting branch HEAD. Physical Galaxy Z Fold 8 verification remains separate.
