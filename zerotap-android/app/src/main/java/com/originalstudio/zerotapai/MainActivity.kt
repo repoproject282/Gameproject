@@ -2103,6 +2103,19 @@ class MainActivity : Activity() {
                 finishGptGodotTask("The GPT edit limit was reached. The last proposed changes were not applied.")
                 return
             }
+            val unsafeWrite = writes.firstOrNull { action ->
+                val normalized = normalizeProjectRelativePath(action.path)
+                val extension = action.path.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                normalized == null ||
+                    normalized.equals("project.godot", true) ||
+                    normalized.startsWith(".godot/", true) ||
+                    normalized.startsWith("android/", true) ||
+                    extension in setOf("bin", "glb", "apk", "aab", "keystore", "jks")
+            }
+            if (unsafeWrite != null) {
+                finishGptGodotTask("ZeroTap refused a protected or binary file target: ${unsafeWrite.path}. Renderer configuration, Android build outputs, credentials and binary model assets are not writable through this GPT text-file path.")
+                return
+            }
             val result = try {
                 GodotProjectWriter.writeReply(this, tree, reply)
             } catch (error: Exception) {
