@@ -1942,6 +1942,19 @@ class MainActivity : Activity() {
             setToolsExpanded(true)
             return
         }
+        val projectRoot = projectRootDocumentUri()
+        val rootEntries = try { projectRoot?.let { queryProjectDirectory(it) }.orEmpty() } catch (_: Exception) { emptyList() }
+        if (rootEntries.none { !it.isDirectory && it.name.equals("project.godot", true) }) {
+            val nestedStarterCity = rootEntries.any { it.isDirectory && it.name.equals("StarterCity", true) }
+            status.text = "Select the StarterCity project folder"
+            output.text = if (nestedStarterCity) {
+                "You selected the parent folder. Choose Download/Godot project/StarterCity itself so ZeroTap's file paths stay rooted in the correct Godot project."
+            } else {
+                "The selected folder does not contain project.godot at its root. Choose the actual StarterCity project folder. No files were changed."
+            }
+            setToolsExpanded(true)
+            return
+        }
         val service = ZeroTapAccessibilityService.instance
         if (service == null) {
             status.text = "Accessibility permission required"
@@ -1983,7 +1996,7 @@ class MainActivity : Activity() {
             append("1. Understand the short request and make sensible implementation decisions; do not ask the user to design it.\n")
             append("2. READ the relevant existing files before proposing edits. Request them using one or more exact blocks: ---READ: relative/path--- on its own line. Do not guess file contents.\n")
             append("3. After receiving READ results, return only targeted FILE blocks in the form ---FILE: relative/path---, complete UTF-8 file contents, then ---ENDFILE---. Do not include res:// in paths.\n")
-            append("4. Never return DELETE or RENAME actions. Do not modify project.godot renderer settings or unrelated files. Preserve Forward Mobile / Vulkan. Keep changes limited to the requested feature.\n")
+            append("4. Never return DELETE or RENAME actions. Do not modify project.godot renderer settings or unrelated files. Preserve Forward Mobile / Vulkan. Keep changes limited to the requested feature. Binary .glb and .bin assets are not readable as text; do not request READ for them.\n")
             append("5. Do not claim a build, runtime result or visual result succeeded unless the supplied evidence proves it.\n")
             append("6. ZeroTap applies file blocks to the selected folder and then reopens Godot. It will return fresh accessible text/OCR evidence; if pixels cannot be analysed, explicitly say visual confirmation is unavailable.\n")
             append("Return READ blocks first. Do not give a prose-only plan when files are needed.")
@@ -2011,7 +2024,7 @@ class MainActivity : Activity() {
                     } else {
                         val ext = entry.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
                         if (entry.name.equals("project.godot", true) ||
-                            ext in setOf("gd", "tscn", "tres", "gdshader", "gltf", "glb", "cfg", "json", "txt", "bin")) {
+                            ext in setOf("gd", "tscn", "tres", "gdshader", "gltf", "cfg", "json", "txt")) {
                             paths.add(relative)
                         }
                     }
