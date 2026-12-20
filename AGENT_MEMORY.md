@@ -1502,3 +1502,9 @@
 - Root cause confirmed in `ZeroTapSafetyPolicy.kt`: the newly added `restrictedScreenPatterns` regex used doubled backslashes inside a Kotlin raw string (`\\b`, `\\s`), so it matched literal backslashes instead of word boundaries/whitespace.
 - Corrected the pattern to Kotlin raw-string regex syntax (`\b`, `\s`) in commit `ef6980724c72a79aa3c8385625d92cffcceaa82e` on `zerotap-ai` only. Awaiting the next CI run; do not claim tests pass until it completes.
 - Run #277 diagnostics artifact: `zerotap-emulator-diagnostics`, artifact ID `17365143192`; APK artifacts were skipped because instrumentation failed.
+
+
+## 2026-12-20 ZeroTap CI run #278 follow-up
+- Run `50624652812` built the standard debug APK successfully; emulator instrumentation ran all 70 tests with 69 passing and one failure: `blocksCheckoutScreenEvenWhenTargetButtonLooksHarmless` on `Free trial\nContinue`.
+- The prior `Order now` case now passes, confirming the Kotlin raw-string regex correction.
+- Added `free\\s+trial` to the restricted screen pattern in commit `4550bd92919866d88fbacc11e837f5d1f95e8f09` on `zerotap-ai` only. Awaiting CI run #279; no passing claim until it completes.
