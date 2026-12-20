@@ -11,9 +11,10 @@ import org.junit.runner.RunWith
 class ChatGptHandoffStateTest {
     @Test
     fun submissionRequiresComposerToClearOrGeneratingStateToAppear() {
-        assertFalse(chatGptSubmissionConfirmed("read city_map.tscn", generating = false))
-        assertTrue(chatGptSubmissionConfirmed("", generating = false))
-        assertTrue(chatGptSubmissionConfirmed("draft still visible", generating = true))
+        assertFalse(chatGptSubmissionConfirmed(true, "read city_map.tscn", generating = false))
+        assertFalse(chatGptSubmissionConfirmed(false, "", generating = false))
+        assertTrue(chatGptSubmissionConfirmed(true, "", generating = false))
+        assertTrue(chatGptSubmissionConfirmed(false, "draft still visible", generating = true))
     }
 
     @Test
