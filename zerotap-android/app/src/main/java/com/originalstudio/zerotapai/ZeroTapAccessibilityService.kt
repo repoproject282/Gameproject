@@ -441,6 +441,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      */
     private fun isForegroundScreenRestricted(): Boolean {
         val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        }?.root ?: windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }?.root ?: rootInActiveWindow
         if (root == null) {
@@ -2681,6 +2683,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      */
     fun describeInteractiveControls(maxControls: Int = 80): String {
         val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        }?.root ?: windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }?.root ?: rootInActiveWindow
             ?: return "No accessible app screen."
@@ -2727,8 +2731,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     fun clickVisibleText(label: String): Boolean {
         if (visualActionsStopped.get() || label.isBlank()) return false
-        val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
-            ?: rootInActiveWindow ?: return false
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        }?.root ?: windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return false
         if (isRestrictedScreenOrAction(root, label)) {
             postActivity("Blocked: purchase and payment actions are not allowed")
             root.recycle()
