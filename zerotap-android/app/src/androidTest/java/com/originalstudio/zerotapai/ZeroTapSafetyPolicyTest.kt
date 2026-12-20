@@ -150,12 +150,12 @@ class ZeroTapSafetyPolicyTest {
     @Test
     fun chatAssistantMessageSendStillBlocksCheckoutAndPaymentEntryScreens() {
         listOf(
-            "Checkout\\nPayment method\\nContinue",
-            "Payment method\\nCard number\\nExpiry date\\nSecurity code",
-            "Payment method\\nBilling address\\nConfirm payment",
-            "Total due\\nPlace order",
-            "Bank transfer\\nContinue",
-            "CVV\\nContinue"
+            "Checkout\nPayment method\nContinue",
+            "Payment method\nCard number\nExpiry date\nSecurity code",
+            "Payment method\nBilling address\nConfirm payment",
+            "Total due\nPlace order",
+            "Bank transfer\nContinue",
+            "CVV\nContinue"
         ).forEach { screen ->
             assertTrue(
                 "Expected ChatGPT message submission to stop on transaction screen: $screen",
@@ -166,12 +166,12 @@ class ZeroTapSafetyPolicyTest {
         }
         assertTrue(
             ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
-                "com.example.shopping", "com.openai.chatgpt", true, "Buy now\\nContinue"
+                "com.example.shopping", "com.openai.chatgpt", true, "Buy now\nContinue"
             )
         )
         assertTrue(
             ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
-                "com.openai.chatgpt", "com.openai.chatgpt", false, "Buy now\\nContinue"
+                "com.openai.chatgpt", "com.openai.chatgpt", false, "Buy now\nContinue"
             )
         )
     }

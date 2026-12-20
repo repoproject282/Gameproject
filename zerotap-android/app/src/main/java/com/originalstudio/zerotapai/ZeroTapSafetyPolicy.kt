@@ -87,21 +87,21 @@ internal object ZeroTapSafetyPolicy {
     // subscriptions or payment methods without making the composer a checkout.
     // Only hard transaction/form indicators block the narrowly scoped Send path.
     private val assistantMessageSubmissionRestrictedPatterns = listOf(
-        Regex("""(?im)^\\s*checkout\\s*$""", RegexOption.IGNORE_CASE),
-        Regex("""\\b(proceed\\s+to\\s+checkout|continue\\s+to\\s+payment|pay\\s+now|submit\\s+payment|confirm\\s+payment)\\b""", RegexOption.IGNORE_CASE),
-        Regex("""\\b(place\\s+order|confirm\\s+order|complete\\s+(purchase|order)|confirm\\s+purchase|total\\s+due)\\b""", RegexOption.IGNORE_CASE),
-        Regex("""\\b(credit[\\s_-]+)?card[\\s_-]+number\\b|\\bsecurity[\\s_-]+code\\b|\\bcvv\\b|\\bcvc\\b|\\bexpiry[\\s_-]+date\\b""", RegexOption.IGNORE_CASE),
-        Regex("""\\b(bank|wire)\\s+transfer\\b|\\b(send|transfer|wire)\\s+(money|funds|cash|payment)\\b""", RegexOption.IGNORE_CASE),
-        Regex("""\\b(withdraw(al)?|cash\\s+out)\\b|\\b(add|deposit)\\s+(money|funds|cash)\\b|\\b(top[\\s-]?up|reload\\s+(wallet|balance)|recharge\\s+(wallet|account|balance))\\b""", RegexOption.IGNORE_CASE)
+        Regex("""(?im)^\s*checkout\s*$""", RegexOption.IGNORE_CASE),
+        Regex("""\b(proceed\s+to\s+checkout|continue\s+to\s+payment|pay\s+now|submit\s+payment|confirm\s+payment)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(place\s+order|confirm\s+order|complete\s+(purchase|order)|confirm\s+purchase|total\s+due)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(credit[\s_-]+)?card[\s_-]+number\b|\bsecurity[\s_-]+code\b|\bcvv\b|\bcvc\b|\bexpiry[\s_-]+date\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(bank|wire)\s+transfer\b|\b(send|transfer|wire)\s+(money|funds|cash|payment)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(withdraw(al)?|cash\s+out)\b|\b(add|deposit)\s+(money|funds|cash)\b|\b(top[\s-]?up|reload\s+(wallet|balance)|recharge\s+(wallet|account|balance))\b""", RegexOption.IGNORE_CASE)
     )
     private val assistantPaymentSectionPatterns = listOf(
-        Regex("""\\bpayment[\\s_-]+(method|details|information)\\b""", RegexOption.IGNORE_CASE),
-        Regex("""\\bbilling[\\s_-]+(address|postcode|zip|details)\\b""", RegexOption.IGNORE_CASE)
+        Regex("""\bpayment[\s_-]+(method|details|information)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bbilling[\s_-]+(address|postcode|zip|details)\b""", RegexOption.IGNORE_CASE)
     )
     private val assistantPaymentCommitPatterns = listOf(
-        Regex("""\\b(submit|confirm)\\s+payment\\b""", RegexOption.IGNORE_CASE),
-        Regex("""\\b(place|confirm)\\s+order\\b""", RegexOption.IGNORE_CASE),
-        Regex("""\\b(proceed\\s+to\\s+checkout|continue\\s+to\\s+payment)\\b""", RegexOption.IGNORE_CASE)
+        Regex("""\b(submit|confirm)\s+payment\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(place|confirm)\s+order\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(proceed\s+to\s+checkout|continue\s+to\s+payment)\b""", RegexOption.IGNORE_CASE)
     )
 
     fun isRestrictedAction(actionLabel: String): Boolean =
