@@ -2009,7 +2009,11 @@ class MainActivity : Activity() {
         service.beginAutonomousRun(task)
         startAutonomousKeepAlive()
         status.text = "Asking ChatGPT • free app handoff"
-        output.text = "ZeroTap is sending your request to the ChatGPT app. It will read the selected StarterCity files when GPT asks for them, apply targeted text-file changes, open Godot and send a fresh text/OCR screen report back for review. No paid API key is used."
+        output.text = if (projectContextAvailable) {
+            "ZeroTap is sending your request to ChatGPT with the current app screen and StarterCity project context. It will read only requested project files, apply permitted targeted text-file changes, then collect fresh app evidence. No paid API key is used."
+        } else {
+            "ZeroTap is sending your request to ChatGPT with the current Android app screen and visible controls. It will inspect the app, perform only the requested safe UI actions, and verify each step using a fresh screen observation. No Godot project folder is needed for this task."
+        }
         logZeroTapActivity("Started free ChatGPT-guided Android app task")
         val inventory = if (projectContextAvailable) {
             buildSelectedGodotProjectInventory(tree)
