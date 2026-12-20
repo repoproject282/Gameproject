@@ -143,13 +143,70 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun godotWriterParsesReadBlocksAndRejectsCachePaths() {
+        val actions = GodotProjectWriter.parseActions(
+            """
+                ---READ: StarterCity/godot.log---
+                ---READ: StarterCity/scripts/player.gd---
+            """.trimIndent()
+        )
+        assertEquals(2, actions.size)
+        assertEquals(GodotProjectWriter.Action.Read("StarterCity/godot.log"), actions[0])
+        assertEquals(GodotProjectWriter.Action.Read("StarterCity/scripts/player.gd"), actions[1])
+        assertTrue(GodotProjectWriter.containsActionBlocks("---READ: StarterCity/godot.log---"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity/.godot/editor/project_metadata.cfg"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity/.godot"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath(""))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity/../outside.gd"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("/StarterCity/godot.log"))
+    }
+
+    @Test
+    fun projectGodotLoggingSettingsAreInsertedAndRemainIdempotent() {
+        val original = """
+            config_version=5
+
+            [application]
+            config/name="StarterCity"
+        """.trimIndent()
+        val configured = GodotProjectWriter.ensureGodotFileLogging(original)
+        assertTrue(configured.contains("[debug]"))
+        assertTrue(configured.contains("file_logging/enable_file_logging=true"))
+        assertTrue(configured.contains("file_logging/log_path=\\"res://godot.log\\""))
+        val repeated = GodotProjectWriter.ensureGodotFileLogging(configured)
+        assertEquals(1, Regex("file_logging/enable_file_logging=true").findAll(repeated).count())
+        assertEquals(1, Regex("file_logging/log_path=").findAll(repeated).count())
+    }
+
+    @Test
+    fun existingDebugSectionIsUpdatedWithoutDuplicatingOtherSettings() {
+        val original = """
+            config_version=5
+
+            [debug]
+            gdscript/warnings/untyped_declaration=1
+            file_logging/enable_file_logging=false
+
+            [application]
+            config/name="StarterCity"
+        """.trimIndent()
+        val configured = GodotProjectWriter.ensureGodotFileLogging(original)
+        assertTrue(configured.contains("gdscript/warnings/untyped_declaration=1"))
+        assertTrue(configured.contains("file_logging/enable_file_logging=true"))
+        assertTrue(configured.contains("file_logging/log_path=\\"res://godot.log\\""))
+        assertEquals(1, Regex("\\[debug\\]").findAll(configured).count())
+    }
+
+    @Test
     fun groqSystemPromptRequiresGodot4AndExplicitCompleteFileBlocks() {
         val prompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT
         assertTrue(prompt.contains("Godot 4 syntax"))
         assertTrue(prompt.contains("config_version=5"))
         assertTrue(prompt.contains("[gd_scene format=3]"))
+        assertTrue(prompt.contains("---READ: ProjectName/path/to/file.ext---"))
         assertTrue(prompt.contains("---FILE: ProjectName/path/to/file.ext---"))
         assertTrue(prompt.contains("---ENDFILE---"))
+        assertTrue(prompt.contains("file_logging/enable_file_logging=true"))
         assertTrue(prompt.contains("Do not put Markdown fences"))
     }
 
