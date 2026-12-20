@@ -1603,3 +1603,6 @@
 
 
 - Project-task routing refinement: expanded source-work verbs (including make, update, enhance, polish, redesign and render) so natural-language requests such as “make the StarterCity game look more realistic” still require the selected Godot project folder instead of being misrouted as app-only navigation. Added an instrumentation regression assertion. Commits: 1fd4de03d7d7189f1b1e729b4d74d6c57513f786 and d41996c6e47e555eac00690bb025461db5e04cb0. Validate the final branch head before installing.
+
+
+- Final routing check: added a natural-language regression case for “Update StarterCity world lighting” so source-work requests continue to be classified as Godot project tasks while ordinary app navigation stays folder-free. The test change and this continuity note are committed together in one atomic development-branch commit so final-head CI can run without a subsequent memory-only commit cancelling it.
