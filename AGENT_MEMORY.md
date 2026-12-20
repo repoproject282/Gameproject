@@ -1414,3 +1414,10 @@
 - Follow-up source commit: `6b77e178085d52ee7efbfe314e3505ec4b5066bf`.
 - Made `LocalAiEngine` and `LocalAiCapability` public because public `LocalLanguageModel` implements/exposes them; this avoids Kotlin public-class/internal-supertype visibility errors.
 - Workflow `50609290296` is based on source commit `1282c425efc882893870978f94782dbb76a4bb17`, which predates this visibility correction. It is not proof that the final branch head compiles. A validation run against `6b77e178085d52ee7efbfe314e3505ec4b5066bf` or later is still required.
+
+
+## Local AI public contract visibility test — 2026-12-20
+
+- Test commit: `365f7914e38c38da0df020f3d7522fa4abbe48d9`.
+- Extended `coordinatorUsesTheReplaceableLocalAiEngineContract` to assert the engine interface and capability enum are public declarations, matching the public `LocalLanguageModel` implementation.
+- Workflow run `50609389003` was created for source commit `6b77e178085d52ee7efbfe314e3505ec4b5066bf` before this additional test commit. Verify a workflow run for the final code/test head before marking the upgrade CI-passed.
