@@ -10,11 +10,30 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ChatGptHandoffStateTest {
     @Test
-    fun submissionRequiresComposerToClearOrGeneratingStateToAppear() {
+    fun submissionRequiresComposerToClearOrGeneratingStateWithoutVisibleDraft() {
         assertFalse(chatGptSubmissionConfirmed(true, "read city_map.tscn", generating = false))
         assertFalse(chatGptSubmissionConfirmed(false, "", generating = false))
         assertTrue(chatGptSubmissionConfirmed(true, "", generating = false))
-        assertTrue(chatGptSubmissionConfirmed(false, "draft still visible", generating = true))
+        assertTrue(chatGptSubmissionConfirmed(false, "", generating = true))
+        assertFalse(
+            "A visible draft must not be accepted as sent, even if a generation label is present",
+            chatGptSubmissionConfirmed(true, "draft still visible", generating = true)
+        )
+    }
+
+    @Test
+    fun retryIsAllowedOnlyWhenTheCompleteOriginalPromptRemainsInComposer() {
+        val prompt = "Read scenes/city_map.tscn and project.godot"
+        assertTrue(chatGptComposerStillContainsPrompt(prompt, prompt))
+        assertTrue(
+            chatGptComposerStillContainsPrompt(
+                "Read scenes/ city_map.tscn and project.godot",
+                prompt
+            )
+        )
+        assertFalse(chatGptComposerStillContainsPrompt("A different draft", prompt))
+        assertFalse(chatGptComposerStillContainsPrompt("", prompt))
+        assertFalse(chatGptComposerStillContainsPrompt("some text", ""))
     }
 
     @Test
