@@ -1559,7 +1559,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val text = node.text?.toString().orEmpty().trim()
         val description = node.contentDescription?.toString().orEmpty().trim()
         val resource = node.viewIdResourceName.orEmpty()
-        val sendLabels = setOf("send", "send prompt", "send message")
         val hasSendLabel = listOf(text, description).any { value ->
             value.equals("send", true) || value.equals("send prompt", true) ||
                 value.equals("send message", true) ||
