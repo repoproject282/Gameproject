@@ -2316,13 +2316,34 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 mainHandler.post {
                     visionBusy = false
                     restoreOverlay()
-                    onComplete("SCREEN_OBSERVATION_ERROR: Android screenshot capture failed (error $errorCode).")
+                    if (errorCode == -2) {
+                        onComplete("SCREEN_OBSERVATION_ERROR: Screenshot and screen reading were blocked by ZeroTap's purchase/payment safety policy. No screen content was returned.")
+                    } else {
+                        val visibleText = readVisibleText()
+                        val controls = describeInteractiveControls()
+                        if (visibleText.startsWith("SAFETY_BLOCKED:") || controls.startsWith("SAFETY_BLOCKED:")) {
+                            onComplete("SCREEN_OBSERVATION_ERROR: The active screen became restricted. No screen content was returned.")
+                        } else {
+                            onComplete(buildString {
+                                append("TEXT_ONLY_SCREEN_OBSERVATION (not a screenshot; visual confirmation unavailable).\\n")
+                                append("Android screenshot capture failed (code ").append(errorCode).append(").\\n")
+                                append("VISIBLE ACCESSIBILITY TEXT:\\n").append(visibleText.take(6000)).append("\\n\\n")
+                                append("VISIBLE CONTROLS AND BOUNDS:\\n").append(controls.take(5000)).append("\\n\\n")
+                                append("LIMITATION: This text-only fallback cannot confirm Godot canvas rendering, colours, materials, model appearance, or other pixels. Do not claim a visual result was verified.")
+                            })
+                        }
+                    }
                 }
             }
         }, screenshotWindowId)
     }
 
     private fun requestScreenCapture(callback: TakeScreenshotCallback, accessibilityWindowId: Int? = null) {
+        // AccessibilityService.takeScreenshot is available only from Android 11 / API 30.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            mainHandler.post { callback.onFailure(-3) }
+            return
+        }
         // All manual and autonomous screenshot paths pass through this guard.
         if (isForegroundScreenRestricted()) {
             mainHandler.post { callback.onFailure(-2) }
