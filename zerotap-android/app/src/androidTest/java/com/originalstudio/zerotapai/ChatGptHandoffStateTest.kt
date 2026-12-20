@@ -91,6 +91,8 @@ class ChatGptHandoffStateTest {
             includeAppScreenContext(context, "Visible controls: Back, Search")
                 .contains("Visible controls: Back, Search")
         )
+        val blocked = "SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected."
+        assertEquals(blocked, includeAppScreenContext(context, blocked))
     }
 
     @Test
