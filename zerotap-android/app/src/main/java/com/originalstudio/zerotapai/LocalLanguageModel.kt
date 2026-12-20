@@ -227,6 +227,16 @@ internal fun buildBoundedPlannerMessage(
     append("{\"done\":boolean,\"reply\":string,\"actions\":[{\"type\":string,...}]}. ")
     append("Use one action. NEVER set done=true for a user-started autonomous run. A completed request is a milestone: GPT must choose the next useful verification or closely related improvement. Continue until the user presses Stop running. ")
     append("Never ask for information already visible. Keep following GPT's latest concrete recommendation. ")
+        append("SUPPORTED ACTIONS (use only these exact type names and fields): ")
+    append("open_app {app}; ask_chatgpt {prompt}; ask_gemini {prompt}; describe_controls {}; ")
+    append("tap_control {label}; tap_at {x,y}; swipe {start_x,start_y,end_x,end_y,duration_ms}; ")
+    append("type_text {text}; go_back {}; go_home {}; wait {milliseconds}; read_screen {}; ")
+    append("list_project_files {}; open_project_file {path} (existing file only); ")
+    append("edit_open_file {instruction} (requires an already-open text file); respond {text}. ")
+    append("Do not invent create_file, create_project_file, shell, terminal, or other unsupported actions. ")
+    append("The current project-file tools only browse/open existing files and edit a selected text file; when a new file is needed, use visible Godot editor controls only if they are actually present and inspect the result after each action. ")
+    append("After opening an app, wait for it to become foreground and then inspect its screen before tapping anything. ")
+    append("Never claim a file, scene, animation, or asset was created unless the screen or a fresh project-file listing verifies it. ")
     append("For Godot, use existing indexed paths, isolate test assets, make focused changes, and do not claim runtime success without observing it.")
 }
 

@@ -1355,3 +1355,10 @@
 - Removed the 1,200-character truncation from explicit Godot specialist handoffs; the full task is now preserved up to 7,000 characters with head/tail-aware compaction. Increased the local planner's bounded task and specialist-guidance context budgets from 900/2,200 to 2,400/3,500 characters (with smaller compact-retry limits).
 - This helps retain the full multi-part Sentinel brief, but does not make the small on-device Gemma E2B a fully reliable autonomous coding agent. ChatGPT remains the technical reviewer; Gemma selects one bounded next action from screen evidence.
 - Parent `zerotap-ai` HEAD: 3ab71ad778c8e6c1d80204b8ef97c9fe15220099.
+
+
+## ZeroTap app-switch stability and supported-action contract — 2026-12-20
+- App launches now set the remembered external target before Android's focus event arrives; `returnToLastExternalApp()` checks the actual foreground application and does not relaunch the target when it is already open. Foreground verification and screen observation then proceed against the live app instead of a potentially stale launch target.
+- Expanded the planner prompt with the executor's exact supported action names and argument shapes. It explicitly forbids inventing unsupported file-creation/shell actions, requires app foreground verification after launch, and requires evidence before claiming scenes or assets exist.
+- Current app-side project file support still opens existing files and edits a selected text file; no autonomous new-file creation tool has been added yet. Android CI is required to validate this change; no physical Fold 8 claim.
+- Parent `zerotap-ai` HEAD: 4b00a736de3e975fa10e7ce27fdfea06fd5555ed.

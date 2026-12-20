@@ -1004,24 +1004,37 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     /** Verify an app really became the foreground application before planning its next action. */
     fun isAppInForeground(label: String): Boolean {
         val expected = findInstalledAppByLabel(label)?.packageName ?: return false
-        val root = windows.firstOrNull {
-            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
-        }?.root ?: rootInActiveWindow ?: return false
-        return try {
-            root.packageName?.toString() == expected
-        } finally {
-            root.recycle()
-        }
+        return currentForegroundApplicationPackageName() == expected
     }
 
     fun openAppByLabel(label: String): Boolean {
         val app = findInstalledAppByLabel(label) ?: return false
         val launch = packageManager.getLaunchIntentForPackage(app.packageName) ?: return false
+        val previousTarget = lastExternalPackageName
         return try {
+            // Remember the requested workspace before Android emits its focus event.
+            // This avoids returning to a stale app between launch and observation.
+            if (shouldRememberExternalPackage(app.packageName, packageName, knownAssistantPackages)) {
+                lastExternalPackageName = app.packageName
+            }
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             startActivity(launch)
             true
-        } catch (_: Exception) { false }
+        } catch (_: Exception) {
+            lastExternalPackageName = previousTarget
+            false
+        }
+    }
+
+    private fun currentForegroundApplicationPackageName(): String? {
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return null
+        return try {
+            root.packageName?.toString()
+        } finally {
+            root.recycle()
+        }
     }
 
     /** Return to the app that was active before ZeroTap/ChatGPT handled the task. */
@@ -1031,6 +1044,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             lastExternalPackageName = null
             return false
         }
+        // The requested app may already be foreground. Don't relaunch it before
+        // every observation; doing so can bounce the editor back to its launcher.
+        if (currentForegroundApplicationPackageName() == target) return false
         val launch = packageManager.getLaunchIntentForPackage(target) ?: return false
         return try {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
