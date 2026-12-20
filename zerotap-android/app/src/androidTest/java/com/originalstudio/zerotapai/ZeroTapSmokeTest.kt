@@ -490,11 +490,35 @@ class ZeroTapSmokeTest {
 
 
     @Test
-    fun localGemmaHasAnExplicitEightKContextSingleImageAndBoundedPlannerOutputBudget() {
+    fun localGemmaKeepsTheEightKContextAndGivesPlanningMoreOutputRoomThanShortReplies() {
         assertEquals(8192, LOCAL_MODEL_CONTEXT_TOKENS)
         assertEquals(1, LOCAL_MODEL_MAX_IMAGES)
         assertEquals(256, LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS)
-        assertEquals(LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS, LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS)
+        assertEquals(512, LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS)
+        assertTrue(LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS > LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS)
+    }
+
+    @Test
+    fun coordinatorUsesTheReplaceableLocalAiEngineContract() {
+        assertTrue(LocalAiEngine::class.java.isAssignableFrom(LocalLanguageModel::class.java))
+        assertEquals(LocalAiEngine::class.java, MainActivity::class.java.getDeclaredField("localModel").type)
+    }
+
+    @Test
+    fun plannerSystemContractMatchesImplementedTapAndSwipeActions() {
+        val instructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        assertTrue(instructions.contains("describe_controls"))
+        assertTrue(instructions.contains("tap_at"))
+        assertTrue(instructions.contains("swipe"))
+        val prompt = buildBoundedPlannerMessage(
+            task = "Navigate the Godot editor and inspect the selected scene.",
+            screenDescription = "Godot editor is visible.",
+            latestAssistantReply = "Use the visible project dock.",
+            stepNumber = 3
+        )
+        assertTrue(prompt.contains("tap_at {x,y}"))
+        assertTrue(prompt.contains("swipe {start_x,start_y,end_x,end_y,duration_ms}"))
+        assertTrue(prompt.contains("describe_controls {}"))
     }
 
     @Test

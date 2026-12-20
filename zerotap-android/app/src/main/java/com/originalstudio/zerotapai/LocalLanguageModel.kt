@@ -117,9 +117,10 @@ internal fun downsampleJpegForContext(imageBytes: ByteArray, maxDimension: Int =
 
 internal const val LOCAL_MODEL_CONTEXT_TOKENS = 8192
 internal const val LOCAL_MODEL_MAX_IMAGES = 1
-// Leave room for the local planner's JSON action within Gemma's fixed context window.
+// Keep short UI/vision replies small, but give the multi-field action planner room
+// to return a complete JSON action without truncating its arguments.
 internal const val LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS = 256
-internal const val LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS = LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS
+internal const val LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS = 512
 
 /** Prefer the accelerated backend but retain a reliable CPU route for incompatible devices. */
 internal fun localBackendPreferenceOrder(): List<String> =
@@ -356,6 +357,41 @@ internal fun buildGodotIterationReviewPrompt(
     append("Do not claim tests or runtime results that are not visible in the supplied evidence.")
 }
 
+internal enum class LocalAiCapability {
+    TEXT_PLANNING,
+    SCREEN_VISION,
+    CODE_EDITING
+}
+
+/**
+ * Stable capability contract for the on-device AI coordinator.
+ * New local providers can replace LiteRT-LM without changing MainActivity's
+ * observe → plan → act orchestration or the GPT handoff path.
+ */
+internal interface LocalAiEngine : AutoCloseable {
+    val providerName: String
+    val modelIdentifier: String
+    val activeBackendName: String
+    val capabilities: Set<LocalAiCapability>
+
+    fun initialize()
+
+    fun planNextStep(
+        task: String,
+        screenDescription: String,
+        latestAssistantReply: String,
+        stepNumber: Int,
+        openFileName: String? = null,
+        openFileContents: String? = null,
+        projectFilesSummary: String? = null
+    ): String
+
+    fun suggestFileUpdate(fileName: String, source: String, instruction: String): String
+    fun describeImage(imageBytes: ByteArray, prompt: String): String
+
+    override fun close()
+}
+
 /**
  * One local multimodal model handles both natural-language commands and images.
  * The model is imported by the user and remains in ZeroTap's private storage.
@@ -363,7 +399,7 @@ internal fun buildGodotIterationReviewPrompt(
 class LocalLanguageModel(
     modelFile: File,
     cacheDirectory: File
-) : AutoCloseable {
+) : LocalAiEngine {
     init {
         if (!cacheDirectory.exists() && !cacheDirectory.mkdirs()) {
             throw IllegalStateException("Could not create LiteRT-LM cache directory: ${cacheDirectory.absolutePath}")
@@ -376,15 +412,23 @@ class LocalLanguageModel(
     private val modelPath = modelFile.absolutePath
     private val cachePath = cacheDirectory.absolutePath
 
+    override val providerName: String = "LiteRT-LM / Gemma"
+    override val modelIdentifier: String = File(modelPath).name
+    override val capabilities: Set<LocalAiCapability> = setOf(
+        LocalAiCapability.TEXT_PLANNING,
+        LocalAiCapability.SCREEN_VISION,
+        LocalAiCapability.CODE_EDITING
+    )
+
     @Volatile
     private var engine: Engine? = null
 
     @Volatile
-    var activeBackendName: String = "Not initialized"
+    override var activeBackendName: String = "Not initialized"
         private set
 
     @Synchronized
-    fun initialize() {
+    override fun initialize() {
         if (engine != null) return
 
         val attempts = listOf(
@@ -435,14 +479,14 @@ class LocalLanguageModel(
 
     /** Plan one step with fresh bounded context; old observations never accumulate in LiteRT history. */
     @Synchronized
-    fun planNextStep(
+    override fun planNextStep(
         task: String,
         screenDescription: String,
         latestAssistantReply: String,
         stepNumber: Int,
-        openFileName: String? = null,
-        openFileContents: String? = null,
-        projectFilesSummary: String? = null
+        openFileName: String?,
+        openFileContents: String?,
+        projectFilesSummary: String?
     ): String {
         val primaryMessage = buildBoundedPlannerMessage(
             task, screenDescription, latestAssistantReply, stepNumber,
@@ -526,7 +570,7 @@ class LocalLanguageModel(
      * selected source. It never writes to storage; the UI must preview and approve.
      */
     @Synchronized
-    fun suggestFileUpdate(fileName: String, source: String, instruction: String): String {
+    override fun suggestFileUpdate(fileName: String, source: String, instruction: String): String {
         localEditSourceBlocker(source)?.let { throw IllegalArgumentException(it) }
         if (instruction.isBlank()) throw IllegalArgumentException("A concrete file-edit instruction is required.")
         val request = buildString {
@@ -566,7 +610,7 @@ class LocalLanguageModel(
 
     /** Each screen gets a fresh vision conversation; retry once with fewer pixels if needed. */
     @Synchronized
-    fun describeImage(imageBytes: ByteArray, prompt: String): String {
+    override fun describeImage(imageBytes: ByteArray, prompt: String): String {
         return try {
             sendFreshVisionTurn(imageBytes, prompt)
         } catch (error: Exception) {
@@ -632,7 +676,7 @@ You are ZeroTap's on-device Android task coordinator. Continue one user goal acr
 Return exactly one JSON object, no Markdown:
 {"done":false,"reply":"brief status","actions":[{"type":"open_app","app":"Godot"}]}
 
-Choose exactly one action per cycle. Allowed types: open_app (installed non-specialist app), ask_chatgpt, ask_gemini, read_screen, type_text, tap_control, go_back, go_home, wait, edit_open_file, list_project_files, open_project_file, respond. Use the arguments appropriate to each action.
+Choose exactly one action per cycle. Allowed types: open_app (installed non-specialist app), ask_chatgpt, ask_gemini, read_screen, describe_controls, type_text, tap_control, tap_at, swipe, go_back, go_home, wait, edit_open_file, list_project_files, open_project_file, respond. Use exact visible labels or observed screen-pixel coordinates. Prefer tap_control; use tap_at only when the target is identified by fresh visual bounds. Use swipe only for a visible scroll, page or drag operation. Use the arguments appropriate to each action.
 
 Rules:
 - Do not ask for information already visible in the screen, project index, task, or specialist reply. Never claim an action succeeded without observed confirmation.
@@ -658,8 +702,11 @@ Allowed next actions:
 - {"type":"ask_chatgpt","prompt":"the precise question or instruction to send"}
 - {"type":"ask_gemini","prompt":"the precise question or instruction to send"}
 - {"type":"read_screen"}
+- {"type":"describe_controls"}
 - {"type":"type_text","text":"exact text to enter"}
 - {"type":"tap_control","label":"visible control label"}
+- {"type":"tap_at","x":120,"y":340} only when fresh screen evidence identifies the exact target
+- {"type":"swipe","start_x":500,"start_y":800,"end_x":500,"end_y":300,"duration_ms":350} for a visible scroll/page/drag gesture
 - {"type":"go_back"}
 - {"type":"go_home"}
 - {"type":"wait","milliseconds":1000}

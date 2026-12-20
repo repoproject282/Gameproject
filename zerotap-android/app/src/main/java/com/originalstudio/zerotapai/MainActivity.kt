@@ -82,7 +82,7 @@ class MainActivity : Activity() {
     private lateinit var modelStatus: TextView
     private lateinit var visionPsy2Status: TextView
     private var aiUndoContent: String? = null
-    @Volatile private var localModel: LocalLanguageModel? = null
+    @Volatile private var localModel: LocalAiEngine? = null
     @Volatile private var turboVisionModel: TurboVisionModel? = null
     @Volatile private var visionPsy2Model: VisionPsy2Model? = null
     @Volatile private var modelBusy = false
@@ -643,7 +643,7 @@ class MainActivity : Activity() {
             localModel = candidate
             previous?.close()
             runOnUiThread {
-                modelStatus.text = "Local AI: ready • text + vision"
+                modelStatus.text = "Local AI: ready • ${candidate.providerName} • ${candidate.activeBackendName}"
                 status.text = "Ready • private on-device AI"
                 output.text = "ZeroTap is ready to coordinate apps and continue tasks autonomously."
                 if (autonomousInProgress && autonomousTask.isNotBlank()) {
