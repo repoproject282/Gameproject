@@ -54,7 +54,7 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\b(order\s+now|book\s+now|reserve\s+now)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(buy|purchase)\s+now\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bsubscribe\s+now\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(subscribe\s+now|free\s+trial)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bdonate\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(bank|wire)\s+transfer\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(send|transfer|wire)\s+(money|funds|cash|payment)\b""", RegexOption.IGNORE_CASE),
