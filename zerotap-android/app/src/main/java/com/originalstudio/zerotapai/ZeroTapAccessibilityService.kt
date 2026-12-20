@@ -1633,7 +1633,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val lines = linkedSetOf<String>()
         fun collect(node: AccessibilityNodeInfo?) {
             if (node == null || lines.size >= 500) return
-            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            // Never treat the user's still-editable composer draft as assistant output.
+            if (!node.isEditable) {
+                node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            }
             node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
