@@ -188,7 +188,8 @@ internal object GodotProjectWriter {
         maxChars: Int = 12000
     ): String {
         require(maxChars > 0) { "maxChars must be greater than zero." }
-        val path = normalizeSafePath(relativePath, allowProjectRoot = false)
+        // READ may target project.godot or another file at the selected project root.
+        val path = normalizeSafePath(relativePath, allowProjectRoot = true)
             ?: throw IllegalArgumentException("Rejected unsafe READ path: ${relativePath.take(120)}")
         val root = DocumentFile.fromTreeUri(context, treeUri)
             ?: throw IllegalStateException("The selected Godot project folder is no longer available.")
