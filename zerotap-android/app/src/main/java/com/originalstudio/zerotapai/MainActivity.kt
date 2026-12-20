@@ -1700,7 +1700,7 @@ class MainActivity : Activity() {
                             }
                         }
                     }
-                    else -> service!!.delegateToChatGpt(handoffPrompt, callback)
+                    else -> service.delegateToChatGpt(handoffPrompt, callback)
                 }
             }
             "open_app" -> {
@@ -2075,7 +2075,7 @@ class MainActivity : Activity() {
             if (reports.size != 1 || reports.single().contents.isBlank()) {
                 finishGptGodotTask("ChatGPT returned an empty or ambiguous REPORT block. No project files were changed.")
             } else {
-                finishGptGodotTask(reports.single().contents.take(6000))
+                finishGptGodotTask(reports.single().contents.take(6000), completed = true)
             }
             return
         }
@@ -2179,7 +2179,7 @@ class MainActivity : Activity() {
                         append("Review the original request: ").append(autonomousTask).append("\n")
                         append("If this evidence shows a Godot parse/import/runtime error, request the exact relevant file(s) with READ blocks, then propose a targeted correction with FILE blocks. ")
                         append("If the screen evidence is text-only or does not prove the scene rendered, say so plainly and do not claim visual success. ")
-                        append("If the change appears complete, reply with a concise verification report and no action blocks.")
+                        append("If the change appears complete, return one complete ---REPORT--- block containing a concise verification report and ending with ---ENDREPORT---. Do not use ordinary prose as a completion signal.")
                     }
                     status.text = "Sending Godot evidence to ChatGPT"
                     service.delegateToChatGpt(reviewPrompt) { review ->
@@ -2194,8 +2194,9 @@ class MainActivity : Activity() {
             reply.contains("---READ:", ignoreCase = true)) {
             finishGptGodotTask("ChatGPT returned an action marker that ZeroTap could not validate as a complete READ, FILE or REPORT block. No project files were changed. Check that the full ChatGPT answer was captured before retrying.")
         } else {
-            // A normal prose response is a valid report-only completion, not a format failure.
-            finishGptGodotTask(reply.take(6000).ifBlank { "ChatGPT returned an empty response. No project files were changed." })
+            finishGptGodotTask(
+                "ChatGPT returned no complete READ, FILE or REPORT action block. ZeroTap did not mark the task complete and did not change project files. Retry after checking that the full assistant reply was captured."
+            )
         }
     }
 
@@ -2232,7 +2233,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun finishGptGodotTask(message: String) {
+    private fun finishGptGodotTask(message: String, completed: Boolean = false) {
         if (!autonomousInProgress) return
         autonomousInProgress = false
         autonomousAwaitingSave = false
@@ -2246,9 +2247,9 @@ class MainActivity : Activity() {
         stopAutonomousKeepAlive()
         ZeroTapAccessibilityService.instance?.cancelActiveAutomation()
         refreshAutonomousRunControls()
-        status.text = "GPT Godot task finished"
+        status.text = if (completed) "Task complete" else "Task stopped • review result"
         output.text = message
-        logZeroTapActivity("GPT Godot task finished")
+        logZeroTapActivity(if (completed) "GPT Godot task completed with an explicit REPORT block" else "GPT Godot task stopped without completion confirmation")
     }
 
     /**
