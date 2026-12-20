@@ -1563,3 +1563,5 @@
 - Repository governance: changes remain on fix/zerotap-chatgpt-handoff-state, based on zerotap-ai; main was not modified. User-facing PR operation is not required.
 
 - Follow-up refinement: the five-attempt ceiling now counts only actual Send-control/IME action attempts. Temporary periods where the ChatGPT accessibility root is unavailable do not consume a Send attempt. Source commit: 567ab77752cdf86ca7f43fec000f1dbc2827e11e.
+
+- Additional false-positive refinement: the screen-wide `checkout` match now blocks only a standalone Checkout control line, not ordinary explanatory prose containing the word. Added a normal-prose regression case; existing checkout/payment-screen coverage still exercises the standalone control label.
