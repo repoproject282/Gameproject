@@ -1495,3 +1495,10 @@
 - Emulator instrumentation ran 70 tests; 69 passed and one failed because `isRestrictedScreen("Order now\nContinue")` was false. Emulator initially reported transient ADB offline during startup, but the test suite did execute.
 - Added explicit restricted-screen matching for `order now`, `book now`, and `reserve now` without broadening ordinary prose matching. Policy fix commit: 2e4f3aeba3cd19f68a65417e98d3380f48d5446f.
 - Next validation must rerun Android CI from the latest development branch head. APK upload is skipped on failed smoke tests. Do not claim verified APK until all tests pass and artifact is uploaded. Physical Samsung Galaxy Z Fold 8 validation remains separate and outstanding.
+
+
+## 2026-12-20 ZeroTap CI run #277 follow-up
+- Run `50623670024` built the standard debug APK successfully but emulator instrumentation failed 1 of 70 tests: `blocksCheckoutScreenEvenWhenTargetButtonLooksHarmless` (`Order now\nContinue`).
+- Root cause confirmed in `ZeroTapSafetyPolicy.kt`: the newly added `restrictedScreenPatterns` regex used doubled backslashes inside a Kotlin raw string (`\\b`, `\\s`), so it matched literal backslashes instead of word boundaries/whitespace.
+- Corrected the pattern to Kotlin raw-string regex syntax (`\b`, `\s`) in commit `ef6980724c72a79aa3c8385625d92cffcceaa82e` on `zerotap-ai` only. Awaiting the next CI run; do not claim tests pass until it completes.
+- Run #277 diagnostics artifact: `zerotap-emulator-diagnostics`, artifact ID `17365143192`; APK artifacts were skipped because instrumentation failed.
