@@ -1713,7 +1713,10 @@ class MainActivity : Activity() {
                                 if (!autonomousInProgress) return@runOnUiThread
                                 if (response.isSuccess) {
                                     logZeroTapActivity("Groq API response received")
-                                    callback(response.content.orEmpty())
+                                    val reply = response.content.orEmpty()
+                                    val fileWriteStatus = writeGodotBlocksFromGroqReply(reply)
+                                    if (fileWriteStatus != null) logZeroTapActivity(fileWriteStatus)
+                                    callback(if (fileWriteStatus == null) reply else "$reply\n\n$fileWriteStatus")
                                 } else {
                                     val message = "Groq API request failed: " +
                                         (response.errorMessage ?: "Unknown API error.")
@@ -1917,6 +1920,26 @@ class MainActivity : Activity() {
         runBasicCommand(text)
     }
 
+    /**
+     * Automatically applies Groq's complete Godot file blocks to the saved SAF tree.
+     * A missing folder is reported explicitly; ordinary Groq replies are untouched.
+     */
+    private fun writeGodotBlocksFromGroqReply(reply: String): String? {
+        if (!GodotProjectWriter.containsFileBlocks(reply)) return null
+        val savedTree = projectTreeUri ?: getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
+            .getString(KEY_PROJECT_FOLDER_URI, null)?.let { Uri.parse(it) }
+        if (savedTree == null) {
+            return "Godot files were returned, but no writable project folder is selected. Tap Choose Godot project folder first."
+        }
+        return try {
+            val result = GodotProjectWriter.writeReply(this, savedTree, reply)
+                ?: return "Groq included a FILE marker, but no complete ---FILE--- / ---ENDFILE--- blocks were found."
+            result.summary
+        } catch (error: Exception) {
+            "Godot project write failed: " + (error.localizedMessage ?: error.javaClass.simpleName)
+        }
+    }
+
     private fun requestGroqDirectly(prompt: String, apiKey: String, model: String) {
         if (modelBusy) {
             output.text = "A request is already running. Wait for it to finish before sending another."
@@ -1938,8 +1961,10 @@ class MainActivity : Activity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (response.isSuccess) {
                     val reply = response.content.orEmpty()
+                    val fileWriteStatus = writeGodotBlocksFromGroqReply(reply)
                     status.text = "Ready • Groq API"
-                    output.text = reply
+                    output.text = if (fileWriteStatus == null) reply else "$reply\n\n$fileWriteStatus"
+                    if (fileWriteStatus != null) logZeroTapActivity(fileWriteStatus)
                     logZeroTapActivity("Groq reply: $reply")
                 } else {
                     val message = "Groq API request failed: " +
