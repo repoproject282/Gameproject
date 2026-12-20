@@ -1584,3 +1584,16 @@
 - Source changes are on fix/zerotap-chatgpt-handoff-state. Android compilation, automated tests, APK build, and physical-device execution remain unverified until CI/build evidence and a fresh ZeroTap test are available.
 
 - Follow-up correction: the initial free-app handoff now returns to the previously active external app (the Godot Project Manager in this workflow), captures a fresh screen description and visible accessibility controls before opening ChatGPT, and includes that evidence in the first prompt. If observation fails, the run stops without claiming a tap or editing files. This closes the missing initial-screen-context gap identified during the first implementation review.
+
+
+## ZeroTap cross-app screen understanding and app-only task routing — 2026-12-20
+
+- Generalized the ChatGPT-guided task path beyond Godot. Natural-language app-navigation tasks no longer require a selected StarterCity SAF folder; Godot source-file tasks still require the selected project root containing project.godot.
+- Replaced the Godot-only handoff prompt with an app-agnostic instruction set. Each fresh screen observation now carries the Android app label, package name, active window title/type, root view class and active/focused state. Local vision/OCR remains on-device; ChatGPT receives the text description/context, not a screenshot image.
+- Accessibility control enumeration, text taps, screenshot selection and the purchase/payment safety gate now prefer the active application window rather than an arbitrary application window. The model is asked to re-identify the app after every action.
+- App-only format recovery now asks for a safe DEVICE_ACTION or REPORT rather than trying Godot READ/FILE markers. Verified tap sequences are bounded to six attempts; each tap still requires a new screen observation before a further action. Only visible text-control taps are supported in this handoff path.
+- Kept purchase/financial actions prohibited. App/Android settings may only be changed when the original request explicitly authorises that exact change. Godot project READ/FILE operations remain restricted to the explicitly selected project folder; project.godot, renderer configuration and binary assets remain protected.
+- Added instrumentation tests for app identity formatting and routing of ordinary app navigation versus Godot source-file tasks.
+- Code/test commits: eea82505951b63a0ff203fd0ea4dc245230a4824, 01b5c10e869057fbb2f0a9348c4a5063e80467b3, bb1dd9bbdbcd077d9fafb626f5ab08c90be36118, 2f5ecd2d2eb36401f69e0e0ec7573c02acb188ac, 95aa206bbfb9624dafc3f57cf61395ffa4620fe9, 26503262601dd0e84dcaaad937bf43592cab8408.
+- Earlier Android CI run 50682670107 passed its build and emulator smoke tests on parent source 5cb1a4cc2f5ef74f888a7e042e9b5aa659b3de33, before these cross-app changes. A new exact-HEAD CI run is required before treating this cross-app feature or its APK as validated. Physical Galaxy Z Fold 8 behavior remains unverified.
+- All changes remain on fix/zerotap-chatgpt-handoff-state, based on zerotap-ai; main remains untouched. No PR merge is authorised or needed from the user.
