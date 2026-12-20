@@ -2281,12 +2281,12 @@ class MainActivity : Activity() {
                 }
                 val controls = service.describeInteractiveControls()
                 val reviewPrompt = buildString {
-                    append("Continue the same Android UI action task. The previous tap was dispatched by ZeroTap; dispatch acceptance is not proof it worked.\\n\\n")
-                    append("ORIGINAL USER REQUEST:\\n").append(autonomousTask).append("\\n\\n")
-                    append("PREVIOUS ACTION RESULT:\\n").append(autonomousLastSpecialistReply).append("\\n\\n")
-                    append("FRESH SCREEN OBSERVATION:\\n").append(screen.take(10000)).append("\\n\\n")
-                    append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\\n").append(controls.take(6000)).append("\\n\\n")
-                    append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another tap is genuinely required (for example, a single tap selected a row but did not open it), return one ---DEVICE_ACTION--- JSON block using only type tap_control and an exact visible label. Do not repeat a tap that already worked. Never edit project files or settings. Never tap purchase/payment/checkout/subscription controls.\\n")
+                    append("Continue the same Android UI action task. The previous tap was dispatched by ZeroTap; dispatch acceptance is not proof it worked.\n\n")
+                    append("ORIGINAL USER REQUEST:\n").append(autonomousTask).append("\n\n")
+                    append("PREVIOUS ACTION RESULT:\n").append(autonomousLastSpecialistReply).append("\n\n")
+                    append("FRESH SCREEN OBSERVATION:\n").append(screen.take(10000)).append("\n\n")
+                    append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\n").append(controls.take(6000)).append("\n\n")
+                    append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another tap is genuinely required (for example, a single tap selected a row but did not open it), return one ---DEVICE_ACTION--- JSON block using only type tap_control and an exact visible label. Do not repeat a tap that already worked. Never edit project files or settings. Never tap purchase/payment/checkout/subscription controls.\n")
                 }
                 status.text = "Checking the screen after tap"
                 output.text = "A tap was dispatched. ZeroTap is sending the fresh screen observation to ChatGPT for verification."
