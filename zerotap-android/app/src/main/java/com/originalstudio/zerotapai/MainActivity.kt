@@ -263,7 +263,7 @@ class MainActivity : Activity() {
                     GroqApiSettings.KEY_MODEL,
                     GroqApiClient.DEFAULT_MODEL
                 )
-                setSelection(modelOptions.indexOf(selectedModel).coerceAtLeast(0))
+                setSelection(modelOptions.indexOf(selectedModel ?: GroqApiClient.DEFAULT_MODEL).coerceAtLeast(0))
                 onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                     override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                         groqPreferences.edit().putString(
