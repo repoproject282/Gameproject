@@ -1781,6 +1781,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
+        // Count only real Send attempts after a safe, live ChatGPT window is available.
         chatGptSendAttempts++
         var submitted = false
         val send = findChatGptSendNode(root) ?: findChatGptSendSibling(root)
