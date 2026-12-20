@@ -1335,3 +1335,9 @@
 - Continuous animation now runs only during thinking, scanning or active work. Idle, success and warning states stop the animator and reset the phase; detaching still cancels animation. This reduces unnecessary idle redraws and battery/GPU work.
 - Visual behavior is source-reviewed only; Android CI and physical foldable appearance checks remain pending.
 - Parent `zerotap-ai` HEAD: 85560f10b9cdcd0df698cab1b8a59fcb6876a270.
+
+
+## ZeroTap accessibility service file restoration — 2026-12-20
+- Corrective repair after commit `85560f10b9cdcd0df698cab1b8a59fcb6876a270`: a line-range retrieval returned only a selected excerpt, and that excerpt was mistakenly written as the complete `ZeroTapAccessibilityService.kt`. This reduced the file from 106,938 bytes to 2,831 bytes and made intervening source/build state untrustworthy.
+- Restored the complete service file from parent blob `6584be0bb00a5c6ffdb7723f919b128c6a1df8d8` (106,938-byte source) and reapplied only the targeted `readVisibleText()` cleanup: child nodes are recycled in `finally`, root is always recycled, and traversal stops at 250 unique lines.
+- Verified expected service entry points and original service size before committing. New exact-head Android CI run must pass before treating the restoration as validated. No Fold 8 test claim.

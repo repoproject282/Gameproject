@@ -1,3 +1,2127 @@
+package com.originalstudio.zerotapai
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.content.ClipboardManager
+import android.content.Intent
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.Bitmap
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.Display
+import android.view.View
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.Executors
+
+internal data class ChatGptReplyMerge(
+    val text: String,
+    val promptBoundaryFound: Boolean
+)
+
+/**
+ * Accessibility exposes only the current ChatGPT viewport on some app versions.
+ * Pages are supplied in bottom-to-top order; use the new user prompt as a hard
+ * boundary so older conversation history is never mistaken for the new answer.
+ */
+private fun textAfterNonWhitespaceCharacters(value: String, characterCount: Int): String {
+    if (characterCount <= 0) return value.trim()
+    var consumed = 0
+    var index = 0
+    while (index < value.length && consumed < characterCount) {
+        if (!value[index].isWhitespace()) consumed++
+        index++
+    }
+    return value.substring(index).trim()
+}
+
+private fun normaliseChatGptAnchor(value: String): String =
+    value.filterNot { it.isWhitespace() }.lowercase()
+
+internal fun chatGptPromptIsVisible(lines: List<String>, promptAnchor: String): Boolean {
+    val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
+    return normalisedAnchor.isNotBlank() &&
+        normaliseChatGptAnchor(lines.joinToString("")).contains(normalisedAnchor)
+}
+
+/**
+ * The prompt must be visible before text is treated as a GPT reply. This avoids
+ * mistaking the user's own long/split prompt for a stable assistant response.
+ * Keep short code and bullet lines; only the pre-prompt content is discarded.
+ */
+internal fun extractFreshChatGptReplyLines(
+    currentLines: List<String>,
+    promptAnchor: String
+): List<String> {
+    val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
+    if (normalisedAnchor.isBlank()) return emptyList()
+    // The exact new prompt is the boundary: content before it is old chat,
+    // while identical text after it may be valid repeated instructions/code.
+    val freshLines = currentLines.filter { it.isNotBlank() }
+    val normalisedLines = freshLines.map { normaliseChatGptAnchor(it) }
+    val anchorStart = normalisedLines.joinToString("").indexOf(normalisedAnchor)
+    if (anchorStart < 0) return emptyList()
+
+    val anchorEnd = anchorStart + normalisedAnchor.length
+    var consumedBeforeLine = 0
+    for (index in normalisedLines.indices) {
+        val lineLength = normalisedLines[index].length
+        if (anchorEnd <= consumedBeforeLine + lineLength) {
+            val charactersConsumedOnLine = (anchorEnd - consumedBeforeLine).coerceIn(0, lineLength)
+            return buildList {
+                val sameLineTail = textAfterNonWhitespaceCharacters(
+                    freshLines[index],
+                    charactersConsumedOnLine
+                )
+                if (sameLineTail.isNotBlank()) add(sameLineTail)
+                addAll(freshLines.drop(index + 1).filter { it.isNotBlank() })
+            }
+        }
+        consumedBeforeLine += lineLength
+    }
+    return emptyList()
+}
+
+/** Remove only the repeated viewport overlap; preserve repeated text elsewhere. */
+private fun appendChatGptPageWithoutOverlap(target: MutableList<String>, page: List<String>) {
+    val cleanPage = page.map { it.trim() }.filter { it.isNotEmpty() }
+    if (cleanPage.isEmpty()) return
+    val targetNormalised = target.map { normaliseChatGptAnchor(it) }
+    val pageNormalised = cleanPage.map { normaliseChatGptAnchor(it) }
+    val maxOverlap = minOf(targetNormalised.size, pageNormalised.size, 30)
+    var overlap = 0
+    for (candidate in maxOverlap downTo 1) {
+        if (targetNormalised.takeLast(candidate) == pageNormalised.take(candidate)) {
+            overlap = candidate
+            break
+        }
+    }
+    target.addAll(cleanPage.drop(overlap))
+}
+
+internal fun mergeChatGptReplyPages(
+    pagesBottomToTop: List<List<String>>,
+    promptAnchor: String,
+    maxChars: Int = 24000
+): ChatGptReplyMerge {
+    val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
+    if (normalisedAnchor.isBlank() || maxChars <= 0) {
+        return ChatGptReplyMerge("", promptBoundaryFound = false)
+    }
+
+    val collected = mutableListOf<String>()
+    var boundaryFound = false
+    for (page in pagesBottomToTop.asReversed()) {
+        if (!boundaryFound) {
+            val normalisedLines = page.map { normaliseChatGptAnchor(it) }
+            val anchorStart = normalisedLines.joinToString("").indexOf(normalisedAnchor)
+            if (anchorStart < 0) continue
+
+            boundaryFound = true
+            val anchorEnd = anchorStart + normalisedAnchor.length
+            var consumedBeforeLine = 0
+            var anchorEndLine = -1
+            var charactersConsumedOnEndLine = 0
+            for (index in normalisedLines.indices) {
+                val lineLength = normalisedLines[index].length
+                if (anchorEnd <= consumedBeforeLine + lineLength) {
+                    anchorEndLine = index
+                    charactersConsumedOnEndLine = (anchorEnd - consumedBeforeLine).coerceIn(0, lineLength)
+                    break
+                }
+                consumedBeforeLine += lineLength
+            }
+            val responseLines = if (anchorEndLine >= 0) {
+                buildList {
+                    val sameLineTail = textAfterNonWhitespaceCharacters(
+                        page[anchorEndLine],
+                        charactersConsumedOnEndLine
+                    )
+                    if (sameLineTail.isNotBlank()) add(sameLineTail)
+                    addAll(page.drop(anchorEndLine + 1))
+                }
+            } else {
+                emptyList()
+            }
+            appendChatGptPageWithoutOverlap(collected, responseLines)
+        } else {
+            appendChatGptPageWithoutOverlap(collected, page)
+        }
+    }
+
+    if (!boundaryFound) return ChatGptReplyMerge("", promptBoundaryFound = false)
+    val completeText = collected.joinToString("\n")
+    if (completeText.length <= maxChars) {
+        return ChatGptReplyMerge(completeText, promptBoundaryFound = true)
+    }
+
+    val marker = "\n[…middle of the GPT reply omitted to fit the handoff limit…]\n"
+    if (maxChars <= marker.length) {
+        return ChatGptReplyMerge(completeText.take(maxChars), promptBoundaryFound = true)
+    }
+    val available = maxChars - marker.length
+    val head = (available * 2) / 3
+    val bounded = completeText.take(head) + marker + completeText.takeLast(available - head)
+    return ChatGptReplyMerge(bounded, promptBoundaryFound = true)
+}
+
+private const val MAX_CHATGPT_REPLY_SCROLL_PAGES = 18
+
+private val ZERO_TAP_NON_TARGET_PACKAGE_FRAGMENTS = setOf(
+    "com.android.systemui",
+    "launcher",
+    "inputmethod",
+    "keyboard",
+    "honeyboard",
+    "documentsui",
+    "filemanager",
+    "myfiles",
+    "settings",
+    "sidegesture",
+    "onehand",
+    "goodlock",
+    "themepark",
+    "keysafe",
+    "navstar",
+    "quickstar",
+    "lockstar",
+    "wonderland",
+    "edgepanel",
+    "taskedge"
+)
+
+/**
+ * System/OEM gesture and customisation screens must never become the app
+ * ZeroTap returns to between autonomous steps. In particular, Samsung
+ * One Hand Operation+ uses a sidegesture package, not a package name that
+ * contains "settings".
+ */
+internal fun shouldRememberExternalPackage(
+    packageName: String,
+    ownPackageName: String,
+    assistantPackages: Set<String>
+): Boolean {
+    val normalized = packageName.lowercase()
+    if (normalized.isBlank() ||
+        normalized == ownPackageName.lowercase() ||
+        assistantPackages.any { it.equals(packageName, ignoreCase = true) }
+    ) return false
+    return ZERO_TAP_NON_TARGET_PACKAGE_FRAGMENTS.none { normalized.contains(it) }
+}
+
+internal class ZeroTapAutomationGate {
+    @Volatile private var generation = 0L
+    @Volatile private var stopped = true
+
+    @Synchronized
+    fun begin(): Long {
+        generation += 1L
+        stopped = false
+        return generation
+    }
+
+    @Synchronized
+    fun stop(): Long {
+        generation += 1L
+        stopped = true
+        return generation
+    }
+
+    fun currentGeneration(): Long = generation
+    fun isCurrent(token: Long): Boolean = !stopped && generation == token
+}
+/**
+ * User-enabled Android accessibility bridge.
+ * Screen text is queried only on demand; no background capture or upload.
+ * The accessibility overlay lets the user read and act on another app without
+ * switching away from ChatGPT, Gemini, or Godot.
+ */
+class ZeroTapAccessibilityService : AccessibilityService() {
+    private var windowManager: WindowManager? = null
+    private var bubble: LinearLayout? = null
+    private var bubbleStatus: TextView? = null
+    private var bubbleStop: TextView? = null
+    private var panel: LinearLayout? = null
+    private var panelResult: TextView? = null
+    private var panelActivityLog: TextView? = null
+    private var panelRunSummary: TextView? = null
+    private var activityStatus: String = "Ready"
+    private var currentTaskSummary: String = ""
+    private var currentActionSummary: String = "Ready"
+    private var latestUpdateSummary: String = "Waiting for a task"
+    private var runStateSummary: String = "Ready"
+    private val activityHistory = mutableListOf<String>()
+    private var typeInput: EditText? = null
+    private var tapInput: EditText? = null
+    private var focusedTargetInput: AccessibilityNodeInfo? = null
+    private var panelLayoutParams: WindowManager.LayoutParams? = null
+    private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val visionExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var visionBusy = false
+    @Volatile private var autonomousRunActive = false
+    private val automationGate = ZeroTapAutomationGate()
+    private var chatGptSessionGeneration = 0L
+    private var chatGptActive = false
+    private fun isAutomationCurrent(generation: Long): Boolean = automationGate.isCurrent(generation)
+    private var chatGptPackageName: String? = null
+    private val knownAssistantPackages = mutableSetOf<String>()
+    private var chatGptPrompt = ""
+    private var chatGptStartedAt = 0L
+    private var chatGptLastSnapshot = ""
+    private var chatGptStablePolls = 0
+    private var chatGptPolls = 0
+    private var chatGptResultCallback: ((String) -> Unit)? = null
+    private val chatGptReplyPages = mutableListOf<List<String>>()
+    private var chatGptReplyScrollAttempts = 0
+    private var chatGptReplyReading = false
+    private var chatGptReplyLastPage: List<String>? = null
+    private var chatGptReplyRepeatedPages = 0
+    private var chatGptReplyPromptAnchor = ""
+    private var chatGptReplyRootRetries = 0
+    @Volatile private var lastExternalPackageName: String? = null
+
+    override fun onServiceConnected() {
+        instance = this
+        // Keep both specialist apps out of the remembered workspace target list.
+        packageManager.getInstalledApplications(0).forEach { app ->
+            val label = packageManager.getApplicationLabel(app).toString()
+            if (label.contains("ChatGPT", true) || label.contains("Gemini", true)) {
+                knownAssistantPackages.add(app.packageName)
+            }
+        }
+        val checkpoint = getSharedPreferences("zerotap_autonomous_checkpoint", MODE_PRIVATE)
+        if (checkpoint.getBoolean("in_progress", false)) {
+            autonomousRunActive = true
+            automationGate.begin()
+            currentTaskSummary = safeOverlayText(checkpoint.getString("task", "").orEmpty(), 120)
+            currentActionSummary = "Resuming saved task"
+            latestUpdateSummary = "Restored from saved checkpoint"
+            runStateSummary = "Recovering"
+        }
+        showFloatingAssistant()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val eventPackage = event?.packageName?.toString() ?: return
+        // Read ChatGPT only while a user-started delegation is active.
+        if (chatGptActive && eventPackage == chatGptPackageName) {
+            mainHandler.removeCallbacks(chatGptPollRunnable)
+            mainHandler.postDelayed(chatGptPollRunnable, 900)
+            return
+        }
+
+        // Remember the app the user was working in before opening ZeroTap.
+        // Ignore ZeroTap itself, ChatGPT, Android system UI, launchers and keyboards.
+        if (shouldRememberExternalPackage(eventPackage, packageName, knownAssistantPackages) &&
+            eventPackage != chatGptPackageName
+        ) {
+            if (lastExternalPackageName != eventPackage) {
+                lastExternalPackageName = eventPackage
+                val appLabel = try {
+                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(eventPackage, 0)).toString()
+                } catch (_: Exception) {
+                    eventPackage
+                }
+                postActivity("App in focus: $appLabel")
+            }
+        }
+    }
+    override fun onInterrupt() {
+        // If Android suspends accessibility, immediately invalidate pending actions.
+        cancelActiveAutomation()
+    }
+
+    private fun isRestrictedScreenOrAction(root: AccessibilityNodeInfo?, actionLabel: String = ""): Boolean {
+        if (ZeroTapSafetyPolicy.isRestrictedAction(actionLabel)) return true
+        if (root == null) return false
+        val visibleText = StringBuilder()
+        var visited = 0
+        fun collect(node: AccessibilityNodeInfo?) {
+            if (node == null || visited >= 400) return
+            visited++
+            node.text?.toString()?.takeIf { it.isNotBlank() }?.let { visibleText.append(it).append('\n') }
+            node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let { visibleText.append(it).append('\n') }
+            node.viewIdResourceName?.takeIf { it.isNotBlank() }?.let { visibleText.append(it).append('\n') }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child)
+                child.recycle()
+                if (visited >= 400) break
+            }
+        }
+        collect(root)
+        return ZeroTapSafetyPolicy.isRestrictedScreen(visibleText.toString())
+    }
+
+    /**
+     * A screen that cannot be verified is not safe to inspect or manipulate.
+     * This check is shared by screenshot, gesture and assistant handoff routes.
+     */
+    private fun isForegroundScreenRestricted(): Boolean {
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow
+        if (root == null) {
+            postActivity("Blocked: current screen could not be verified")
+            return true
+        }
+        val restricted = isRestrictedScreenOrAction(root)
+        root.recycle()
+        if (restricted) postActivity("Blocked: purchase or payment screen detected")
+        return restricted
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /**
+     * Keeps the overlay useful without exposing screen dumps, prompts, credentials
+     * or typed field contents. MainActivity sends short progress events here.
+     */
+    private fun safeOverlayText(value: String, limit: Int = 120): String =
+        value
+            .replace(Regex("""[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"""), "[email hidden]")
+            .replace(Regex("""\b(?:\d[ -]?){13,19}\b"""), "[number hidden]")
+            .replace(Regex("""(?i)(password|passcode|api[_ -]?key)\s*[:=]\s*\S+"""), "$1: [hidden]")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+            .take(limit)
+            .ifBlank { "Not available" }
+
+    private fun isOverlayBusy(): Boolean = autonomousRunActive || chatGptActive || visionBusy
+
+    private fun refreshRunSummaryViews() {
+        panelRunSummary?.text = buildString {
+            append("STATE   ").append(runStateSummary)
+            append("\nTASK    ").append(currentTaskSummary.ifBlank { "No task details available" })
+            append("\nNOW     ").append(currentActionSummary)
+            append("\nLATEST  ").append(latestUpdateSummary)
+        }
+        panelActivityLog?.text = activityHistory.takeLast(20).joinToString("\n")
+    }
+
+    private fun refreshFloatingAssistant() {
+        val busy = isOverlayBusy()
+        bubbleStatus?.apply {
+            text = if (busy) "● " + currentActionSummary.take(24) else "ZeroTap • " + currentActionSummary.take(18)
+            contentDescription = if (busy) {
+                "ZeroTap running. Current action: " + currentActionSummary + ". Tap to expand task details."
+            } else {
+                "ZeroTap status: " + currentActionSummary + ". Tap to open the activity panel."
+            }
+        }
+        bubbleStop?.apply {
+            isEnabled = busy
+            contentDescription = if (busy) "Stop ZeroTap immediately" else "No active ZeroTap run"
+            setTextColor(if (busy) 0xFFFFFFFF.toInt() else 0xFF9AAAC0.toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(16).toFloat()
+                setColor(if (busy) 0xFFC62828.toInt() else 0xFF29384B.toInt())
+                setStroke(dp(1), if (busy) 0xFFFFB7B7.toInt() else 0xFF43536A.toInt())
+            }
+        }
+        bubble?.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(22).toFloat()
+            setColor(if (busy) 0xEE301F27.toInt() else 0xEE17304C.toInt())
+            setStroke(dp(1), if (busy) 0xFFFFB8B8.toInt() else 0xFF8DBBFF.toInt())
+        }
+    }
+
+    /**
+     * Adds a user-visible status event. Callers must pass short action summaries,
+     * never screen dumps, prompts, credentials, or typed field contents.
+     */
+    fun postActivity(message: String) {
+        val safeMessage = safeOverlayText(message, 140)
+        mainHandler.post {
+            activityStatus = safeMessage
+            currentActionSummary = safeMessage.take(100)
+            latestUpdateSummary = safeMessage.take(120)
+            runStateSummary = when {
+                safeMessage.contains("blocked", ignoreCase = true) -> "Safety blocked"
+                safeMessage.contains("stopped", ignoreCase = true) -> "Stopped"
+                safeMessage.contains("paused", ignoreCase = true) -> "Paused"
+                safeMessage.contains("recover", ignoreCase = true) ||
+                    safeMessage.contains("retry", ignoreCase = true) -> "Recovering"
+                isOverlayBusy() -> "Running"
+                else -> "Ready"
+            }
+            val stamp = android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis())
+            activityHistory.add("$stamp  $safeMessage")
+            while (activityHistory.size > 60) activityHistory.removeAt(0)
+            refreshRunSummaryViews()
+            refreshFloatingAssistant()
+            if (bubble == null && panel == null) showFloatingAssistant()
+        }
+    }
+
+    private fun refreshActivityLog() {
+        refreshRunSummaryViews()
+    }
+
+    private fun safeAddView(view: View, params: WindowManager.LayoutParams): Boolean {
+        val manager = windowManager ?: return false
+        return try {
+            manager.addView(view, params)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun safeRemoveView(view: View?) {
+        if (view == null) return
+        try {
+            windowManager?.removeView(view)
+        } catch (_: Exception) {
+            // The overlay may already have been detached by Android/service shutdown.
+        }
+    }
+
+    /** Called when MainActivity begins a new user-authorised autonomous run. */
+    fun beginAutonomousRun(task: String = "") {
+        automationGate.begin()
+        autonomousRunActive = true
+        if (task.isNotBlank()) currentTaskSummary = safeOverlayText(task, 120)
+        currentActionSummary = "Starting task"
+        latestUpdateSummary = "Task accepted by the on-device coordinator"
+        runStateSummary = "Running"
+        if (bubble == null) showFloatingAssistant()
+        refreshRunSummaryViews()
+        refreshFloatingAssistant()
+    }
+
+    /** Invalidate queued tasks synchronously so callbacks cannot revive after Stop. */
+    fun cancelActiveAutomation() {
+        automationGate.stop()
+        autonomousRunActive = false
+        chatGptActive = false
+        runStateSummary = "Stopped"
+        currentActionSummary = "Stopped by user"
+        latestUpdateSummary = "No further actions will be taken"
+        mainHandler.removeCallbacks(chatGptPollRunnable)
+        chatGptSessionGeneration = 0L
+        chatGptPackageName = null
+        chatGptPrompt = ""
+        chatGptReplyReading = false
+        chatGptReplyPages.clear()
+        chatGptReplyLastPage = null
+        chatGptReplyRepeatedPages = 0
+        chatGptReplyPromptAnchor = ""
+        chatGptResultCallback = null
+        visionBusy = false
+        VisionPsy2Model.active?.cancelCurrentInference()
+        focusedTargetInput?.recycle()
+        focusedTargetInput = null
+        refreshFloatingAssistant()
+        postActivity("Stopped by user")
+    }
+
+    private fun requestEmergencyStop() {
+        cancelActiveAutomation()
+        panel?.let { safeRemoveView(it) }
+        panel = null
+        panelLayoutParams = null
+        panelResult = null
+        panelActivityLog = null
+        panelRunSummary = null
+        typeInput = null
+        tapInput = null
+        showFloatingAssistant()
+        val stopIntent = Intent(this, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_STOP_AUTONOMOUS_TASK
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        try {
+            startActivity(stopIntent)
+        } catch (_: Exception) {
+            postActivity("Emergency stop requested. Open ZeroTap to confirm the stopped state.")
+        }
+    }
+
+    private fun showFloatingAssistant() {
+        if (bubble != null) return
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val chip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(5), dp(6), dp(5))
+        }
+        val statusLabel = TextView(this).apply {
+            textSize = 11f
+            maxLines = 2
+            setTextColor(0xFFFFFFFF.toInt())
+            gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            setPadding(dp(10), dp(7), dp(8), dp(7))
+            setOnClickListener { showPanel() }
+            setOnLongClickListener {
+                if (isOverlayBusy()) requestEmergencyStop() else showPanel()
+                true
+            }
+        }
+        val stopControl = TextView(this).apply {
+            text = "STOP"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnClickListener {
+                if (isOverlayBusy()) requestEmergencyStop()
+            }
+        }
+        chip.addView(statusLabel, LinearLayout.LayoutParams(0, dp(46), 1f))
+        chip.addView(stopControl, LinearLayout.LayoutParams(dp(58), dp(42)))
+        val params = WindowManager.LayoutParams(
+            dp(258), dp(56),
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(12)
+            y = dp(170)
+        }
+
+        var downRawX = 0f
+        var downRawY = 0f
+        var startX = params.x
+        var startY = params.y
+        var dragging = false
+        statusLabel.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    startX = params.x
+                    startY = params.y
+                    dragging = false
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val deltaX = event.rawX - downRawX
+                    val deltaY = event.rawY - downRawY
+                    if (!dragging && (kotlin.math.abs(deltaX) > dp(8) || kotlin.math.abs(deltaY) > dp(8))) {
+                        dragging = true
+                    }
+                    if (dragging) {
+                        val maxX = (resources.displayMetrics.widthPixels - chip.width).coerceAtLeast(0)
+                        val maxY = (resources.displayMetrics.heightPixels - chip.height).coerceAtLeast(0)
+                        params.x = (startX - deltaX.toInt()).coerceIn(0, maxX)
+                        params.y = (startY + deltaY.toInt()).coerceIn(0, maxY)
+                        try { windowManager?.updateViewLayout(chip, params) } catch (_: Exception) { }
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val wasDragging = dragging
+                    dragging = false
+                    if (!wasDragging) showPanel()
+                    true
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    dragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+        if (!safeAddView(chip, params)) return
+        bubble = chip
+        bubbleStatus = statusLabel
+        bubbleStop = stopControl
+        refreshFloatingAssistant()
+    }
+
+    private fun showPanel() {
+        if (panel != null) return
+        rememberFocusedInput()
+        bubble?.let { safeRemoveView(it) }
+        bubble = null
+        bubbleStatus = null
+        bubbleStop = null
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0xF0182030.toInt())
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0xFF568BD2.toInt())
+            }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = "ZEROTAP"
+            textSize = 16f
+            setTextColor(0xFF8DBBFF.toInt())
+        }, LinearLayout.LayoutParams(0, dp(42), 1f))
+        header.addView(makeButton("×") { hidePanel() })
+        root.addView(header)
+
+        panelRunSummary = TextView(this).apply {
+            textSize = 12f
+            maxLines = 8
+            setTextColor(0xFFE4ECF8.toInt())
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = GradientDrawable().apply {
+                setColor(0xFF142438.toInt())
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0xFF324B69.toInt())
+            }
+        }
+        root.addView(panelRunSummary, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(6) })
+        refreshRunSummaryViews()
+
+        root.addView(makeButton("STOP RUNNING  •  EMERGENCY STOP") { requestEmergencyStop() }.apply {
+            textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt())
+            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFFC62828.toInt())
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(46)
+        ).apply { topMargin = dp(6) })
+
+        typeInput = EditText(this).apply {
+            hint = "What would you like me to do?"
+            textSize = 16f
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF9AAAC0.toInt())
+            setBackgroundColor(0xFF29364A.toInt())
+            minLines = 2
+            maxLines = 4
+            gravity = Gravity.TOP or Gravity.START
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                    runPanelCommand()
+                    true
+                } else false
+            }
+        }
+        root.addView(typeInput, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(8) })
+
+        root.addView(makeButton("Run") { runPanelCommand() }.apply {
+            textSize = 15f
+        }, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(8) })
+
+        panelResult = TextView(this).apply {
+            text = "Try: “Read this screen” or “Open Godot”."
+            textSize = 13f
+            setTextColor(0xFFE4EAF4.toInt())
+            setPadding(dp(2), dp(10), dp(2), dp(4))
+        }
+        root.addView(panelResult)
+
+        val activityScroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(0xFF182536.toInt())
+            addView(TextView(this@ZeroTapAccessibilityService).apply {
+                textSize = 11f
+                setTextColor(0xFFD5E0EF.toInt())
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                panelActivityLog = this
+                text = activityHistory.takeLast(20).joinToString("\n").ifBlank { "Activity will appear here while ZeroTap works." }
+            })
+        }
+        root.addView(activityScroll, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(116)
+        ).apply { topMargin = dp(8) })
+
+        val params = WindowManager.LayoutParams(
+            dp(320), WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(8)
+            y = dp(130)
+        }
+        if (!safeAddView(root, params)) { showFloatingAssistant(); return }
+        panel = root
+        panelLayoutParams = params
+        refreshRunSummaryViews()
+    }
+
+    private fun launchTaskCoordinator(request: String) {
+        panel?.let { safeRemoveView(it) }
+        // Keep the compact activity bubble visible while MainActivity coordinates
+        // work across other apps. It remains a normal user-dismissable overlay.
+        panel = null
+        panelLayoutParams = null
+        panelResult = null
+        panelActivityLog = null
+        panelRunSummary = null
+        typeInput = null
+        tapInput = null
+        showFloatingAssistant()
+
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(MainActivity.EXTRA_AUTONOMOUS_TASK, request)
+        }
+        try { startActivity(intent) } catch (error: Exception) {
+            showFloatingAssistant()
+            showPanel()
+            panelResult?.text = "Could not start the task coordinator: ${error.localizedMessage ?: "unknown error"}"
+        }
+    }
+
+    private fun runPanelCommand() {
+        val request = typeInput?.text?.toString()?.trim().orEmpty()
+        if (request.isBlank()) {
+            panelResult?.text = "Type a request first."
+            return
+        }
+        if (visionBusy) {
+            panelResult?.text = "ZeroTap is already working. Stop the current task before starting another."
+            return
+        }
+        val generation = automationGate.begin()
+
+        // All natural-language requests use the same persistent coordinator.
+        // It observes the screen between every action and specialist handoff.
+        if (LocalLanguageModel.active != null) {
+            launchTaskCoordinator(request)
+            return
+        }
+
+        // Explicit GPT requests always use the ChatGPT handoff. Do not let the
+        // local model reduce a full sentence to open_app/read_screen and lose the task.
+        val asksForChatGpt = Regex(
+            "\\b(open|use|ask|tell|send to|talk to|switch to)\\b.{0,32}\\b(chat ?gpt|gpt|chatgpt)\\b|\\b(chat ?gpt|gpt|chatgpt)\\b.{0,32}\\b(continue|help|look|read|analyse|analyze|fix|improve|do)\\b",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(request)
+        if (asksForChatGpt) {
+            // When the user explicitly tells ZeroTap to type a message into GPT,
+            // send that message verbatim. Do not send the instruction describing
+            // the automation itself, and do not add a screen-analysis preamble.
+            val directMessage = Regex(
+                """\btype\s+["“']?(.+?)["”']?\s+(?:into|in)\s+(?:it|chat ?gpt|gpt|the chat|the conversation)\b""",
+                RegexOption.IGNORE_CASE
+            ).find(request)?.groupValues?.getOrNull(1)?.trim()?.trim('"', '\'', '“', '”')
+
+            if (!directMessage.isNullOrBlank()) {
+                panelResult?.text = "Opening ChatGPT and sending: $directMessage"
+                startChatGptTask(directMessage, generation = generation)
+            } else {
+                val prompt = buildString {
+                    append("Please carry out this user instruction using the current conversation context: ")
+                    append(request)
+                    append("\\n\\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
+                }
+                analyseScreenThenAskChatGpt(prompt, generation = generation)
+            }
+            return
+        }
+
+        val screenRequest = Regex(
+            ".*\\b(read|look at|describe|explain|what is on|what's on|analyse|analyze|understand)\\b.*\\b(screen|this|here|display)\\b.*",
+            RegexOption.IGNORE_CASE
+        ).matches(request) || request.equals("read screen", true) ||
+            request.equals("read this app", true) || request.equals("what is on my screen", true)
+
+        if (screenRequest) {
+            if (LocalLanguageModel.active != null) readScreenWithVision()
+            else readScreenWithOcr()
+            return
+        }
+
+        val model = LocalLanguageModel.active
+        if (model == null) {
+            panelResult?.text = when {
+                request.startsWith("type ", true) -> {
+                    val value = request.substringAfter(' ')
+                    if (typeIntoFocusedField(value)) "Text entered." else "Focus a text field before opening ZeroTap."
+                }
+                request.equals("controls", true) || request.equals("list controls", true) ||
+                    request.equals("inspect controls", true) -> describeInteractiveControls()
+                request.startsWith("tap ", true) || request.startsWith("click ", true) -> {
+                    val label = request.substringAfter(' ').trim()
+                    val coordinates = Regex("""^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$""").matchEntire(label)
+                    if (coordinates != null) {
+                        val ok = tapAt(coordinates.groupValues[1].toFloat(), coordinates.groupValues[2].toFloat())
+                        if (ok) "Coordinate tap dispatched." else "Coordinate tap rejected or failed."
+                    } else {
+                        if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label."
+                    }
+                }
+                request.startsWith("swipe ", true) -> {
+                    val values = Regex("""-?\d+(?:\.\d+)?""").findAll(request).map { it.value.toFloat() }.toList()
+                    if (values.size < 4) {
+                        "Use: swipe startX,startY to endX,endY"
+                    } else {
+                        val ok = swipe(values[0], values[1], values[2], values[3])
+                        if (ok) "Swipe dispatched." else "Swipe rejected or failed."
+                    }
+                }
+                request.equals("back", true) || request.equals("go back", true) -> {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                    "Went back."
+                }
+                else -> "Import the local AI model to understand full English requests."
+            }
+            return
+        }
+        visionBusy = true
+        panelResult?.text = "Thinking on this phone…"
+        visionExecutor.execute {
+            try {
+                if (!isAutomationCurrent(generation)) return@execute
+                val raw = model.understand(request)
+                if (!isAutomationCurrent(generation)) return@execute
+                val json = raw.substring(raw.indexOf('{'), raw.lastIndexOf('}') + 1)
+                val plan = org.json.JSONObject(json)
+                val actions = plan.optJSONArray("actions") ?: org.json.JSONArray()
+                val results = mutableListOf<String>()
+                val reply = plan.optString("reply", "").trim()
+                for (i in 0 until actions.length()) {
+                    if (!isAutomationCurrent(generation)) return@execute
+                    val action = actions.optJSONObject(i) ?: continue
+                    when (action.optString("type")) {
+                        "read_screen" -> results.add(readVisibleText())
+                        "type_text" -> {
+                            val value = action.optString("text")
+                            results.add(if (typeIntoFocusedField(value)) "Text entered." else "No focused text field found.")
+                        }
+                        "describe_controls" -> results.add(describeInteractiveControls())
+                        "tap_at" -> {
+                            val x = action.optDouble("x", Double.NaN).toFloat()
+                            val y = action.optDouble("y", Double.NaN).toFloat()
+                            val ok = x.isFinite() && y.isFinite() && tapAt(x, y)
+                            results.add(if (ok) "Coordinate tap dispatched." else "Coordinate tap rejected or failed.")
+                        }
+                        "swipe" -> {
+                            val sx = action.optDouble("start_x", Double.NaN).toFloat()
+                            val sy = action.optDouble("start_y", Double.NaN).toFloat()
+                            val ex = action.optDouble("end_x", Double.NaN).toFloat()
+                            val ey = action.optDouble("end_y", Double.NaN).toFloat()
+                            val duration = action.optLong("duration_ms", 350L).coerceIn(120L, 1200L)
+                            val ok = listOf(sx, sy, ex, ey).all { it.isFinite() } &&
+                                swipe(sx, sy, ex, ey, duration)
+                            results.add(if (ok) "Swipe dispatched." else "Swipe rejected or failed.")
+                        }
+                        "tap_control" -> {
+                            val label = action.optString("label")
+                            results.add(if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label.")
+                        }
+                        "go_back" -> {
+                            performGlobalAction(GLOBAL_ACTION_BACK)
+                            results.add("Went back.")
+                        }
+                        "go_home" -> {
+                            performGlobalAction(GLOBAL_ACTION_HOME)
+                            results.add("Went home.")
+                        }
+                        "ask_chatgpt" -> {
+                            val prompt = action.optString("prompt").ifBlank {
+                                "Help with this Godot development request: $request. Make reasonable assumptions and provide concrete technical feedback and code. Do not ask the user to make design decisions."
+                            }
+                            mainHandler.post {
+                                if (!isAutomationCurrent(generation)) return@post
+                                visionBusy = false
+                                startChatGptTask(prompt, generation = generation)
+                            }
+                            return@execute
+                        }
+                "open_app" -> {
+                            val wanted = action.optString("app")
+                            val apps = packageManager.getInstalledApplications(0)
+                            val match = apps.firstOrNull {
+                                packageManager.getApplicationLabel(it).toString().contains(wanted, true)
+                            }
+                            val launch = match?.let { packageManager.getLaunchIntentForPackage(it.packageName) }
+                            if (launch != null) {
+                                launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(launch)
+                                results.add("Opened $wanted.")
+                            } else results.add("Couldn't find app $wanted.")
+                        }
+                        "respond" -> results.add(action.optString("text"))
+                    }
+                }
+                val answer = (listOf(reply) + results).filter { it.isNotBlank() }
+                    .joinToString("\\n\\n").ifBlank { "I'm not sure what action to take." }
+                mainHandler.post {
+                    if (!isAutomationCurrent(generation)) return@post
+                    visionBusy = false
+                    panelResult?.text = answer.take(10000)
+                }
+            } catch (error: Exception) {
+                mainHandler.post {
+                    if (!isAutomationCurrent(generation)) return@post
+                    visionBusy = false
+                    panelResult?.text = "Couldn't understand that: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+        }
+    }
+
+    /**
+     * Sends the user's Run request to the installed ChatGPT app through Android
+     * accessibility. No API, API key, internet permission or ZeroTap network
+     * request is used. Reading is limited to this explicitly started session.
+     */
+    fun openAppByLabel(label: String): Boolean {
+        if (label.isBlank()) return false
+        val wanted = when (label.lowercase()) {
+            "gpt", "chat gpt", "openai" -> "chatgpt"
+            "google ai", "gemini ai" -> "gemini"
+            else -> label.lowercase()
+        }
+        val app = packageManager.getInstalledApplications(0).firstOrNull {
+            val appLabel = packageManager.getApplicationLabel(it).toString().lowercase()
+            appLabel == wanted || appLabel.contains(wanted)
+        } ?: return false
+        val launch = packageManager.getLaunchIntentForPackage(app.packageName) ?: return false
+        return try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(launch)
+            true
+        } catch (_: Exception) { false }
+    }
+
+    /** Return to the app that was active before ZeroTap/ChatGPT handled the task. */
+    fun returnToLastExternalApp(): Boolean {
+        val target = lastExternalPackageName ?: return false
+        if (!shouldRememberExternalPackage(target, packageName, knownAssistantPackages)) {
+            lastExternalPackageName = null
+            return false
+        }
+        val launch = packageManager.getLaunchIntentForPackage(target) ?: return false
+        return try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(launch)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun delegateToChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
+        delegateToAssistant("ChatGPT", prompt, onComplete)
+    }
+
+    fun delegateToGemini(prompt: String, onComplete: ((String) -> Unit)? = null) {
+        delegateToAssistant("Gemini", prompt, onComplete)
+    }
+
+    private fun delegateToAssistant(appLabel: String, prompt: String, onComplete: ((String) -> Unit)? = null) {
+        val generation = automationGate.currentGeneration()
+        mainHandler.post {
+            if (!isAutomationCurrent(generation)) return@post
+            val previousPackage = lastExternalPackageName?.takeIf {
+                shouldRememberExternalPackage(it, packageName, knownAssistantPackages)
+            }
+            val previousLaunch = previousPackage?.let { packageManager.getLaunchIntentForPackage(it) }
+            if (previousPackage != null && previousLaunch != null) {
+                try {
+                    previousLaunch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    startActivity(previousLaunch)
+                    mainHandler.postDelayed({
+                        if (isAutomationCurrent(generation)) {
+                            analyseScreenThenAskAssistant(appLabel, prompt, onComplete, generation)
+                        }
+                    }, 1200)
+                } catch (error: Exception) {
+                    reportHandoffFailure(
+                        "Could not return to the app you were using: ${error.localizedMessage ?: "unknown error"}.",
+                        onComplete,
+                        generation
+                    )
+                }
+            } else {
+                // The current task may already contain an observation from ZeroTap.
+                // Do not block GPT/Gemini handoff just because there is no safe
+                // previously remembered app to reopen.
+                startAssistantTask(appLabel, prompt, onComplete, generation)
+            }
+        }
+    }
+    private fun reportHandoffFailure(
+        message: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        if (!isAutomationCurrent(generation)) return
+        visionBusy = false
+        val diagnostic = "ZEROTAP_ERROR: $message"
+        if (onComplete != null) {
+            onComplete(diagnostic)
+        } else {
+            if (panel == null) {
+                showFloatingAssistant()
+                showPanel()
+            }
+            panelResult?.text = diagnostic
+        }
+    }
+
+    private fun startChatGptTask(
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        startAssistantTask("ChatGPT", prompt, onComplete, generation)
+    }
+
+    private fun startAssistantTask(
+        appLabel: String,
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        if (!isAutomationCurrent(generation)) return
+        if (chatGptActive) {
+            reportHandoffFailure("A request is already running in $appLabel.", onComplete, generation)
+            return
+        }
+        val app = packageManager.getInstalledApplications(0).firstOrNull {
+            packageManager.getApplicationLabel(it).toString().contains(appLabel, true)
+        }
+        val launch = app?.let { packageManager.getLaunchIntentForPackage(it.packageName) }
+        if (app == null || launch == null) {
+            reportHandoffFailure("$appLabel is not installed or Android cannot launch it.", onComplete, generation)
+            return
+        }
+
+        chatGptActive = true
+        chatGptSessionGeneration = generation
+        chatGptPackageName = app.packageName
+        knownAssistantPackages.add(app.packageName)
+        chatGptPrompt = compactPlannerText(prompt, 20000)
+        chatGptResultCallback = onComplete
+        chatGptStartedAt = System.currentTimeMillis()
+        chatGptLastSnapshot = ""
+        chatGptStablePolls = 0
+        chatGptPolls = 0
+        chatGptReplyPages.clear()
+        chatGptReplyScrollAttempts = 0
+        chatGptReplyReading = false
+        chatGptReplyLastPage = null
+        chatGptReplyRepeatedPages = 0
+        chatGptReplyPromptAnchor = ""
+        chatGptReplyRootRetries = 0
+
+        panel?.let { safeRemoveView(it) }
+        panel = null
+        panelLayoutParams = null
+        panelResult = null
+        panelActivityLog = null
+        panelRunSummary = null
+        typeInput = null
+        tapInput = null
+        bubble?.let { safeRemoveView(it) }
+        bubble = null
+        bubbleStatus = null
+        bubbleStop = null
+        // Keep a red emergency-stop chip visible over ChatGPT/Gemini while the handoff runs.
+        showFloatingAssistant()
+
+        try {
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            startActivity(launch)
+            mainHandler.postDelayed({
+                if (isAutomationCurrent(generation)) enterChatGptPrompt(0, generation)
+            }, 1800)
+        } catch (error: Exception) {
+            finishChatGptTask(
+                "ZEROTAP_ERROR: Couldn't open $appLabel: ${error.localizedMessage ?: "unknown error"}",
+                generation
+            )
+        }
+    }
+    // Screenshots are analysed entirely on-device. ChatGPT receives only text.
+    private fun analyseScreenThenAskChatGpt(
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        analyseScreenThenAskAssistant("ChatGPT", prompt, onComplete, generation)
+    }
+
+    private fun analyseScreenThenAskAssistant(
+        appLabel: String,
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        generation: Long = automationGate.currentGeneration()
+    ) {
+        if (!isAutomationCurrent(generation)) return
+        val model = LocalLanguageModel.active
+        if (model == null) {
+            reportHandoffFailure("Gemma 4 is not loaded. Import and load the local vision model before asking ZeroTap to inspect the screen.", onComplete, generation)
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            reportHandoffFailure("Automatic screen analysis requires Android 11 or newer.", onComplete, generation)
+            return
+        }
+        if (visionBusy) {
+            reportHandoffFailure("Another screen-analysis task is already running. Wait for it to finish.", onComplete, generation)
+            return
+        }
+
+        visionBusy = true
+        panelResult?.text = "ZeroTap is analysing your screen privately…"
+        val panelView = panel
+        val savedParams = panelLayoutParams
+        if (panelView != null) safeRemoveView(panelView)
+
+        requestScreenCapture(object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                if (!isAutomationCurrent(generation)) {
+                    screenshot.hardwareBuffer.close()
+                    return
+                }
+                var source: Bitmap? = null
+                try {
+                    val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                    try {
+                        source = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                    } finally {
+                        hardware?.recycle()
+                        screenshot.hardwareBuffer.close()
+                    }
+                    restorePanelAfterCapture(panelView, savedParams)
+                    if (panelView == null) showFloatingAssistant()
+                    val bitmap = source ?: throw IllegalStateException("Could not prepare the screenshot.")
+                    val scale = minOf(1f, 1600f / maxOf(bitmap.width, bitmap.height).toFloat())
+                    val prepared = if (scale < 1f) {
+                        Bitmap.createScaledBitmap(
+                            bitmap,
+                            (bitmap.width * scale).toInt().coerceAtLeast(1),
+                            (bitmap.height * scale).toInt().coerceAtLeast(1),
+                            true
+                        )
+                    } else bitmap
+                    if (prepared !== bitmap) bitmap.recycle()
+
+                    val imageBytes = ByteArrayOutputStream().use { output ->
+                        if (!prepared.compress(Bitmap.CompressFormat.JPEG, 86, output)) {
+                            throw IllegalStateException("Could not encode the screenshot.")
+                        }
+                        output.toByteArray()
+                    }
+                    prepared.recycle()
+
+                    visionExecutor.execute {
+                        try {
+                            if (!isAutomationCurrent(generation)) return@execute
+                            val visionPsy2Description = try {
+                                VisionPsy2Model.active?.describeScreen(imageBytes) { isAutomationCurrent(generation) }
+                            } catch (error: Exception) {
+                                if (!isAutomationCurrent(generation)) return@execute
+                                null
+                            }
+                            if (!isAutomationCurrent(generation)) return@execute
+                            val description = visionPsy2Description?.takeIf { it.isNotBlank() }
+                                ?: describeScreenWithFallback(
+                                    turboDescribe = TurboVisionModel.active?.let { fastVision ->
+                                        { fastVision.describeScreen(imageBytes) }
+                                    },
+                                    gemmaDescribe = {
+                                        model.describeImage(
+                                            imageBytes,
+                                            "You are ZeroTap's private on-device screen reader. Describe the visible app, important text, controls, errors, editor state and task context accurately. Do not guess."
+                                        )
+                                    }
+                                ).description
+                            if (!isAutomationCurrent(generation)) return@execute
+                            mainHandler.post {
+                                if (!isAutomationCurrent(generation)) return@post
+                                visionBusy = false
+                                startAssistantTask(
+                                    appLabel,
+                                    "$prompt\n\nSCREEN ANALYSIS BY ZEROTAP (processed locally; screenshot not sent):\n$description",
+                                    onComplete,
+                                    generation
+                                )
+                            }
+                        } catch (error: Exception) {
+                            mainHandler.post {
+                                if (!isAutomationCurrent(generation)) return@post
+                                reportHandoffFailure(
+                                    "Gemma could not analyse the screen: ${error.localizedMessage ?: "unknown error"}. No request was sent to ChatGPT.",
+                                    onComplete,
+                                    generation
+                                )
+                            }
+                        }
+                    }
+                } catch (error: Exception) {
+                    source?.recycle()
+                    restorePanelAfterCapture(panelView, savedParams)
+                    if (panelView == null) showFloatingAssistant()
+                    if (isAutomationCurrent(generation)) {
+                        reportHandoffFailure(
+                            "Android could not capture the screen: ${error.localizedMessage ?: "unknown error"}. No request was sent to ChatGPT.",
+                            onComplete,
+                            generation
+                        )
+                    }
+                }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                if (!isAutomationCurrent(generation)) return
+                restorePanelAfterCapture(panelView, savedParams)
+                if (panelView == null) showFloatingAssistant()
+                reportHandoffFailure(
+                    "Android screenshot capture failed (error $errorCode). No request was sent to ChatGPT.",
+                    onComplete,
+                    generation
+                )
+            }
+        })
+    }
+
+    private fun chatGptRoot(): AccessibilityNodeInfo? {
+        // The input method may temporarily become the active window while the
+        // keyboard is open. Prefer ChatGPT's application window explicitly.
+        for (window in windows) {
+            if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val candidate = window.root ?: continue
+            if (candidate.packageName?.toString() == chatGptPackageName) return candidate
+            candidate.recycle()
+        }
+
+        val activeRoot = rootInActiveWindow ?: return null
+        return if (activeRoot.packageName?.toString() == chatGptPackageName) {
+            activeRoot
+        } else {
+            activeRoot.recycle()
+            null
+        }
+    }
+
+    /**
+     * Pick the ChatGPT composer, not an unrelated editable control such as search.
+     * The returned node is an owned copy; the caller must recycle it.
+     */
+    private fun findEditableNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null || isRestrictedScreenOrAction(node)) return null
+        var best: AccessibilityNodeInfo? = null
+        var bestScore = Int.MIN_VALUE
+
+        fun visit(current: AccessibilityNodeInfo?) {
+            if (current == null) return
+            if (current.isEditable && current.isEnabled && current.isVisibleToUser) {
+                val label = listOf(
+                    current.text?.toString().orEmpty(),
+                    current.hintText?.toString().orEmpty(),
+                    current.contentDescription?.toString().orEmpty(),
+                    current.viewIdResourceName.orEmpty()
+                ).joinToString(" ").lowercase()
+                var score = 0
+                if (label.contains("message") || label.contains("ask anything") ||
+                    label.contains("chatgpt") || label.contains("gemini") ||
+                    label.contains("prompt") || label.contains("reply") ||
+                    label.contains("enter a prompt")) score += 20
+                if (current.isFocused) score += 8
+                if (label.contains("search") || label.contains("find in chat") ||
+                    label.contains("rename")) score -= 40
+                if (current.text.isNullOrEmpty()) score += 1
+
+                if (score > bestScore) {
+                    best?.recycle()
+                    best = AccessibilityNodeInfo.obtain(current)
+                    bestScore = score
+                }
+            }
+            for (index in 0 until current.childCount) {
+                val child = current.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+            }
+        }
+
+        visit(node)
+        return best
+    }
+
+    private fun findChatGptSendNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        val text = node.text?.toString().orEmpty()
+        val description = node.contentDescription?.toString().orEmpty()
+        val resource = node.viewIdResourceName.orEmpty()
+        val label = "$text $description $resource".lowercase()
+        val sendLabel = label.contains("send") || label.contains("submit") ||
+            resource.contains("send", ignoreCase = true)
+        if (sendLabel && node.isEnabled && node.isVisibleToUser) {
+            if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
+                return AccessibilityNodeInfo.obtain(node)
+            }
+            var parent = node.parent
+            while (parent != null) {
+                val next = parent.parent
+                if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) return parent
+                parent.recycle()
+                parent = next
+            }
+            // Keep a copy even when Android exposes the Send icon but does not
+            // mark it clickable; the caller can tap its reported screen bounds.
+            return AccessibilityNodeInfo.obtain(node)
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findChatGptSendNode(child)
+            child.recycle()
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun collectChatGptLines(root: AccessibilityNodeInfo?): Set<String> {
+        val lines = linkedSetOf<String>()
+        fun collect(node: AccessibilityNodeInfo?) {
+            if (node == null || lines.size >= 500) return
+            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                collect(child)
+                child.recycle()
+            }
+        }
+        collect(root)
+        return lines
+    }
+
+    private fun findImeActionNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        val label = listOf(
+            node.text?.toString().orEmpty(),
+            node.contentDescription?.toString().orEmpty(),
+            node.viewIdResourceName.orEmpty()
+        ).joinToString(" ").trim().lowercase()
+        val isImeAction = label.contains("send") || label.contains("enter") ||
+            label.contains("action key") || label == "go" || label == "done"
+        if (isImeAction && node.isEnabled && node.isVisibleToUser) {
+            if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
+                return AccessibilityNodeInfo.obtain(node)
+            }
+            var parent = node.parent
+            while (parent != null) {
+                val next = parent.parent
+                if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) return parent
+                parent.recycle()
+                parent = next
+            }
+            return AccessibilityNodeInfo.obtain(node)
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findImeActionNode(child)
+            child.recycle()
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun findImeActionButton(): AccessibilityNodeInfo? {
+        val inputMethodWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        } ?: return null
+        val root = inputMethodWindow.root ?: return null
+        return try {
+            findImeActionNode(root)
+        } finally {
+            root.recycle()
+        }
+    }
+
+    private fun tapNodeCenter(node: AccessibilityNodeInfo): Boolean {
+        if (isForegroundScreenRestricted()) return false
+        val bounds = Rect()
+        node.getBoundsInScreen(bounds)
+        if (bounds.isEmpty || bounds.width() < 2 || bounds.height() < 2) return false
+        val centerX = bounds.exactCenterX()
+        val centerY = bounds.exactCenterY()
+        val path = Path().apply {
+            moveTo(centerX, centerY)
+            lineTo(centerX + 1f, centerY + 1f)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
+            .build()
+        return dispatchGesture(gesture, null, null)
+    }
+
+    private fun enterChatGptPrompt(attempt: Int, generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
+        val root = chatGptRoot()
+        if (root == null) {
+            if (attempt >= 24) {
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not expose its chat screen to Android accessibility. Open a normal chat and try again.", generation)
+            } else {
+                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1, generation) }, 900)
+            }
+            return
+        }
+
+        if (isRestrictedScreenOrAction(root)) {
+            root.recycle()
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No text was entered and no control was tapped.", generation)
+            return
+        }
+
+        val editor = findEditableNode(root)
+        if (editor == null) {
+            root.recycle()
+            if (attempt >= 24) {
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT's message box wasn't found. Make sure you're signed in and open a normal chat.", generation)
+            } else {
+                mainHandler.postDelayed({ enterChatGptPrompt(attempt + 1, generation) }, 900)
+            }
+            return
+        }
+
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, chatGptPrompt)
+        }
+        val typed = editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        editor.recycle()
+        root.recycle()
+        if (!typed) {
+            finishChatGptTask("ZEROTAP_ERROR: ChatGPT's message box did not accept the text. No message was sent.", generation)
+            return
+        }
+
+        // Give Compose/WebView a moment to update its Send control after typing.
+        mainHandler.postDelayed({ submitChatGptPrompt(0, generation) }, 850)
+    }
+
+    private fun submitChatGptPrompt(attempt: Int, generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
+        val root = chatGptRoot()
+        if (root == null) {
+            if (attempt >= 8) {
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT closed or changed screens before the message could be sent.", generation)
+            } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
+            return
+        }
+
+        if (isRestrictedScreenOrAction(root)) {
+            root.recycle()
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No message was sent and no control was tapped.", generation)
+            return
+        }
+
+        var submitted = false
+        val send = findChatGptSendNode(root)
+        if (send != null) {
+            submitted = send.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            if (!submitted) submitted = tapNodeCenter(send)
+            send.recycle()
+        }
+
+        if (!submitted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val editor = findEditableNode(root)
+            if (editor != null) {
+                // First use the editor's configured IME action.
+                if (!editor.isFocused) {
+                    editor.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                }
+                editor.recycle()
+            }
+        }
+
+        if (!submitted) {
+            // On Samsung/Gboard the visible Send/Enter key belongs to the
+            // input-method window, not the ChatGPT application window.
+            val imeAction = findImeActionButton()
+            if (imeAction != null) {
+                submitted = imeAction.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                if (!submitted) submitted = tapNodeCenter(imeAction)
+                imeAction.recycle()
+            }
+        }
+        root.recycle()
+
+        if (!submitted && attempt < 7) {
+            mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
+            return
+        }
+        if (!submitted) {
+            finishChatGptTask("ZEROTAP_ERROR: I entered your message, but ChatGPT did not expose a working Send button or keyboard Send action. Your draft is still open; no send was confirmed.", generation)
+            return
+        }
+
+        chatGptStartedAt = System.currentTimeMillis()
+        chatGptLastSnapshot = ""
+        chatGptStablePolls = 0
+        mainHandler.postDelayed(chatGptPollRunnable, 1600)
+    }
+
+    private val chatGptPollRunnable = object : Runnable {
+        override fun run() {
+            val generation = chatGptSessionGeneration
+            if (!chatGptActive || !isAutomationCurrent(generation) || chatGptReplyReading) return
+            chatGptPolls++
+            if (chatGptPolls > 120 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a readable response within three minutes. Its screen is left open.", generation)
+                return
+            }
+
+            val root = chatGptRoot()
+            if (root == null) {
+                mainHandler.postDelayed(this, 1200)
+                return
+            }
+            val lines = collectChatGptLines(root)
+            root.recycle()
+
+            val snapshot = lines.joinToString("\n").take(18000)
+            val lower = snapshot.lowercase()
+            val generating = lower.contains("stop generating") ||
+                lower.contains("stop response") || lower.contains("stop streaming") ||
+                lower.contains("cancel response")
+            val responseLines = extractFreshChatGptReplyLines(
+                currentLines = lines.toList(),
+                promptAnchor = chatGptReplyPromptAnchor.ifBlank { chatGptPrompt.take(40) }
+            )
+            val response = responseLines.joinToString("\n").take(16000).trim()
+            val elapsed = System.currentTimeMillis() - chatGptStartedAt
+
+            if (!generating && elapsed >= 4500L && response.length >= 50) {
+                if (response == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
+                if (chatGptStablePolls >= 3) {
+                    beginChatGptFullReplyRead(generation)
+                    return
+                }
+            } else {
+                chatGptStablePolls = 0
+            }
+
+            chatGptLastSnapshot = response
+            mainHandler.postDelayed(this, 1400)
+        }
+    }
+
+    private fun findChatGptScrollNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0L
+
+        fun visit(current: AccessibilityNodeInfo?) {
+            if (current == null) return
+            if (current.isScrollable && current.isVisibleToUser) {
+                val bounds = Rect()
+                current.getBoundsInScreen(bounds)
+                val area = bounds.width().coerceAtLeast(0).toLong() *
+                    bounds.height().coerceAtLeast(0).toLong()
+                if (area > bestArea) {
+                    best?.recycle()
+                    best = AccessibilityNodeInfo.obtain(current)
+                    bestArea = area
+                }
+            }
+            for (index in 0 until current.childCount) {
+                val child = current.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+            }
+        }
+
+        visit(node)
+        return best
+    }
+
+    /**
+     * Prefer Android's semantic scroll action. If ChatGPT's WebView does not
+     * expose a scrollable accessibility node, fall back to a controlled swipe
+     * inside the application's central conversation area.
+     */
+    private fun performChatGptScroll(root: AccessibilityNodeInfo, backwards: Boolean): Boolean {
+        if (isRestrictedScreenOrAction(root)) {
+            postActivity("Blocked: assistant scrolling on a purchase or payment screen")
+            return false
+        }
+        val scrollNode = findChatGptScrollNode(root)
+        if (scrollNode != null) {
+            val moved = try {
+                scrollNode.performAction(
+                    if (backwards) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+                    else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                )
+            } catch (_: Exception) {
+                false
+            } finally {
+                scrollNode.recycle()
+            }
+            if (moved) return true
+        }
+
+        return try {
+            val bounds = Rect()
+            root.getBoundsInScreen(bounds)
+            if (bounds.isEmpty || bounds.width() < 100 || bounds.height() < 260) return false
+            val x = bounds.centerX().toFloat()
+            val upperY = bounds.top + (bounds.height() * 0.32f)
+            val lowerY = bounds.top + (bounds.height() * 0.72f)
+            val path = Path().apply {
+                if (backwards) {
+                    moveTo(x, lowerY)
+                    lineTo(x, upperY)
+                } else {
+                    moveTo(x, upperY)
+                    lineTo(x, lowerY)
+                }
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, 220))
+                .build()
+            dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun beginChatGptFullReplyRead(generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation) || chatGptReplyReading) return
+        chatGptReplyReading = true
+        chatGptReplyPages.clear()
+        chatGptReplyScrollAttempts = 0
+        chatGptReplyLastPage = null
+        chatGptReplyRepeatedPages = 0
+        chatGptReplyRootRetries = 0
+        chatGptReplyPromptAnchor = chatGptPrompt.take(40).trim()
+        collectNextChatGptReplyPage(generation)
+    }
+
+    /**
+     * Start at the newest visible answer, then scroll backwards until the
+     * current user prompt is found. This reads long replies across viewports
+     * while excluding all older messages in the same ChatGPT conversation.
+     */
+    private fun collectNextChatGptReplyPage(generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation ||
+            !isAutomationCurrent(generation) || !chatGptReplyReading
+        ) return
+
+        val root = chatGptRoot()
+        if (root == null) {
+            if (chatGptReplyRootRetries++ < 3) {
+                mainHandler.postDelayed({ collectNextChatGptReplyPage(generation) }, 450)
+            } else {
+                finishChatGptFullReplyRead(generation)
+            }
+            return
+        }
+
+        val lines = collectChatGptLines(root).toList()
+        if (lines == chatGptReplyLastPage) {
+            chatGptReplyRepeatedPages++
+        } else {
+            chatGptReplyRepeatedPages = 0
+            chatGptReplyLastPage = lines
+            chatGptReplyPages.add(lines)
+        }
+
+        val promptVisible = chatGptPromptIsVisible(lines, chatGptReplyPromptAnchor)
+        val reachedPageLimit = chatGptReplyScrollAttempts >= MAX_CHATGPT_REPLY_SCROLL_PAGES
+        val repeatedPage = chatGptReplyRepeatedPages >= 1
+        val shouldScrollBack = !promptVisible && !reachedPageLimit && !repeatedPage
+        val scrolled = try {
+            shouldScrollBack && performChatGptScroll(root, backwards = true)
+        } finally {
+            root.recycle()
+        }
+
+        if (!isAutomationCurrent(generation)) return
+        if (scrolled) {
+            chatGptReplyScrollAttempts++
+            mainHandler.postDelayed({ collectNextChatGptReplyPage(generation) }, 350)
+        } else {
+            finishChatGptFullReplyRead(generation)
+        }
+    }
+
+    private fun finishChatGptFullReplyRead(generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation ||
+            !isAutomationCurrent(generation) || !chatGptReplyReading
+        ) return
+
+        val merged = mergeChatGptReplyPages(
+            pagesBottomToTop = chatGptReplyPages,
+            promptAnchor = chatGptReplyPromptAnchor,
+            maxChars = 22000
+        )
+        val result = if (merged.promptBoundaryFound && merged.text.isNotBlank()) {
+            "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary.\n\n" +
+                merged.text
+        } else {
+            "CHATGPT_CONTEXT_INCOMPLETE: ZeroTap could not locate the latest user prompt while scrolling. " +
+                "Only the visible reply portion is available; do not assume missing GPT instructions were read.\n\n" +
+                chatGptLastSnapshot
+        }
+        restoreChatGptReplyToBottom(result, 0, generation)
+    }
+
+    /** Return ChatGPT to its newest message before handing control back to ZeroTap. */
+    private fun restoreChatGptReplyToBottom(result: String, attempts: Int, generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation ||
+            !isAutomationCurrent(generation) || !chatGptReplyReading
+        ) return
+
+        if (attempts >= chatGptReplyScrollAttempts + 2) {
+            chatGptReplyReading = false
+            finishChatGptTask(result, generation)
+            return
+        }
+        val root = chatGptRoot()
+        if (root == null) {
+            chatGptReplyReading = false
+            finishChatGptTask(result, generation)
+            return
+        }
+        val moved = try {
+            performChatGptScroll(root, backwards = false)
+        } finally {
+            root.recycle()
+        }
+        if (!isAutomationCurrent(generation)) return
+        if (moved) {
+            mainHandler.postDelayed({
+                restoreChatGptReplyToBottom(result, attempts + 1, generation)
+            }, 180)
+        } else {
+            chatGptReplyReading = false
+            finishChatGptTask(result, generation)
+        }
+    }
+
+    private fun finishChatGptTask(result: String, generation: Long = chatGptSessionGeneration) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
+        chatGptActive = false
+        mainHandler.removeCallbacks(chatGptPollRunnable)
+        chatGptPackageName = null
+        chatGptPrompt = ""
+        chatGptReplyReading = false
+        chatGptReplyPages.clear()
+        val callback = chatGptResultCallback
+        chatGptResultCallback = null
+        showFloatingAssistant()
+        if (callback != null) {
+            // Bring ZeroTap back so its open Godot-file preview can be presented
+            // after ChatGPT has finished. The callback runs on the service main thread.
+            val returnIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            startActivity(returnIntent)
+            mainHandler.postDelayed({ if (isAutomationCurrent(generation)) callback(result.take(24000)) }, 700)
+        } else {
+            showPanel()
+            panelResult?.text = result.take(24000)
+        }
+    }
+
+    private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
+        text = label
+        textSize = 11f
+        isAllCaps = false
+        setOnClickListener { action() }
+    }
+
+    private fun hidePanel() {
+        panel?.let { windowManager?.removeView(it) }
+        panel = null
+        panelLayoutParams = null
+        panelResult = null
+        panelActivityLog = null
+        panelRunSummary = null
+        typeInput = null
+        tapInput = null
+        focusedTargetInput?.recycle()
+        focusedTargetInput = null
+        showFloatingAssistant()
+    }
+
+    /**
+     * Captures the current display only after the user presses the OCR button.
+     * ML Kit's bundled Latin model performs recognition locally on this device.
+     */
+    private fun readScreenWithOcr() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            panelResult?.text = "On-device screen OCR requires Android 11 or newer."
+            return
+        }
+        panelResult?.text = "Reading screen locally…"
+        val panelView = panel
+        val savedParams = panelLayoutParams
+        if (panelView != null) safeRemoveView(panelView)
+        val bubbleView = bubble
+        if (bubbleView != null) safeRemoveView(bubbleView)
+        bubble = null
+        bubbleStatus = null
+        bubbleStop = null
+        requestScreenCapture(object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                val bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                hardware?.recycle()
+                screenshot.hardwareBuffer.close()
+                restorePanelAfterCapture(panelView, savedParams)
+                if (bitmap == null) {
+                    panelResult?.text = "Couldn't prepare the screen image for OCR."
+                    return
+                }
+                textRecognizer.process(InputImage.fromBitmap(bitmap, 0))
+                    .addOnSuccessListener { result ->
+                        val recognized = result.text.trim()
+                        panelResult?.text = if (recognized.isNotEmpty()) recognized.take(12000)
+                        else "No text detected on this screen."
+                    }
+                    .addOnFailureListener { error ->
+                        panelResult?.text = "Offline OCR failed: ${error.localizedMessage ?: "unknown error"}"
+                    }
+                    .addOnCompleteListener { bitmap.recycle() }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                restorePanelAfterCapture(panelView, savedParams)
+                panelResult?.text = "Android couldn't capture this screen (error $errorCode). Check that screen capture is allowed."
+            }
+        })
+    }
+
+    /**
+     * Captures the display only after the user presses the visual-analysis button.
+     * The screenshot is compressed in memory and sent to the already-loaded local
+     * multimodal model. It is never written to disk or sent over the network.
+     */
+    private fun readScreenWithVision() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            panelResult?.text = "On-device screen capture requires Android 11 or newer."
+            return
+        }
+        val model = LocalLanguageModel.active
+        if (model == null) {
+            panelResult?.text = "Import Gemma 4 E2B in ZeroTap → Tools first."
+            return
+        }
+        if (visionBusy) {
+            panelResult?.text = "ZeroTap is already analysing a screenshot."
+            return
+        }
+
+        visionBusy = true
+        panelResult?.text = "Capturing screen for private on-device analysis…"
+        val panelView = panel
+        val savedParams = panelLayoutParams
+        if (panelView != null) windowManager?.removeView(panelView)
+
+        requestScreenCapture(object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                var sourceBitmap: Bitmap? = null
+                try {
+                    val hardwareBuffer = screenshot.hardwareBuffer
+                    try {
+                        val hardwareBitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, screenshot.colorSpace)
+                        sourceBitmap = hardwareBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                        hardwareBitmap?.recycle()
+                    } finally {
+                        hardwareBuffer.close()
+                    }
+                    restorePanelAfterCapture(panelView, savedParams)
+
+                    val source = sourceBitmap
+                    if (source == null) {
+                        visionBusy = false
+                        panelResult?.text = "Couldn't prepare the screenshot for local AI."
+                        return
+                    }
+
+                    // Keep the screenshot detailed enough for UI text while limiting memory use.
+                    val longestSide = maxOf(source.width, source.height)
+                    val scale = minOf(1f, 1600f / longestSide.toFloat())
+                    val prepared = if (scale < 1f) {
+                        Bitmap.createScaledBitmap(
+                            source,
+                            (source.width * scale).toInt().coerceAtLeast(1),
+                            (source.height * scale).toInt().coerceAtLeast(1),
+                            true
+                        )
+                    } else source
+                    if (prepared !== source) source.recycle()
+
+                    val imageBytes = ByteArrayOutputStream().use { output ->
+                        if (!prepared.compress(Bitmap.CompressFormat.JPEG, 86, output)) {
+                            throw IllegalStateException("Could not encode the screenshot.")
+                        }
+                        output.toByteArray()
+                    }
+                    prepared.recycle()
+
+                    panelResult?.text = "The local vision model is reading the screen…"
+                    visionExecutor.execute {
+                        try {
+                            val answer = model.describeImage(
+                                imageBytes,
+                                "Please explain what is visible on this Android screen. Identify the app or editor, read important visible text, and describe any error messages or controls relevant to the user. Be concise and do not guess at unreadable text."
+                            ).trim().ifBlank { "The model did not return a screen description." }
+                            mainHandler.post {
+                                visionBusy = false
+                                panelResult?.text = answer.take(12000)
+                            }
+                        } catch (error: Exception) {
+                            mainHandler.post {
+                                visionBusy = false
+                                panelResult?.text = "Local screen analysis failed: ${error.localizedMessage ?: "unknown error"}"
+                            }
+                        }
+                    }
+                } catch (error: Exception) {
+                    sourceBitmap?.recycle()
+                    restorePanelAfterCapture(panelView, savedParams)
+                    visionBusy = false
+                    panelResult?.text = "Couldn't analyse this screenshot: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                restorePanelAfterCapture(panelView, savedParams)
+                visionBusy = false
+                panelResult?.text = "Android couldn't capture this screen (error $errorCode). Check that screen capture is allowed."
+            }
+        })
+    }
+
+    /**
+     * Observe the current foreground app locally between autonomous actions.
+     * The screenshot remains in memory and is never shared with ChatGPT/Gemini.
+     */
+    fun captureCurrentScreenDescription(onComplete: (String) -> Unit) {
+        val model = LocalLanguageModel.active
+        if (model == null) { onComplete("SCREEN_OBSERVATION_ERROR: Local Gemma model is not loaded."); return }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            onComplete("SCREEN_OBSERVATION_ERROR: Android 11 or newer is required for local screen capture."); return
+        }
+        if (visionBusy) { onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running."); return }
+        val safetyRoot = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow
+        if (isRestrictedScreenOrAction(safetyRoot)) {
+            safetyRoot?.recycle()
+            postActivity("Blocked: screen reading on a purchase or payment screen")
+            onComplete("SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected. ZeroTap will not inspect or interact with it.")
+            return
+        }
+        safetyRoot?.recycle()
+
+        visionBusy = true
+        val oldPanel = panel
+        val oldParams = panelLayoutParams
+        val oldBubble = bubble
+        if (oldPanel != null) safeRemoveView(oldPanel)
+        if (oldBubble != null) safeRemoveView(oldBubble)
+        panel = null
+        bubble = null
+        bubbleStatus = null
+        bubbleStop = null
+        panelLayoutParams = null
+        panelResult = null
+        panelActivityLog = null
+        panelRunSummary = null
+        typeInput = null
+        tapInput = null
+
+        requestScreenCapture(object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                var bitmap: Bitmap? = null
+                try {
+                    val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                    try { bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false) }
+                    finally { hardware?.recycle(); screenshot.hardwareBuffer.close() }
+                    val source = bitmap ?: throw IllegalStateException("Could not prepare the screen image.")
+                    val maxImageSide = if (TurboVisionModel.active != null) 1024f else 1600f
+                    val scale = minOf(1f, maxImageSide / maxOf(source.width, source.height).toFloat())
+                    val prepared = if (scale < 1f) Bitmap.createScaledBitmap(source,
+                        (source.width * scale).toInt().coerceAtLeast(1),
+                        (source.height * scale).toInt().coerceAtLeast(1), true) else source
+                    if (prepared !== source) source.recycle()
+                    val bytes = ByteArrayOutputStream().use { output ->
+                        if (!prepared.compress(Bitmap.CompressFormat.JPEG, 86, output)) throw IllegalStateException("Could not encode the screen image.")
+                        output.toByteArray()
+                    }
+                    prepared.recycle()
+                    visionExecutor.execute {
+                        val description = try {
+                            describeScreenWithFallback(
+                                turboDescribe = TurboVisionModel.active?.let { fastVision ->
+                                    { fastVision.describeScreen(bytes) }
+                                },
+                                gemmaDescribe = {
+                                    model.describeImage(
+                                        bytes,
+                                        "Describe the current Android app screen for ZeroTap autonomous coordination. Read visible text, tabs, dialogs, errors, filenames, editor content and controls. State what appears to be happening and the most useful next visible action. Do not guess."
+                                    )
+                                }
+                            ).description
+                        } catch (error: Exception) { "SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Local screen analysis failed."}" }
+                        mainHandler.post {
+                            visionBusy = false
+                            if (oldPanel != null && oldParams != null) { panel = oldPanel; panelLayoutParams = oldParams; safeAddView(oldPanel, oldParams) }
+                            else showFloatingAssistant()
+                            onComplete(description.take(12000))
+                        }
+                    }
+                } catch (error: Exception) {
+                    bitmap?.recycle()
+                    mainHandler.post {
+                        visionBusy = false
+                        if (oldPanel != null && oldParams != null) { panel = oldPanel; panelLayoutParams = oldParams; safeAddView(oldPanel, oldParams) } else showFloatingAssistant()
+                        onComplete("SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Could not analyse the current screen."}")
+                    }
+                }
+            }
+            override fun onFailure(errorCode: Int) {
+                mainHandler.post {
+                    visionBusy = false
+                    if (oldPanel != null && oldParams != null) { panel = oldPanel; panelLayoutParams = oldParams; safeAddView(oldPanel, oldParams) } else showFloatingAssistant()
+                    onComplete("SCREEN_OBSERVATION_ERROR: Android screenshot capture failed (error $errorCode).")
+                }
+            }
+        })
+    }
+
+    private fun requestScreenCapture(callback: TakeScreenshotCallback) {
+        // All manual and autonomous screenshot paths pass through this guard.
+        if (isForegroundScreenRestricted()) {
+            mainHandler.post { callback.onFailure(-2) }
+            return
+        }
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, callback)
+        } catch (_: Exception) {
+            // Normalise synchronous platform exceptions into the same callback
+            // path used for asynchronous screenshot failures.
             mainHandler.post {
                 try { callback.onFailure(-1) } catch (_: Exception) { }
             }
@@ -61,3 +2185,222 @@
             return "SAFETY_BLOCKED: purchase/payment screen."
         }
         val controls = mutableListOf<String>()
+        fun visit(node: AccessibilityNodeInfo?) {
+            if (node == null || controls.size >= maxControls.coerceIn(1, 120)) return
+            if (node.isVisibleToUser && (node.isClickable || node.isScrollable || node.isEditable)) {
+                val bounds = Rect()
+                node.getBoundsInScreen(bounds)
+                if (!bounds.isEmpty && bounds.width() > 1 && bounds.height() > 1) {
+                    val label = if (node.isEditable) {
+                        listOf(node.hintText?.toString(), node.contentDescription?.toString())
+                            .filterNotNull().firstOrNull { it.isNotBlank() } ?: "editable field"
+                    } else {
+                        listOf(node.text?.toString(), node.contentDescription?.toString(), node.viewIdResourceName)
+                            .filterNotNull().firstOrNull { it.isNotBlank() } ?: "unlabelled control"
+                    }
+                    controls.add(
+                        "${controls.size + 1}. ${safeOverlayText(label, 64)} " +
+                            "bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom} " +
+                            "click=${node.isClickable} scroll=${node.isScrollable} " +
+                            "edit=${node.isEditable} enabled=${node.isEnabled}"
+                    )
+                }
+            }
+            for (index in 0 until node.childCount) {
+                val child = node.getChild(index) ?: continue
+                visit(child)
+                child.recycle()
+                if (controls.size >= maxControls.coerceIn(1, 120)) break
+            }
+        }
+        visit(root)
+        root.recycle()
+        return controls.joinToString("\n").ifBlank {
+            "No labelled interactive controls exposed. Use screenshot/OCR to inspect the app canvas before planning a coordinate gesture."
+        }
+    }
+
+    fun clickVisibleText(label: String): Boolean {
+        if (label.isBlank()) return false
+        val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
+            ?: rootInActiveWindow ?: return false
+        // This is the final enforcement point for all model/task-driven text taps.
+        // A blocked action is never retried through another route.
+        if (isRestrictedScreenOrAction(root, label)) {
+            postActivity("Blocked: purchase and payment actions are not allowed")
+            root.recycle()
+            return false
+        }
+        val matches = root.findAccessibilityNodeInfosByText(label)
+        val target = matches.firstOrNull { it.isClickable } ?: matches.firstOrNull()
+        var node = target
+        while (node != null) {
+            if (node.isClickable && node.isEnabled && node.isVisibleToUser) {
+                val clicked = try {
+                    node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } catch (_: Exception) { false }
+                node.recycle()
+                root.recycle()
+                postActivity(if (clicked) "Control tap completed" else "Control tap failed")
+                return clicked
+            }
+            val parent = node.parent
+            node.recycle()
+            node = parent
+        }
+        root.recycle()
+        postActivity("Control not found; no tap performed")
+        return false
+    }
+
+    /** Tap a point in the current app window after the safety policy approves it. */
+    fun tapAt(x: Float, y: Float): Boolean {
+        if (!x.isFinite() || !y.isFinite()) return false
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return false
+        if (isRestrictedScreenOrAction(root)) {
+            root.recycle()
+            postActivity("Blocked: coordinate tap on a purchase or payment screen")
+            return false
+        }
+        val bounds = Rect()
+        root.getBoundsInScreen(bounds)
+        root.recycle()
+        if (bounds.isEmpty || !bounds.contains(x.toInt(), y.toInt())) {
+            postActivity("Tap rejected: point is outside the active app window")
+            return false
+        }
+        val path = Path().apply { moveTo(x, y); lineTo(x + 1f, y + 1f) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
+            .build()
+        val dispatched = try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
+        postActivity(if (dispatched) "Coordinate tap dispatched" else "Coordinate tap failed")
+        return dispatched
+    }
+
+    private fun rememberFocusedInput() {
+        focusedTargetInput?.recycle()
+        focusedTargetInput = null
+        val appRoot = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow
+        val focused = appRoot?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focused != null) focusedTargetInput = AccessibilityNodeInfo.obtain(focused)
+    }
+
+    fun typeIntoFocusedField(value: String): Boolean {
+        // Always resolve the field from the current foreground app first. A retained
+        // node from the app underneath ZeroTap can otherwise receive text after a switch.
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return false
+        // Do not enter text on checkout/payment screens, even when a task prompt asks.
+        if (isRestrictedScreenOrAction(root)) {
+            postActivity("Blocked: text entry on a purchase or payment screen")
+            root.recycle()
+            return false
+        }
+        var target: AccessibilityNodeInfo? = null
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focused != null && focused.isEditable && focused.isEnabled) {
+            target = AccessibilityNodeInfo.obtain(focused)
+        } else {
+            target = findEditableNode(root)
+        }
+        if (target == null) {
+            root.recycle()
+            return false
+        }
+        val fieldDescription = listOf(
+            target.text?.toString().orEmpty(),
+            target.contentDescription?.toString().orEmpty(),
+            target.viewIdResourceName.orEmpty(),
+            target.hintText?.toString().orEmpty()
+        ).joinToString(" ")
+        if (ZeroTapSafetyPolicy.isRestrictedField(fieldDescription)) {
+            postActivity("Blocked: payment or billing field")
+            target.recycle()
+            root.recycle()
+            return false
+        }
+        if (!target.isFocused) target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
+        }
+        val success = target.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        target.recycle()
+        root.recycle()
+        if (success) {
+            focusedTargetInput?.recycle()
+            focusedTargetInput = null
+            postActivity("Text entered; content hidden")
+        } else {
+            postActivity("Text entry failed")
+        }
+        return success
+    }
+    /** Controlled coordinate swipe; duration is bounded to avoid accidental long holds. */
+    fun swipe(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long = 350L
+    ): Boolean {
+        if (listOf(startX, startY, endX, endY).any { !it.isFinite() }) return false
+        if (isForegroundScreenRestricted()) return false
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return false
+        val bounds = Rect()
+        root.getBoundsInScreen(bounds)
+        root.recycle()
+        if (bounds.isEmpty ||
+            !bounds.contains(startX.toInt(), startY.toInt()) ||
+            !bounds.contains(endX.toInt(), endY.toInt())
+        ) {
+            postActivity("Swipe rejected: path must stay inside the active app window")
+            return false
+        }
+        val duration = durationMs.coerceIn(120L, 1200L)
+        val path = Path().apply {
+            moveTo(startX, startY)
+            lineTo(endX, endY)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, duration))
+            .build()
+        val dispatched = try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
+        postActivity(if (dispatched) "Swipe gesture dispatched" else "Swipe gesture failed")
+        return dispatched
+    }
+
+    override fun onDestroy() {
+        automationGate.stop()
+        autonomousRunActive = false
+        chatGptActive = false
+        mainHandler.removeCallbacks(chatGptPollRunnable)
+        panel?.let { windowManager?.removeView(it) }
+        bubble?.let { windowManager?.removeView(it) }
+        focusedTargetInput?.recycle()
+        focusedTargetInput = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) textRecognizer.close()
+        visionExecutor.shutdownNow()
+        panel = null
+        panelActivityLog = null
+        panelRunSummary = null
+        bubble = null
+        bubbleStatus = null
+        bubbleStop = null
+        panelLayoutParams = null
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    companion object {
+        @Volatile var instance: ZeroTapAccessibilityService? = null
+            private set
+    }
+}
