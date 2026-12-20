@@ -72,6 +72,31 @@ internal fun normalizeProjectRelativePath(rawPath: String): String? {
     return segments.joinToString("/")
 }
 
+internal fun shouldRouteCommandToGroq(raw: String, enabled: Boolean, apiKey: String): Boolean {
+    if (!enabled || apiKey.isBlank()) return false
+    val text = raw.trim()
+    if (text.isEmpty()) return false
+    val explicitGptRequest = Regex("^ask\\s+(?:chatgpt|gpt)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    if (explicitGptRequest) return true
+    return !isRecognizedBasicZeroTapCommand(text)
+}
+
+internal fun isRecognizedBasicZeroTapCommand(raw: String): Boolean {
+    val text = raw.trim()
+    return text.equals("read screen", true) ||
+        text.equals("read this screen", true) ||
+        text.startsWith("type ", true) ||
+        text.startsWith("tap ", true) ||
+        text.startsWith("click ", true) ||
+        text.startsWith("swipe ", true) ||
+        text.equals("go back", true) ||
+        text.equals("back", true) ||
+        text.equals("go home", true) ||
+        text.equals("home", true) ||
+        text.startsWith("open ", true) ||
+        text.startsWith("switch to ", true)
+}
+
 private data class ProjectTreeEntry(val name: String, val uri: Uri, val isDirectory: Boolean)
 private data class ProjectDirectoryState(val uri: Uri, val relativePath: String)
 
@@ -217,8 +242,8 @@ class MainActivity : Activity() {
                 setTextColor(0xFFFFFFFF.toInt())
                 setHintTextColor(0xFF8793A5.toInt())
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                transformationMethod = PasswordTransformationMethod.getInstance()
                 singleLine = true
+                transformationMethod = PasswordTransformationMethod.getInstance()
                 importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
                 setPadding(dp(12), dp(10), dp(12), dp(10))
                 setBackgroundColor(0xFF151D2A.toInt())
@@ -1869,12 +1894,62 @@ class MainActivity : Activity() {
     private fun runCommand(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
+
+        val groqPreferences = getSharedPreferences(GroqApiSettings.PREFS_NAME, MODE_PRIVATE)
+        val groqEnabled = groqPreferences.getBoolean(GroqApiSettings.KEY_ENABLED, false)
+        val groqApiKey = groqPreferences.getString(GroqApiSettings.KEY_API_KEY, "").orEmpty().trim()
+        if (shouldRouteCommandToGroq(text, groqEnabled, groqApiKey)) {
+            val groqModel = groqPreferences.getString(
+                GroqApiSettings.KEY_MODEL,
+                GroqApiClient.DEFAULT_MODEL
+            ) ?: GroqApiClient.DEFAULT_MODEL
+            val prompt = text.replaceFirst(Regex("^ask\\s+(?:chatgpt|gpt)\\s*", RegexOption.IGNORE_CASE), "").trim()
+                .ifBlank { text }
+            requestGroqDirectly(prompt, groqApiKey, groqModel)
+            return
+        }
+
         val activeModel = localModel
         if (activeModel != null) {
             startAutonomousTask(text)
             return
         }
         runBasicCommand(text)
+    }
+
+    private fun requestGroqDirectly(prompt: String, apiKey: String, model: String) {
+        if (modelBusy) {
+            output.text = "A request is already running. Wait for it to finish before sending another."
+            return
+        }
+        modelBusy = true
+        status.text = "Consulting Groq API…"
+        output.text = "Sending your request to Groq in the background…"
+        logZeroTapActivity("Sending direct request to Groq API ($model)")
+        groqExecutor.execute {
+            val response = GroqApiClient.complete(
+                apiKey = apiKey,
+                model = model,
+                systemPrompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT,
+                userMessage = prompt
+            )
+            runOnUiThread {
+                modelBusy = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (response.isSuccess) {
+                    val reply = response.content.orEmpty()
+                    status.text = "Ready • Groq API"
+                    output.text = reply
+                    logZeroTapActivity("Groq reply: $reply")
+                } else {
+                    val message = "Groq API request failed: " +
+                        (response.errorMessage ?: "Unknown API error.")
+                    status.text = "Groq request failed"
+                    output.text = message
+                    logZeroTapActivity(message)
+                }
+            }
+        }
     }
 
     private fun extractJsonObject(modelOutput: String): String {
