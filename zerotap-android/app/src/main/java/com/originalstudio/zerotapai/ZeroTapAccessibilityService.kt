@@ -36,6 +36,39 @@ internal data class ChatGptReplyMerge(
     val promptBoundaryFound: Boolean
 )
 
+internal fun formatAppScreenContext(
+    appLabel: String?,
+    packageName: String?,
+    windowTitle: String?,
+    windowType: String?,
+    rootClassName: String?,
+    isActive: Boolean,
+    isFocused: Boolean
+): String {
+    fun clean(value: String?): String =
+        value.orEmpty().replace('\n', ' ').replace('\r', ' ').replace(Regex("\\s+"), " ").trim()
+
+    val resolvedPackage = clean(packageName).ifBlank { "unavailable" }
+    val resolvedLabel = clean(appLabel).ifBlank { resolvedPackage }
+    return buildString {
+        append("CURRENT ANDROID APP CONTEXT\n")
+        append("App: ").append(resolvedLabel).append('\n')
+        append("Package: ").append(resolvedPackage).append('\n')
+        append("Active window: ").append(clean(windowTitle).ifBlank { "untitled" }).append('\n')
+        append("Window type: ").append(clean(windowType).ifBlank { "unknown" }).append('\n')
+        append("Root view: ").append(clean(rootClassName).ifBlank { "unknown" }).append('\n')
+        append("Window state: active=").append(isActive).append(", focused=").append(isFocused)
+    }
+}
+
+/** Prefixes successful observations without altering fail-closed safety errors. */
+internal fun includeAppScreenContext(context: String, observation: String): String {
+    if (observation.startsWith("SCREEN_OBSERVATION_ERROR:")) return observation
+    if (context.isBlank()) return observation
+    return context + "\n\nFRESH SCREEN OBSERVATION\n" + observation
+}
+
+
 /**
  * Accessibility exposes only the current ChatGPT viewport on some app versions.
  * Pages are supplied in bottom-to-top order; use the new user prompt as a hard
@@ -2315,7 +2348,54 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * Observe the current foreground app locally between autonomous actions.
      * The screenshot remains in memory and is never shared with ChatGPT/Gemini.
      */
+    /** Resolves the actual foreground app instead of assuming a Godot screen. */
+    private fun describeCurrentAppContext(): String {
+        return try {
+            val appWindow = windows.firstOrNull {
+                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+            } ?: windows.firstOrNull {
+                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+            }
+            val activeWindow = windows.firstOrNull {
+                it.isActive && it.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+            } ?: appWindow
+            val root = appWindow?.root ?: rootInActiveWindow
+            try {
+                val packageName = root?.packageName?.toString()
+                val rootClassName = root?.className?.toString()
+                val appLabel = try {
+                    packageName?.let { packageManager.getApplicationInfo(it, 0) }
+                        ?.let { packageManager.getApplicationLabel(it).toString() }
+                } catch (_: Exception) {
+                    packageName
+                }
+                val windowType = when (activeWindow?.type) {
+                    android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION -> "APPLICATION"
+                    android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM -> "SYSTEM"
+                    android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD -> "INPUT_METHOD"
+                    else -> "OTHER"
+                }
+                val windowTitle = (activeWindow?.title ?: appWindow?.title)?.toString()
+                formatAppScreenContext(
+                    appLabel = appLabel,
+                    packageName = packageName,
+                    windowTitle = windowTitle,
+                    windowType = windowType,
+                    rootClassName = rootClassName,
+                    isActive = activeWindow?.isActive == true,
+                    isFocused = activeWindow?.isFocused == true
+                )
+            } finally {
+                root?.recycle()
+            }
+        } catch (error: Exception) {
+            formatAppScreenContext(null, null, null, null, null, false, false) +
+                "\nContext lookup warning: " + (error.localizedMessage ?: "unknown Android window error")
+        }
+    }
+
     fun captureCurrentScreenDescription(onComplete: (String) -> Unit) {
+        val appContext = describeCurrentAppContext()
         val model = LocalLanguageModel.active
         val hasLocalVision = model != null || VisionPsy2Model.active != null || TurboVisionModel.active != null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -2325,10 +2405,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 onComplete("SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected. No screen content was returned.")
             } else {
                 onComplete(
-                    "TEXT_ONLY_SCREEN_OBSERVATION (Android 10/API 29; screenshot API unavailable).\\n" +
-                        "VISIBLE ACCESSIBILITY TEXT:\\n" + visibleText.take(6000) +
-                        "\\n\\nVISIBLE CONTROLS:\\n" + controls.take(5000) +
-                        "\\n\\nLIMITATION: No screenshot or pixel-level visual confirmation is available on this Android version."
+                    includeAppScreenContext(
+                        appContext,
+                        "TEXT_ONLY_SCREEN_OBSERVATION (Android 10/API 29; screenshot API unavailable).\\n" +
+                            "VISIBLE ACCESSIBILITY TEXT:\\n" + visibleText.take(6000) +
+                            "\\n\\nVISIBLE CONTROLS:\\n" + controls.take(5000) +
+                            "\\n\\nLIMITATION: No screenshot or pixel-level visual confirmation is available on this Android version."
+                    )
                 )
             }
             return
@@ -2336,6 +2419,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (visionBusy) { onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running."); return }
         val generation = automationGate.currentGeneration()
         val applicationWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }
         val screenshotWindowId = if (Build.VERSION.SDK_INT >= 34) applicationWindow?.id else null
@@ -2421,6 +2506,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                     "SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected during OCR. No screen content was returned."
                                 } else {
                                     buildString {
+                                        append(appContext).append("\\n\\n")
                                         append("OCR_ONLY_SCREEN_OBSERVATION (fresh screenshot captured and analysed locally; image was not sent to ChatGPT).\\n")
                                         append("OCR TEXT:\\n").append(ocr.text.take(7000)).append("\\n\\n")
                                         append("ACCESSIBILITY TEXT:\\n").append(visibleText.take(5000)).append("\\n\\n")
@@ -2472,7 +2558,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             }
                             visionBusy = false
                             restoreOverlay()
-                            onComplete(description.take(12000))
+                            onComplete(includeAppScreenContext(appContext, description.take(12000)))
                         }
                     }
                 } catch (error: Exception) {
@@ -2497,6 +2583,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             onComplete("SCREEN_OBSERVATION_ERROR: The active screen became restricted. No screen content was returned.")
                         } else {
                             onComplete(buildString {
+                                append(appContext).append("\\n\\n")
                                 append("TEXT_ONLY_SCREEN_OBSERVATION (not a screenshot; visual confirmation unavailable).\\n")
                                 append("Android screenshot capture failed (code ").append(errorCode).append(").\\n")
                                 append("VISIBLE ACCESSIBILITY TEXT:\\n").append(visibleText.take(6000)).append("\\n\\n")
@@ -2543,7 +2630,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun readVisibleText(): String {
-        val appWindow = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+        val appWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
         val root = appWindow?.root ?: rootInActiveWindow
             ?: return "No accessible screen content. Open the target app and try again."
         try {
@@ -2579,7 +2668,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             walk(root)
             return lines.joinToString("\n").ifBlank {
-                "No readable text exposed by this app. Godot canvas/editor areas will need the on-device OCR fallback."
+                "No readable text exposed by this app. Custom-rendered content may need local screenshot/OCR analysis."
             }
         } finally {
             root.recycle()
