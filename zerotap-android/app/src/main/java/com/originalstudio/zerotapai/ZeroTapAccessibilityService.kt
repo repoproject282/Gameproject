@@ -1274,7 +1274,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     ) {
         if (!isAutomationCurrent(generation)) return
         val model = LocalLanguageModel.active
-        if (model == null) {
+        if (model == null && VisionPsy2Model.active == null && TurboVisionModel.active == null) {
             handoffWithTextOnlyScreenReport(appLabel, prompt, "No local vision model is loaded.", onComplete, generation)
             return
         }
@@ -1333,25 +1333,18 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     visionExecutor.execute {
                         try {
                             if (!isAutomationCurrent(generation)) return@execute
-                            val visionPsy2Description = try {
-                                VisionPsy2Model.active?.describeScreen(imageBytes) { isAutomationCurrent(generation) }
-                            } catch (error: Exception) {
-                                if (!isAutomationCurrent(generation)) return@execute
-                                null
-                            }
                             if (!isAutomationCurrent(generation)) return@execute
-                            val description = visionPsy2Description?.takeIf { it.isNotBlank() }
-                                ?: describeScreenWithFallback(
-                                    turboDescribe = TurboVisionModel.active?.let { fastVision ->
-                                        { fastVision.describeScreen(imageBytes) }
-                                    },
-                                    gemmaDescribe = {
-                                        model.describeImage(
-                                            imageBytes,
-                                            "You are ZeroTap's private on-device screen reader. Describe the visible app, important text, controls, errors, editor state and task context accurately. Do not guess."
-                                        )
-                                    }
-                                ).description
+                            val description = describeScreenWithFallback(
+                                visionPsy2Describe = VisionPsy2Model.active?.let { visionPsy2 ->
+                                    { visionPsy2.describeScreen(imageBytes) { isAutomationCurrent(generation) } }
+                                },
+                                turboDescribe = TurboVisionModel.active?.let { fastVision ->
+                                    { fastVision.describeScreen(imageBytes) }
+                                },
+                                gemmaDescribe = model?.let { gemma ->
+                                    { gemma.describeImage(imageBytes, "You are ZeroTap's private on-device screen reader. Describe the visible app, important text, controls, errors, editor state and task context accurately. Do not guess.") }
+                                }
+                            ).description
                             if (!isAutomationCurrent(generation)) return@execute
                             mainHandler.post {
                                 if (!isAutomationCurrent(generation)) return@post
@@ -2028,8 +2021,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
         val model = LocalLanguageModel.active
-        if (model == null) {
-            panelResult?.text = "Import Gemma 4 E2B in ZeroTap → Tools first."
+        if (model == null && VisionPsy2Model.active == null && TurboVisionModel.active == null) {
+            panelResult?.text = "No local vision model is loaded. Import Gemma, VisionPsy2, or Turbo first."
             return
         }
         if (visionBusy) {
@@ -2037,6 +2030,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
+        val generation = automationGate.currentGeneration()
         visionBusy = true
         panelResult?.text = "Capturing screen for private on-device analysis…"
         val panelView = panel
@@ -2088,11 +2082,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     panelResult?.text = "The local vision model is reading the screen…"
                     visionExecutor.execute {
                         try {
-                            val answer = model.describeImage(
-                                imageBytes,
-                                "Please explain what is visible on this Android screen. Identify the app or editor, read important visible text, and describe any error messages or controls relevant to the user. Be concise and do not guess at unreadable text."
-                            ).trim().ifBlank { "The model did not return a screen description." }
+                            val answer = describeScreenWithFallback(
+                                visionPsy2Describe = VisionPsy2Model.active?.let { visionPsy2 ->
+                                    { visionPsy2.describeScreen(imageBytes) { isAutomationCurrent(generation) } }
+                                },
+                                turboDescribe = TurboVisionModel.active?.let { fastVision ->
+                                    { fastVision.describeScreen(imageBytes) }
+                                },
+                                gemmaDescribe = model?.let { gemma ->
+                                    { gemma.describeImage(imageBytes, "Please explain what is visible on this Android screen. Identify the app or editor, read important visible text, and describe any error messages or controls relevant to the user. Be concise and do not guess at unreadable text.") }
+                                }
+                            ).description
                             mainHandler.post {
+                                if (!isAutomationCurrent(generation)) return@post
                                 visionBusy = false
                                 panelResult?.text = answer.take(12000)
                             }
@@ -2125,11 +2127,15 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      */
     fun captureCurrentScreenDescription(onComplete: (String) -> Unit) {
         val model = LocalLanguageModel.active
-        if (model == null) { onComplete("SCREEN_OBSERVATION_ERROR: Local Gemma model is not loaded."); return }
+        if (model == null && VisionPsy2Model.active == null && TurboVisionModel.active == null) {
+            onComplete("SCREEN_OBSERVATION_ERROR: No local vision model is loaded.")
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             onComplete("SCREEN_OBSERVATION_ERROR: Android 11 or newer is required for local screen capture."); return
         }
         if (visionBusy) { onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running."); return }
+        val generation = automationGate.currentGeneration()
         val applicationWindow = windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }
@@ -2151,6 +2157,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val oldPanel = if (hideOverlayForCapture) panel else null
         val oldParams = if (hideOverlayForCapture) panelLayoutParams else null
         val oldBubble = if (hideOverlayForCapture) bubble else null
+        val oldPanelResult = if (hideOverlayForCapture) panelResult else null
+        val oldPanelActivityLog = if (hideOverlayForCapture) panelActivityLog else null
+        val oldPanelRunSummary = if (hideOverlayForCapture) panelRunSummary else null
+        val oldTypeInput = if (hideOverlayForCapture) typeInput else null
+        val oldTapInput = if (hideOverlayForCapture) tapInput else null
         if (hideOverlayForCapture) {
             if (oldPanel != null) safeRemoveView(oldPanel)
             if (oldBubble != null) safeRemoveView(oldBubble)
@@ -2170,6 +2181,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 if (oldPanel != null && oldParams != null) {
                     panel = oldPanel
                     panelLayoutParams = oldParams
+                    panelResult = oldPanelResult
+                    panelActivityLog = oldPanelActivityLog
+                    panelRunSummary = oldPanelRunSummary
+                    typeInput = oldTypeInput
+                    tapInput = oldTapInput
                     safeAddView(oldPanel, oldParams)
                 } else {
                     showFloatingAssistant()
@@ -2185,7 +2201,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     try { bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false) }
                     finally { hardware?.recycle(); screenshot.hardwareBuffer.close() }
                     val source = bitmap ?: throw IllegalStateException("Could not prepare the screen image.")
-                    val maxImageSide = if (TurboVisionModel.active != null) 1024f else 1600f
+                    val maxImageSide = if (VisionPsy2Model.active != null || TurboVisionModel.active != null) 1024f else 1600f
                     val scale = minOf(1f, maxImageSide / maxOf(source.width, source.height).toFloat())
                     val prepared = if (scale < 1f) Bitmap.createScaledBitmap(source,
                         (source.width * scale).toInt().coerceAtLeast(1),
@@ -2199,18 +2215,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     visionExecutor.execute {
                         val description = try {
                             describeScreenWithFallback(
+                                visionPsy2Describe = VisionPsy2Model.active?.let { visionPsy2 ->
+                                    { visionPsy2.describeScreen(bytes) { isAutomationCurrent(generation) } }
+                                },
                                 turboDescribe = TurboVisionModel.active?.let { fastVision ->
                                     { fastVision.describeScreen(bytes) }
                                 },
-                                gemmaDescribe = {
-                                    model.describeImage(
-                                        bytes,
-                                        "Describe the current Android app screen for ZeroTap autonomous coordination. Read visible text, tabs, dialogs, errors, filenames, editor content and controls. State what appears to be happening and the most useful next visible action. Do not guess."
-                                    )
+                                gemmaDescribe = model?.let { gemma ->
+                                    { gemma.describeImage(bytes, "Describe the current Android app screen for ZeroTap autonomous coordination. Read visible text, tabs, dialogs, errors, filenames, editor content and controls. State what appears to be happening and the most useful next visible action. Do not guess.") }
                                 }
                             ).description
                         } catch (error: Exception) { "SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Local screen analysis failed."}" }
                         mainHandler.post {
+                            if (!isAutomationCurrent(generation)) return@post
                             visionBusy = false
                             restoreOverlay()
                             onComplete(description.take(12000))
@@ -2360,8 +2377,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (label.isBlank()) return false
         val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
             ?: rootInActiveWindow ?: return false
-        // This is the final enforcement point for all model/task-driven text taps.
-        // A blocked action is never retried through another route.
         if (isRestrictedScreenOrAction(root, label)) {
             postActivity("Blocked: purchase and payment actions are not allowed")
             root.recycle()
@@ -2369,26 +2384,29 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         val matches = root.findAccessibilityNodeInfosByText(label)
         val target = matches.firstOrNull { it.isClickable } ?: matches.firstOrNull()
+        val ancestorCopies = mutableListOf<AccessibilityNodeInfo>()
         var node = target
-        while (node != null) {
-            if (node.isClickable && node.isEnabled && node.isVisibleToUser) {
-                val clicked = try {
-                    node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                } catch (_: Exception) { false }
-                node.recycle()
-                root.recycle()
-                postActivity(if (clicked) "Control tap completed" else "Control tap failed")
-                return clicked
+        var clicked = false
+        try {
+            while (node != null) {
+                val current = node
+                if (current.isClickable && current.isEnabled && current.isVisibleToUser) {
+                    clicked = try { current.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
+                    if (current !== target) ancestorCopies.add(current)
+                    break
+                }
+                val parent = current.parent
+                if (current !== target) ancestorCopies.add(current)
+                node = parent
             }
-            val parent = node.parent
-            node.recycle()
-            node = parent
+        } finally {
+            ancestorCopies.forEach { it.recycle() }
+            matches.forEach { it.recycle() }
+            root.recycle()
         }
-        root.recycle()
-        postActivity("Control not found; no tap performed")
-        return false
+        postActivity(if (clicked) "Control tap completed" else "Control not found; no tap performed")
+        return clicked
     }
-
     /** Tap a point in the current app window after the safety policy approves it. */
     fun tapAt(x: Float, y: Float): Boolean {
         if (!x.isFinite() || !y.isFinite()) return false
@@ -2422,8 +2440,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val appRoot = windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }?.root ?: rootInActiveWindow
-        val focused = appRoot?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (focused != null) focusedTargetInput = AccessibilityNodeInfo.obtain(focused)
+        var focused: AccessibilityNodeInfo? = null
+        try {
+            focused = appRoot?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (focused != null) focusedTargetInput = AccessibilityNodeInfo.obtain(focused)
+        } finally {
+            focused?.recycle()
+            appRoot?.recycle()
+        }
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
