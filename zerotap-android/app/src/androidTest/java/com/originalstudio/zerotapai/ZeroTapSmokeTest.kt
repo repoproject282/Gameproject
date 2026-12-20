@@ -184,31 +184,24 @@ class ZeroTapSmokeTest {
 
     @Test
     fun coordinatorUsesInstalledDropboxUiForFileTransfersWithoutRequiringAnApi() {
-        val instructions = LocalLanguageModel.ACTION_SYSTEM_INSTRUCTION
-        val plannerInstructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
-        assertTrue(plannerInstructions.contains("Android document picker"))
-        assertTrue(plannerInstructions.contains("private/restricted file"))
-        assertTrue(plannerInstructions.contains("agent-handoffs/<short-task-name>/"))
-        assertTrue(instructions.contains("ordinary installed phone app"))
+        val instructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        assertTrue(instructions.contains("GPT is the technical lead"))
         assertTrue(instructions.contains("Android document picker"))
-        assertTrue(instructions.contains("attachment/upload limit"))
-        assertTrue(instructions.contains("Do not change a file from private/restricted"))
-        assertTrue(instructions.contains("exact item identified by name and location"))
-        assertTrue(instructions.contains("transfer ledger"))
+        assertTrue(instructions.contains("private/restricted file"))
+        assertTrue(instructions.contains("agent-handoffs/<short-task-name>/"))
+        assertTrue(instructions.contains("Never use main"))
+        assertTrue(instructions.contains("Do not delete data"))
     }
 
     @Test
     fun coordinatorFallsBackFromDropboxToChromeAndConfiguredGithubBranch() {
-        val instructions = LocalLanguageModel.ACTION_SYSTEM_INSTRUCTION
-        assertTrue(instructions.contains("Dropbox is the first file-sharing fallback, not the only route"))
-        assertTrue(instructions.contains("open Chrome"))
-        assertTrue(instructions.contains("https://github.com/repoproject282/Gameproject"))
-        assertTrue(instructions.contains("working branch zerotap-ai"))
+        val instructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        assertTrue(instructions.contains("Dropbox's installed app UI"))
+        assertTrue(instructions.contains("Chrome and GitHub UI as the fallback"))
+        assertTrue(instructions.contains("repoproject282/Gameproject branch zerotap-ai"))
         assertTrue(instructions.contains("agent-handoffs/<short-task-name>/"))
-        assertTrue(instructions.contains("The configured GitHub repository is public"))
-        assertTrue(instructions.contains("Never upload passwords, API keys, access tokens"))
-        assertTrue(instructions.contains("exact file path, branch, and completed commit"))
-        assertTrue(instructions.contains("normal ChatGPT attachment when available"))
+        assertTrue(instructions.contains("never upload credentials, tokens, personal documents"))
+        assertTrue(instructions.contains("Never use main"))
     }
 
     @Test
@@ -531,11 +524,10 @@ class ZeroTapSmokeTest {
     @Test
     fun plannerNeverEndsAnAutonomousRunWhenOneMilestoneIsComplete() {
         val planner = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
-        val action = LocalLanguageModel.ACTION_SYSTEM_INSTRUCTION
         assertTrue(planner.contains("NEVER set done=true"))
         assertTrue(planner.contains("Stop running"))
-        assertTrue(action.contains("does not end a user-started run"))
-        assertTrue(action.contains("does not end a user-started run"))
+        assertTrue(planner.contains("one user goal across observe"))
+        assertTrue(planner.contains("preserve the task context"))
     }
 
 
