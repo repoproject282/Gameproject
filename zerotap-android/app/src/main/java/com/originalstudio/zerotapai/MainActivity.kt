@@ -2000,7 +2000,33 @@ class MainActivity : Activity() {
             append("Return READ blocks first when inspection is needed. After receiving READ results, return a REPORT block for report-only tasks or targeted FILE blocks only when edits are requested.")
             append("\n10. ANDROID SCREEN ACTIONS: If the user explicitly asks you to tap or interact with the visible Android UI, first use the supplied fresh screen observation and visible control bounds. Return exactly one safe action in this format, with no prose outside it: ---DEVICE_ACTION--- on its own line, one JSON object on the next line, then ---ENDDEVICE_ACTION---. Supported action: {\"type\":\"tap_control\",\"label\":\"exact visible control text\"}. Do not use coordinates unless the user explicitly supplied them. Never tap purchase, payment, checkout, subscription, buy, or financial controls. After the action ZeroTap will capture a fresh screen and ask you what is actually visible. If no tap is needed or the task is complete, return a REPORT block.\n")
         }
-        service.delegateToChatGpt(prompt) { reply -> handleGptGodotReply(reply, tree, "Initial GPT analysis") }
+        val returnedToProjectApp = service.returnToLastExternalApp()
+        mainHandler.postDelayed({
+            if (!autonomousInProgress) return@postDelayed
+            service.captureCurrentScreenDescription { screen ->
+                if (!autonomousInProgress) return@captureCurrentScreenDescription
+                if (isScreenObservationError(screen)) {
+                    finishGptGodotTask("ZeroTap could not obtain a fresh Godot screen observation before asking ChatGPT to act: " +
+                        screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim() +
+                        ". No screen tap or project-file change was attempted.")
+                    return@captureCurrentScreenDescription
+                }
+                val controls = service.describeInteractiveControls()
+                val observedPrompt = buildString {
+                    append(prompt)
+                    append("\n\nFRESH ANDROID SCREEN OBSERVATION (captured before ChatGPT was opened):\n")
+                    append(screen.take(10000))
+                    append("\n\nVISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
+                    append(controls.take(6000))
+                    append("\n\nChoose a tap only from these currently visible controls. For the user's StarterCity request, tap the exact visible StarterCity project row if it is present. Do not invent coordinates or labels.")
+                }
+                status.text = "Sending live Godot screen to ChatGPT"
+                output.text = "ZeroTap captured the current Android screen and visible controls. ChatGPT is choosing the next safe action from that evidence."
+                service.delegateToChatGpt(observedPrompt) { reply ->
+                    handleGptGodotReply(reply, tree, "Initial GPT analysis")
+                }
+            }
+        }, if (returnedToProjectApp) 1000L else 300L)
     }
 
     private fun buildSelectedGodotProjectInventory(tree: Uri): String {
