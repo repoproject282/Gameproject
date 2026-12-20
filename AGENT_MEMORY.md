@@ -1597,3 +1597,6 @@
 - Code/test commits: eea82505951b63a0ff203fd0ea4dc245230a4824, 01b5c10e869057fbb2f0a9348c4a5063e80467b3, bb1dd9bbdbcd077d9fafb626f5ab08c90be36118, 2f5ecd2d2eb36401f69e0e0ec7573c02acb188ac, 95aa206bbfb9624dafc3f57cf61395ffa4620fe9, 26503262601dd0e84dcaaad937bf43592cab8408.
 - Earlier Android CI run 50682670107 passed its build and emulator smoke tests on parent source 5cb1a4cc2f5ef74f888a7e042e9b5aa659b3de33, before these cross-app changes. A new exact-HEAD CI run is required before treating this cross-app feature or its APK as validated. Physical Galaxy Z Fold 8 behavior remains unverified.
 - All changes remain on fix/zerotap-chatgpt-handoff-state, based on zerotap-ai; main remains untouched. No PR merge is authorised or needed from the user.
+
+
+- Cross-app QA follow-up: clarified the foreground-app observation KDoc and added a regression assertion that app-context formatting never alters a purchase/payment SCREEN_OBSERVATION_ERROR. Follow-up commits: dec5709e77487d60b3f7bd5d05444d0dc31f5903 and e1bc3befd7d69fef680a0fd1e8a32f52fc30a6b6. Re-run CI against the branch head that includes these tests before validation claims.
