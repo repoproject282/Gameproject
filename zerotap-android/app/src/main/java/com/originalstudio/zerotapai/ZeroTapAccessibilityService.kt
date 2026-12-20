@@ -55,6 +55,10 @@ private fun textAfterNonWhitespaceCharacters(value: String, characterCount: Int)
 private fun normaliseChatGptAnchor(value: String): String =
     value.filterNot { it.isWhitespace() }.lowercase()
 
+/** A click is not proof of submission: require a cleared composer or visible generation. */
+internal fun chatGptSubmissionConfirmed(composerText: String, generating: Boolean): Boolean =
+    composerText.isBlank() || generating
+
 internal fun chatGptPromptIsVisible(lines: List<String>, promptAnchor: String): Boolean {
     val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
     return normalisedAnchor.isNotBlank() &&
@@ -1793,7 +1797,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             root.recycle()
 
             if (chatGptAwaitingSubmission) {
-                if (composerText.isBlank() || generating) {
+                if (chatGptSubmissionConfirmed(composerText, generating)) {
                     chatGptAwaitingSubmission = false
                     chatGptStartedAt = System.currentTimeMillis()
                     chatGptLastSnapshot = ""
