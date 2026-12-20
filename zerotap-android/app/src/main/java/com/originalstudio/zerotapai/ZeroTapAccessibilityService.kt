@@ -940,6 +940,24 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
+        // Route ordinary natural-language development requests into the
+        // ChatGPT-backed project workflow in MainActivity. Do not require a
+        // 2.5 GB local planner model just to understand "make city bigger".
+        if (LocalLanguageModel.active == null && !isRecognizedBasicZeroTapCommand(request)) {
+            try {
+                val intent = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(MainActivity.EXTRA_AUTONOMOUS_TASK, request)
+                }
+                startActivity(intent)
+                panelResult?.text = "Handing your Godot request to ZeroTap's free ChatGPT workflow…"
+                postActivity("Natural-language Godot request handed to ChatGPT project workflow")
+            } catch (error: Exception) {
+                panelResult?.text = "Could not open the Godot task workflow: ${error.localizedMessage ?: "unknown error"}"
+            }
+            return
+        }
+
         val model = LocalLanguageModel.active
         if (model == null) {
             panelResult?.text = when {
