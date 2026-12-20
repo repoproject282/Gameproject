@@ -51,6 +51,7 @@ internal object ZeroTapSafetyPolicy {
     )
 
     private val restrictedScreenPatterns = listOf(
+        Regex("""\\b(order\\s+now|book\\s+now|reserve\\s+now)\\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(buy|purchase)\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\bsubscribe\s+now\b""", RegexOption.IGNORE_CASE),
