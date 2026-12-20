@@ -1921,6 +1921,7 @@ class MainActivity : Activity() {
     private var gptGodotReadRound = 0
     private var gptGodotWriteRound = 0
     private var gptGodotProtocolRetryRound = 0
+    private var gptGodotDeviceActionRound = 0
 
     private fun startGptGodotTask(task: String) {
         if (autonomousInProgress) {
@@ -1965,6 +1966,7 @@ class MainActivity : Activity() {
         gptGodotReadRound = 0
         gptGodotWriteRound = 0
         gptGodotProtocolRetryRound = 0
+        gptGodotDeviceActionRound = 0
         autonomousActionGuard.reset()
         clearPendingAutonomousTask()
         persistAutonomousCheckpoint()
@@ -1996,6 +1998,7 @@ class MainActivity : Activity() {
             append("8. MACHINE-READABLE FORMAT: inspection uses exact ---READ: relative/path--- lines; report-only completion uses ---REPORT--- through ---ENDREPORT---; edits use complete ---FILE: relative/path--- blocks ending with ---ENDFILE---.\n")
             append("9. Put each marker at the start of its own line. Do not wrap markers in Markdown fences, bullets, quotes, headings, HTML, DIL components, or WritingBlock elements. Do not add explanations outside the selected block format.\n")
             append("Return READ blocks first when inspection is needed. After receiving READ results, return a REPORT block for report-only tasks or targeted FILE blocks only when edits are requested.")
+            append("\\n10. ANDROID SCREEN ACTIONS: If the user explicitly asks you to tap or interact with the visible Android UI, first use the supplied fresh screen observation and visible control bounds. Return exactly one safe action in this format, with no prose outside it: ---DEVICE_ACTION--- on its own line, one JSON object on the next line, then ---ENDDEVICE_ACTION---. Supported action: {\\\"type\\\":\\\"tap_control\\\",\\\"label\\\":\\\"exact visible control text\\\"}. Do not use coordinates unless the user explicitly supplied them. Never tap purchase, payment, checkout, subscription, buy, or financial controls. After the action ZeroTap will capture a fresh screen and ask you what is actually visible. If no tap is needed or the task is complete, return a REPORT block.\\n")
         }
         service.delegateToChatGpt(prompt) { reply -> handleGptGodotReply(reply, tree, "Initial GPT analysis") }
     }
@@ -2042,6 +2045,15 @@ class MainActivity : Activity() {
         }
         if (reply.startsWith("CHATGPT_CONTEXT_INCOMPLETE:")) {
             finishGptGodotTask("ChatGPT's complete reply could not be read, so no project files were changed. " + reply.take(1800))
+            return
+        }
+
+        if (reply.contains("---DEVICE_ACTION---") || reply.contains("---ENDDEVICE_ACTION---")) {
+            if (!reply.contains("---DEVICE_ACTION---") || !reply.contains("---ENDDEVICE_ACTION---")) {
+                finishGptGodotTask("ChatGPT returned an incomplete DEVICE_ACTION block. No screen action was attempted.");
+                return
+            }
+            handleGptGodotDeviceAction(reply, tree, phase)
             return
         }
 
@@ -2214,6 +2226,75 @@ class MainActivity : Activity() {
                 "ChatGPT returned no complete READ, FILE or REPORT action block. ZeroTap did not mark the task complete and did not change project files. Retry after checking that the full assistant reply was captured."
             )
         }
+    }
+
+    private fun handleGptGodotDeviceAction(reply: String, tree: Uri, phase: String) {
+        if (!autonomousInProgress) return
+        if (++gptGodotDeviceActionRound > 2) {
+            finishGptGodotTask("ZeroTap stopped after two screen-action attempts without claiming success. Latest screen evidence was not sufficient to confirm the requested UI state.")
+            return
+        }
+        val start = reply.indexOf("---DEVICE_ACTION---")
+        val end = reply.indexOf("---ENDDEVICE_ACTION---", start)
+        if (start < 0 || end <= start) {
+            finishGptGodotTask("ChatGPT's DEVICE_ACTION block was malformed. No screen action was attempted.")
+            return
+        }
+        val payload = reply.substring(start + "---DEVICE_ACTION---".length, end).trim()
+        val action = try { JSONObject(payload) } catch (_: Exception) {
+            finishGptGodotTask("ChatGPT's DEVICE_ACTION JSON was invalid. No screen action was attempted.")
+            return
+        }
+        if (action.optString("type") != "tap_control") {
+            finishGptGodotTask("ZeroTap only accepts the supported visible-control tap action in this handoff. No unsupported action was attempted.")
+            return
+        }
+        val label = action.optString("label").trim()
+        if (label.isBlank() || label.length > 120 || label.contains('\n') ||
+            ZeroTapSafetyPolicy.isRestrictedAction(label)) {
+            finishGptGodotTask("ZeroTap rejected the requested control label as empty, malformed, or purchase/payment-related. No tap was attempted.")
+            return
+        }
+        val service = ZeroTapAccessibilityService.instance
+        if (service == null) {
+            finishGptGodotTask("ZeroTap accessibility disconnected before the requested tap. No screen action was attempted.")
+            return
+        }
+        status.text = "Tapping visible control • $label"
+        output.text = "ZeroTap is attempting the requested visible control, then it will inspect the resulting screen. This is not yet confirmation that the editor opened."
+        logZeroTapActivity("Attempting ChatGPT-directed visible control tap: $label")
+        val tapped = service.clickVisibleText(label)
+        if (!tapped) {
+            finishGptGodotTask("ZeroTap could not find or activate the visible control '$label'. No successful tap is being claimed.")
+            return
+        }
+        autonomousLastSpecialistReply = "Accessibility accepted a tap on the visible control '$label'. A fresh screen observation is required to verify the result."
+        persistAutonomousCheckpoint()
+        mainHandler.postDelayed({
+            if (!autonomousInProgress) return@postDelayed
+            service.captureCurrentScreenDescription { screen ->
+                if (!autonomousInProgress) return@captureCurrentScreenDescription
+                if (isScreenObservationError(screen)) {
+                    finishGptGodotTask("The tap was dispatched, but ZeroTap could not capture the resulting screen: " +
+                        screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim())
+                    return@captureCurrentScreenDescription
+                }
+                val controls = service.describeInteractiveControls()
+                val reviewPrompt = buildString {
+                    append("Continue the same Android UI action task. The previous tap was dispatched by ZeroTap; dispatch acceptance is not proof it worked.\\n\\n")
+                    append("ORIGINAL USER REQUEST:\\n").append(autonomousTask).append("\\n\\n")
+                    append("PREVIOUS ACTION RESULT:\\n").append(autonomousLastSpecialistReply).append("\\n\\n")
+                    append("FRESH SCREEN OBSERVATION:\\n").append(screen.take(10000)).append("\\n\\n")
+                    append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\\n").append(controls.take(6000)).append("\\n\\n")
+                    append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another tap is genuinely required (for example, a single tap selected a row but did not open it), return one ---DEVICE_ACTION--- JSON block using only type tap_control and an exact visible label. Do not repeat a tap that already worked. Never edit project files or settings. Never tap purchase/payment/checkout/subscription controls.\\n")
+                }
+                status.text = "Checking the screen after tap"
+                output.text = "A tap was dispatched. ZeroTap is sending the fresh screen observation to ChatGPT for verification."
+                service.delegateToChatGpt(reviewPrompt) { nextReply ->
+                    handleGptGodotReply(nextReply, tree, "Screen action verification after $phase")
+                }
+            }
+        }, 1200L)
     }
 
     private fun retryGptGodotActionProtocol(tree: Uri, phase: String) {
