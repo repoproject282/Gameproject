@@ -113,7 +113,7 @@ class ZeroTapSmokeTest {
     }
 
     @Test
-    fun installedAppDoesNotRequestInternetOrMicrophone() {
+    fun installedAppRequestsNetworkButNeverMicrophone() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         @Suppress("DEPRECATION")
         val info = context.packageManager.getPackageInfo(
@@ -122,6 +122,7 @@ class ZeroTapSmokeTest {
         )
         val requested = info.requestedPermissions.orEmpty().toSet()
         assertTrue("Optional Groq API mode requires internet access", requested.contains(Manifest.permission.INTERNET))
+        assertTrue("Android 13+ persistent notification visibility requires this declaration", requested.contains("android.permission.POST_NOTIFICATIONS"))
         assertFalse("ZeroTap must not request microphone access", requested.contains(Manifest.permission.RECORD_AUDIO))
     }
 
