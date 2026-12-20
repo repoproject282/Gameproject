@@ -1527,3 +1527,6 @@
 - Added emulator smoke assertions for multi-file parsing, path traversal/absolute-path rejection, and the Godot 4 Groq output contract.
 - Source commits: `fb67ee99d20bbaa3865a0aa385535d184c6fd58e`, `0448d7a473059d11dc1df1fdc162f2f49334e562`, `ff78c019e1cd6a53b7a92c9c59ba28299ebb0268`, `f13c3fd75db22fe65009f7e3c6930b6b4cf43027`, `f2ce02fa88f74cf7ba6aaf9b47e5cd60fd7ff1f4`, `c976c5a9981796c3d80cfea64954068614fed834`, `809ff958d6f9faa73dfc879426b80da82e5c2c33`, `6627c51dd28f9b87e4cdeaad9a84a10f8c6693f6`.
 - CI must be checked against the final documentation-updated branch head before claiming compilation, emulator tests, or APK artifact success. Physical Galaxy Z Fold 8 validation remains outstanding.
+
+
+- Follow-up compatibility: the selected SAF tree URI is now also persisted under the explicit `godot_projects_tree_uri` key requested for this feature, while continuing to read the existing `project_folder_uri` key so previously selected folders remain usable. The latest source head for CI is `015a7dfc99802106367e59d768a47b3cd8bb4a24`; workflow run 290 targets this commit.
