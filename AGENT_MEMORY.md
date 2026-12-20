@@ -1561,3 +1561,5 @@
 - Added bounded resend behavior: retry only when the full normalized original prompt remains in the composer and no generation indicator is present; stop after five send attempts and report an explicit error without reading a reply or applying project changes.
 - Added regression coverage for visible-draft rejection and exact-prompt-only retry eligibility. Latest source/test commit: 940b22950b48f6e43dd315d59f7b9cb15fb3eb4c. CI run 317 was queued at the time of this note; successful compilation, test execution, APK artifact availability, and physical-device behavior are not yet verified.
 - Repository governance: changes remain on fix/zerotap-chatgpt-handoff-state, based on zerotap-ai; main was not modified. User-facing PR operation is not required.
+
+- Follow-up refinement: the five-attempt ceiling now counts only actual Send-control/IME action attempts. Temporary periods where the ChatGPT accessibility root is unavailable do not consume a Send attempt. Source commit: 567ab77752cdf86ca7f43fec000f1dbc2827e11e.
