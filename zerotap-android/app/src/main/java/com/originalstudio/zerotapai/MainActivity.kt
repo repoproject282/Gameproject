@@ -1894,17 +1894,20 @@ class MainActivity : Activity() {
         val groqPreferences = getSharedPreferences(GroqApiSettings.PREFS_NAME, MODE_PRIVATE)
         val groqEnabled = groqPreferences.getBoolean(GroqApiSettings.KEY_ENABLED, false)
         val groqApiKey = groqPreferences.getString(GroqApiSettings.KEY_API_KEY, "").orEmpty().trim()
-        if (shouldRouteCommandToGroq(text, groqEnabled, groqApiKey)) {
+        val explicitGroqRequest = Regex("^ask\\s+groq\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        if (explicitGroqRequest && shouldRouteCommandToGroq(text, groqEnabled, groqApiKey)) {
             val groqModel = groqPreferences.getString(
                 GroqApiSettings.KEY_MODEL,
                 GroqApiClient.DEFAULT_MODEL
             ) ?: GroqApiClient.DEFAULT_MODEL
-            val prompt = text.replaceFirst(Regex("^ask\\s+(?:chatgpt|gpt)\\s*", RegexOption.IGNORE_CASE), "").trim()
+            val prompt = text.replaceFirst(Regex("^ask\\s+groq\\s*", RegexOption.IGNORE_CASE), "").trim()
                 .ifBlank { text }
             requestGroqDirectly(prompt, groqApiKey, groqModel)
             return
         }
 
+        // Normal development requests always use the ChatGPT app handoff, not a
+        // metered API key. Groq remains available only when explicitly requested.
         val activeModel = localModel
         if (activeModel != null || !isRecognizedBasicZeroTapCommand(text)) {
             startAutonomousTask(text)
