@@ -1556,13 +1556,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun findChatGptSendNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
         if (node == null) return null
-        val text = node.text?.toString().orEmpty()
-        val description = node.contentDescription?.toString().orEmpty()
+        val text = node.text?.toString().orEmpty().trim()
+        val description = node.contentDescription?.toString().orEmpty().trim()
         val resource = node.viewIdResourceName.orEmpty()
-        val label = "$text $description $resource".lowercase()
-        val sendLabel = label.contains("send") || label.contains("submit") ||
-            resource.contains("send", ignoreCase = true)
-        if (sendLabel && node.isEnabled && node.isVisibleToUser) {
+        val sendLabels = setOf("send", "send prompt", "send message")
+        val hasSendLabel = listOf(text, description).any { value ->
+            value.equals("send", true) || value.equals("send prompt", true) ||
+                value.equals("send message", true) ||
+                value.contains("send message", true) || value.contains("send prompt", true)
+        } || resource.contains("send", ignoreCase = true)
+        if (hasSendLabel && node.isEnabled && node.isVisibleToUser) {
             if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
                 return AccessibilityNodeInfo.obtain(node)
             }
@@ -1573,8 +1576,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 parent.recycle()
                 parent = next
             }
-            // Keep a copy even when Android exposes the Send icon but does not
-            // mark it clickable; the caller can tap its reported screen bounds.
             return AccessibilityNodeInfo.obtain(node)
         }
         for (index in 0 until node.childCount) {
@@ -1584,6 +1585,42 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (found != null) return found
         }
         return null
+    }
+
+    /** Finds an unlabeled clickable Send sibling to the right of the populated composer. */
+    private fun findChatGptSendSibling(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val editor = findEditableNode(root) ?: return null
+        val parent = editor.parent
+        val editorBounds = Rect()
+        editor.getBoundsInScreen(editorBounds)
+        editor.recycle()
+        if (parent == null) return null
+        try {
+            var best: AccessibilityNodeInfo? = null
+            var bestDistance = Int.MAX_VALUE
+            for (index in 0 until parent.childCount) {
+                val sibling = parent.getChild(index) ?: continue
+                try {
+                    if (!sibling.isClickable || !sibling.isEnabled || !sibling.isVisibleToUser) continue
+                    val bounds = Rect()
+                    sibling.getBoundsInScreen(bounds)
+                    if (bounds.isEmpty || bounds.centerX() <= editorBounds.centerX()) continue
+                    val verticalOverlap = minOf(bounds.bottom, editorBounds.bottom) - maxOf(bounds.top, editorBounds.top)
+                    if (verticalOverlap <= 0) continue
+                    val distance = bounds.centerX() - editorBounds.centerX()
+                    if (distance < bestDistance) {
+                        best?.recycle()
+                        best = AccessibilityNodeInfo.obtain(sibling)
+                        bestDistance = distance
+                    }
+                } finally {
+                    sibling.recycle()
+                }
+            }
+            return best
+        } finally {
+            parent.recycle()
+        }
     }
 
     private fun collectChatGptLines(root: AccessibilityNodeInfo?): Set<String> {
@@ -1723,7 +1760,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
 
         var submitted = false
-        val send = findChatGptSendNode(root)
+        val send = findChatGptSendNode(root) ?: findChatGptSendSibling(root)
         if (send != null) {
             submitted = send.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             if (!submitted) submitted = tapNodeCenter(send)
