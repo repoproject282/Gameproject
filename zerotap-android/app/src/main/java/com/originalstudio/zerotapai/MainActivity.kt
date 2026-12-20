@@ -2047,12 +2047,15 @@ class MainActivity : Activity() {
         } else {
             val modelToClose = localModel
             val visionToClose = visionPsy2Model
+            val turboToClose = turboVisionModel
             localModel = null
             visionPsy2Model = null
-            if (modelToClose != null || visionToClose != null) {
+            turboVisionModel = null
+            if (modelToClose != null || visionToClose != null || turboToClose != null) {
                 aiExecutor.execute {
                     try { modelToClose?.close() } catch (_: Exception) { }
                     try { visionToClose?.close() } catch (_: Exception) { }
+                    try { turboToClose?.close() } catch (_: Exception) { }
                 }
             }
             aiExecutor.shutdown()
