@@ -1210,13 +1210,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (controls.startsWith("SAFETY_BLOCKED:")) return controls
         val foreground = currentForegroundApplicationPackageName() ?: "Unknown foreground application"
         return buildString {
-            append("TEXT-ONLY SCREEN REPORT (no screenshot, image, or file attached).\\n")
-            append("Foreground application: ").append(foreground).append("\\n")
-            append("Why visual analysis was unavailable: ").append(reason.take(500)).append("\\n\\n")
-            append("ACCESSIBLE ON-SCREEN TEXT:\\n")
-            append(visibleText.take(7000)).append("\\n\\n")
-            append("VISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\\n")
-            append(controls.take(6000)).append("\\n\\n")
+            append("TEXT-ONLY SCREEN REPORT (no screenshot, image, or file attached).\n")
+            append("Foreground application: ").append(foreground).append("\n")
+            append("Why visual analysis was unavailable: ").append(reason.take(500)).append("\n\n")
+            append("ACCESSIBLE ON-SCREEN TEXT:\n")
+            append(visibleText.take(7000)).append("\n\n")
+            append("VISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
+            append(controls.take(6000)).append("\n\n")
             append("LIMITATIONS: This is an accessibility-tree description, not a visual screenshot. ")
             append("Canvas-rendered Godot content, icons, colours, 3D models, and unlabeled controls may not be exposed. ")
             append("Do not infer unseen visual details. Ask ZeroTap to capture a new screenshot or provide more evidence if needed.")
@@ -1238,7 +1238,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         startAssistantTask(
             appLabel,
-            "$prompt\\n\\n$report",
+            "$prompt\n\n$report",
             onComplete,
             generation
         )

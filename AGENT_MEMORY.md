@@ -1385,3 +1385,5 @@
 - Editable-field contents are excluded from screen text reports; field labels/hints may be included. Purchase/payment/checkout screens remain blocked and are not described or sent.
 - This fallback is source-committed but still requires the current Android CI build/emulator suite and physical Fold 8 verification.
 - Parent `zerotap-ai` HEAD: 8b5d78c071d75f5a067b2ae3a8f7860b658b0c05.
+
+- Follow-up source review corrected newline escaping in the text-only report so section labels and appended GPT context are separated by actual line breaks. This is included in the same fallback validation sequence.
