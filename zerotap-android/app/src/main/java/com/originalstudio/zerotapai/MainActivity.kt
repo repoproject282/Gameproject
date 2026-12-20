@@ -891,6 +891,7 @@ class MainActivity : Activity() {
         projectTreeUri = uri
         getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE).edit()
             .putString(KEY_PROJECT_FOLDER_URI, uri.toString())
+            .putString(KEY_GODOT_PROJECTS_TREE_URI, uri.toString())
             .apply()
         val root = projectRootDocumentUri()
             ?: throw IllegalStateException("The selected project folder could not be opened.")
@@ -906,8 +907,10 @@ class MainActivity : Activity() {
     }
 
     private fun restoreSelectedProjectFolder() {
-        val saved = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
-            .getString(KEY_PROJECT_FOLDER_URI, null) ?: return
+        val folderPreferences = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
+        val saved = folderPreferences.getString(KEY_GODOT_PROJECTS_TREE_URI, null)
+            ?: folderPreferences.getString(KEY_PROJECT_FOLDER_URI, null)
+            ?: return
         try {
             val uri = Uri.parse(saved)
             if (!DocumentsContract.isTreeUri(uri)) throw IllegalArgumentException("The saved folder reference is invalid.")
@@ -1928,8 +1931,11 @@ class MainActivity : Activity() {
      */
     private fun writeGodotBlocksFromGroqReply(reply: String): String? {
         if (!GodotProjectWriter.containsFileBlocks(reply)) return null
-        val savedTree = projectTreeUri ?: getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
-            .getString(KEY_PROJECT_FOLDER_URI, null)?.let { Uri.parse(it) }
+        val folderPreferences = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
+        val savedTree = projectTreeUri ?: (
+            folderPreferences.getString(KEY_GODOT_PROJECTS_TREE_URI, null)
+                ?: folderPreferences.getString(KEY_PROJECT_FOLDER_URI, null)
+            )?.let { Uri.parse(it) }
         if (savedTree == null) {
             return "Godot files were returned, but no writable project folder is selected. Tap Choose Godot project folder first."
         }
@@ -2255,6 +2261,7 @@ class MainActivity : Activity() {
         private const val KEY_DOCUMENT_NAME = "document_name"
         private const val KEY_DRAFT_URI = "draft_uri"
         private const val KEY_PROJECT_FOLDER_URI = "project_folder_uri"
+        private const val KEY_GODOT_PROJECTS_TREE_URI = "godot_projects_tree_uri"
         private const val KEY_DOCUMENT_RELATIVE_PATH = "document_relative_path"
         private const val FILE_OPEN_REQUEST = 4103
         private const val MODEL_OPEN_REQUEST = 4104
