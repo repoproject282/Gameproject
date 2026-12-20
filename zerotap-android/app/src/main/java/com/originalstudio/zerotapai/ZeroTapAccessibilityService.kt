@@ -2346,11 +2346,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         })
     }
 
-    /**
-     * Observe the current foreground app locally between autonomous actions.
-     * The screenshot remains in memory and is never shared with ChatGPT/Gemini.
-     */
-    /** Resolves the actual foreground app instead of assuming a Godot screen. */
+    /** Resolves the actual foreground app identity for every screen observation. */
     private fun describeCurrentAppContext(): String {
         return try {
             val appWindow = windows.firstOrNull {
