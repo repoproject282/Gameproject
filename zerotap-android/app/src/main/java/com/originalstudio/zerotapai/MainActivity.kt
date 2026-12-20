@@ -130,7 +130,7 @@ internal fun taskNeedsGodotProjectFolder(task: String): Boolean {
     if (explicitFileTarget && fileInspectionIntent) return true
 
     val projectChangeIntent = Regex(
-        """\b(edit|modify|fix|change|create|write|implement|add|remove|delete|rename|refactor|debug|optimise|optimize|build|compile|improve|increase|decrease|tune)\b""",
+        """\b(edit|modify|fix|change|make|create|write|implement|add|remove|delete|rename|refactor|debug|optimise|optimize|build|compile|improve|increase|decrease|tune|upgrade|enhance|polish|redesign|develop|update|replace|tweak|repair|rebuild|extend|render|animate)\b""",
         RegexOption.IGNORE_CASE
     ).containsMatchIn(text)
     val projectTarget = Regex(
