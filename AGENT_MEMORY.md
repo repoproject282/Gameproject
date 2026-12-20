@@ -1321,3 +1321,10 @@
 - Emulator run 50602159204 compiled both APK variants successfully and ran 66 instrumentation tests; 65 passed and `blocksBankAccountAndRoutingDetails` failed because `bank_account_number` was not fully matched by the initial compound-field regex.
 - Corrected the field pattern so `bank account number` and `bank_account_number` are both recognised. The parent change's other five safety-policy tests passed; full suite remains unapproved until the next exact-head run completes successfully.
 - Parent `zerotap-ai` HEAD: ba26e3fe327636ce0b29e4d12c571f50479b4f46.
+
+
+## ZeroTap accessibility traversal resource fix — 2026-12-20
+- Fixed `readVisibleText()` to recycle every child AccessibilityNodeInfo in a `finally` block and always recycle the root node, including restricted-screen and exceptional exits.
+- Screen traversal now stops iterating children immediately after the 250 unique-line cap is reached. This avoids retaining node references across repeated screen observations and prevents unnecessary traversal after the output is full.
+- Existing safety check remains before any screen text is read. Source change awaits Android CI; no physical-device claim.
+- Parent `zerotap-ai` HEAD: a6ca0b20feafa4a4b8398d128c9ce5932437ffab.
