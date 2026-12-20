@@ -59,7 +59,10 @@ class ZeroTapSafetyPolicyTest {
             "Here is a useful tip for your Godot project.",
             "Your subscription plan includes these features.",
             "The plan is to improve the game visuals.",
-            "ChatGPT says to add a tip about performance."
+            "ChatGPT says to add a tip about performance.",
+            "In order to finish the task, pay attention to the build output.",
+            "The word buy appears in this explanation, not on a purchase button.",
+            "The project order is scenes first, then scripts."
         ).forEach { screen ->
             assertFalse("Ordinary prose was blocked: $screen", ZeroTapSafetyPolicy.isRestrictedScreen(screen))
         }
