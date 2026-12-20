@@ -1199,6 +1199,51 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         analyseScreenThenAskAssistant("ChatGPT", prompt, onComplete, generation)
     }
 
+    /**
+     * Creates a privacy-conscious text-only description when a screenshot cannot
+     * be analysed locally. No image or file is attached to the ChatGPT handoff.
+     */
+    private fun buildTextOnlyScreenReport(reason: String): String {
+        val visibleText = readVisibleText()
+        if (visibleText.startsWith("SAFETY_BLOCKED:")) return visibleText
+        val controls = describeInteractiveControls()
+        if (controls.startsWith("SAFETY_BLOCKED:")) return controls
+        val foreground = currentForegroundApplicationPackageName() ?: "Unknown foreground application"
+        return buildString {
+            append("TEXT-ONLY SCREEN REPORT (no screenshot, image, or file attached).\\n")
+            append("Foreground application: ").append(foreground).append("\\n")
+            append("Why visual analysis was unavailable: ").append(reason.take(500)).append("\\n\\n")
+            append("ACCESSIBLE ON-SCREEN TEXT:\\n")
+            append(visibleText.take(7000)).append("\\n\\n")
+            append("VISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\\n")
+            append(controls.take(6000)).append("\\n\\n")
+            append("LIMITATIONS: This is an accessibility-tree description, not a visual screenshot. ")
+            append("Canvas-rendered Godot content, icons, colours, 3D models, and unlabeled controls may not be exposed. ")
+            append("Do not infer unseen visual details. Ask ZeroTap to capture a new screenshot or provide more evidence if needed.")
+        }
+    }
+
+    private fun handoffWithTextOnlyScreenReport(
+        appLabel: String,
+        prompt: String,
+        reason: String,
+        onComplete: ((String) -> Unit)?,
+        generation: Long
+    ) {
+        if (!isAutomationCurrent(generation)) return
+        val report = buildTextOnlyScreenReport(reason)
+        if (report.startsWith("SAFETY_BLOCKED:")) {
+            reportHandoffFailure("Screen description was blocked by ZeroTap's purchase/payment safety policy. No screen content was sent.", onComplete, generation)
+            return
+        }
+        startAssistantTask(
+            appLabel,
+            "$prompt\\n\\n$report",
+            onComplete,
+            generation
+        )
+    }
+
     private fun analyseScreenThenAskAssistant(
         appLabel: String,
         prompt: String,
@@ -1208,11 +1253,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (!isAutomationCurrent(generation)) return
         val model = LocalLanguageModel.active
         if (model == null) {
-            reportHandoffFailure("Gemma 4 is not loaded. Import and load the local vision model before asking ZeroTap to inspect the screen.", onComplete, generation)
+            handoffWithTextOnlyScreenReport(appLabel, prompt, "No local vision model is loaded.", onComplete, generation)
             return
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            reportHandoffFailure("Automatic screen analysis requires Android 11 or newer.", onComplete, generation)
+            handoffWithTextOnlyScreenReport(appLabel, prompt, "This Android version does not support ZeroTap's screenshot-analysis path.", onComplete, generation)
             return
         }
         if (visionBusy) {
@@ -1299,8 +1344,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         } catch (error: Exception) {
                             mainHandler.post {
                                 if (!isAutomationCurrent(generation)) return@post
-                                reportHandoffFailure(
-                                    "Gemma could not analyse the screen: ${error.localizedMessage ?: "unknown error"}. No request was sent to ChatGPT.",
+                                handoffWithTextOnlyScreenReport(
+                                    appLabel,
+                                    prompt,
+                                    "Local screen understanding failed: ${error.localizedMessage ?: "unknown error"}.",
                                     onComplete,
                                     generation
                                 )
@@ -1312,8 +1359,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     restorePanelAfterCapture(panelView, savedParams)
                     if (panelView == null) showFloatingAssistant()
                     if (isAutomationCurrent(generation)) {
-                        reportHandoffFailure(
-                            "Android could not capture the screen: ${error.localizedMessage ?: "unknown error"}. No request was sent to ChatGPT.",
+                        handoffWithTextOnlyScreenReport(
+                            appLabel,
+                            prompt,
+                            "Android screenshot preparation failed: ${error.localizedMessage ?: "unknown error"}.",
                             onComplete,
                             generation
                         )
@@ -1325,8 +1374,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 if (!isAutomationCurrent(generation)) return
                 restorePanelAfterCapture(panelView, savedParams)
                 if (panelView == null) showFloatingAssistant()
-                reportHandoffFailure(
-                    "Android screenshot capture failed (error $errorCode). No request was sent to ChatGPT.",
+                handoffWithTextOnlyScreenReport(
+                    appLabel,
+                    prompt,
+                    "Android screenshot capture failed (error $errorCode).",
                     onComplete,
                     generation
                 )
@@ -2201,10 +2252,18 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val lines = linkedSetOf<String>()
             fun walk(node: AccessibilityNodeInfo?) {
                 if (node == null || lines.size >= 250) return
-                val value = node.text?.toString()?.trim().orEmpty()
-                if (value.isNotEmpty()) lines.add(value)
+                // Never include the contents of editable fields in a screen
+                // report; labels/hints are sufficient to describe their purpose.
+                if (!node.isEditable) {
+                    val value = node.text?.toString()?.trim().orEmpty()
+                    if (value.isNotEmpty()) lines.add(value)
+                }
                 val description = node.contentDescription?.toString()?.trim().orEmpty()
                 if (description.isNotEmpty()) lines.add(description)
+                if (node.isEditable) {
+                    val hint = node.hintText?.toString()?.trim().orEmpty()
+                    if (hint.isNotEmpty()) lines.add(hint)
+                }
                 val childCount = node.childCount
                 for (index in 0 until childCount) {
                     if (lines.size >= 250) break

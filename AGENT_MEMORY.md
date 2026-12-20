@@ -1377,3 +1377,11 @@
 - CI on parent `5087ee5d6919c917e80a911430fbc557516c6166` compiled the APK, but the Android emulator suite found one failure: `plannerPromptIsBoundedAndPreservesImportantContextEnds` exceeded its 8,000-character assertion after the GPT-lead role instructions were added.
 - Reduced only the on-device operator snapshot budgets (normal: task 1,500, screen 1,200, GPT guidance 1,800, project index 300, source preview 300; compact retry: 900/600/1,100/250/0). The full user task and larger current evidence continue to be sent to ChatGPT through the specialist handoff. This keeps the local prompt bounded while preserving head/tail compaction.
 - Re-run all emulator tests on the new commit before treating the GPT-led loop as validated.
+
+
+## Text-only ChatGPT screen-report fallback — 2026-12-20
+- Verified the normal handoff path already captures a screenshot locally, describes it with VisionPsy2/TurboVision/Gemma, and sends only the resulting text to ChatGPT; screenshot bytes are not uploaded.
+- Added a fallback for missing local vision model, unsupported screenshot API, screenshot capture/encoding errors, and local vision-analysis errors. ZeroTap now sends ChatGPT a text-only report containing the foreground app package, accessibility-visible screen text, and visible control labels with screen-pixel bounds, while explicitly stating that no screenshot/image/file is attached and warning that canvas-rendered Godot content may be invisible.
+- Editable-field contents are excluded from screen text reports; field labels/hints may be included. Purchase/payment/checkout screens remain blocked and are not described or sent.
+- This fallback is source-committed but still requires the current Android CI build/emulator suite and physical Fold 8 verification.
+- Parent `zerotap-ai` HEAD: 8b5d78c071d75f5a067b2ae3a8f7860b658b0c05.
