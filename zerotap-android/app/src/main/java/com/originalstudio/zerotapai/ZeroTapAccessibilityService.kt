@@ -888,12 +888,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         val generation = automationGate.begin()
 
-        // All natural-language requests use the same persistent coordinator.
-        // It observes the screen between every action and specialist handoff.
-        if (LocalLanguageModel.active != null) {
-            launchTaskCoordinator(request)
-            return
-        }
+        // GPT, not the optional local model, owns natural-language development decisions.
+        // Local models remain available only for private on-device screen analysis.
 
         // Explicit GPT requests always use the ChatGPT handoff. Do not let the
         // local model reduce a full sentence to open_app/read_screen and lose the task.
@@ -939,7 +935,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         // Route ordinary natural-language development requests into the
         // ChatGPT-backed project workflow in MainActivity. Do not require a
         // 2.5 GB local planner model just to understand "make city bigger".
-        if (LocalLanguageModel.active == null && !isRecognizedBasicZeroTapCommand(request)) {
+        if (!isRecognizedBasicZeroTapCommand(request)) {
             try {
                 val intent = Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
