@@ -2444,7 +2444,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun clickVisibleText(label: String): Boolean {
-        if (label.isBlank()) return false
+        if (visualActionsStopped.get() || label.isBlank()) return false
         val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
             ?: rootInActiveWindow ?: return false
         if (isRestrictedScreenOrAction(root, label)) {
@@ -2558,7 +2558,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
                 it.isActive
         }
-        val root = activeWindow?.root ?: rootInActiveWindow
+        val root = activeWindow?.root
         if (root == null) {
             visualGestureInFlight.set(false)
             callback(VisualTapResult.Failed("No active application window is available."))
@@ -2657,6 +2657,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
+        if (visualActionsStopped.get()) {
+            postActivity("Text entry blocked: ZeroTap is stopped")
+            return false
+        }
         // Only use the active application window. Never select an arbitrary editable
         // node or move focus: this could type into search, billing, or another app's field.
         val activeWindow = windows.firstOrNull {
@@ -2730,6 +2734,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         endY: Float,
         durationMs: Long = 350L
     ): Boolean {
+        if (visualActionsStopped.get()) return false
         if (listOf(startX, startY, endX, endY).any { !it.isFinite() }) return false
         if (isForegroundScreenRestricted()) return false
         val root = windows.firstOrNull {
