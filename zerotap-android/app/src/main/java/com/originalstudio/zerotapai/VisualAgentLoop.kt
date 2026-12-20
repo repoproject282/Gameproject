@@ -41,8 +41,7 @@ class VisualAgentLoop(
     /** Arm only from an explicit user-started task, never from a model reply. */
     fun armAfterUserStartsTask(): Boolean {
         val service = serviceProvider() ?: return false
-        service.armVisualActions()
-        return true
+        return service.armVisualActions()
     }
 
     fun stopImmediately() {
