@@ -1530,3 +1530,14 @@
 
 
 - Follow-up compatibility: the selected SAF tree URI is now also persisted under the explicit `godot_projects_tree_uri` key requested for this feature, while continuing to read the existing `project_folder_uri` key so previously selected folders remain usable. The latest source head for CI is `015a7dfc99802106367e59d768a47b3cd8bb4a24`; workflow run 290 targets this commit.
+
+
+## ZeroTap Godot SAF file manager and Groq action protocol — 2026-12-20
+
+- Upgraded `GodotProjectWriter.kt` to execute FILE, RENAME, DELETE and LIST action blocks in reply order. FILE creates missing folders, uses `application/octet-stream`, verifies exact created filename and attempts `renameTo` if a provider changes it; exact existing names are overwritten with `openOutputStream(uri, "wt")`. No implicit `.txt` fallback lookup is performed.
+- RENAME is same-folder only and fails with a per-action error if the destination exists. DELETE validates the path and can delete a named project folder or a descendant, but cannot target the selected GodotProjects root. LIST reports direct child names exactly, including legacy `.txt` files. Invalid paths and individual operation failures are reported without stopping later actions.
+- Groq's Godot 4 file-action instruction now requires the requested scene/resource syntax constraints and raw FILE/RENAME/DELETE/LIST blocks for file tasks, while ordinary non-file questions remain normal prose.
+- Groq task prompts now include a read-only inventory of up to 100 exact relative file paths when the task names a project folder or there is only one project folder. The inventory includes all filenames, including `.txt`, and is never written back.
+- Source commits: `fee7d7dca98d1d9b293429d768f1d31eebdb439b`, `1e479ed52e3b24cb627c9e7f9bc566c1ae7f8510`, and `e6998a4638cc9b927903bd57d46d177f56e1b7bb`.
+- Android CI run `50631132994` targets the initial source commit `fee7d7dca98d1d9b293429d768f1d31eebdb439b`; later targeted corrections require a fresh run against the final source head. Do not claim this upgrade is validated until the final-head workflow completes and the APK artifact is confirmed. Physical Samsung Galaxy Z Fold 8 testing remains separate.
+- Repository governance: only `zerotap-ai` was updated; `main` remains `75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322`.
