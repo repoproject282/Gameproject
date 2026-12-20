@@ -16,7 +16,7 @@ internal data class GodotProjectWriteResult(
  * All paths are validated before the first document is created or overwritten.
  */
 internal object GodotProjectWriter {
-    private data class FileBlock(val path: String, val contents: String)
+    internal data class FileBlock(val path: String, val contents: String)
 
     private val blockPattern = Regex(
         """(?ms)^---FILE:\s*(.*?)---\r?\n(.*?)\r?\n?---ENDFILE---\s*(?:\r?\n|$)"""
@@ -97,7 +97,7 @@ internal object GodotProjectWriter {
         }.toList()
 
     internal fun normalizeSafePath(rawPath: String): String? {
-        val path = rawPath.trim().replace('\\\\', '/')
+        val path = rawPath.trim().replace('\\', '/')
         if (path.isBlank() || path.startsWith("/") || path.startsWith("\\\\")) return null
         val segments = path.split("/")
         if (segments.size < 2 || segments.any {
