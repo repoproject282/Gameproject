@@ -39,7 +39,7 @@ class GodotProjectProtocolTest {
         val expected = """extends Node3D
 
 func _ready():
-    print("Generated city ready")""
+    print("Generated city ready")"""
         val reply = """
             <WritingBlock id="12345" variant="document">
             ```gdscript
