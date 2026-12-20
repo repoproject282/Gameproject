@@ -80,4 +80,11 @@ internal object ZeroTapSafetyPolicy {
 
     fun isRestrictedField(fieldDescription: String): Boolean =
         isRestrictedAction(fieldDescription)
+    fun isSafeFocusedEditableTarget(
+        isEditable: Boolean,
+        isEnabled: Boolean,
+        isVisibleToUser: Boolean,
+        isFocused: Boolean,
+        hasUsableBounds: Boolean
+    ): Boolean = isEditable && isEnabled && isVisibleToUser && isFocused && hasUsableBounds
 }

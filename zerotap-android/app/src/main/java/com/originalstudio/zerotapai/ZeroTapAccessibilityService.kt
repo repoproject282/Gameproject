@@ -2405,28 +2405,44 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun typeIntoFocusedField(value: String): Boolean {
-        // Always resolve the field from the current foreground app first. A retained
-        // node from the app underneath ZeroTap can otherwise receive text after a switch.
-        val root = windows.firstOrNull {
-            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
-        }?.root ?: rootInActiveWindow ?: return false
+        // Only use the active application window. Never select an arbitrary editable
+        // node or move focus: this could type into search, billing, or another app's field.
+        val activeWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: run {
+            postActivity("Text entry blocked: no active application window")
+            return false
+        }
+        val root = activeWindow.root ?: return false
         // Do not enter text on checkout/payment screens, even when a task prompt asks.
         if (isRestrictedScreenOrAction(root)) {
             postActivity("Blocked: text entry on a purchase or payment screen")
             root.recycle()
             return false
         }
-        var target: AccessibilityNodeInfo? = null
         val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-        if (focused != null && focused.isEditable && focused.isEnabled) {
-            target = AccessibilityNodeInfo.obtain(focused)
-        } else {
-            target = findEditableNode(root)
-        }
-        if (target == null) {
+        if (focused == null) {
+            postActivity("Text entry blocked: no currently focused field")
             root.recycle()
             return false
         }
+        val bounds = Rect()
+        focused.getBoundsInScreen(bounds)
+        val validTarget = ZeroTapSafetyPolicy.isSafeFocusedEditableTarget(
+            isEditable = focused.isEditable,
+            isEnabled = focused.isEnabled,
+            isVisibleToUser = focused.isVisibleToUser,
+            isFocused = focused.isFocused,
+            hasUsableBounds = !bounds.isEmpty && bounds.width() > 1 && bounds.height() > 1
+        )
+        if (!validTarget) {
+            postActivity("Text entry blocked: focused field is not a visible, enabled text field")
+            focused.recycle()
+            root.recycle()
+            return false
+        }
+        val target = AccessibilityNodeInfo.obtain(focused)
+        focused.recycle()
         val fieldDescription = listOf(
             target.text?.toString().orEmpty(),
             target.contentDescription?.toString().orEmpty(),
@@ -2439,7 +2455,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             root.recycle()
             return false
         }
-        if (!target.isFocused) target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
         }
