@@ -127,7 +127,7 @@ internal object ZeroTapUiStyle {
         resultScroll.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         resultScroll.clipToPadding = false
 
-        addSectionLabel(page, "YOUR TASK", 2, ::dp)
+        addSectionLabel(page, "YOUR TASK", page.indexOfChild(commandInput), ::dp)
         val resultIndex = page.indexOfChild(resultScroll)
         addSectionLabel(page, "ACTIVITY", resultIndex, ::dp)
 
