@@ -10,7 +10,6 @@ on:
   push:
     branches:
       - zerotap-ai
-      - fix/zerotap-chatgpt-handoff-state
     paths:
       - "zerotap-android/**"
       - ".github/workflows/zerotap-android.yml"
