@@ -357,7 +357,7 @@ internal fun buildGodotIterationReviewPrompt(
     append("Do not claim tests or runtime results that are not visible in the supplied evidence.")
 }
 
-internal enum class LocalAiCapability {
+enum class LocalAiCapability {
     TEXT_PLANNING,
     SCREEN_VISION,
     CODE_EDITING
@@ -368,7 +368,7 @@ internal enum class LocalAiCapability {
  * New local providers can replace LiteRT-LM without changing MainActivity's
  * observe → plan → act orchestration or the GPT handoff path.
  */
-internal interface LocalAiEngine : AutoCloseable {
+interface LocalAiEngine : AutoCloseable {
     val providerName: String
     val modelIdentifier: String
     val activeBackendName: String
