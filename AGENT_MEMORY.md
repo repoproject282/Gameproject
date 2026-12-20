@@ -1484,3 +1484,5 @@
 - Follow-up hardening: Groq requests now use a dedicated background executor, separate from the local planner executor, so a slow network request cannot block local planning. The service ignores stale Groq completions after Stop/new-run generation changes. UI smoke tests now check the Groq key/toggle and the manifest test expects INTERNET while continuing to forbid RECORD_AUDIO.
 
 - Code follow-up commit for the isolated Groq worker and new UI/manifest smoke assertions: 2ba5bafb5904e2de260d9ffff89515600c4447f4. Run Android CI against the final documentation-updated branch head before treating this work as validated.
+
+- Follow-up UI accuracy commit: 5bd40e465019101ce5fbdc148b4d474264908d60. The specialist status and ACTIVITY entry now identify Groq rather than briefly reporting a ChatGPT-app handoff when direct API mode is active.
