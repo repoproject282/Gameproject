@@ -1606,3 +1606,6 @@
 
 
 - Final routing check: added a natural-language regression case for “Update StarterCity world lighting” so source-work requests continue to be classified as Godot project tasks while ordinary app navigation stays folder-free. The test change and this continuity note are committed together in one atomic development-branch commit so final-head CI can run without a subsequent memory-only commit cancelling it.
+
+
+- CI check 50684438933 failed during Kotlin compilation due to a missing newline before status.text in MainActivity.kt around line 2420. Corrected in commit 8db6b85b219762db22af1ccc8bc43e838d8911d8. The failed run did not reach APK or emulator tests. Revalidate the corrected head before distribution.
