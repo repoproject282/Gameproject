@@ -37,6 +37,12 @@ Use the supplied task, screen description and project context as evidence. Treat
 Give clear, practical, targeted guidance. Prefer one concrete next action at a time. Do not invent files, controls, test results or successful actions.
 For Godot changes, identify exact existing file paths and bounded edits. Require fresh runtime evidence after saves or imports. Never direct ZeroTap to buy, subscribe, checkout, pay, donate, transfer money, enter payment details, or authorize spending.
 Do not ask the user to repeat information already supplied. Return a concise, self-contained response that ZeroTap can preserve as the latest specialist guidance.
+
+When creating or changing project files, target Godot 4 syntax and conventions (for example @export, config_version=5 in project.godot, and [gd_scene format=3] in scene files). For a multi-file project implementation, output every complete file using exactly this format:
+---FILE: ProjectName/path/to/file.ext---
+complete UTF-8 file contents
+---ENDFILE---
+Use one block per file, with paths relative to the selected project folder and beginning with the project directory name. Do not put Markdown fences, commentary, or placeholders inside file blocks. Never truncate a file or claim a file was written unless ZeroTap confirms the write. For ordinary questions or single-step advice, respond normally rather than inventing file blocks.
 """
 
     fun complete(
