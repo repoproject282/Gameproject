@@ -2034,6 +2034,21 @@ class MainActivity : Activity() {
             return
         }
 
+        // Validate every block family before parsing. A partial marker must never
+        // fall through as ordinary prose or allow a valid-looking prefix to execute.
+        if (GodotProjectWriter.hasIncompleteFileBlock(reply)) {
+            finishGptGodotTask("ChatGPT's FILE block was cut off or missing ---ENDFILE---. Nothing was written. Retry after checking that ChatGPT finished generating its answer.")
+            return
+        }
+        if (GodotProjectWriter.hasIncompleteReadMarker(reply)) {
+            finishGptGodotTask("ChatGPT's READ marker was incomplete or malformed. No files were changed. Retry the task; ZeroTap will not guess which file to read.")
+            return
+        }
+        if (GodotProjectWriter.hasIncompleteReportBlock(reply)) {
+            finishGptGodotTask("ChatGPT's REPORT block was cut off or missing ---ENDREPORT---. No files were changed. Retry after checking that ChatGPT finished generating its answer.")
+            return
+        }
+
         val actions = try { GodotProjectWriter.parseActions(reply) } catch (error: Exception) {
             finishGptGodotTask("Could not parse ChatGPT's project instructions: " + (error.localizedMessage ?: "invalid action blocks"))
             return
@@ -2175,8 +2190,9 @@ class MainActivity : Activity() {
             return
         }
 
-        if (reply.contains("---FILE:") || reply.contains("---REPORT---")) {
-            finishGptGodotTask("ChatGPT returned an incomplete action block. ZeroTap rejected it without changing project files. Please retry the task.")
+        if (reply.contains("---FILE:") || reply.contains("---REPORT---") ||
+            reply.contains("---READ:", ignoreCase = true)) {
+            finishGptGodotTask("ChatGPT returned an action marker that ZeroTap could not validate as a complete READ, FILE or REPORT block. No project files were changed. Check that the full ChatGPT answer was captured before retrying.")
         } else {
             // A normal prose response is a valid report-only completion, not a format failure.
             finishGptGodotTask(reply.take(6000).ifBlank { "ChatGPT returned an empty response. No project files were changed." })

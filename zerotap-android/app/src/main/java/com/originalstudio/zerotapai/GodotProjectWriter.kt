@@ -201,6 +201,29 @@ internal object GodotProjectWriter {
         return false
     }
 
+    /** Returns true when a READ marker was started but is not a complete, parseable line. */
+    internal fun hasIncompleteReadMarker(reply: String): Boolean =
+        reply.replace("\r\n", "\n").replace('\r', '\n').lineSequence().any { rawLine ->
+            val marker = normalizeActionMarkerLine(rawLine)
+            marker.startsWith("---READ:", ignoreCase = true) && !actionLinePattern.matches(marker)
+        }
+
+    /** A REPORT block is executable only when its explicit closing marker is present. */
+    internal fun hasIncompleteReportBlock(reply: String): Boolean {
+        val lines = reply.replace("\r\n", "\n").replace('\r', '\n').lineSequence()
+            .map(::normalizeActionMarkerLine).toList()
+        var open = false
+        for (line in lines) {
+            if (reportStartPattern.matches(line)) {
+                if (open) return true
+                open = true
+            } else if (line == reportEndMarker && open) {
+                open = false
+            }
+        }
+        return open
+    }
+
     internal fun parseActions(reply: String): List<Action> {
         val lines = reply.replace("\r\n", "\n").replace('\r', '\n').split('\n')
         val actions = mutableListOf<Action>()
