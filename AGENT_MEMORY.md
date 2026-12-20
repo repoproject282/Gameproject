@@ -1508,3 +1508,12 @@
 - Run `50624652812` built the standard debug APK successfully; emulator instrumentation ran all 70 tests with 69 passing and one failure: `blocksCheckoutScreenEvenWhenTargetButtonLooksHarmless` on `Free trial\nContinue`.
 - The prior `Order now` case now passes, confirming the Kotlin raw-string regex correction.
 - Added `free\\s+trial` to the restricted screen pattern in commit `4550bd92919866d88fbacc11e837f5d1f95e8f09` on `zerotap-ai` only. Awaiting CI run #279; no passing claim until it completes.
+
+
+## ZeroTap direct Groq prompt routing and API-key masking — 2026-12-20
+- On zerotap-ai, direct user commands now check the saved Groq enabled flag and nonblank API key before entering the local-model planner or unsupported-language fallback.
+- Explicit ask ChatGPT ... and ask GPT ... requests are sent directly to Groq. Unrecognised free-text prompts also go to Groq when configured. Recognised built-in device commands (read screen, type, tap/click, swipe, back/home, open/switch app) remain local so Groq does not intercept basic navigation.
+- Direct Groq requests run on the dedicated background executor. The response or readable HTTP/network error is displayed in the activity output and posted to the ACTIVITY log. The API key is never included in log messages.
+- Corrected Groq key masking order: set singleLine first, then reapply PasswordTransformationMethod; the saved key is still loaded from app-private preferences.
+- Added emulator smoke tests for explicit GPT requests, unknown free-text routing, disabled/blank-key fallback and preservation of built-in commands.
+- Code/test commits: 1e60cc557a90c4c6a44221719e657236c760e51e and cc01ebad9191c72f46bee3d4f3db5e8a6692c418. Android CI and updated APK artifact are pending; do not claim the new behavior is verified until the workflow completes. Physical Galaxy Z Fold 8 validation remains outstanding.
