@@ -1541,3 +1541,13 @@
 - Source commits: `fee7d7dca98d1d9b293429d768f1d31eebdb439b`, `1e479ed52e3b24cb627c9e7f9bc566c1ae7f8510`, and `e6998a4638cc9b927903bd57d46d177f56e1b7bb`.
 - Android CI run `50631132994` targets the initial source commit `fee7d7dca98d1d9b293429d768f1d31eebdb439b`; later targeted corrections require a fresh run against the final source head. Do not claim this upgrade is validated until the final-head workflow completes and the APK artifact is confirmed. Physical Samsung Galaxy Z Fold 8 testing remains separate.
 - Repository governance: only `zerotap-ai` was updated; `main` remains `75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322`.
+
+
+## ZeroTap Godot SAF self-fix loop and runtime log — 2026-12-20
+
+- Added READ actions to the ordered Godot action protocol. GodotProjectWriter.readFileText(context, treeUri, relativePath, maxChars = 12000) walks the selected SAF tree, reads UTF-8 files, truncates oversized content, and rejects blank, absolute, traversal, malformed, and .godot cache paths.
+- Groq's Godot instructions now request READ blocks for godot.log and relevant source/config files before patching. Both direct Groq requests and autonomous Groq specialist handoffs now run a bounded four-round read/diagnose loop: READ results are fed back automatically; only a later response without READ blocks is allowed to apply file mutations.
+- Every ZeroTap FILE write to project.godot now passes through an idempotent configuration helper that ensures [debug], file_logging/enable_file_logging=true, and file_logging/log_path="res://godot.log" exactly once while preserving other debug settings.
+- Added smoke assertions for READ parsing, unsafe/cache path rejection, log configuration insertion/idempotence, preservation of existing debug settings, and the Groq READ/logging prompt contract.
+- Source implementation commit: 12b9c103a90e52228b17393a062b665dfdba87c8. Smoke-test commit: aa3c500478732af4ba2a99873d39c04bb0a636b3. CI compilation/emulator tests/APK artifact and physical Samsung Galaxy Z Fold 8 validation are not yet confirmed.
+- Repository governance: only zerotap-ai was updated; main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
