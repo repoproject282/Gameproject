@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
+        <package android:name="org.godotengine.editor.v4" />
+        <package android:name="org.godotengine.editor" />
     </queries>
     <application
         android:allowBackup="false"

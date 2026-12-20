@@ -29,6 +29,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class ChatGptReplyMerge(
     val text: String,
@@ -278,6 +279,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     @Volatile private var visionBusy = false
     @Volatile private var autonomousRunActive = false
     private val automationGate = ZeroTapAutomationGate()
+    // Visual actions remain disarmed until a user-started autonomous run begins.
+    private val visualActionsStopped = AtomicBoolean(true)
     private var chatGptSessionGeneration = 0L
     private var chatGptActive = false
     private fun isAutomationCurrent(generation: Long): Boolean = automationGate.isCurrent(generation)
@@ -346,6 +349,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
     override fun onInterrupt() {
         // If Android suspends accessibility, immediately invalidate pending actions.
+        visualActionsStopped.set(true)
         cancelActiveAutomation()
     }
 
@@ -501,6 +505,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     /** Called when MainActivity begins a new user-authorised autonomous run. */
     fun beginAutonomousRun(task: String = "") {
+        visualActionsStopped.set(false)
         automationGate.begin()
         autonomousRunActive = true
         if (task.isNotBlank()) currentTaskSummary = safeOverlayText(task, 120)
@@ -514,6 +519,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     /** Invalidate queued tasks synchronously so callbacks cannot revive after Stop. */
     fun cancelActiveAutomation() {
+        visualActionsStopped.set(true)
         automationGate.stop()
         autonomousRunActive = false
         chatGptActive = false
@@ -2495,6 +2501,121 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return dispatched
     }
 
+
+    /** Current visual-agent action gate. Disarmed by Stop, interruption and teardown. */
+    fun areVisualActionsStopped(): Boolean = visualActionsStopped.get()
+
+    /**
+     * Capture safety gate used by AccessibilityScreenshotCapture.
+     * A missing/unverifiable or purchase/payment screen is a hard denial.
+     */
+    internal fun isVisualCaptureAllowed(): Boolean = !isForegroundScreenRestricted()
+
+    sealed class VisualTapResult {
+        data object Completed : VisualTapResult()
+        data object Cancelled : VisualTapResult()
+        data object Stopped : VisualTapResult()
+        data object Rejected : VisualTapResult()
+        data class Failed(val reason: String) : VisualTapResult()
+    }
+
+    /**
+     * Dispatch exactly one coordinate tap after active-window, bounds and
+     * existing purchase/payment checks. A true dispatch is not visual proof.
+     */
+    fun dispatchVisualTap(
+        x: Float,
+        y: Float,
+        callback: (VisualTapResult) -> Unit
+    ) {
+        if (visualActionsStopped.get()) {
+            callback(VisualTapResult.Stopped)
+            return
+        }
+        if (!x.isFinite() || !y.isFinite()) {
+            callback(VisualTapResult.Rejected)
+            return
+        }
+
+        val activeWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                it.isActive
+        }
+        val root = activeWindow?.root ?: rootInActiveWindow
+        if (root == null) {
+            callback(VisualTapResult.Failed("No active application window is available."))
+            return
+        }
+
+        val bounds = Rect()
+        try {
+            if (isRestrictedScreenOrAction(root)) {
+                callback(VisualTapResult.Rejected)
+                return
+            }
+            root.getBoundsInScreen(bounds)
+            if (bounds.isEmpty || !bounds.contains(x.toInt(), y.toInt())) {
+                callback(VisualTapResult.Rejected)
+                return
+            }
+        } finally {
+            root.recycle()
+        }
+
+        // Stop can arrive while the window/safety checks are running.
+        if (visualActionsStopped.get()) {
+            callback(VisualTapResult.Stopped)
+            return
+        }
+
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x + 0.5f, y + 0.5f)
+        }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 80L))
+            .build()
+
+        val accepted = try {
+            dispatchGesture(
+                gesture,
+                object : GestureResultCallback() {
+                    override fun onCompleted(
+                        gestureDescription: GestureDescription?
+                    ) {
+                        callback(
+                            if (visualActionsStopped.get()) {
+                                VisualTapResult.Stopped
+                            } else {
+                                VisualTapResult.Completed
+                            }
+                        )
+                    }
+
+                    override fun onCancelled(
+                        gestureDescription: GestureDescription?
+                    ) {
+                        callback(VisualTapResult.Cancelled)
+                    }
+                },
+                mainHandler
+            )
+        } catch (error: Exception) {
+            callback(
+                VisualTapResult.Failed(
+                    error.localizedMessage ?: "Android gesture dispatch failed."
+                )
+            )
+            false
+        }
+
+        if (!accepted) {
+            callback(
+                VisualTapResult.Failed("Android rejected the gesture dispatch.")
+            )
+        }
+    }
+
     private fun rememberFocusedInput() {
         focusedTargetInput?.recycle()
         focusedTargetInput = null
@@ -2614,6 +2735,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        visualActionsStopped.set(true)
         automationGate.stop()
         autonomousRunActive = false
         chatGptActive = false
