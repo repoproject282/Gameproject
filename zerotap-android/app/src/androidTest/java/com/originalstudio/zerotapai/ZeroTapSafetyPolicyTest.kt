@@ -62,7 +62,8 @@ class ZeroTapSafetyPolicyTest {
             "ChatGPT says to add a tip about performance.",
             "In order to finish the task, pay attention to the build output.",
             "The word buy appears in this explanation, not on a purchase button.",
-            "The project order is scenes first, then scripts."
+            "The project order is scenes first, then scripts.",
+            "The checkout flow documentation explains how to navigate a sample app."
         ).forEach { screen ->
             assertFalse("Ordinary prose was blocked: $screen", ZeroTapSafetyPolicy.isRestrictedScreen(screen))
         }
