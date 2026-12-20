@@ -62,7 +62,7 @@ internal object GodotProjectWriter {
         if (hasIncompleteFileBlock(reply)) {
             throw IllegalArgumentException("At least one FILE block is incomplete. No files were written.")
         }
-        val writePaths = actions.filterIsInstance<Action.Write>().map { it.path.trim().replace('\\\\', '/').lowercase(Locale.ROOT) }
+        val writePaths = actions.filterIsInstance<Action.Write>().map { it.path.trim().replace('\\', '/').lowercase(Locale.ROOT) }
         if (writePaths.size != writePaths.distinct().size) {
             throw IllegalArgumentException("The reply contains duplicate FILE targets. No files were written.")
         }

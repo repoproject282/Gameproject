@@ -2039,7 +2039,7 @@ class MainActivity : Activity() {
             return
         }
         val reads = actions.filterIsInstance<GodotProjectWriter.Action.Read>()
-            .distinctBy { it.path.trim().replace('\\\\', '/').lowercase(Locale.ROOT) }
+            .distinctBy { it.path.trim().replace('\\', '/').lowercase(Locale.ROOT) }
         val writes = actions.filterIsInstance<GodotProjectWriter.Action.Write>()
         val reports = actions.filterIsInstance<GodotProjectWriter.Action.Report>()
         val unsupported = actions.filterNot {
