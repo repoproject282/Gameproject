@@ -502,6 +502,8 @@ class ZeroTapSmokeTest {
     fun coordinatorUsesTheReplaceableLocalAiEngineContract() {
         assertTrue(LocalAiEngine::class.java.isAssignableFrom(LocalLanguageModel::class.java))
         assertEquals(LocalAiEngine::class.java, MainActivity::class.java.getDeclaredField("localModel").type)
+        assertTrue(java.lang.reflect.Modifier.isPublic(LocalAiEngine::class.java.modifiers))
+        assertTrue(java.lang.reflect.Modifier.isPublic(LocalAiCapability::class.java.modifiers))
     }
 
     @Test
