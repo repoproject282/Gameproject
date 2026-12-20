@@ -14,37 +14,27 @@ internal data class ScreenPerceptionResult(
     val usedGemmaFallback: Boolean
 )
 
-/**
- * Prefer FastVLM for quick screen perception, but don't let an optional Turbo
- * failure stall the autonomous loop while the required Gemma model is loaded.
- */
+/** Shared private vision order: VisionPsy2, then Turbo, then Gemma. */
 internal fun describeScreenWithFallback(
-    turboDescribe: (() -> String)?,
-    gemmaDescribe: () -> String
+    visionPsy2Describe: (() -> String)? = null,
+    turboDescribe: (() -> String)? = null,
+    gemmaDescribe: (() -> String)? = null
 ): ScreenPerceptionResult {
-    if (turboDescribe != null) {
-        try {
-            val turboResult = turboDescribe().trim()
-            if (turboResult.isNotBlank()) {
-                return ScreenPerceptionResult(turboResult, usedGemmaFallback = false)
-            }
-        } catch (_: Exception) {
-            // Fall through to the required Gemma vision path.
-        } catch (_: LinkageError) {
-            // Optional native accelerator failures must not crash the Gemma path.
-        }
+    var optionalAttempted = false
+    fun tryOptional(describe: (() -> String)?): String? {
+        if (describe == null) return null
+        optionalAttempted = true
+        return try { describe().trim().takeIf { it.isNotBlank() } }
+        catch (_: Exception) { null }
+        catch (_: LinkageError) { null }
     }
-
-    val gemmaResult = gemmaDescribe().trim()
-    if (gemmaResult.isBlank()) {
-        throw IllegalStateException("Neither FastVLM nor Gemma produced a reliable screen description.")
-    }
-    val description = if (turboDescribe != null) {
-        "FastVLM was unavailable for this screenshot; Gemma fallback used.\n" + gemmaResult
-    } else {
-        gemmaResult
-    }
-    return ScreenPerceptionResult(description, usedGemmaFallback = turboDescribe != null)
+    tryOptional(visionPsy2Describe)?.let { return ScreenPerceptionResult(it, false) }
+    tryOptional(turboDescribe)?.let { return ScreenPerceptionResult(it, false) }
+    val gemma = gemmaDescribe ?: throw IllegalStateException("VisionPsy2 and Turbo were unavailable; Gemma is not loaded.")
+    val result = gemma().trim()
+    if (result.isBlank()) throw IllegalStateException("No local vision model produced a screen description.")
+    val description = if (optionalAttempted) "Optional vision engine unavailable; Gemma fallback used.\n" + result else result
+    return ScreenPerceptionResult(description, optionalAttempted)
 }
 
 /**
