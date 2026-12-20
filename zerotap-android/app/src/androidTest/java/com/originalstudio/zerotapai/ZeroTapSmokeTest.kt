@@ -86,6 +86,28 @@ class ZeroTapSmokeTest {
         assertEquals(null, normalizeProjectRelativePath("scripts//hero.gd"))
     }
 
+        @Test
+    fun groqRoutesExplicitGptAndUnknownPromptsButPreservesBasicCommands() {
+        assertTrue(shouldRouteCommandToGroq("ask ChatGPT to say hello", true, "gsk_test"))
+        assertTrue(shouldRouteCommandToGroq("ask gpt for a Godot tip", true, "gsk_test"))
+        assertTrue(shouldRouteCommandToGroq("Give me a one-sentence Godot tip", true, "gsk_test"))
+        assertFalse(shouldRouteCommandToGroq("read screen", true, "gsk_test"))
+        assertFalse(shouldRouteCommandToGroq("open Godot", true, "gsk_test"))
+        assertFalse(shouldRouteCommandToGroq("ask ChatGPT to say hello", false, "gsk_test"))
+        assertFalse(shouldRouteCommandToGroq("ask ChatGPT to say hello", true, " "))
+        assertFalse(shouldRouteCommandToGroq("   ", true, "gsk_test"))
+    }
+
+    @Test
+    fun basicZeroTapCommandsRemainLocalWhenGroqIsEnabled() {
+        assertTrue(isRecognizedBasicZeroTapCommand("read screen"))
+        assertTrue(isRecognizedBasicZeroTapCommand("tap Settings"))
+        assertTrue(isRecognizedBasicZeroTapCommand("swipe 10 20 30 40"))
+        assertTrue(isRecognizedBasicZeroTapCommand("back"))
+        assertTrue(isRecognizedBasicZeroTapCommand("open Godot"))
+        assertFalse(isRecognizedBasicZeroTapCommand("tell me a Godot tip"))
+    }
+
     @Test
     fun setupPanelShowsModelImportAndScreenControls() {
         ActivityScenario.launch(MainActivity::class.java).use {
