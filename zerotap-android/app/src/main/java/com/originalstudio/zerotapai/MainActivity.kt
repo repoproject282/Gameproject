@@ -1666,7 +1666,7 @@ class MainActivity : Activity() {
                     mainHandler.postDelayed({ advanceAutonomousTask() }, 900)
                 }
                 when {
-                    type == "ask_gemini" -> service!!.delegateToGemini(handoffPrompt, callback)
+                    type == "ask_gemini" -> service.delegateToGemini(handoffPrompt, callback)
                     useGroqDirectly -> {
                         logZeroTapActivity("Sending request to Groq API ($groqModel)")
                         status.text = "Consulting Groq API…"
@@ -1706,9 +1706,9 @@ class MainActivity : Activity() {
             "open_app" -> {
                 val appName = action.optString("app").trim()
                 logZeroTapActivity("Opening app: $appName")
-                val alreadyForeground = service?.isAppInForeground(appName) == true
-                val opened = alreadyForeground || service?.openAppByLabel(appName) == true
-                if (!opened || service == null) {
+                val alreadyForeground = service.isAppInForeground(appName)
+                val opened = alreadyForeground || service.openAppByLabel(appName)
+                if (!opened) {
                     autonomousLastSpecialistReply = "Could not launch an installed app matching $appName. No taps or other actions were attempted."
                     logZeroTapActivity(autonomousLastSpecialistReply)
                     pauseAutonomousTask(autonomousLastSpecialistReply, minimumDelayMs = 30000L)
@@ -2600,7 +2600,7 @@ class MainActivity : Activity() {
         if (launch != null) {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(launch)
-            return "Opened ${pm.getApplicationLabel(match!!)}."
+            return "Opened ${pm.getApplicationLabel(match)}."
         }
         return "Couldn't find an installed app matching '$label'."
     }
