@@ -96,7 +96,7 @@ internal class ZeroTapSentinelView @JvmOverloads constructor(
         paint.strokeWidth = 1.4f
         paint.style = Paint.Style.STROKE
         canvas.drawOval(RectF(34f, 8f + bob, 148f, 120f + bob), paint)
-        paint.color = 0x3357D8FF
+        paint.color = 0x3357D8FF.toInt()
         canvas.drawOval(RectF(44f, 17f + bob, 138f, 111f + bob), paint)
         if (state == State.SCANNING || state == State.THINKING) {
             paint.color = 0xAA7CEAFF
@@ -133,7 +133,7 @@ internal class ZeroTapSentinelView @JvmOverloads constructor(
         canvas.drawRoundRect(RectF(76f, 89f + bob, 106f, 116f + bob), 7f, 7f, paint)
 
         // Chest reactor.
-        paint.color = 0x8857D8FF
+        paint.color = 0x8857D8FF.toInt()
         canvas.drawCircle(cx, 101f + bob, 11f + pulse * 1.5f, paint)
         paint.color = pale
         canvas.drawCircle(cx, 101f + bob, 4.2f + pulse, paint)
