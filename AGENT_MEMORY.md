@@ -1488,3 +1488,10 @@
 - Follow-up UI accuracy commit: 5bd40e465019101ce5fbdc148b4d474264908d60. The specialist status and ACTIVITY entry now identify Groq rather than briefly reporting a ChatGPT-app handoff when direct API mode is active.
 
 - Added explicit smoke coverage for INTERNET and POST_NOTIFICATIONS declarations while asserting RECORD_AUDIO remains absent; renamed the permission test to reflect the optional network mode. Code/test commit: fd1276580a3642339f3a23d353710f60a3e37f72.
+
+
+## CI follow-up — 2026-12-20
+- The Android compile/package step passed on commit d225a7a59e1d67bdd3f1fb41f4c35ee6b039864f after adding EditText.singleLine compatibility.
+- Emulator instrumentation ran 70 tests; 69 passed and one failed because `isRestrictedScreen("Order now\nContinue")` was false. Emulator initially reported transient ADB offline during startup, but the test suite did execute.
+- Added explicit restricted-screen matching for `order now`, `book now`, and `reserve now` without broadening ordinary prose matching. Policy fix commit: 2e4f3aeba3cd19f68a65417e98d3380f48d5446f.
+- Next validation must rerun Android CI from the latest development branch head. APK upload is skipped on failed smoke tests. Do not claim verified APK until all tests pass and artifact is uploaded. Physical Samsung Galaxy Z Fold 8 validation remains separate and outstanding.
