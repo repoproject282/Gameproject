@@ -1462,3 +1462,10 @@
 - Accessibility safety checks explicitly bypass ZeroTap's own `com.originalstudio.zerotapai` package. ChatGPT, Gemini, and Godot ordinary prose such as "tip", "plan", or "subscription" is not blocked by the screen detector.
 - Confirmed `YOUR TASK` is already inserted at `page.indexOfChild(commandInput)`, immediately above the task input after the Sentinel view; no UI source change was needed.
 - Validation required: run Android build and emulator smoke tests against the resulting branch HEAD. Physical Galaxy Z Fold 8 verification remains separate.
+
+
+## ZeroTap smoke-test contract repair — 2026-12-20
+- Workflow run 50619250066 built the installable debug APK successfully, but Android emulator smoke-test compilation failed because `ZeroTapSmokeTest.kt` still referenced the removed `LocalLanguageModel.ACTION_SYSTEM_INSTRUCTION` constant.
+- Updated the affected instrumentation tests to validate the current `PLANNING_SYSTEM_INSTRUCTION` contract instead of obsolete action-prompt/transfer-ledger wording; corrected assertions to match the current planner text.
+- This is a test-maintenance fix only; it does not alter app runtime behavior or the purchase/payment safety policy.
+- Re-run the full Android build and emulator smoke tests on `zerotap-ai`; do not claim validation until the new run completes. Physical Galaxy Z Fold 8 testing remains separate.
