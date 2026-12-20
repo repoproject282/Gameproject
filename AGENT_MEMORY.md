@@ -1328,3 +1328,10 @@
 - Screen traversal now stops iterating children immediately after the 250 unique-line cap is reached. This avoids retaining node references across repeated screen observations and prevents unnecessary traversal after the output is full.
 - Existing safety check remains before any screen text is read. Source change awaits Android CI; no physical-device claim.
 - Parent `zerotap-ai` HEAD: a6ca0b20feafa4a4b8398d128c9ce5932437ffab.
+
+
+## ZeroTap Sentinel visual/performance refinement — 2026-12-20
+- Sentinel drawing now uses uniform scaling and centered letterboxing instead of independent horizontal/vertical scaling, preserving the character and panel proportions across narrow cover screens and wide unfolded displays.
+- Continuous animation now runs only during thinking, scanning or active work. Idle, success and warning states stop the animator and reset the phase; detaching still cancels animation. This reduces unnecessary idle redraws and battery/GPU work.
+- Visual behavior is source-reviewed only; Android CI and physical foldable appearance checks remain pending.
+- Parent `zerotap-ai` HEAD: 85560f10b9cdcd0df698cab1b8a59fcb6876a270.

@@ -29,7 +29,6 @@ internal class ZeroTapSentinelView @JvmOverloads constructor(
     private val cyan = 0xFF57D8FF.toInt()
     private val pale = 0xFFC5F4FF.toInt()
     private val deep = 0xFF10263A.toInt()
-    private val dim = 0xFF294C67.toInt()
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 2600L
         repeatCount = ValueAnimator.INFINITE
@@ -46,16 +45,25 @@ internal class ZeroTapSentinelView @JvmOverloads constructor(
         setLayerType(View.LAYER_TYPE_HARDWARE, null)
     }
 
+    private fun shouldAnimate(current: State = state): Boolean =
+        current == State.THINKING || current == State.SCANNING || current == State.WORKING
+
     fun setAgentState(next: State) {
         if (state == next) return
         state = next
         contentDescription = "ZeroTap Sentinel holographic assistant, ${next.name.lowercase()}"
+        if (isAttachedToWindow && shouldAnimate(next)) {
+            if (!animator.isStarted) animator.start()
+        } else {
+            animator.cancel()
+            phase = 0f
+        }
         invalidate()
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!animator.isStarted) animator.start()
+        if (shouldAnimate() && !animator.isStarted) animator.start()
     }
 
     override fun onDetachedFromWindow() {
@@ -69,9 +77,12 @@ internal class ZeroTapSentinelView @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         val save = canvas.save()
-        val sx = w / 340f
-        val sy = h / 132f
-        canvas.scale(sx, sy)
+        // Keep the Sentinel artwork proportional on narrow cover screens and wide unfolded displays.
+        val scale = minOf(w / 340f, h / 132f)
+        val left = (w - 340f * scale) / 2f
+        val top = (h - 132f * scale) / 2f
+        canvas.translate(left, top)
+        canvas.scale(scale, scale)
 
         paint.style = Paint.Style.FILL
         paint.color = 0xFF101C2A.toInt()
@@ -89,7 +100,6 @@ internal class ZeroTapSentinelView @JvmOverloads constructor(
         val pulse = 0.5f + 0.5f * sin(phase * 2f * PI).toFloat()
         val bob = sin(phase * 2f * PI).toFloat() * 2.2f
         val cx = 91f
-        val cy = 63f + bob
 
         // Orbital rings and scanning sweep.
         paint.color = 0x6657D8FF.toInt()
