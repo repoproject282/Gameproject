@@ -51,6 +51,8 @@ internal object ZeroTapSafetyPolicy {
     )
 
     private val restrictedScreenPatterns = listOf(
+        // Coordinate taps have no target label, so standalone purchase buttons must block the whole screen.
+        Regex("""\b(buy|purchase|subscribe|pay|order)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(order\s+now|book\s+now|reserve\s+now)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(buy|purchase)\s+now\b""", RegexOption.IGNORE_CASE),
