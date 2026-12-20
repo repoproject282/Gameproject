@@ -2502,6 +2502,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
 
+    /**
+     * Re-arm visual gestures only while an explicitly user-started autonomous
+     * task is active. Stop cannot be undone by a model reply.
+     */
+    fun armVisualActions(): Boolean {
+        if (!autonomousRunActive) return false
+        visualActionsStopped.set(false)
+        return true
+    }
+
     /** Current visual-agent action gate. Disarmed by Stop, interruption and teardown. */
     fun areVisualActionsStopped(): Boolean = visualActionsStopped.get()
 
