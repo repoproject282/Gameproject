@@ -101,6 +101,26 @@ class ZeroTapSafetyPolicyTest {
     }
 
     @Test
+    fun chatGptUiChromeIsAllowlistedOnlyDuringActiveHandoff() {
+        val adLikeText = "Subscribe now • Payment method • Buy premium"
+        assertFalse(
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                "com.openai.chatgpt", "com.openai.chatgpt", true, adLikeText
+            )
+        )
+        assertTrue(
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                "com.example.shopping", "com.openai.chatgpt", true, adLikeText
+            )
+        )
+        assertTrue(
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                "com.openai.chatgpt", "com.openai.chatgpt", false, adLikeText
+            )
+        )
+    }
+
+    @Test
     fun allowsOrdinaryAppActionsAndFields() {
         assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Open Godot"))
         assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Save project"))
