@@ -1407,3 +1407,10 @@
 - Added Android instrumentation assertions for the engine abstraction, planner output budget and touch-action contract.
 - Closed `TurboVisionModel` during non-autonomous `MainActivity.onDestroy()`, alongside the primary and VisionPsy2 models, to avoid retaining its native/GPU resources.
 - Validation status at the time of this note: previous prompt-correction workflow run `50608507085` passed. Workflow run `50609230706` was started for an intermediate source commit and was subject to cancellation by the subsequent teardown fix; final-head CI still needs confirmation. Do not claim physical Fold 8 testing.
+
+
+## Local AI interface visibility correction — 2026-12-20
+
+- Follow-up source commit: `6b77e178085d52ee7efbfe314e3505ec4b5066bf`.
+- Made `LocalAiEngine` and `LocalAiCapability` public because public `LocalLanguageModel` implements/exposes them; this avoids Kotlin public-class/internal-supertype visibility errors.
+- Workflow `50609290296` is based on source commit `1282c425efc882893870978f94782dbb76a4bb17`, which predates this visibility correction. It is not proof that the final branch head compiles. A validation run against `6b77e178085d52ee7efbfe314e3505ec4b5066bf` or later is still required.
