@@ -111,6 +111,35 @@ internal fun isExactZeroTapHandoffTestResponse(task: String, reply: String): Boo
     return expected.all { it.isNotEmpty() } && actual.size == 3 && actual == expected
 }
 
+internal fun taskNeedsGodotProjectFolder(task: String): Boolean {
+    val text = task.trim()
+    if (Regex(
+            """(?:res://|project\.godot\b|[A-Za-z0-9_./-]+\.(?:gd|tscn|tres|gdshader)\b)""",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(text)
+    ) return true
+
+    val explicitFileTarget = Regex(
+        """\b(project\s+files?|source\s+files?|scripts?|scenes?|shaders?|resources?)\b""",
+        RegexOption.IGNORE_CASE
+    ).containsMatchIn(text)
+    val fileInspectionIntent = Regex(
+        """\b(read|inspect|review|list|search|open)\b""",
+        RegexOption.IGNORE_CASE
+    ).containsMatchIn(text)
+    if (explicitFileTarget && fileInspectionIntent) return true
+
+    val projectChangeIntent = Regex(
+        """\b(edit|modify|fix|change|create|write|implement|add|remove|delete|rename|refactor|debug|optimise|optimize|build|compile|improve|increase|decrease|tune)\b""",
+        RegexOption.IGNORE_CASE
+    ).containsMatchIn(text)
+    val projectTarget = Regex(
+        """\b(godot|startercity|game|gameplay|flight|movement|character|hero|superhero|combat|city|world|enemy|boss|shader|scene|script|project|code)\b""",
+        RegexOption.IGNORE_CASE
+    ).containsMatchIn(text)
+    return projectChangeIntent && projectTarget
+}
+
 private data class ProjectTreeEntry(val name: String, val uri: Uri, val isDirectory: Boolean)
 private data class ProjectDirectoryState(val uri: Uri, val relativePath: String)
 
@@ -1928,26 +1957,31 @@ class MainActivity : Activity() {
             output.text = "ZeroTap is already working. Stop the current run before starting another."
             return
         }
-        val tree = selectedGodotTreeUri()
-        if (tree == null) {
+        val needsProjectFolder = taskNeedsGodotProjectFolder(task)
+        val selectedTree = selectedGodotTreeUri()
+        if (needsProjectFolder && selectedTree == null) {
             status.text = "Choose the Godot project folder"
-            output.text = "Choose Download/Godot project/StarterCity in Tools and setup first. Android must grant ZeroTap folder access before it can read or change project files."
+            output.text = "This request needs Godot project files. Choose Download/Godot project/StarterCity in Tools and setup first. App-only tasks can run without selecting a project folder."
             setToolsExpanded(true)
             return
         }
-        val projectRoot = projectRootDocumentUri()
-        val rootEntries = try { projectRoot?.let { queryProjectDirectory(it) }.orEmpty() } catch (_: Exception) { emptyList() }
-        if (rootEntries.none { !it.isDirectory && it.name.equals("project.godot", true) }) {
-            val nestedStarterCity = rootEntries.any { it.isDirectory && it.name.equals("StarterCity", true) }
-            status.text = "Select the StarterCity project folder"
-            output.text = if (nestedStarterCity) {
-                "You selected the parent folder. Choose Download/Godot project/StarterCity itself so ZeroTap's file paths stay rooted in the correct Godot project."
-            } else {
-                "The selected folder does not contain project.godot at its root. Choose the actual StarterCity project folder. No files were changed."
+        val tree = if (needsProjectFolder) selectedTree ?: Uri.EMPTY else Uri.EMPTY
+        if (needsProjectFolder) {
+            val projectRoot = projectRootDocumentUri()
+            val rootEntries = try { projectRoot?.let { queryProjectDirectory(it) }.orEmpty() } catch (_: Exception) { emptyList() }
+            if (rootEntries.none { !it.isDirectory && it.name.equals("project.godot", true) }) {
+                val nestedStarterCity = rootEntries.any { it.isDirectory && it.name.equals("StarterCity", true) }
+                status.text = "Select the StarterCity project folder"
+                output.text = if (nestedStarterCity) {
+                    "You selected the parent folder. Choose Download/Godot project/StarterCity itself so ZeroTap's file paths stay rooted in the correct Godot project."
+                } else {
+                    "The selected folder does not contain project.godot at its root. Choose the actual StarterCity project folder. No files were changed."
+                }
+                setToolsExpanded(true)
+                return
             }
-            setToolsExpanded(true)
-            return
         }
+        val projectContextAvailable = needsProjectFolder && tree != Uri.EMPTY
         val service = ZeroTapAccessibilityService.instance
         if (service == null) {
             status.text = "Accessibility permission required"
@@ -1976,37 +2010,52 @@ class MainActivity : Activity() {
         startAutonomousKeepAlive()
         status.text = "Asking ChatGPT • free app handoff"
         output.text = "ZeroTap is sending your request to the ChatGPT app. It will read the selected StarterCity files when GPT asks for them, apply targeted text-file changes, open Godot and send a fresh text/OCR screen report back for review. No paid API key is used."
-        logZeroTapActivity("Started free ChatGPT-to-Godot project task")
-        val inventory = buildSelectedGodotProjectInventory(tree)
-        val prompt = buildString {
-            append("You are the coding agent working on the user's actual Godot 4.8 Android project through ZeroTap. ")
-            append("The user's request is: ").append(task).append("\n\n")
-            append("PROJECT: StarterCity, Android SAF-selected folder Download/Godot project/StarterCity/. ")
-            append("Renderer: Forward Mobile / Vulkan. Main scene: res://scenes/city_map.tscn. ")
-            append("Relevant files include res://scripts/player.gd, res://shaders/dark_matter.gdshader, ")
-            append("res://Models/Superhero_Male_FullBody.gltf and its .bin, and res://Models/UAL1_Standard.glb.\n\n")
-            append("EXACT PROJECT INVENTORY (paths are relative to StarterCity; use only listed paths unless you first request LIST):\n")
-            append(inventory).append("\n\n")
-            append("WORK RULES:\n")
-            append("1. Understand the short request and make sensible implementation decisions; do not ask the user to design it.\n")
-            append("2. READ the relevant existing files before proposing edits. Request them using one or more exact blocks: ---READ: relative/path--- on its own line. Do not guess file contents.\n")
-            append("3. For inspection or report-only requests, return a complete ---REPORT--- block with findings and ---ENDREPORT---. This makes no file changes.\n")
-            append("4. After receiving READ results, return targeted FILE blocks only when an edit is actually requested, in the form ---FILE: relative/path---, complete UTF-8 file contents, then ---ENDFILE---. Do not include res:// in paths.\n")
-            append("5. Never return DELETE or RENAME actions. Do not modify project.godot renderer settings or unrelated files. Preserve Forward Mobile / Vulkan. Keep changes limited to the requested feature. Binary .glb and .bin assets are not readable as text; do not request READ for them.\n")
-            append("6. Do not claim a build, runtime result or visual result succeeded unless the supplied evidence proves it.\n")
-            append("7. ZeroTap applies complete FILE blocks directly to the selected folder, then reopens Godot and returns fresh text/OCR evidence. Never claim visual success unless pixels prove it.\n")
-            append("8. MACHINE-READABLE FORMAT: inspection uses exact ---READ: relative/path--- lines; report-only completion uses ---REPORT--- through ---ENDREPORT---; edits use complete ---FILE: relative/path--- blocks ending with ---ENDFILE---.\n")
-            append("9. Put each marker at the start of its own line. Do not wrap markers in Markdown fences, bullets, quotes, headings, HTML, DIL components, or WritingBlock elements. Do not add explanations outside the selected block format.\n")
-            append("Return READ blocks first when inspection is needed. After receiving READ results, return a REPORT block for report-only tasks or targeted FILE blocks only when edits are requested.")
-            append("\n10. ANDROID SCREEN ACTIONS: If the user explicitly asks you to tap or interact with the visible Android UI, first use the supplied fresh screen observation and visible control bounds. Return exactly one safe action in this format, with no prose outside it: ---DEVICE_ACTION--- on its own line, one JSON object on the next line, then ---ENDDEVICE_ACTION---. Supported action: {\"type\":\"tap_control\",\"label\":\"exact visible control text\"}. Do not use coordinates unless the user explicitly supplied them. Never tap purchase, payment, checkout, subscription, buy, or financial controls. After the action ZeroTap will capture a fresh screen and ask you what is actually visible. If no tap is needed or the task is complete, return a REPORT block.\n")
+        logZeroTapActivity("Started free ChatGPT-guided Android app task")
+        val inventory = if (projectContextAvailable) {
+            buildSelectedGodotProjectInventory(tree)
+        } else {
+            "No Godot project folder is attached to this app-only task."
         }
-        val returnedToProjectApp = service.returnToLastExternalApp()
+        val prompt = buildString {
+            append("You are ZeroTap's Android app and task agent. Work across the currently visible Android apps, not only Godot. ")
+            append("Identify the actual foreground app from each fresh screen observation; never assume that the current screen belongs to Godot, ChatGPT, or ZeroTap. ")
+            append("The user's request is: ").append(task).append("\n\n")
+            if (projectContextAvailable) {
+                append("GODOT PROJECT CONTEXT (use only for the requested project-file work): StarterCity, Android SAF-selected folder Download/Godot project/StarterCity/. ")
+                append("Renderer: Forward Mobile / Vulkan. Main scene: res://scenes/city_map.tscn. ")
+                append("Relevant files include res://scripts/player.gd, res://shaders/dark_matter.gdshader, ")
+                append("res://Models/Superhero_Male_FullBody.gltf and its .bin, and res://Models/UAL1_Standard.glb.\n")
+                append("EXACT PROJECT INVENTORY (paths are relative to StarterCity; use only listed paths):\n")
+                append(inventory).append("\n\n")
+            } else {
+                append("APP-ONLY TASK: No Godot project folder is attached to this run. This is not automatically a coding task. ")
+                append("Use the supplied live screen observation to understand and navigate the app the user asked about. ")
+                append("Do not assume StarterCity or Godot is the foreground app. Do not request or emit project READ/FILE blocks. ")
+                append("If the user later asks for Godot source changes, explain that the actual project folder must be selected first.\n\n")
+            }
+            append("CORE RULES:\n")
+            append("1. Use the fresh screen observation and visible controls as the source of truth. Re-identify the foreground app after every action. Do not infer that a tap worked.\n")
+            append("2. For report-only requests, return one complete ---REPORT--- block with only what the supplied evidence proves, then ---ENDREPORT---.\n")
+            if (projectContextAvailable) {
+                append("3. Read relevant existing project files before edits using exact ---READ: relative/path--- blocks. Return complete UTF-8 ---FILE: relative/path--- blocks only when project-file edits were requested. Never return DELETE or RENAME.\n")
+                append("4. Preserve Forward Mobile / Vulkan and do not edit project.godot renderer settings. Binary .glb/.bin assets are not text files; do not READ or WRITE them.\n")
+            } else {
+                append("3. This app-only run cannot read or change Godot project files. Do not invent file contents or imply file edits occurred.\n")
+            }
+            append("5. Never claim an app opened, a screen changed, or a setting changed unless a fresh observation proves it. If the screen is unclear or inaccessible, report the limitation rather than guessing.\n")
+            append("6. Never make purchases or financial transactions. Never tap Buy, Purchase, Subscribe, Checkout, Pay, order-confirmation, banking, transfer, donation, or payment controls. If such a screen appears, stop without interacting.\n")
+            append("7. Do not alter Android or app settings unless the user's original request explicitly asks for that exact settings change. Do not enter passwords, payment details, or other secrets.\n")
+            append("8. Put machine-readable markers at column 1, with no Markdown fences or prose around them.\n")
+            append("""9. For an explicitly requested UI action, return exactly one ---DEVICE_ACTION--- block with one JSON object: {"type":"tap_control","label":"exact visible control text"}. Choose an exact label from the current visible controls. Do not invent labels or coordinates. ZeroTap captures a fresh screen after each tap and asks you to verify the result. If no action is needed or the goal is complete, return one REPORT block.
+""")
+        }
+        val returnedToProjectApp = service.returnToLastExternalApp()        val returnedToProjectApp = service.returnToLastExternalApp()
         mainHandler.postDelayed({
             if (!autonomousInProgress) return@postDelayed
             service.captureCurrentScreenDescription { screen ->
                 if (!autonomousInProgress) return@captureCurrentScreenDescription
                 if (isScreenObservationError(screen)) {
-                    finishGptGodotTask("ZeroTap could not obtain a fresh Godot screen observation before asking ChatGPT to act: " +
+                    finishGptGodotTask("ZeroTap could not obtain a fresh Android app screen observation before asking ChatGPT to act: " +
                         screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim() +
                         ". No screen tap or project-file change was attempted.")
                     return@captureCurrentScreenDescription
@@ -2018,9 +2067,9 @@ class MainActivity : Activity() {
                     append(screen.take(10000))
                     append("\n\nVISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
                     append(controls.take(6000))
-                    append("\n\nChoose a tap only from these currently visible controls. For the user's StarterCity request, tap the exact visible StarterCity project row if it is present. Do not invent coordinates or labels.")
+                    append("\n\nChoose a tap only from these currently visible controls. The foreground app identity in the screen report is authoritative. Do not invent coordinates or labels.")
                 }
-                status.text = "Sending live Godot screen to ChatGPT"
+                status.text = "Sending the live Android app screen to ChatGPT"
                 output.text = "ZeroTap captured the current Android screen and visible controls. ChatGPT is choosing the next safe action from that evidence."
                 service.delegateToChatGpt(observedPrompt) { reply ->
                     handleGptGodotReply(reply, tree, "Initial GPT analysis")
@@ -2126,6 +2175,11 @@ class MainActivity : Activity() {
             } else {
                 finishGptGodotTask(reports.single().contents.take(6000), completed = true)
             }
+            return
+        }
+
+        if ((reads.isNotEmpty() || writes.isNotEmpty()) && tree == Uri.EMPTY) {
+            finishGptGodotTask("ChatGPT requested Godot project file access during an app-only run. No files were read or changed. Select the actual StarterCity project folder and retry the project-file task.")
             return
         }
 
@@ -2256,8 +2310,8 @@ class MainActivity : Activity() {
 
     private fun handleGptGodotDeviceAction(reply: String, tree: Uri, phase: String) {
         if (!autonomousInProgress) return
-        if (++gptGodotDeviceActionRound > 2) {
-            finishGptGodotTask("ZeroTap stopped after two screen-action attempts without claiming success. Latest screen evidence was not sufficient to confirm the requested UI state.")
+        if (++gptGodotDeviceActionRound > 6) {
+            finishGptGodotTask("ZeroTap stopped after six individually verified screen-action attempts without claiming success. The task may need a different route or clearer screen evidence.")
             return
         }
         val start = reply.indexOf("---DEVICE_ACTION---")
@@ -2312,7 +2366,7 @@ class MainActivity : Activity() {
                     append("PREVIOUS ACTION RESULT:\n").append(autonomousLastSpecialistReply).append("\n\n")
                     append("FRESH SCREEN OBSERVATION:\n").append(screen.take(10000)).append("\n\n")
                     append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\n").append(controls.take(6000)).append("\n\n")
-                    append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another tap is genuinely required (for example, a single tap selected a row but did not open it), return one ---DEVICE_ACTION--- JSON block using only type tap_control and an exact visible label. Do not repeat a tap that already worked. Never edit project files or settings. Never tap purchase/payment/checkout/subscription controls.\n")
+                    append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another step is genuinely required, return one ---DEVICE_ACTION--- JSON block using only type tap_control and an exact visible label from this fresh observation. Do not repeat a tap that already worked. Do not edit project files unless the original request explicitly requires it. Do not change app or Android settings unless the original request explicitly asked for that exact change. Never tap purchase/payment/checkout/subscription/banking/transfer/donation controls.\n")
                 }
                 status.text = "Checking the screen after tap"
                 output.text = "A tap was dispatched. ZeroTap is sending the fresh screen observation to ChatGPT for verification."
@@ -2326,7 +2380,7 @@ class MainActivity : Activity() {
     private fun retryGptGodotActionProtocol(tree: Uri, phase: String) {
         if (gptGodotProtocolRetryRound >= 2) {
             finishGptGodotTask(
-                "ChatGPT's reply still contained no complete machine-readable READ or FILE blocks after two format retries. No project files were changed. Check that the ChatGPT reply is visible and fully captured, then retry the task."
+                "ChatGPT's reply still did not contain a supported action block after two format retries. No project files were changed. Check that the ChatGPT reply is visible and fully captured, then retry the task."
             )
             return
         }
@@ -2337,18 +2391,29 @@ class MainActivity : Activity() {
             finishGptGodotTask("ChatGPT's reply contained no supported file actions, and ZeroTap accessibility disconnected before a format retry. No project files were changed.")
             return
         }
-        val retryPrompt = buildString {
-            append("FORMAT CORRECTION FOR ZERO TAP — retry ").append(retryNumber).append(" of 2.\n")
-            append("Your previous answer was captured, but it contained no complete machine-readable project action blocks. ZeroTap made no file changes. Do not repeat the previous prose answer.\n\n")
-            append("ORIGINAL USER REQUEST:\n").append(autonomousTask).append("\n\n")
-            append("CURRENT SELECTED PROJECT INVENTORY:\n").append(buildProjectFilesSummary()).append("\n\n")
-            append("OUTPUT CONTRACT (mandatory):\n")
-            append("If you need source inspection, output only one or more exact lines: ---READ: relative/path---\n")
-            append("If the request is report-only, output a complete ---REPORT--- block ending in ---ENDREPORT---. If an edit was requested, output complete FILE blocks ending in ---ENDFILE---.\n")
-            append("No Markdown fences, bullets, headings, quotes, HTML, DIL/JSX components, WritingBlock wrappers, or prose outside the selected block. Put markers at column 1. Use project-relative paths without res:// or a StarterCity/ prefix. Never return DELETE or RENAME. Preserve Forward Mobile / Vulkan.\n")
-            append("If additional inspection is necessary, request READ blocks only; otherwise return REPORT or FILE according to the original request.")
-        }
-        status.text = "Correcting ChatGPT reply format • retry $retryNumber of 2"
+        val retryPrompt = if (tree == Uri.EMPTY) {
+            buildString {
+                append("FORMAT CORRECTION FOR ZERO TAP — app-only retry ").append(retryNumber).append(" of 2.\n")
+                append("Your previous answer did not contain a supported action. No screen action was attempted and no project files were changed.\n\n")
+                append("ORIGINAL USER REQUEST:\n").append(autonomousTask).append("\n\n")
+                append("Return exactly one of these:\n")
+                append("1. A complete ---REPORT--- block if the requested screen state is already visible or the task cannot safely continue.\n")
+                append("2. A single ---DEVICE_ACTION--- block containing JSON {\"type\":\"tap_control\",\"label\":\"exact visible control text\"} if one visible, safe tap is required.\n")
+                append("Use only labels from the most recent screen observation. Never guess the app or control state. Never repeat an action already verified. No project READ/FILE blocks. Never buy, pay, subscribe, checkout, order, transfer, donate, or enter financial details.\n")
+            }
+        } else {
+            buildString {
+                append("FORMAT CORRECTION FOR ZERO TAP — retry ").append(retryNumber).append(" of 2.\n")
+                append("Your previous answer was captured, but it contained no complete machine-readable project action blocks. ZeroTap made no file changes. Do not repeat the previous prose answer.\n\n")
+                append("ORIGINAL USER REQUEST:\n").append(autonomousTask).append("\n\n")
+                append("CURRENT SELECTED PROJECT INVENTORY:\n").append(buildProjectFilesSummary()).append("\n\n")
+                append("OUTPUT CONTRACT (mandatory):\n")
+                append("If you need source inspection, output only one or more exact lines: ---READ: relative/path---\n")
+                append("If the request is report-only, output a complete ---REPORT--- block ending in ---ENDREPORT---. If an edit was requested, output complete FILE blocks ending in ---ENDFILE---.\n")
+                append("No Markdown fences, bullets, headings, quotes, HTML, DIL/JSX components, WritingBlock wrappers, or prose outside the selected block. Put markers at column 1. Use project-relative paths without res:// or a StarterCity/ prefix. Never return DELETE or RENAME. Preserve Forward Mobile / Vulkan.\n")
+                append("If additional inspection is necessary, request READ blocks only; otherwise return REPORT or FILE according to the original request.")
+            }
+        }        status.text = "Correcting ChatGPT reply format • retry $retryNumber of 2"
         output.text = "ChatGPT's previous reply did not contain executable file markers. ZeroTap is asking ChatGPT to return the exact READ/FILE format. No project files have been changed."
         logZeroTapActivity("ChatGPT action format retry $retryNumber after $phase")
         service.delegateToChatGpt(retryPrompt) { retryReply ->
@@ -2372,7 +2437,7 @@ class MainActivity : Activity() {
         refreshAutonomousRunControls()
         status.text = if (completed) "Task complete" else "Task stopped • review result"
         output.text = message
-        logZeroTapActivity(if (completed) "GPT Godot task completed with an explicit REPORT block" else "GPT Godot task stopped without completion confirmation")
+        logZeroTapActivity(if (completed) "GPT-guided Android task completed with an explicit REPORT block" else "GPT-guided Android task stopped without completion confirmation")
     }
 
     /**
