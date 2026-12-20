@@ -1348,3 +1348,10 @@
 - App-launch actions now verify the requested app became the foreground application before advancing. Failed or unverified launches are reported explicitly, no follow-up taps are attempted, and retry backoff is increased to 30 seconds rather than immediately pretending the app opened.
 - This is intended to address the disappearing/reappearing bubble and silent no-progress app launches. Android CI and physical Galaxy Z Fold 8 verification remain pending.
 - Parent `zerotap-ai` HEAD: 0e63842cc3b95904052a85d44508a0ee88fb2666.
+
+
+## ZeroTap long-task handoff and retry-backoff correction — 2026-12-20
+- Added the configurable retry interval to `pauseAutonomousTask()` so unverified app launches can use the intended 30-second backoff without a Kotlin call-signature error.
+- Removed the 1,200-character truncation from explicit Godot specialist handoffs; the full task is now preserved up to 7,000 characters with head/tail-aware compaction. Increased the local planner's bounded task and specialist-guidance context budgets from 900/2,200 to 2,400/3,500 characters (with smaller compact-retry limits).
+- This helps retain the full multi-part Sentinel brief, but does not make the small on-device Gemma E2B a fully reliable autonomous coding agent. ChatGPT remains the technical reviewer; Gemma selects one bounded next action from screen evidence.
+- Parent `zerotap-ai` HEAD: 3ab71ad778c8e6c1d80204b8ef97c9fe15220099.

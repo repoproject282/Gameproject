@@ -1225,7 +1225,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun pauseAutonomousTask(message: String) {
+    private fun pauseAutonomousTask(message: String, minimumDelayMs: Long = 10000L) {
         if (!autonomousInProgress) {
             status.text = "Task paused"
             output.text = message
@@ -1236,7 +1236,7 @@ class MainActivity : Activity() {
         status.text = "Recovering • task remains active"
         output.text = message + "\nThe task and GPT guidance are saved. ZeroTap will retry automatically; press Stop running to end the run."
         refreshAutonomousRunControls()
-        scheduleAutonomousRetry(message, minimumDelayMs = 10000L)
+        scheduleAutonomousRetry(message, minimumDelayMs = minimumDelayMs)
     }
 
     private fun scheduleAutonomousRetry(message: String, minimumDelayMs: Long = 1500L) {

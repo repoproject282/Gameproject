@@ -67,7 +67,7 @@ internal fun buildSpecialistGuidanceContext(guidance: String, latestActionResult
             append("WARNING: The latest ChatGPT reply was not fully captured after scrolling. Do not treat it as complete guidance; request a concise, self-contained restatement from ChatGPT before relying on missing details.\n")
         }
         append("LATEST SPECIALIST REVIEW / INSTRUCTIONS (authoritative guidance; preserve its opening and final next-step instruction):\n")
-        append(compactPlannerText(guidance, 2200)).append("\n\n")
+        append(compactPlannerText(guidance, 3500)).append("\n\n")
     }
     if (latestActionResult.isNotBlank() && latestActionResult != guidance) {
         append("LATEST ZEROTAP ACTION RESULT (new evidence, not a replacement for the specialist guidance):\n")
@@ -195,9 +195,9 @@ internal fun buildBoundedPlannerMessage(
     projectFilesSummary: String? = null,
     compact: Boolean = false
 ): String = buildString {
-    val taskLimit = if (compact) 500 else 900
+    val taskLimit = if (compact) 1400 else 2400
     val screenLimit = if (compact) 750 else 1800
-    val guidanceLimit = if (compact) 1100 else 2200
+    val guidanceLimit = if (compact) 1800 else 3500
     val projectLimit = if (compact) 350 else 900
     val sourcePreviewLimit = if (compact) 0 else 700
 
@@ -250,7 +250,7 @@ internal fun detectExplicitSpecialistDirective(task: String): ExplicitSpecialist
     if (implicitGodotLead) {
         return ExplicitSpecialistDirective(
             "ask_chatgpt",
-            "Act as the technical lead and reviewer for this Godot development task: ${task.trim().take(1200)}. Give ZeroTap a staged plan and exact first action. Keep reviewing each reported result, tell ZeroTap what to do next, and do not ask the user to repeat context."
+            "Act as the technical lead and reviewer for this Godot development task: ${compactPlannerText(task.trim(), 7000)}. Give ZeroTap a staged plan and exact first action. Keep reviewing each reported result, tell ZeroTap what to do next, and do not ask the user to repeat context."
         )
     }
     val appMatch = listOfNotNull(
@@ -268,13 +268,13 @@ internal fun detectExplicitSpecialistDirective(task: String): ExplicitSpecialist
 
     val prompt = when {
         explicitGodotBuildRequest ->
-            "Act as the technical lead for this Godot development task: ${task.trim().take(1200)}. First inspect the task context available in this conversation, then give ZeroTap a practical staged plan, the exact first implementation step, required Godot files/assets, and how to verify the result. Keep the original goal active across iterations. Do not ask the user to repeat context or claim you changed files yourself."
+            "Act as the technical lead for this Godot development task: ${compactPlannerText(task.trim(), 7000)}. First inspect the task context available in this conversation, then give ZeroTap a practical staged plan, the exact first implementation step, required Godot files/assets, and how to verify the result. Keep the original goal active across iterations. Do not ask the user to repeat context or claim you changed files yourself."
         Regex("\\b(continue|carry on|keep going|follow|do what|as it says)\\b").containsMatchIn(lower) ->
             "Continue the current task in this conversation. Give ZeroTap the next concrete action or instruction to carry out. Use the conversation context already available and do not ask the user to repeat it."
         Regex("\\b(review|check|critique)\\b").containsMatchIn(lower) ->
             "Review the current task and any proposed changes. Give ZeroTap concrete feedback and the next actions to carry out. Do not ask the user to repeat context already supplied."
         else ->
-            "Help complete this user task: ${task.trim().take(1200)}. Give ZeroTap concrete next actions and do not ask the user to repeat context already supplied."
+            "Help complete this user task: ${compactPlannerText(task.trim(), 7000)}. Give ZeroTap concrete next actions and do not ask the user to repeat context already supplied."
     }
     return ExplicitSpecialistDirective(appMatch.second, prompt)
 }
