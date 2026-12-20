@@ -101,9 +101,9 @@ class ZeroTapSafetyPolicyTest {
     }
 
     @Test
-    fun chatGptUiChromeIsAllowlistedOnlyDuringActiveHandoff() {
+    fun paymentAndPurchaseTextIsNeverAllowlistedDuringChatGptHandoff() {
         val adLikeText = "Subscribe now • Payment method • Buy premium"
-        assertFalse(
+        assertTrue(
             ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
                 "com.openai.chatgpt", "com.openai.chatgpt", true, adLikeText
             )
