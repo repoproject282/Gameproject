@@ -604,7 +604,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         var startX = params.x
         var startY = params.y
         var dragging = false
-        statusLabel.setOnTouchListener { _, event ->
+        var longPressTriggered = false
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        val longPressTimeout = android.view.ViewConfiguration.getLongPressTimeout().toLong()
+        val longPressRunnable = Runnable {
+            if (!dragging && statusLabel.isPressed) {
+                longPressTriggered = true
+                statusLabel.performLongClick()
+            }
+        }
+        statusLabel.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     downRawX = event.rawX
@@ -612,13 +621,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     startX = params.x
                     startY = params.y
                     dragging = false
+                    longPressTriggered = false
+                    view.isPressed = true
+                    mainHandler.removeCallbacks(longPressRunnable)
+                    mainHandler.postDelayed(longPressRunnable, longPressTimeout)
                     true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     val deltaX = event.rawX - downRawX
                     val deltaY = event.rawY - downRawY
-                    if (!dragging && (kotlin.math.abs(deltaX) > dp(8) || kotlin.math.abs(deltaY) > dp(8))) {
+                    if (!dragging && (kotlin.math.abs(deltaX) > touchSlop || kotlin.math.abs(deltaY) > touchSlop)) {
                         dragging = true
+                        mainHandler.removeCallbacks(longPressRunnable)
+                        view.isPressed = false
                     }
                     if (dragging) {
                         val maxX = (resources.displayMetrics.widthPixels - chip.width).coerceAtLeast(0)
@@ -630,13 +645,20 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     true
                 }
                 android.view.MotionEvent.ACTION_UP -> {
+                    mainHandler.removeCallbacks(longPressRunnable)
                     val wasDragging = dragging
+                    val wasLongPress = longPressTriggered
                     dragging = false
-                    if (!wasDragging) showPanel()
+                    view.isPressed = false
+                    if (!wasDragging && !wasLongPress) view.performClick()
+                    longPressTriggered = false
                     true
                 }
                 android.view.MotionEvent.ACTION_CANCEL -> {
+                    mainHandler.removeCallbacks(longPressRunnable)
+                    view.isPressed = false
                     dragging = false
+                    longPressTriggered = false
                     true
                 }
                 else -> false
@@ -834,7 +856,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 val prompt = buildString {
                     append("Please carry out this user instruction using the current conversation context: ")
                     append(request)
-                    append("\\n\\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
+                    append("\n\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
                 }
                 analyseScreenThenAskChatGpt(prompt, generation = generation)
             }
@@ -967,7 +989,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     }
                 }
                 val answer = (listOf(reply) + results).filter { it.isNotBlank() }
-                    .joinToString("\\n\\n").ifBlank { "I'm not sure what action to take." }
+                    .joinToString("\n\n").ifBlank { "I'm not sure what action to take." }
                 mainHandler.post {
                     if (!isAutomationCurrent(generation)) return@post
                     visionBusy = false
@@ -1934,7 +1956,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun hidePanel() {
-        panel?.let { windowManager?.removeView(it) }
+        panel?.let { safeRemoveView(it) }
         panel = null
         panelLayoutParams = null
         panelResult = null
@@ -2019,7 +2041,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         panelResult?.text = "Capturing screen for private on-device analysis…"
         val panelView = panel
         val savedParams = panelLayoutParams
-        if (panelView != null) windowManager?.removeView(panelView)
+        if (panelView != null) safeRemoveView(panelView)
 
         requestScreenCapture(object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
@@ -2511,8 +2533,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         autonomousRunActive = false
         chatGptActive = false
         mainHandler.removeCallbacks(chatGptPollRunnable)
-        panel?.let { windowManager?.removeView(it) }
-        bubble?.let { windowManager?.removeView(it) }
+        panel?.let { safeRemoveView(it) }
+        bubble?.let { safeRemoveView(it) }
         focusedTargetInput?.recycle()
         focusedTargetInput = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) textRecognizer.close()
