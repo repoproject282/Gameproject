@@ -1389,3 +1389,9 @@
 - Follow-up source review corrected newline escaping in the text-only report so section labels and appended GPT context are separated by actual line breaks. This is included in the same fallback validation sequence.
 
 - Final validation target for this screen-report fallback is commit `53eed6b2f34dfa75a0a46dab41995f08140506d6`; the preceding run was cancelled during Android SDK setup and did not compile or execute tests for this change. Do not report it as tested until a workflow run targets this final code.
+
+
+## ZeroTap GPT review-prompt correction — 2026-12-20
+- Commit `835796022cb9b4e30dba817730b36775f3a4431e` on `zerotap-ai` corrected `buildGodotIterationReviewPrompt` in `zerotap-android/app/src/main/java/com/originalstudio/zerotapai/LocalLanguageModel.kt`. Literal backslash-n separators are now real line breaks, keeping the latest action/result and fresh Godot screen observation readable to GPT.
+- The prompt now says not to assume the Godot runtime reloaded after a file edit or save, requires fresh evidence before claiming updated behaviour/assets are active, and asks GPT for exactly one concrete next action with implementation/verification instructions. Re-run Android CI on the new branch head; the earlier 65/66 result predates this fix.
+- Physical Galaxy Z Fold 8 validation remains unverified.
