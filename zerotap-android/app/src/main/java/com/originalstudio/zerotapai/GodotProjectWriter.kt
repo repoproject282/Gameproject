@@ -23,16 +23,36 @@ internal object GodotProjectWriter {
         data class Read(val path: String) : Action()
     }
 
-    private val actionPattern = Regex(
-        """(?ms)^---FILE:\s*(.*?)---\r?\n(.*?)\r?\n?---ENDFILE---\s*(?:\r?\n|$)|^---(RENAME|DELETE|LIST|READ):\s*(.*?)---\s*(?:\r?\n|$)"""
-    )
+    private val fileStartPattern = Regex("""^---FILE:[ \\t]*(.*?)---$""")
+    private val actionLinePattern = Regex("""^---(RENAME|DELETE|LIST|READ):[ \\t]*(.*?)---$""")
+
+    /**
+     * ChatGPT's accessibility tree can expose lightweight Markdown/quote wrappers
+     * around a literal marker. Remove only those wrappers from marker lines; never
+     * normalize or rewrite the source text between FILE and ENDFILE.
+     */
+    private fun normalizeActionMarkerLine(rawLine: String): String {
+        var line = rawLine.trim()
+        line = line.replace(
+            Regex("""</?(?:escape|WritingBlock|CodeBlock)\\b[^>]*>""", RegexOption.IGNORE_CASE),
+            ""
+        ).trim()
+        if (line.startsWith(">")) line = line.removePrefix(">").trimStart()
+        if (line.startsWith("- ---") || line.startsWith("* ---") || line.startsWith("• ---")) {
+            line = line.substringAfter(' ').trimStart()
+        }
+        line = line.removePrefix("**").removeSuffix("**").trim()
+        line = line.removePrefix("`").removeSuffix("`").trim()
+        return line
+    }
 
     fun containsFileBlocks(reply: String): Boolean = containsActionBlocks(reply)
 
     fun containsActionBlocks(reply: String): Boolean =
-        reply.contains("---FILE:") || reply.contains("---RENAME:") ||
-            reply.contains("---DELETE:") || reply.contains("---LIST:") ||
-            reply.contains("---READ:")
+        reply.lineSequence().any { rawLine ->
+            val marker = normalizeActionMarkerLine(rawLine)
+            fileStartPattern.matches(marker) || actionLinePattern.matches(marker)
+        }
 
     fun writeReply(context: Context, treeUri: Uri, reply: String): GodotProjectWriteResult? {
         val actions = parseActions(reply)
@@ -154,28 +174,51 @@ internal object GodotProjectWriter {
     internal fun parseBlocks(reply: String): List<FileBlock> =
         parseActions(reply).filterIsInstance<Action.Write>().map { FileBlock(it.path, it.contents) }
 
-    internal fun parseActions(reply: String): List<Action> =
-        actionPattern.findAll(reply).mapNotNull { match ->
-            if (match.groupValues[1].isNotEmpty()) {
-                Action.Write(match.groupValues[1].trim(), match.groupValues[2])
-            } else {
-                val kind = match.groupValues[3]
-                val value = match.groupValues[4].trim()
+    internal fun parseActions(reply: String): List<Action> {
+        val lines = reply.replace("\\r\\n", "\\n").replace('\\r', '\\n').split('\\n')
+        val actions = mutableListOf<Action>()
+        var index = 0
+        while (index < lines.size) {
+            val marker = normalizeActionMarkerLine(lines[index])
+            val fileMatch = fileStartPattern.matchEntire(marker)
+            if (fileMatch != null) {
+                val path = fileMatch.groupValues[1].trim()
+                val contentStart = index + 1
+                index = contentStart
+                while (index < lines.size && normalizeActionMarkerLine(lines[index]) != "---ENDFILE---") {
+                    index++
+                }
+                if (index >= lines.size) break // An incomplete FILE block is never executable.
+                if (path.isNotBlank()) {
+                    actions.add(Action.Write(path, lines.subList(contentStart, index).joinToString("\\n")))
+                }
+                index++ // Skip ENDFILE.
+                continue
+            }
+
+            val actionMatch = actionLinePattern.matchEntire(marker)
+            if (actionMatch != null) {
+                val kind = actionMatch.groupValues[1]
+                val value = actionMatch.groupValues[2].trim()
                 when (kind) {
                     "RENAME" -> {
                         val separator = value.indexOf("->")
-                        if (separator < 0) null else Action.Rename(
-                            value.substring(0, separator).trim(),
-                            value.substring(separator + 2).trim()
+                        if (separator >= 0) actions.add(
+                            Action.Rename(
+                                value.substring(0, separator).trim(),
+                                value.substring(separator + 2).trim()
+                            )
                         )
                     }
-                    "DELETE" -> Action.Delete(value)
-                    "LIST" -> Action.List(value)
-                    "READ" -> Action.Read(value)
-                    else -> null
+                    "DELETE" -> actions.add(Action.Delete(value))
+                    "LIST" -> actions.add(Action.List(value))
+                    "READ" -> actions.add(Action.Read(value))
                 }
             }
-        }.toList()
+            index++
+        }
+        return actions
+    }
 
     /**
      * Reads a single project file through the user-authorized SAF tree. Cache paths are
