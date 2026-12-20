@@ -61,7 +61,7 @@ Do not ask the user to repeat information already supplied. Return a concise, se
                 .put("messages", messages)
                 .put("stream", false)
 
-            connection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
+            val activeConnection = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
@@ -72,12 +72,13 @@ Do not ask the user to repeat information already supplied. Return a concise, se
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 setRequestProperty("Accept", "application/json")
             }
-            connection.outputStream.use { stream ->
+            connection = activeConnection
+            activeConnection.outputStream.use { stream ->
                 stream.write(requestBody.toString().toByteArray(Charsets.UTF_8))
             }
 
-            val statusCode = connection.responseCode
-            val responseBody = (if (statusCode in 200..299) connection.inputStream else connection.errorStream)
+            val statusCode = activeConnection.responseCode
+            val responseBody = (if (statusCode in 200..299) activeConnection.inputStream else activeConnection.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)
                 ?.use { it.readText() }
                 .orEmpty()
