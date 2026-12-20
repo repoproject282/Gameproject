@@ -104,7 +104,7 @@ internal object GodotProjectWriter {
                         renamed++
                     }
                     is Action.Delete -> {
-                        val path = normalizeSafePath(action.path, allowProjectRoot = false)
+                        val path = normalizeSafePath(action.path, allowProjectRoot = true)
                             ?: throw IllegalArgumentException("Rejected unsafe DELETE path: ${action.path.take(120)}")
                         val segments = path.split("/")
                         projects.add(segments.first())
