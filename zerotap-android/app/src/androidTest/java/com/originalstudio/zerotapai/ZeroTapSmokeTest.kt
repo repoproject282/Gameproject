@@ -527,7 +527,7 @@ class ZeroTapSmokeTest {
         assertTrue(planner.contains("NEVER set done=true"))
         assertTrue(planner.contains("Stop running"))
         assertTrue(planner.contains("one user goal across observe"))
-        assertTrue(planner.contains("preserve the task context"))
+        assertTrue(planner.contains("preserve the latest GPT recommendation and active task"))
     }
 
 
