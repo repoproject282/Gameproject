@@ -1276,36 +1276,9 @@ class MainActivity : Activity() {
 
     private fun startAutonomousTask(task: String) {
         if (task.isBlank()) return
-        if (autonomousInProgress) {
-            output.text = "ZeroTap is already working on a task. It will finish that task before starting another."
-            return
-        }
-        if (localModel == null) {
-            startGptGodotTask(task)
-            return
-        }
-        autonomousTask = task
-        autonomousLastSpecialistReply = ""
-        autonomousLastSpecialistGuidance = ""
-        autonomousStep = 0L
-        autonomousInProgress = true
-        ZeroTapAccessibilityService.instance?.beginAutonomousRun(autonomousTask)
-        autonomousAwaitingSave = false
-        // Preserve an explicit Gemini-first request; all other tasks retain GPT-first review.
-        autonomousNeedsGptReview = detectExplicitSpecialistDirective(task)?.actionType != "ask_gemini"
-        autonomousLastAppliedChangeSummary = "Initial task handoff: inspect the current Godot project and choose the first concrete step."
-        autonomousStartedAtMs = System.currentTimeMillis()
-        autonomousActionGuard.reset()
-        autonomousRetryDelayMs = 1500L
-        clearPendingAutonomousTask()
-        persistAutonomousCheckpoint()
-        commandInput.setText(task)
-        refreshAutonomousRunControls()
-        startAutonomousKeepAlive()
-        status.text = "Working autonomously…"
-        output.text = "Starting task. ZeroTap will keep working across apps and continue through milestones until you press Stop running."
-        logZeroTapActivity("Task started")
-        advanceAutonomousTask()
+        // ChatGPT in the installed app is the primary development intelligence.
+        // Local models remain optional for private screen interpretation only.
+        startGptGodotTask(task)
     }
 
     private fun persistPendingAutonomousTask(task: String) {
