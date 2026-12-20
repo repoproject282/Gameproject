@@ -273,6 +273,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var panelLayoutParams: WindowManager.LayoutParams? = null
     private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
     private val visionExecutor = Executors.newSingleThreadExecutor()
+    private val groqExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var visionBusy = false
     @Volatile private var autonomousRunActive = false
@@ -817,6 +818,59 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun runGroqDirectRequest(
+        prompt: String,
+        generation: Long
+    ): Boolean {
+        val preferences = getSharedPreferences(GroqApiSettings.PREFS_NAME, MODE_PRIVATE)
+        if (!preferences.getBoolean(GroqApiSettings.KEY_ENABLED, false)) return false
+        val apiKey = preferences.getString(GroqApiSettings.KEY_API_KEY, "").orEmpty().trim()
+        if (apiKey.isBlank()) return false
+        val model = preferences.getString(
+            GroqApiSettings.KEY_MODEL,
+            GroqApiClient.DEFAULT_MODEL
+        ) ?: GroqApiClient.DEFAULT_MODEL
+
+        val screenReport = buildTextOnlyScreenReport(
+            "Direct Groq API mode sends accessibility-visible text only; no screenshot or image is uploaded."
+        )
+        if (screenReport.startsWith("SAFETY_BLOCKED:")) {
+            panelResult?.text = "Blocked by ZeroTap's purchase/payment safety policy. No screen context was sent."
+            postActivity("Groq request blocked by payment-screen safety policy")
+            return true
+        }
+        val userMessage = "$prompt\n\n$screenReport"
+        visionBusy = true
+        panelResult?.text = "Consulting Groq API ($model)…"
+        postActivity("Sending direct request to Groq API")
+        groqExecutor.execute {
+            val response = GroqApiClient.complete(
+                apiKey = apiKey,
+                model = model,
+                systemPrompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT,
+                userMessage = userMessage
+            )
+            mainHandler.post {
+                if (!isAutomationCurrent(generation)) {
+                    visionBusy = false
+                    return@post
+                }
+                visionBusy = false
+                if (response.isSuccess) {
+                    val answer = response.content.orEmpty()
+                    panelResult?.text = answer.take(12000)
+                    postActivity("Groq API response received: " + answer.take(72))
+                } else {
+                    val message = "Groq API request failed: " +
+                        (response.errorMessage ?: "Unknown API error.")
+                    panelResult?.text = message + "\n\nNo further action was taken. Check the API key, model, network or rate limit."
+                    postActivity(message)
+                }
+            }
+        }
+        return true
+    }
+
     private fun runPanelCommand() {
         val request = typeInput?.text?.toString()?.trim().orEmpty()
         if (request.isBlank()) {
@@ -852,15 +906,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             ).find(request)?.groupValues?.getOrNull(1)?.trim()?.trim('"', '\'', '“', '”')
 
             if (!directMessage.isNullOrBlank()) {
-                panelResult?.text = "Opening ChatGPT and sending: $directMessage"
-                startChatGptTask(directMessage, generation = generation)
+                if (!runGroqDirectRequest(directMessage, generation)) {
+                    panelResult?.text = "Opening ChatGPT and sending: $directMessage"
+                    startChatGptTask(directMessage, generation = generation)
+                }
             } else {
                 val prompt = buildString {
                     append("Please carry out this user instruction using the current conversation context: ")
                     append(request)
                     append("\n\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
                 }
-                analyseScreenThenAskChatGpt(prompt, generation = generation)
+                if (!runGroqDirectRequest(prompt, generation)) {
+                    analyseScreenThenAskChatGpt(prompt, generation = generation)
+                }
             }
             return
         }
@@ -2229,7 +2287,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             ).description
                         } catch (error: Exception) { "SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Local screen analysis failed."}" }
                         mainHandler.post {
-                            if (!isAutomationCurrent(generation)) return@post
+                            if (!isAutomationCurrent(generation)) {
+                                visionBusy = false
+                                restoreOverlay()
+                                return@post
+                            }
                             visionBusy = false
                             restoreOverlay()
                             onComplete(description.take(12000))
@@ -2565,6 +2627,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         focusedTargetInput = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) textRecognizer.close()
         visionExecutor.shutdownNow()
+        groqExecutor.shutdownNow()
         panel = null
         panelActivityLog = null
         panelRunSummary = null

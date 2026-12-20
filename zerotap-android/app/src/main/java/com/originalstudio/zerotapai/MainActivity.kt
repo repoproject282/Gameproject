@@ -17,10 +17,17 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
+import android.text.method.PasswordTransformationMethod
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Spinner
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
@@ -127,7 +134,7 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(2))
         }
         status = TextView(this).apply {
-            text = "Private • Offline • No microphone"
+            text = "Local-first • Optional Groq API • No microphone"
             textSize = 12f
             setTextColor(0xFF9EACC0.toInt())
             setPadding(0, 0, 0, dp(18))
@@ -189,6 +196,86 @@ class MainActivity : Activity() {
                 setPadding(0, dp(6), 0, dp(4))
             }
             toolsPanel.addView(modelStatus)
+
+            val groqPreferences = getSharedPreferences(GroqApiSettings.PREFS_NAME, MODE_PRIVATE)
+            toolsPanel.addView(TextView(this).apply {
+                text = "OPTIONAL GROQ API"
+                textSize = 12f
+                setTextColor(0xFF8AB8FF.toInt())
+                setPadding(0, dp(12), 0, dp(4))
+            })
+            toolsPanel.addView(TextView(this).apply {
+                text = "Off by default. When disabled, ZeroTap keeps using its local model and the ChatGPT app handoff. The API key stays in this app's private preferences and is never written to project files or activity logs."
+                textSize = 11f
+                setTextColor(0xFF9EACC0.toInt())
+                setPadding(0, 0, 0, dp(6))
+            })
+            val groqApiKeyInput = EditText(this).apply {
+                hint = "Groq API Key (gsk_...)"
+                textSize = 14f
+                setTextColor(0xFFFFFFFF.toInt())
+                setHintTextColor(0xFF8793A5.toInt())
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                transformationMethod = PasswordTransformationMethod.getInstance()
+                singleLine = true
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setBackgroundColor(0xFF151D2A.toInt())
+                setText(groqPreferences.getString(GroqApiSettings.KEY_API_KEY, "").orEmpty())
+            }
+            toolsPanel.addView(groqApiKeyInput, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+            groqApiKeyInput.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    groqPreferences.edit().putString(
+                        GroqApiSettings.KEY_API_KEY,
+                        s?.toString().orEmpty().trim()
+                    ).apply()
+                }
+            })
+            val groqApiToggle = Switch(this).apply {
+                text = "Use Groq API instead of opening ChatGPT app"
+                textSize = 12f
+                setTextColor(0xFFE5E9F2.toInt())
+                isChecked = groqPreferences.getBoolean(GroqApiSettings.KEY_ENABLED, false)
+                setOnCheckedChangeListener { _, enabled ->
+                    groqPreferences.edit().putBoolean(GroqApiSettings.KEY_ENABLED, enabled).apply()
+                }
+            }
+            toolsPanel.addView(groqApiToggle)
+            toolsPanel.addView(TextView(this).apply {
+                text = "Groq model"
+                textSize = 12f
+                setTextColor(0xFFB9C7DA.toInt())
+                setPadding(0, dp(6), 0, dp(2))
+            })
+            val groqModelSpinner = Spinner(this).apply {
+                val modelOptions = listOf(GroqApiClient.DEFAULT_MODEL, GroqApiClient.FALLBACK_MODEL)
+                adapter = ArrayAdapter(
+                    this@MainActivity,
+                    android.R.layout.simple_spinner_item,
+                    modelOptions
+                ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                val selectedModel = groqPreferences.getString(
+                    GroqApiSettings.KEY_MODEL,
+                    GroqApiClient.DEFAULT_MODEL
+                )
+                setSelection(modelOptions.indexOf(selectedModel).coerceAtLeast(0))
+                onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                        groqPreferences.edit().putString(
+                            GroqApiSettings.KEY_MODEL,
+                            modelOptions[position]
+                        ).apply()
+                    }
+                    override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+                }
+            }
+            toolsPanel.addView(groqModelSpinner)
+
             toolsPanel.addView(actionButton("Import Gemma 4 (text + screen vision)") { chooseLocalModelFile() })
             toolsPanel.addView(actionButton("Import FastVLM Turbo (GPU • ~0.9 GB)") { chooseTurboModelFile() })
             visionPsy2Status = TextView(this).apply {
@@ -1520,7 +1607,19 @@ class MainActivity : Activity() {
         val service = ZeroTapAccessibilityService.instance
         when (type) {
             "ask_chatgpt", "ask_gemini" -> {
-                if (service == null) { pauseAutonomousTask("Accessibility disconnected before I could contact the specialist app. Re-enable ZeroTap screen controls and reopen it; the task has been preserved."); return }
+                val groqPreferences = getSharedPreferences(GroqApiSettings.PREFS_NAME, MODE_PRIVATE)
+                val groqApiKey = groqPreferences.getString(GroqApiSettings.KEY_API_KEY, "").orEmpty().trim()
+                val groqModel = groqPreferences.getString(
+                    GroqApiSettings.KEY_MODEL,
+                    GroqApiClient.DEFAULT_MODEL
+                ) ?: GroqApiClient.DEFAULT_MODEL
+                val useGroqDirectly = type == "ask_chatgpt" &&
+                    groqPreferences.getBoolean(GroqApiSettings.KEY_ENABLED, false) &&
+                    groqApiKey.isNotBlank()
+                if (!useGroqDirectly && service == null) {
+                    pauseAutonomousTask("Accessibility disconnected before I could contact the specialist app. Re-enable ZeroTap screen controls and reopen it; the task has been preserved.")
+                    return
+                }
                 val prompt = action.optString("prompt").ifBlank { autonomousTask }
                 val handoffPrompt = buildString {
                     append("Continue this user goal autonomously: ").append(autonomousTask).append("\n\n")
@@ -1544,6 +1643,7 @@ class MainActivity : Activity() {
                 status.text = if (type == "ask_gemini") "Consulting Gemini…" else "Consulting ChatGPT…"
                 output.text = "The specialist is helping with the current step. ZeroTap will inspect the app again after the reply and continue the task."
                 val callback: (String) -> Unit = { result ->
+                    if (useGroqDirectly) output.text = "Groq API response:\n\n" + result.take(12000)
                     autonomousLastSpecialistReply = result.take(24000)
                     if (!result.startsWith("ZEROTAP_ERROR:")) {
                         autonomousLastSpecialistGuidance = result.take(24000)
@@ -1558,8 +1658,42 @@ class MainActivity : Activity() {
                     }
                     mainHandler.postDelayed({ advanceAutonomousTask() }, 900)
                 }
-                if (type == "ask_gemini") service.delegateToGemini(handoffPrompt, callback)
-                else service.delegateToChatGpt(handoffPrompt, callback)
+                when {
+                    type == "ask_gemini" -> service!!.delegateToGemini(handoffPrompt, callback)
+                    useGroqDirectly -> {
+                        logZeroTapActivity("Sending request to Groq API ($groqModel)")
+                        status.text = "Consulting Groq API…"
+                        output.text = "Sending the current task, screen description and selected project context to Groq. The request runs in the background."
+                        modelBusy = true
+                        aiExecutor.execute {
+                            val response = GroqApiClient.complete(
+                                apiKey = groqApiKey,
+                                model = groqModel,
+                                systemPrompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT,
+                                userMessage = handoffPrompt
+                            )
+                            runOnUiThread {
+                                modelBusy = false
+                                if (!autonomousInProgress) return@runOnUiThread
+                                if (response.isSuccess) {
+                                    logZeroTapActivity("Groq API response received")
+                                    callback(response.content.orEmpty())
+                                } else {
+                                    val message = "Groq API request failed: " +
+                                        (response.errorMessage ?: "Unknown API error.")
+                                    logZeroTapActivity(message)
+                                    autonomousLastSpecialistReply = "ZEROTAP_ERROR: " + message
+                                    persistAutonomousCheckpoint()
+                                    pauseAutonomousTask(
+                                        message + " Check the API key, selected model, network connection or rate limit. The task is preserved. Turn Groq mode off to return to the ChatGPT app handoff.",
+                                        minimumDelayMs = 30000L
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    else -> service!!.delegateToChatGpt(handoffPrompt, callback)
+                }
             }
             "open_app" -> {
                 val appName = action.optString("app").trim()

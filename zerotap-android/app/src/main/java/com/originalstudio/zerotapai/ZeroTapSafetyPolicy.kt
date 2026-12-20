@@ -7,6 +7,9 @@ package com.originalstudio.zerotapai
 internal object ZeroTapSafetyPolicy {
     private val restrictedPatterns = listOf(
         Regex("""\bbuy\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsubscribe\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bpay\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bdonate\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpurchase\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpayment[\s_-]+(method|details|information)\b""", RegexOption.IGNORE_CASE),
@@ -49,6 +52,15 @@ internal object ZeroTapSafetyPolicy {
 
     private val restrictedScreenPatterns = listOf(
         Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(buy|purchase)\s+now\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsubscribe\s+now\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bdonate\s+now\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(bank|wire)\s+transfer\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(send|transfer|wire)\s+(money|funds|cash|payment)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(withdraw(al)?|cash\s+out)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(add|deposit)\s+(money|funds|cash)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(top[\s-]?up|reload\s+(wallet|balance)|recharge\s+(wallet|account|balance))\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(get\s+premium|get\s+membership)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpayment[\s_-]+(method|details|information)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bbilling[\s_-]+(address|postcode|zip|details)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bcard[\s_-]+number\b""", RegexOption.IGNORE_CASE),

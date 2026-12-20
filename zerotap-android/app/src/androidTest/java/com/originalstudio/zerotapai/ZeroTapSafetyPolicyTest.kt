@@ -10,8 +10,17 @@ import org.junit.runner.RunWith
 class ZeroTapSafetyPolicyTest {
     @Test
     fun blocksPurchaseAndPaymentActions() {
-        listOf("Buy", "Purchase", "Subscribe", "Pay", "Pay now", "Order now", "Book now", "Get Premium", "Place order", "Confirm order", "Donate", "Add to cart", "Add to basket", "Start free trial", "Upgrade plan")
-            .forEach { label -> assertTrue("Expected to block: $label", ZeroTapSafetyPolicy.isRestrictedAction(label)) }
+        listOf(
+            "Buy", "Purchase", "Subscribe", "Pay", "Pay now", "Order now",
+            "Book now", "Get Premium", "Place order", "Confirm order", "Donate",
+            "Add to cart", "Add to basket", "Start free trial", "Upgrade plan",
+            "Leave a tip", "Add tip"
+        ).forEach { label ->
+            assertTrue("Expected to block action: $label", ZeroTapSafetyPolicy.isRestrictedAction(label))
+        }
+        assertFalse("Ordinary use of tip must remain allowed", ZeroTapSafetyPolicy.isRestrictedAction("tip"))
+        assertFalse("Ordinary use of plan must remain allowed", ZeroTapSafetyPolicy.isRestrictedAction("plan"))
+        assertFalse("Ordinary use of subscription must remain allowed", ZeroTapSafetyPolicy.isRestrictedAction("subscription"))
     }
 
     @Test
@@ -20,17 +29,29 @@ class ZeroTapSafetyPolicyTest {
             "Checkout\nPayment method\nContinue",
             "Card number\nExpiry date\nSecurity code",
             "Buy now\nContinue",
-            "Purchase\nContinue",
-            "Pay\nContinue",
-            "Subscribe\nContinue",
+            "Purchase now\nContinue",
+            "Pay now\nContinue",
+            "Subscribe now\nContinue",
             "Order now\nContinue",
             "Book now\nContinue",
             "Get Premium\nContinue",
             "Free trial\nContinue",
             "Upgrade plan\nContinue",
-            "Donate\nContinue"
+            "Donate now\nContinue"
         ).forEach { screen ->
             assertTrue("Expected to block restricted screen: $screen", ZeroTapSafetyPolicy.isRestrictedScreen(screen))
+        }
+    }
+
+    @Test
+    fun normalChatAndGodotProseDoesNotBecomeARestrictedScreen() {
+        listOf(
+            "Here is a useful tip for your Godot project.",
+            "Your subscription plan includes these features.",
+            "The plan is to improve the game visuals.",
+            "ChatGPT says to add a tip about performance."
+        ).forEach { screen ->
+            assertFalse("Ordinary prose was blocked: $screen", ZeroTapSafetyPolicy.isRestrictedScreen(screen))
         }
     }
 
@@ -43,19 +64,9 @@ class ZeroTapSafetyPolicyTest {
     @Test
     fun blocksMoneyTransfersWithdrawalsAndWalletFunding() {
         listOf(
-            "Send money",
-            "Transfer funds",
-            "Wire transfer",
-            "Withdraw",
-            "Withdrawal",
-            "Cash out",
-            "Add funds",
-            "Add money",
-            "Top up",
-            "Top-up wallet",
-            "Reload wallet",
-            "Recharge account",
-            "Deposit cash"
+            "Send money", "Transfer funds", "Wire transfer", "Withdraw",
+            "Withdrawal", "Cash out", "Add funds", "Add money", "Top up",
+            "Top-up wallet", "Reload wallet", "Recharge account", "Deposit cash"
         ).forEach { action ->
             assertTrue("Expected to block financial action: $action", ZeroTapSafetyPolicy.isRestrictedAction(action))
         }
@@ -72,13 +83,8 @@ class ZeroTapSafetyPolicyTest {
     @Test
     fun blocksBankAccountAndRoutingDetails() {
         listOf(
-            "bank_account_number",
-            "account_number",
-            "sort_code",
-            "routing_number",
-            "iban",
-            "swift_code",
-            "bic"
+            "bank_account_number", "account_number", "sort_code",
+            "routing_number", "iban", "swift_code", "bic"
         ).forEach { field ->
             assertTrue("Expected to block banking field: $field", ZeroTapSafetyPolicy.isRestrictedField(field))
         }

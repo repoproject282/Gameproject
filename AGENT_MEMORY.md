@@ -1469,3 +1469,13 @@
 - Updated the affected instrumentation tests to validate the current `PLANNING_SYSTEM_INSTRUCTION` contract instead of obsolete action-prompt/transfer-ledger wording; corrected assertions to match the current planner text.
 - This is a test-maintenance fix only; it does not alter app runtime behavior or the purchase/payment safety policy.
 - Re-run the full Android build and emulator smoke tests on `zerotap-ai`; do not claim validation until the new run completes. Physical Galaxy Z Fold 8 testing remains separate.
+
+
+## ZeroTap optional Groq API mode and current recovery — 2026-12-20
+- Added an optional, disabled-by-default Groq Chat Completions client using HttpURLConnection and the OpenAI-compatible messages format. Supported model choices are openai/gpt-oss-120b (default) and openai/gpt-oss-20b. API keys are stored only in app-private SharedPreferences and are never hardcoded, committed, or written to activity logs.
+- Restored the INTERNET permission for this explicitly configured optional mode while keeping RECORD_AUDIO removed. The existing API 33+ POST_NOTIFICATIONS runtime request and manifest permission remain in place.
+- Autonomous ask_chatgpt specialist actions use Groq only when the saved toggle is on and a nonblank key exists; otherwise the existing ChatGPT-app handoff remains the fallback. Direct ChatGPT requests from the floating panel also use Groq when configured, sending accessibility-visible text only; no screenshot is uploaded.
+- Groq 401, 429, timeout and network errors are surfaced in ZeroTap's activity/panel status rather than being silently swallowed. The task checkpoint is retained.
+- Tightened the safety tests: transaction action labels remain blocked, ordinary tip, plan and subscription prose does not classify a screen as checkout, and explicit multiword financial/checkout screens remain blocked. Corrected a case-sensitive planner test assertion.
+- Re-checked service stability work already present at this parent: own-package safety bypass, overlay widget reference restoration, safe view removal, touch/drag/long-press emergency stop, actual newline separators and YOUR TASK dynamic insertion are already implemented. Added a stale-capture cancellation path that restores the overlay before returning.
+- Validation is pending for the exact resulting branch head. A successful Android compile/emulator run is required before claiming the APK is verified; physical Galaxy Z Fold 8 behavior remains unverified.
