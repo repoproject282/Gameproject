@@ -17,14 +17,14 @@ import android.widget.TextView
  * Keeps the first view focused on the task while setup actions stay collapsed.
  */
 internal object ZeroTapUiStyle {
-    private const val BACKGROUND = 0xFF090D14.toInt()
-    private const val SURFACE = 0xFF121B28.toInt()
-    private const val SURFACE_RAISED = 0xFF172334.toInt()
-    private const val BORDER = 0xFF2A3A50.toInt()
+    private const val BACKGROUND = 0xFF080D16.toInt()
+    private const val SURFACE = 0xFF101B2A.toInt()
+    private const val SURFACE_RAISED = 0xFF16263A.toInt()
+    private const val BORDER = 0xFF30445D.toInt()
     private const val TEXT = 0xFFF1F5FB.toInt()
     private const val MUTED = 0xFF9AAAC0.toInt()
-    private const val BLUE = 0xFF2F79E8.toInt()
-    private const val BLUE_BORDER = 0xFF6599F1.toInt()
+    private const val BLUE = 0xFF1769D2.toInt()
+    private const val BLUE_BORDER = 0xFF63B8FF.toInt()
     private const val RED_SURFACE = 0xFF351D25.toInt()
     private const val RED_BORDER = 0xFF80404B.toInt()
     private const val RED_TEXT = 0xFFFFB8C0.toInt()
@@ -44,16 +44,19 @@ internal object ZeroTapUiStyle {
         val density = page.resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
 
-        page.setPadding(dp(22), dp(28), dp(22), dp(24))
+        val wideLayout = page.resources.configuration.screenWidthDp >= 600
+        val horizontalInset = if (wideLayout) 34 else 20
+        page.setPadding(dp(horizontalInset), dp(if (wideLayout) 30 else 22), dp(horizontalInset), dp(24))
         page.setBackgroundColor(BACKGROUND)
 
-        title.textSize = 30f
+        title.textSize = if (wideLayout) 34f else 30f
         title.setTextColor(TEXT)
         title.typeface = Typeface.create("sans-serif", Typeface.BOLD)
         title.letterSpacing = -0.02f
         title.setPadding(0, 0, 0, dp(5))
 
         status.textSize = 12f
+        status.minHeight = dp(34)
         status.setTextColor(0xFFB7D0F2.toInt())
         status.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         status.background = rounded(SURFACE_RAISED, BORDER, dp(12).toFloat())
@@ -89,15 +92,20 @@ internal object ZeroTapUiStyle {
         commandInput.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         commandInput.setPadding(dp(15), dp(14), dp(15), dp(14))
         commandInput.background = rounded(SURFACE, BORDER, dp(16).toFloat())
-        commandInput.minHeight = dp(112)
+        commandInput.minHeight = dp(if (wideLayout) 124 else 108)
+        commandInput.setSelectAllOnFocus(false)
+        commandInput.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         commandInput.setLineSpacing(dp(2).toFloat(), 1f)
 
         stylePrimaryButton(runButton, ::dp, BLUE, BLUE_BORDER, TEXT)
         stylePrimaryButton(stopButton, ::dp, RED_SURFACE, RED_BORDER, RED_TEXT)
-        runButton.minHeight = dp(54)
-        stopButton.minHeight = dp(48)
+        runButton.minHeight = dp(56)
+        runButton.contentDescription = "Start ZeroTap task"
+        stopButton.minHeight = dp(50)
+        stopButton.contentDescription = "Stop the current ZeroTap task immediately"
 
-        toolsToggle.minHeight = dp(46)
+        toolsToggle.minHeight = dp(48)
+        toolsToggle.contentDescription = "Show or hide model, project and accessibility setup"
         toolsToggle.setTextColor(0xFFC4D0E0.toInt())
         toolsToggle.textSize = 13f
         toolsToggle.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -112,7 +120,9 @@ internal object ZeroTapUiStyle {
         output.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         output.setPadding(dp(16), dp(15), dp(16), dp(15))
         output.background = rounded(SURFACE, BORDER, dp(16).toFloat())
-        output.minHeight = dp(120)
+        output.minHeight = dp(if (wideLayout) 150 else 132)
+        output.setLineSpacing(dp(3).toFloat(), 1.04f)
+        output.textIsSelectable = true
         resultScroll.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         resultScroll.clipToPadding = false
 
