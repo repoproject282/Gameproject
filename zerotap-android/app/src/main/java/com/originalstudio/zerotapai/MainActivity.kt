@@ -86,6 +86,7 @@ class MainActivity : Activity() {
     @Volatile private var turboVisionModel: TurboVisionModel? = null
     @Volatile private var visionPsy2Model: VisionPsy2Model? = null
     @Volatile private var modelBusy = false
+    private var notificationPermissionRequestPending = false
     private val aiExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentDocumentUri: Uri? = null
@@ -277,6 +278,14 @@ class MainActivity : Activity() {
         val resultScroll = ScrollView(this).apply {
             isFillViewport = true
             addView(output)
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> view.parent?.requestDisallowInterceptTouchEvent(true)
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL -> view.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+                false
+            }
         }
 
         page.addView(title)
@@ -329,11 +338,14 @@ class MainActivity : Activity() {
             status.text = "Offline • model update required"
         }
         val savedTurbo = File(File(filesDir, "zerotap"), "fastvlm-gpu.litertlm")
-        if (savedTurbo.exists() && savedTurbo.length() >= MIN_TURBO_MODEL_BYTES) loadTurboModel(savedTurbo)
+            .takeIf { it.exists() && it.length() >= MIN_TURBO_MODEL_BYTES }
         val savedVisionPsy2 = File(File(filesDir, "zerotap"), VISIONPSY2_MODEL_FILE)
         val savedVisionPsy2Projector = File(File(filesDir, "zerotap"), VISIONPSY2_PROJECTOR_FILE)
-        if (VisionPsy2Model.isSupported && savedVisionPsy2.exists() && savedVisionPsy2Projector.exists()) {
-            loadVisionPsy2Model(savedVisionPsy2, savedVisionPsy2Projector)
+        val hasSavedVisionPsy2 = VisionPsy2Model.isSupported && savedVisionPsy2.exists() && savedVisionPsy2Projector.exists()
+        if (hasSavedVisionPsy2) {
+            loadVisionPsy2Model(savedVisionPsy2, savedVisionPsy2Projector, savedTurbo)
+        } else if (savedTurbo != null) {
+            loadTurboModel(savedTurbo)
         }
         if (restoredTaskCheckpoint) {
             ZeroTapAccessibilityService.instance?.beginAutonomousRun(autonomousTask)
@@ -364,6 +376,19 @@ class MainActivity : Activity() {
     }
 
     private fun startAutonomousKeepAlive() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            !notificationPermissionRequestPending
+        ) {
+            notificationPermissionRequestPending = true
+            status.text = "Notification permission required"
+            output.text = "Allow notifications so Android can show ZeroTap's persistent running status and notification Stop action."
+            requestPermissions(
+                arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),
+                NOTIFICATION_PERMISSION_REQUEST
+            )
+        }
         try {
             val serviceIntent = Intent(this, AutonomousRunService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(serviceIntent)
@@ -375,6 +400,24 @@ class MainActivity : Activity() {
 
     private fun stopAutonomousKeepAlive() {
         try { stopService(Intent(this, AutonomousRunService::class.java)) } catch (_: Exception) { }
+    }
+
+    @Deprecated("Legacy permission callback retained for Android API compatibility")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != NOTIFICATION_PERMISSION_REQUEST) return
+        notificationPermissionRequestPending = false
+        val granted = grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            output.text = "Notifications enabled. ZeroTap's persistent running notification can be displayed."
+        } else {
+            status.text = "Notifications disabled"
+            output.text = "Android notification permission was denied. In-app and floating Stop controls remain available, but Android may hide the notification drawer entry and its Stop action until permission is enabled in Settings."
+        }
     }
 
     private fun stopAutonomousTaskByUser() {
@@ -489,16 +532,19 @@ class MainActivity : Activity() {
                 if (modelTemporary.length() < MIN_VISIONPSY2_MODEL_BYTES) throw IllegalArgumentException("The main VisionPsy2 file looks incomplete.")
                 if (projectorTemporary.length() < MIN_VISIONPSY2_PROJECTOR_BYTES) throw IllegalArgumentException("The VisionPsy2 mmproj file looks incomplete.")
 
-                val previous = visionPsy2Model
+                val previous = visionPsy2Model ?: VisionPsy2Model.active
                 visionPsy2Model = null
-                previous?.close()
+                try { previous?.cancelCurrentInference() } catch (_: Exception) { }
+                try { previous?.close() } catch (_: Exception) { }
                 val modelFile = File(directory, VISIONPSY2_MODEL_FILE)
                 val projectorFile = File(directory, VISIONPSY2_PROJECTOR_FILE)
                 if (modelFile.exists() && !modelFile.delete()) throw IllegalStateException("Could not replace the previous VisionPsy2 model.")
                 if (projectorFile.exists() && !projectorFile.delete()) throw IllegalStateException("Could not replace the previous VisionPsy2 projector.")
                 if (!modelTemporary.renameTo(modelFile)) { modelTemporary.copyTo(modelFile, overwrite = true); modelTemporary.delete() }
                 if (!projectorTemporary.renameTo(projectorFile)) { projectorTemporary.copyTo(projectorFile, overwrite = true); projectorTemporary.delete() }
-                loadVisionPsy2ModelOnWorker(modelFile, projectorFile)
+                val fallbackTurbo = File(directory, "fastvlm-gpu.litertlm")
+                    .takeIf { it.exists() && it.length() >= MIN_TURBO_MODEL_BYTES }
+                loadVisionPsy2ModelOnWorker(modelFile, projectorFile, fallbackTurbo)
             } catch (error: Exception) {
                 modelTemporary.delete()
                 projectorTemporary.delete()
@@ -510,27 +556,42 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun loadVisionPsy2Model(modelFile: File, projectorFile: File) {
+    private fun loadVisionPsy2Model(modelFile: File, projectorFile: File, fallbackTurboFile: File? = null) {
         if (!VisionPsy2Model.isSupported) return
-        aiExecutor.execute { loadVisionPsy2ModelOnWorker(modelFile, projectorFile) }
+        aiExecutor.execute { loadVisionPsy2ModelOnWorker(modelFile, projectorFile, fallbackTurboFile) }
     }
 
-    private fun loadVisionPsy2ModelOnWorker(modelFile: File, projectorFile: File) {
+    private fun loadVisionPsy2ModelOnWorker(modelFile: File, projectorFile: File, fallbackTurboFile: File? = null) {
         var candidate: VisionPsy2Model? = null
+        val previousVision = visionPsy2Model ?: VisionPsy2Model.active
+        visionPsy2Model = null
+        try { previousVision?.cancelCurrentInference() } catch (_: Exception) { }
+        try { previousVision?.close() } catch (_: Exception) { }
+        val previousTurbo = turboVisionModel ?: TurboVisionModel.active
+        turboVisionModel = null
+        try { previousTurbo?.close() } catch (_: Exception) { }
         try {
             candidate = VisionPsy2Model(applicationContext, modelFile, projectorFile).also { it.initialize() }
-            val previous = visionPsy2Model
             visionPsy2Model = candidate
-            previous?.close()
             runOnUiThread {
-                visionPsy2Status.text = "VisionPsy2 ready • local GGUF + projector"
-                output.text = "VisionPsy2 is ready for local screenshot understanding. Gemma remains the task planner and fallback."
+                visionPsy2Status.text = "VisionPsy2 ready • preferred local vision engine"
+                output.text = "VisionPsy2 is ready. Gemma remains the local task coordinator and vision fallback; Turbo is kept unloaded to avoid a second optional GPU model."
             }
         } catch (error: Exception) {
+            try { candidate?.cancelCurrentInference() } catch (_: Exception) { }
             try { candidate?.close() } catch (_: Exception) { }
-            runOnUiThread {
-                visionPsy2Status.text = "VisionPsy2 unavailable • Gemma fallback active"
-                output.text = "VisionPsy2 could not start: ${error.localizedMessage ?: "unknown error"}. Gemma remains available."
+            val turboFallback = fallbackTurboFile?.takeIf { it.exists() && it.length() >= MIN_TURBO_MODEL_BYTES }
+            if (turboFallback != null) {
+                runOnUiThread {
+                    visionPsy2Status.text = "VisionPsy2 unavailable • loading Turbo fallback"
+                    output.text = "VisionPsy2 could not start. Loading the saved Turbo model as the single optional vision engine."
+                }
+                loadTurboModelOnWorker(turboFallback)
+            } else {
+                runOnUiThread {
+                    visionPsy2Status.text = "VisionPsy2 unavailable • Gemma fallback active"
+                    output.text = "VisionPsy2 could not start: " + (error.localizedMessage ?: "unknown error") + ". Gemma remains available."
+                }
             }
         }
     }
@@ -565,21 +626,40 @@ class MainActivity : Activity() {
     }
 
     private fun loadTurboModel(modelFile: File) {
+        if (VisionPsy2Model.active != null) {
+            status.text = "VisionPsy2 active • Turbo kept unloaded"
+            output.text = "Turbo remains stored but unloaded so the optional GPU vision engines do not compete for memory."
+            return
+        }
         status.text = "Loading Turbo screen model…"
         aiExecutor.execute { loadTurboModelOnWorker(modelFile) }
     }
 
     private fun loadTurboModelOnWorker(modelFile: File) {
+        if (VisionPsy2Model.active != null) {
+            runOnUiThread {
+                status.text = "VisionPsy2 active • Turbo kept unloaded"
+                output.text = "FastVLM is stored but not loaded because VisionPsy2 already occupies the optional vision slot."
+            }
+            return
+        }
         var candidate: TurboVisionModel? = null
+        val previous = turboVisionModel ?: TurboVisionModel.active
+        turboVisionModel = null
+        try { previous?.close() } catch (_: Exception) { }
         try {
             candidate = TurboVisionModel(modelFile, File(cacheDir, "fastvlm-gpu")).also { it.initialize() }
-            val previous = turboVisionModel
             turboVisionModel = candidate
-            previous?.close()
-            runOnUiThread { status.text = "Turbo eyes ready • GPU"; output.text = "FastVLM is ready for faster local screen checks. Gemma remains responsible for task decisions." }
+            runOnUiThread {
+                status.text = "Turbo eyes ready • GPU"
+                output.text = "FastVLM is the single optional vision engine. Gemma remains responsible for task coordination and fallback."
+            }
         } catch (error: Exception) {
             try { candidate?.close() } catch (_: Exception) { }
-            runOnUiThread { status.text = "Turbo unavailable • Gemma fallback"; output.text = "FastVLM could not start: " + (error.localizedMessage ?: "unknown error") + ". ZeroTap will keep using Gemma." }
+            runOnUiThread {
+                status.text = "Turbo unavailable • Gemma fallback"
+                output.text = "FastVLM could not start: " + (error.localizedMessage ?: "unknown error") + ". ZeroTap will keep using Gemma."
+            }
         }
     }
 
@@ -1103,8 +1183,8 @@ class MainActivity : Activity() {
         autonomousInProgress = true
         ZeroTapAccessibilityService.instance?.beginAutonomousRun(autonomousTask)
         autonomousAwaitingSave = false
-        // GPT leads every run from the first observed Godot screen.
-        autonomousNeedsGptReview = true
+        // Preserve an explicit Gemini-first request; all other tasks retain GPT-first review.
+        autonomousNeedsGptReview = detectExplicitSpecialistDirective(task)?.actionType != "ask_gemini"
         autonomousLastAppliedChangeSummary = "Initial task handoff: inspect the current Godot project and choose the first concrete step."
         autonomousStartedAtMs = System.currentTimeMillis()
         autonomousActionGuard.reset()
@@ -1641,13 +1721,6 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun finishAutonomousTask(message: String) {
-        // Non-user completion signals are milestones only. The explicit Stop
-        // button is the sole path that clears the active task checkpoint.
-        autonomousActionGuard.reset()
-        continueAfterMilestone(message, "")
-    }
-
     private fun runCommand(raw: String) {
         val text = raw.trim()
         if (text.isEmpty()) return
@@ -1664,159 +1737,6 @@ class MainActivity : Activity() {
         val end = modelOutput.lastIndexOf('}')
         if (start < 0 || end <= start) throw IllegalArgumentException("The model did not return a valid action plan.")
         return modelOutput.substring(start, end + 1)
-    }
-
-    private fun executeModelPlan(plan: JSONObject) {
-        val actions = plan.optJSONArray("actions") ?: JSONArray()
-        val reply = plan.optString("reply", "").trim()
-        executeModelAction(actions, 0, reply, mutableListOf())
-    }
-
-    private fun executeModelAction(
-        actions: JSONArray,
-        index: Int,
-        reply: String,
-        results: MutableList<String>
-    ) {
-        if (index >= actions.length()) {
-            val parts = (listOf(reply) + results).filter { it.isNotBlank() }
-            output.text = parts.joinToString("\n\n").ifBlank { "Done." }
-            status.text = "Ready • Local AI"
-            return
-        }
-        val action = actions.optJSONObject(index)
-        if (action == null) {
-            executeModelAction(actions, index + 1, reply, results)
-            return
-        }
-        val service = ZeroTapAccessibilityService.instance
-        when (action.optString("type")) {
-            "open_app" -> {
-                results.add(openApp(action.optString("app")))
-                mainHandler.postDelayed({ executeModelAction(actions, index + 1, reply, results) }, 800)
-            }
-            "read_screen" -> {
-                results.add(service?.readVisibleText() ?: "Enable ZeroTap screen controls first.")
-                executeModelAction(actions, index + 1, reply, results)
-            }
-            "edit_open_file" -> {
-                prepareAiFileUpdate(action.optString("instruction"))
-            }
-            "ask_chatgpt" -> {
-                val prompt = action.optString("prompt")
-                if (service != null && prompt.isNotBlank()) {
-                    val selectedName = currentDocumentName?.takeIf { fileEditor.visibility == View.VISIBLE }
-                    val selectedSource = selectedName?.let { fileEditor.text.toString() }
-                    val completePrompt = buildString {
-                        append(prompt)
-                        if (selectedName != null && selectedSource != null) {
-                            append("\n\nThe user has this Godot project file open in ZeroTap: ")
-                            append(selectedName)
-                            append(". Treat this as the working file. Do not ask the user questions or request advice; make reasonable assumptions and provide the concrete change. ")
-                            append("Provide a targeted implementation and exact code changes.\n")
-                            append("<<<CURRENT_GODOT_FILE>>>\n")
-                            append(selectedSource.take(9000))
-                            if (selectedSource.length > 9000) append("\n[File excerpt truncated; do not assume omitted code.]")
-                            append("\n<<<END_CURRENT_GODOT_FILE>>>")
-                        }
-                    }
-                    status.text = "Sending your task to ChatGPT…"
-                    output.text = "ChatGPT is working on your request. ZeroTap will read its answer."
-                    service.delegateToChatGpt(completePrompt) { feedback ->
-                        val failed = feedback.startsWith("ZEROTAP_ERROR:")
-                        if (failed) {
-                            status.text = "ChatGPT needs attention"
-                            output.text = feedback
-                        } else if (currentDocumentUri != null && selectedName != null && fileEditor.visibility == View.VISIBLE) {
-                            prepareAiFileUpdate(
-                                "Implement the user's original request in $selectedName using ChatGPT's technical feedback below. " +
-                                    "Keep the change targeted, preserve unrelated behavior, and resolve the code concretely.\n\n" +
-                                    "CHATGPT FEEDBACK:\n" + feedback
-                            )
-                        } else {
-                            status.text = "ChatGPT feedback received"
-                            output.text = feedback
-                        }
-                    }
-                    return
-                } else {
-                    results.add("Enable ZeroTap screen controls and make sure ChatGPT is installed.")
-                    executeModelAction(actions, index + 1, reply, results)
-                }
-            }
-            "type_text" -> {
-                val value = action.optString("text")
-                results.add(if (value.isNotEmpty() && service?.typeIntoFocusedField(value) == true) {
-                    "Text entered into the focused field."
-                } else "I couldn't find a focused text field.")
-                executeModelAction(actions, index + 1, reply, results)
-            }
-            "describe_controls" -> {
-                results.add(service?.describeInteractiveControls()
-                    ?: "Enable ZeroTap screen controls to inspect app controls.")
-                executeModelAction(actions, index + 1, reply, results)
-            }
-            "tap_at" -> {
-                val x = action.optDouble("x", Double.NaN).toFloat()
-                val y = action.optDouble("y", Double.NaN).toFloat()
-                val ok = x.isFinite() && y.isFinite() && service?.tapAt(x, y) == true
-                results.add(if (ok) "Coordinate tap dispatched; verify the next screen." else "Coordinate tap rejected or failed.")
-                mainHandler.postDelayed({ executeModelAction(actions, index + 1, reply, results) }, 700)
-            }
-            "swipe" -> {
-                val sx = action.optDouble("start_x", Double.NaN).toFloat()
-                val sy = action.optDouble("start_y", Double.NaN).toFloat()
-                val ex = action.optDouble("end_x", Double.NaN).toFloat()
-                val ey = action.optDouble("end_y", Double.NaN).toFloat()
-                val duration = action.optLong("duration_ms", 350L).coerceIn(120L, 1200L)
-                val ok = listOf(sx, sy, ex, ey).all { it.isFinite() } &&
-                    service?.swipe(sx, sy, ex, ey, duration) == true
-                results.add(if (ok) "Swipe dispatched; verify the next screen." else "Swipe rejected or failed.")
-                mainHandler.postDelayed({ executeModelAction(actions, index + 1, reply, results) }, 700)
-            }
-            "tap_control" -> {
-                val label = action.optString("label")
-                val risky = Regex("save|delete|remove|send|submit|buy|purchase|confirm|install|uninstall", RegexOption.IGNORE_CASE)
-                    .containsMatchIn(label)
-                if (risky) {
-                    AlertDialog.Builder(this)
-                        .setTitle("Confirm tap")
-                        .setMessage("ZeroTap wants to tap “$label”. Continue?")
-                        .setNegativeButton("Cancel") { _, _ ->
-                            results.add("Skipped tapping $label.")
-                            executeModelAction(actions, index + 1, reply, results)
-                        }
-                        .setPositiveButton("Tap") { _, _ ->
-                            val ok = service?.clickVisibleText(label) == true
-                            results.add(if (ok) "Tapped $label." else "Couldn't find $label.")
-                            executeModelAction(actions, index + 1, reply, results)
-                        }
-                        .show()
-                } else {
-                    val ok = label.isNotBlank() && service?.clickVisibleText(label) == true
-                    results.add(if (ok) "Tapped $label." else "Couldn't find $label.")
-                    executeModelAction(actions, index + 1, reply, results)
-                }
-            }
-            "go_back" -> {
-                val ok = service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) == true
-                results.add(if (ok) "Went back." else "Enable ZeroTap screen controls first.")
-                executeModelAction(actions, index + 1, reply, results)
-            }
-            "go_home" -> {
-                val ok = service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) == true
-                results.add(if (ok) "Went home." else "Enable ZeroTap screen controls first.")
-                executeModelAction(actions, index + 1, reply, results)
-            }
-            "respond" -> {
-                results.add(action.optString("text"))
-                executeModelAction(actions, index + 1, reply, results)
-            }
-            else -> {
-                results.add("I skipped an action I don't support.")
-                executeModelAction(actions, index + 1, reply, results)
-            }
-        }
     }
 
     /**
@@ -1963,11 +1883,9 @@ class MainActivity : Activity() {
             .create()
         dialog.setOnCancelListener {
             if (autonomousInProgress && !autonomousAwaitingSave) {
-                {
-                    autonomousLastSpecialistReply = "The proposed file edit was dismissed. Nothing was saved; continue with a safe alternative."
-                    persistAutonomousCheckpoint()
-                    scheduleAutonomousRetry(autonomousLastSpecialistReply, 1200L)
-                }
+                autonomousLastSpecialistReply = "The proposed file edit was dismissed. Nothing was saved; continue with a safe alternative."
+                persistAutonomousCheckpoint()
+                scheduleAutonomousRetry(autonomousLastSpecialistReply, 1200L)
             }
         }
         dialog.show()
@@ -2046,7 +1964,7 @@ class MainActivity : Activity() {
             persistAutonomousCheckpoint()
         } else {
             val modelToClose = localModel
-            val visionToClose = visionPsy2Model
+            val visionToClose = visionPsy2Model ?: VisionPsy2Model.active
             val turboToClose = turboVisionModel
             localModel = null
             visionPsy2Model = null
@@ -2054,6 +1972,7 @@ class MainActivity : Activity() {
             if (modelToClose != null || visionToClose != null || turboToClose != null) {
                 aiExecutor.execute {
                     try { modelToClose?.close() } catch (_: Exception) { }
+                    try { visionToClose?.cancelCurrentInference() } catch (_: Exception) { }
                     try { visionToClose?.close() } catch (_: Exception) { }
                     try { turboToClose?.close() } catch (_: Exception) { }
                 }
@@ -2087,6 +2006,7 @@ class MainActivity : Activity() {
         private const val MODEL_OPEN_REQUEST = 4104
         private const val TURBO_MODEL_OPEN_REQUEST = 4105
         private const val PROJECT_FOLDER_OPEN_REQUEST = 4106
+        private const val NOTIFICATION_PERMISSION_REQUEST = 4109
         private const val VISIONPSY2_MODEL_OPEN_REQUEST = 4107
         private const val VISIONPSY2_MODEL_FILE = "VisionPsy2-850M-q4_k_m-imat.gguf"
         private const val VISIONPSY2_PROJECTOR_FILE = "mmproj-VisionPsy2-850M-q8.gguf"
