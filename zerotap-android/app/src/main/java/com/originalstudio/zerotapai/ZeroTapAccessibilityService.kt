@@ -2512,6 +2512,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return true
     }
 
+    /** Package owning the currently active application accessibility window. */
+    internal fun activeVisualPackage(): String? {
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+                it.isActive
+        }?.root ?: rootInActiveWindow ?: return null
+        return try {
+            root.packageName?.toString()
+        } finally {
+            root.recycle()
+        }
+    }
+
     /** Current visual-agent action gate. Disarmed by Stop, interruption and teardown. */
     fun areVisualActionsStopped(): Boolean = visualActionsStopped.get()
 
@@ -2522,6 +2535,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     internal fun isVisualCaptureAllowed(): Boolean = !isForegroundScreenRestricted()
 
     sealed class VisualTapResult {
+        data object Dispatched : VisualTapResult()
         data object Completed : VisualTapResult()
         data object Cancelled : VisualTapResult()
         data object Stopped : VisualTapResult()
@@ -2619,7 +2633,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             false
         }
 
-        if (!accepted) {
+        if (accepted) {
+            // This event means Android accepted the gesture request, not that
+            // the gesture completed or that Godot rendered the expected result.
+            callback(VisualTapResult.Dispatched)
+        } else {
             callback(
                 VisualTapResult.Failed("Android rejected the gesture dispatch.")
             )
