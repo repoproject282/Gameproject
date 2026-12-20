@@ -1103,8 +1103,9 @@ class MainActivity : Activity() {
         autonomousInProgress = true
         ZeroTapAccessibilityService.instance?.beginAutonomousRun(autonomousTask)
         autonomousAwaitingSave = false
-        autonomousNeedsGptReview = false
-        autonomousLastAppliedChangeSummary = ""
+        // GPT leads every run from the first observed Godot screen.
+        autonomousNeedsGptReview = true
+        autonomousLastAppliedChangeSummary = "Initial task handoff: inspect the current Godot project and choose the first concrete step."
         autonomousStartedAtMs = System.currentTimeMillis()
         autonomousActionGuard.reset()
         autonomousRetryDelayMs = 1500L
@@ -1325,20 +1326,28 @@ class MainActivity : Activity() {
     }
 
     private fun planAutonomousNextStep(screenDescription: String) {
-        // Every approved Godot source-file save must be reviewed by GPT using
-        // the freshly observed post-save Godot screen before another change.
+        // GPT is consulted after the initial observation and after every
+        // meaningful UI/editor action. The local model only translates GPT's
+        // latest recommendation into one safe, supported phone action.
         if (autonomousNeedsGptReview) {
             autonomousNeedsGptReview = false
+            persistAutonomousCheckpoint()
             val prompt = buildGodotIterationReviewPrompt(
                 task = autonomousTask,
-                fileName = currentDocumentName ?: "Godot project file",
-                changeSummary = autonomousLastAppliedChangeSummary,
+                fileName = currentDocumentRelativePath ?: currentDocumentName ?: "Current Godot editor state",
+                changeSummary = buildString {
+                    append(autonomousLastAppliedChangeSummary)
+                    if (autonomousLastSpecialistReply.isNotBlank()) {
+                        if (isNotEmpty()) append("\n")
+                        append("Latest ZeroTap action result: ").append(autonomousLastSpecialistReply)
+                    }
+                }.ifBlank { "Initial observation: no Godot action has been performed yet." },
                 previousRecommendation = autonomousLastSpecialistGuidance,
                 observedScreen = screenDescription
             )
             val forcedReview = JSONObject()
                 .put("done", false)
-                .put("reply", "The Godot change was saved. Sending the observed result to ChatGPT for review and the next improvement.")
+                .put("reply", "Sending the latest Godot screen and action result to ChatGPT for the next instruction.")
                 .put("actions", JSONArray().put(
                     JSONObject().put("type", "ask_chatgpt").put("prompt", prompt)
                 ))
@@ -1400,6 +1409,12 @@ class MainActivity : Activity() {
             return
         }
         val type = action.optString("type")
+        // After GPT gives the instruction, send the result of this operation
+        // and a fresh screen observation back to GPT before another operation.
+        if (type != "ask_chatgpt" && type != "ask_gemini" && type != "respond") {
+            autonomousNeedsGptReview = true
+            persistAutonomousCheckpoint()
+        }
         logZeroTapActivity("Next action: $type")
         val argument = when (type) {
             "open_app" -> action.optString("app")
@@ -1469,7 +1484,8 @@ class MainActivity : Activity() {
             "open_app" -> {
                 val appName = action.optString("app").trim()
                 logZeroTapActivity("Opening app: $appName")
-                val opened = service?.openAppByLabel(appName) == true
+                val alreadyForeground = service?.isAppInForeground(appName) == true
+                val opened = alreadyForeground || service?.openAppByLabel(appName) == true
                 if (!opened || service == null) {
                     autonomousLastSpecialistReply = "Could not launch an installed app matching $appName. No taps or other actions were attempted."
                     logZeroTapActivity(autonomousLastSpecialistReply)

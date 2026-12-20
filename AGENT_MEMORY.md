@@ -1362,3 +1362,12 @@
 - Expanded the planner prompt with the executor's exact supported action names and argument shapes. It explicitly forbids inventing unsupported file-creation/shell actions, requires app foreground verification after launch, and requires evidence before claiming scenes or assets exist.
 - Current app-side project file support still opens existing files and edits a selected text file; no autonomous new-file creation tool has been added yet. Android CI is required to validate this change; no physical Fold 8 claim.
 - Parent `zerotap-ai` HEAD: 4b00a736de3e975fa10e7ce27fdfea06fd5555ed.
+
+
+## ZeroTap GPT-led observe / act / report loop — 2026-12-20
+- The autonomous task now requests GPT guidance immediately after its first live screen observation, not only after a file save or an explicit specialist directive.
+- After every non-specialist action (including app switching, tap, swipe, typing, project-file open/edit, wait, and control inspection), the next cycle captures a fresh screen and sends the latest action result to ChatGPT before another operation is selected. ChatGPT is the technical lead; the local Gemma planner is instructed to act only as the phone operator translating GPT's latest instruction into one supported action.
+- The loop continues to use Android accessibility gestures and visible UI controls as the primary Godot navigation method. A launch request is not considered progress until foreground verification and a fresh screen observation.
+- Existing safety policy remains the final gate: purchase/payment/checkout/subscription and financial actions are blocked; consequential file actions retain confirmation. User Stop remains authoritative.
+- Android build/test and physical Fold 8 validation are pending for this iteration.
+- Parent `zerotap-ai` HEAD: 383559b600be5861436eb40ebd96307c9943ac56.

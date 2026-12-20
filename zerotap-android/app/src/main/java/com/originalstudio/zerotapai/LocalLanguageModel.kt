@@ -201,13 +201,16 @@ internal fun buildBoundedPlannerMessage(
     val projectLimit = if (compact) 350 else 900
     val sourcePreviewLimit = if (compact) 0 else 700
 
+    append("ROLE: ChatGPT is the sole development lead and decides what ZeroTap should build, change, or verify. ")
+    append("You are the on-device operator, not an independent project architect. Translate GPT's latest instruction into exactly one supported screen action. ")
+    append("Do not invent features, redesign the project, or choose unrelated improvements. If GPT's instruction is ambiguous or missing, ask ChatGPT for a precise next action.\n\n")
     append("ACTIVE USER GOAL (preserve across app switches and iterations):\n")
     append(compactPlannerText(task, taskLimit)).append("\n\n")
     append("AUTONOMOUS STEP: ").append(stepNumber).append("\n")
     append("FRESH CURRENT SCREEN OBSERVATION:\n")
     append(compactPlannerText(screenDescription, screenLimit)).append("\n\n")
     if (latestAssistantReply.isNotBlank()) {
-        append("LATEST GPT/GEMINI GUIDANCE AND ACTION RESULT (follow the guidance unless fresh evidence makes it unsafe/impossible):\n")
+        append("LATEST GPT GUIDANCE AND ACTION RESULT (this is the controlling instruction; follow it unless fresh evidence or safety policy makes it impossible):\n")
         append(compactPlannerText(latestAssistantReply, guidanceLimit)).append("\n\n")
     }
     if (!projectFilesSummary.isNullOrBlank()) {
@@ -320,9 +323,9 @@ internal fun enforceExplicitSpecialistHandoff(
 }
 
 /**
- * Build the mandatory GPT feedback message after a Godot source-file change
- * has been approved and saved. The current Godot screen is supplied as
- * evidence; the reviewer must not assume that saving means runtime success.
+ * Build the recurring GPT feedback message for the ZeroTap development loop.
+ * It is sent after the initial observation and after each meaningful action;
+ * the reviewer must judge fresh evidence rather than assume an action worked.
  */
 internal fun buildGodotIterationReviewPrompt(
     task: String,
@@ -335,14 +338,15 @@ internal fun buildGodotIterationReviewPrompt(
     append("ORIGINAL USER GOAL:\n").append(task.take(2500)).append("\n\n")
     append("YOUR PREVIOUS RECOMMENDATION (preserve and explicitly address it):\n")
     append(previousRecommendation.take(9000).ifBlank { "No previous recommendation was captured." }).append("\n\n")
-    append("CHANGE JUST SAVED:\n")
-    append("File: ").append(fileName).append("\n")
-    append(changeSummary.take(3000).ifBlank { "A targeted Godot file change was saved." }).append("\n\n")
-    append("FRESH GODOT SCREEN OBSERVATION AFTER THE SAVE:\n")
-    append(observedScreen.take(9000)).append("\n\n")
-    append("Review the actual evidence. State what appears to have worked, what is not yet verified, and any visible errors or regressions. ")
-    append("Do not assume the Godot runtime reloaded the saved file or that a feature works merely because the file was written. ")
-    append("Give ZeroTap exactly one next concrete action, with the exact project-relative file path and implementation/verification instructions where possible. ZeroTap will follow your recommendation and report the outcome back to you. ")
+    append("LATEST ZERO TAP ACTION / RESULT:\\n")
+    append("Current project file or editor context: ").append(fileName).append("\\n")
+    append(changeSummary.take(5000).ifBlank { "Initial observation; no action has been performed yet." }).append("\\n\\n")
+    append("FRESH GODOT SCREEN OBSERVATION:\\n")
+    append(observedScreen.take(9000)).append("\\n\\n")
+    append("Review the actual evidence. State what visibly changed, what failed, what remains unverified, and whether the next step should use Godot's visible controls. ")
+    append("Never assume a tap, swipe, text entry, file save, import, scene launch, or animation worked without fresh evidence. ")
+    append("You are the sole technical lead. Give ZeroTap exactly one next concrete instruction. Prefer ordinary Godot UI operations through screen taps, swipes, scrolling and typing; use exact visible control labels or precise screen coordinates only when justified by the screenshot. ")
+    append("If code or assets are needed, name the exact existing project path or the new resource to create using Godot's UI, then describe one bounded operation and its verification. ZeroTap will execute it and report the result back to you. ")
     append("Prefer one focused feature/change per iteration, with exact file and implementation guidance where possible. ")
     append("Do not ask the user for advice or repeat questions answered above. ")
     append("If the current iteration is genuinely complete, say so and explain the evidence; otherwise recommend the next step. ")
