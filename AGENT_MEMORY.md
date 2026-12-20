@@ -1315,3 +1315,9 @@
 - Added Android instrumentation regression coverage for these actions and screens, plus a negative case confirming an ordinary project-file transfer remains allowed.
 - This supplements the existing purchase, checkout, subscription and card-detail restrictions. It is source/test coverage only; no physical Samsung device validation is claimed.
 - Parent zerotap-ai HEAD: 5380f70258b5f75efe74d55ecb70bab5cd07ccd6.
+
+
+## ZeroTap banking-field regex follow-up — 2026-12-20
+- Emulator run 50602159204 compiled both APK variants successfully and ran 66 instrumentation tests; 65 passed and `blocksBankAccountAndRoutingDetails` failed because `bank_account_number` was not fully matched by the initial compound-field regex.
+- Corrected the field pattern so `bank account number` and `bank_account_number` are both recognised. The parent change's other five safety-policy tests passed; full suite remains unapproved until the next exact-head run completes successfully.
+- Parent `zerotap-ai` HEAD: ba26e3fe327636ce0b29e4d12c571f50479b4f46.
