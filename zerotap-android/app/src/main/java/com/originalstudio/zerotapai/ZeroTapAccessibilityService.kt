@@ -911,19 +911,15 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             ).find(request)?.groupValues?.getOrNull(1)?.trim()?.trim('"', '\'', '“', '”')
 
             if (!directMessage.isNullOrBlank()) {
-                if (!runGroqDirectRequest(directMessage, generation)) {
-                    panelResult?.text = "Opening ChatGPT and sending: $directMessage"
-                    startChatGptTask(directMessage, generation = generation)
-                }
+                panelResult?.text = "Opening ChatGPT and sending: $directMessage"
+                startChatGptTask(directMessage, generation = generation)
             } else {
                 val prompt = buildString {
                     append("Please carry out this user instruction using the current conversation context: ")
                     append(request)
                     append("\n\nYou are assisting through ZeroTap on Android. Proceed autonomously with sensible assumptions; do not ask the user for advice or choices. For Godot work, provide concrete targeted changes and the exact next action. If code changes are appropriate, provide a complete patch or replacement section.")
                 }
-                if (!runGroqDirectRequest(prompt, generation)) {
-                    analyseScreenThenAskChatGpt(prompt, generation = generation)
-                }
+                analyseScreenThenAskChatGpt(prompt, generation = generation)
             }
             return
         }
