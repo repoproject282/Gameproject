@@ -17,7 +17,6 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\border\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\bbook\s+now\b|\breserve\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\bget\s+premium\b|\bget\s+membership\b""", RegexOption.IGNORE_CASE),
-        Regex("""\border\s+now\b|\bbook\s+now\b|\breserve\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpay\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\bplace\s+order\b""", RegexOption.IGNORE_CASE),
         Regex("""\bconfirm\s+order\b""", RegexOption.IGNORE_CASE),
