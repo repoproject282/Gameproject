@@ -54,7 +54,7 @@ internal object ZeroTapSafetyPolicy {
         // Coordinate taps have no target label, so standalone purchase buttons must block the whole screen.
         Regex("""(?im)^\s*(buy|purchase|subscribe|pay|order)\s*$""", RegexOption.IGNORE_CASE),
         Regex("""\b(order\s+now|book\s+now|reserve\s+now)\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
+        Regex("""(?im)^\s*checkout\s*$""", RegexOption.IGNORE_CASE),
         Regex("""\b(buy|purchase)\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(subscribe\s+now|free\s+trial)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bdonate\s+now\b""", RegexOption.IGNORE_CASE),
