@@ -82,4 +82,42 @@ func _ready():
         assertTrue(GodotProjectWriter.containsActionBlocks(reply))
         assertTrue(GodotProjectWriter.parseActions(reply).isEmpty())
     }
+    @Test
+    fun parserRecognizesReportOnlyRepliesWithoutFileActions() {
+        val reply = """
+            ---REPORT---
+            Scene: CityMap
+            Buildings: 6
+            Files modified: None.
+            ---ENDREPORT---
+        """.trimIndent()
+        assertEquals(
+            listOf(GodotProjectWriter.Action.Report("Scene: CityMap\nBuildings: 6\nFiles modified: None.")),
+            GodotProjectWriter.parseActions(reply)
+        )
+        assertTrue(GodotProjectWriter.containsActionBlocks(reply))
+    }
+
+    @Test
+    fun incompleteReportIsNotAcceptedAsACompleteReport() {
+        val reply = """
+            ---REPORT---
+            Scene: CityMap
+        """.trimIndent()
+        assertTrue(GodotProjectWriter.containsActionBlocks(reply))
+        assertTrue(GodotProjectWriter.parseActions(reply).isEmpty())
+    }
+
+    @Test
+    fun incompleteFileBlockIsDetectedEvenWhenAnotherFileBlockIsComplete() {
+        val reply = """
+            ---FILE: scripts/first.gd---
+            extends Node
+            ---ENDFILE---
+            ---FILE: scripts/second.gd---
+            extends Node
+        """.trimIndent()
+        assertTrue(GodotProjectWriter.hasIncompleteFileBlock(reply))
+    }
+
 }

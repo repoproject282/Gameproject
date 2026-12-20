@@ -21,9 +21,12 @@ internal object GodotProjectWriter {
         data class Delete(val path: String) : Action()
         data class List(val path: String) : Action()
         data class Read(val path: String) : Action()
+        data class Report(val contents: String) : Action()
     }
 
     private val fileStartPattern = Regex("""^---FILE:[ \t]*(.*?)---$""")
+    private val reportStartPattern = Regex("""^---REPORT---$""")
+    private val reportEndMarker = "---ENDREPORT---"
     private val actionLinePattern = Regex("""^---(RENAME|DELETE|LIST|READ):[ \t]*(.*?)---$""")
 
     /**
@@ -51,11 +54,18 @@ internal object GodotProjectWriter {
     fun containsActionBlocks(reply: String): Boolean =
         reply.lineSequence().any { rawLine ->
             val marker = normalizeActionMarkerLine(rawLine)
-            fileStartPattern.matches(marker) || actionLinePattern.matches(marker)
+            fileStartPattern.matches(marker) || reportStartPattern.matches(marker) || actionLinePattern.matches(marker)
         }
 
     fun writeReply(context: Context, treeUri: Uri, reply: String): GodotProjectWriteResult? {
         val actions = parseActions(reply)
+        if (hasIncompleteFileBlock(reply)) {
+            throw IllegalArgumentException("At least one FILE block is incomplete. No files were written.")
+        }
+        val writePaths = actions.filterIsInstance<Action.Write>().map { it.path.trim().replace('\\\\', '/').lowercase(Locale.ROOT) }
+        if (writePaths.size != writePaths.distinct().size) {
+            throw IllegalArgumentException("The reply contains duplicate FILE targets. No files were written.")
+        }
         if (actions.isEmpty()) return null
         val root = DocumentFile.fromTreeUri(context, treeUri)
             ?: throw IllegalStateException("The selected Godot project folder is no longer available.")
@@ -174,6 +184,20 @@ internal object GodotProjectWriter {
     internal fun parseBlocks(reply: String): List<FileBlock> =
         parseActions(reply).filterIsInstance<Action.Write>().map { FileBlock(it.path, it.contents) }
 
+    internal fun hasIncompleteFileBlock(reply: String): Boolean {
+        val lines = reply.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+        var index = 0
+        while (index < lines.size) {
+            if (fileStartPattern.matches(normalizeActionMarkerLine(lines[index]))) {
+                index++
+                while (index < lines.size && normalizeActionMarkerLine(lines[index]) != "---ENDFILE---") index++
+                if (index >= lines.size) return true
+            }
+            index++
+        }
+        return false
+    }
+
     internal fun parseActions(reply: String): List<Action> {
         val lines = reply.replace("\r\n", "\n").replace('\r', '\n').split('\n')
         val actions = mutableListOf<Action>()
@@ -193,6 +217,18 @@ internal object GodotProjectWriter {
                     actions.add(Action.Write(path, lines.subList(contentStart, index).joinToString("\n")))
                 }
                 index++ // Skip ENDFILE.
+                continue
+            }
+
+            if (reportStartPattern.matches(marker)) {
+                val contentStart = index + 1
+                index = contentStart
+                while (index < lines.size && normalizeActionMarkerLine(lines[index]) != reportEndMarker) {
+                    index++
+                }
+                if (index >= lines.size) break
+                actions.add(Action.Report(lines.subList(contentStart, index).joinToString("\n").trim()))
+                index++
                 continue
             }
 
