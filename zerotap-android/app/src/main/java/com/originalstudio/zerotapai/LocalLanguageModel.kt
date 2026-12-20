@@ -195,11 +195,13 @@ internal fun buildBoundedPlannerMessage(
     projectFilesSummary: String? = null,
     compact: Boolean = false
 ): String = buildString {
-    val taskLimit = if (compact) 1400 else 2400
-    val screenLimit = if (compact) 750 else 1800
-    val guidanceLimit = if (compact) 1800 else 3500
-    val projectLimit = if (compact) 350 else 900
-    val sourcePreviewLimit = if (compact) 0 else 700
+    // Keep the complete instruction handoff in GPT; the local model only
+    // needs a compact action-selection snapshot to stay inside LiteRT limits.
+    val taskLimit = if (compact) 900 else 1500
+    val screenLimit = if (compact) 600 else 1200
+    val guidanceLimit = if (compact) 1100 else 1800
+    val projectLimit = if (compact) 250 else 300
+    val sourcePreviewLimit = if (compact) 0 else 300
 
     append("ROLE: ChatGPT is the sole development lead and decides what ZeroTap should build, change, or verify. ")
     append("You are the on-device operator, not an independent project architect. Translate GPT's latest instruction into exactly one supported screen action. ")

@@ -1371,3 +1371,9 @@
 - Existing safety policy remains the final gate: purchase/payment/checkout/subscription and financial actions are blocked; consequential file actions retain confirmation. User Stop remains authoritative.
 - Android build/test and physical Fold 8 validation are pending for this iteration.
 - Parent `zerotap-ai` HEAD: 383559b600be5861436eb40ebd96307c9943ac56.
+
+
+## ZeroTap bounded operator prompt correction — 2026-12-20
+- CI on parent `5087ee5d6919c917e80a911430fbc557516c6166` compiled the APK, but the Android emulator suite found one failure: `plannerPromptIsBoundedAndPreservesImportantContextEnds` exceeded its 8,000-character assertion after the GPT-lead role instructions were added.
+- Reduced only the on-device operator snapshot budgets (normal: task 1,500, screen 1,200, GPT guidance 1,800, project index 300, source preview 300; compact retry: 900/600/1,100/250/0). The full user task and larger current evidence continue to be sent to ChatGPT through the specialist handoff. This keeps the local prompt bounded while preserving head/tail compaction.
+- Re-run all emulator tests on the new commit before treating the GPT-led loop as validated.
