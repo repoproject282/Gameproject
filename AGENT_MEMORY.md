@@ -1387,3 +1387,5 @@
 - Parent `zerotap-ai` HEAD: 8b5d78c071d75f5a067b2ae3a8f7860b658b0c05.
 
 - Follow-up source review corrected newline escaping in the text-only report so section labels and appended GPT context are separated by actual line breaks. This is included in the same fallback validation sequence.
+
+- Final validation target for this screen-report fallback is commit `53eed6b2f34dfa75a0a46dab41995f08140506d6`; the preceding run was cancelled during Android SDK setup and did not compile or execute tests for this change. Do not report it as tested until a workflow run targets this final code.
