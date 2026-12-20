@@ -122,7 +122,7 @@ internal object ZeroTapUiStyle {
         output.background = rounded(SURFACE, BORDER, dp(16).toFloat())
         output.minHeight = dp(if (wideLayout) 150 else 132)
         output.setLineSpacing(dp(3).toFloat(), 1.04f)
-        output.textIsSelectable = true
+        output.setTextIsSelectable(true)
         resultScroll.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         resultScroll.clipToPadding = false
 
