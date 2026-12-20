@@ -2193,12 +2193,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      */
     fun captureCurrentScreenDescription(onComplete: (String) -> Unit) {
         val model = LocalLanguageModel.active
-        if (model == null && VisionPsy2Model.active == null && TurboVisionModel.active == null) {
-            onComplete("SCREEN_OBSERVATION_ERROR: No local vision model is loaded.")
-            return
-        }
+        val hasLocalVision = model != null || VisionPsy2Model.active != null || TurboVisionModel.active != null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            onComplete("SCREEN_OBSERVATION_ERROR: Android 11 or newer is required for local screen capture."); return
+            val visibleText = readVisibleText()
+            val controls = describeInteractiveControls()
+            if (visibleText.startsWith("SAFETY_BLOCKED:") || controls.startsWith("SAFETY_BLOCKED:")) {
+                onComplete("SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected. No screen content was returned.")
+            } else {
+                onComplete(
+                    "TEXT_ONLY_SCREEN_OBSERVATION (Android 10/API 29; screenshot API unavailable).\\n" +
+                        "VISIBLE ACCESSIBILITY TEXT:\\n" + visibleText.take(6000) +
+                        "\\n\\nVISIBLE CONTROLS:\\n" + controls.take(5000) +
+                        "\\n\\nLIMITATION: No screenshot or pixel-level visual confirmation is available on this Android version."
+                )
+            }
+            return
         }
         if (visionBusy) { onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running."); return }
         val generation = automationGate.currentGeneration()
@@ -2273,6 +2282,45 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         (source.width * scale).toInt().coerceAtLeast(1),
                         (source.height * scale).toInt().coerceAtLeast(1), true) else source
                     if (prepared !== source) source.recycle()
+
+                    // Free mode uses bundled on-device ML Kit OCR when no local
+                    // vision model is installed. The screenshot stays on-device;
+                    // ChatGPT receives only the resulting text and explicit limits.
+                    if (!hasLocalVision) {
+                        textRecognizer.process(InputImage.fromBitmap(prepared, 0))
+                            .addOnSuccessListener { ocr ->
+                                val visibleText = readVisibleText()
+                                val controls = describeInteractiveControls()
+                                val report = if (visibleText.startsWith("SAFETY_BLOCKED:") ||
+                                    controls.startsWith("SAFETY_BLOCKED:")
+                                ) {
+                                    "SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected during OCR. No screen content was returned."
+                                } else {
+                                    buildString {
+                                        append("OCR_ONLY_SCREEN_OBSERVATION (fresh screenshot captured and analysed locally; image was not sent to ChatGPT).\\n")
+                                        append("OCR TEXT:\\n").append(ocr.text.take(7000)).append("\\n\\n")
+                                        append("ACCESSIBILITY TEXT:\\n").append(visibleText.take(5000)).append("\\n\\n")
+                                        append("VISIBLE CONTROLS:\\n").append(controls.take(4000)).append("\\n\\n")
+                                        append("LIMITATION: OCR is not pixel-level visual understanding. It cannot verify 3D geometry, material appearance, colours, lighting, shader output, or whether the city looks larger. Do not claim visual success from this report.")
+                                    }
+                                }
+                                mainHandler.post {
+                                    visionBusy = false
+                                    restoreOverlay()
+                                    onComplete(report)
+                                }
+                            }
+                            .addOnFailureListener { error ->
+                                mainHandler.post {
+                                    visionBusy = false
+                                    restoreOverlay()
+                                    onComplete("SCREEN_OBSERVATION_ERROR: On-device OCR failed: ${error.localizedMessage ?: "unknown error"}. No visual result was verified.")
+                                }
+                            }
+                            .addOnCompleteListener { prepared.recycle() }
+                        return
+                    }
+
                     val bytes = ByteArrayOutputStream().use { output ->
                         if (!prepared.compress(Bitmap.CompressFormat.JPEG, 86, output)) throw IllegalStateException("Could not encode the screen image.")
                         output.toByteArray()
