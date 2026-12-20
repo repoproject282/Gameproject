@@ -41,7 +41,13 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\btotal\s+due\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpayment[\s_-]+method\b""", RegexOption.IGNORE_CASE),
         Regex("""\bsubmit\s+payment\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bconfirm\s+payment\b""", RegexOption.IGNORE_CASE)
+        Regex("""\bconfirm\s+payment\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(send|transfer|wire)\s+(money|funds|cash|payment)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(bank|wire)\s+transfer\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(withdraw(al)?|cash\s+out)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(add|deposit)\s+(money|funds|cash)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(top[\s-]?up|reload\s+(wallet|balance)|recharge\s+(wallet|account|balance))\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(bank[\s_-]+account|account[\s_-]+number|sort[\s_-]+code|routing[\s_-]+number|iban|swift[\s_-]?(code)?|bic)\b""", RegexOption.IGNORE_CASE)
     )
 
     private val restrictedScreenPatterns = listOf(

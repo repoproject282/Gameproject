@@ -1308,3 +1308,10 @@
 ## ZeroTap Sentinel follow-up compile fix — 2026-12-20
 - CI run `50560191265` reached Kotlin compilation and reported one remaining ARGB colour assignment in `ZeroTapSentinelView.kt` (line 102 at that revision). A full scan found three remaining `Paint.color` hex literals; all three now explicitly call `.toInt()` in commit `208a6cb70039ab1056fd0af34a086ca437a6fa95`.
 - Previous CI attempt was cancelled while intermediate commits were arriving; run `50560191265` failed due to the remaining colour assignment. Rebuild latest branch HEAD before considering this compile fix validated. Do not treat old APK artifacts as current.
+
+
+## ZeroTap financial-action safety expansion — 2026-12-20
+- Extended the fail-closed ZeroTap policy to block money/funds/cash transfers, bank and wire transfers, withdrawals/cash-outs, wallet top-ups/reloads/recharges, and common banking identifiers/fields (bank account, account number, sort code, routing number, IBAN, SWIFT and BIC).
+- Added Android instrumentation regression coverage for these actions and screens, plus a negative case confirming an ordinary project-file transfer remains allowed.
+- This supplements the existing purchase, checkout, subscription and card-detail restrictions. It is source/test coverage only; no physical Samsung device validation is claimed.
+- Parent zerotap-ai HEAD: 5380f70258b5f75efe74d55ecb70bab5cd07ccd6.

@@ -41,9 +41,54 @@ class ZeroTapSafetyPolicyTest {
     }
 
     @Test
+    fun blocksMoneyTransfersWithdrawalsAndWalletFunding() {
+        listOf(
+            "Send money",
+            "Transfer funds",
+            "Wire transfer",
+            "Withdraw",
+            "Withdrawal",
+            "Cash out",
+            "Add funds",
+            "Add money",
+            "Top up",
+            "Top-up wallet",
+            "Reload wallet",
+            "Recharge account",
+            "Deposit cash"
+        ).forEach { action ->
+            assertTrue("Expected to block financial action: $action", ZeroTapSafetyPolicy.isRestrictedAction(action))
+        }
+        listOf(
+            "Bank transfer\nContinue",
+            "Wallet balance\nTop up",
+            "Cash withdrawal\nConfirm",
+            "Send money\nContinue"
+        ).forEach { screen ->
+            assertTrue("Expected to block financial screen: $screen", ZeroTapSafetyPolicy.isRestrictedScreen(screen))
+        }
+    }
+
+    @Test
+    fun blocksBankAccountAndRoutingDetails() {
+        listOf(
+            "bank_account_number",
+            "account_number",
+            "sort_code",
+            "routing_number",
+            "iban",
+            "swift_code",
+            "bic"
+        ).forEach { field ->
+            assertTrue("Expected to block banking field: $field", ZeroTapSafetyPolicy.isRestrictedField(field))
+        }
+    }
+
+    @Test
     fun allowsOrdinaryAppActionsAndFields() {
         assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Open Godot"))
         assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Save project"))
+        assertFalse(ZeroTapSafetyPolicy.isRestrictedAction("Transfer the project file"))
         assertFalse(ZeroTapSafetyPolicy.isRestrictedScreen("Settings\nAccessibility\nDisplay"))
         assertFalse(ZeroTapSafetyPolicy.isRestrictedField("project_name"))
     }
