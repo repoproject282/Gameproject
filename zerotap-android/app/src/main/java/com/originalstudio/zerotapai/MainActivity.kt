@@ -1708,13 +1708,15 @@ class MainActivity : Activity() {
                                 systemPrompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT,
                                 userMessage = handoffPrompt
                             )
+                            val fileWriteStatus = if (response.isSuccess) {
+                                writeGodotBlocksFromGroqReply(response.content.orEmpty())
+                            } else null
                             runOnUiThread {
                                 modelBusy = false
                                 if (!autonomousInProgress) return@runOnUiThread
                                 if (response.isSuccess) {
                                     logZeroTapActivity("Groq API response received")
                                     val reply = response.content.orEmpty()
-                                    val fileWriteStatus = writeGodotBlocksFromGroqReply(reply)
                                     if (fileWriteStatus != null) logZeroTapActivity(fileWriteStatus)
                                     callback(if (fileWriteStatus == null) reply else "$reply\n\n$fileWriteStatus")
                                 } else {
@@ -1956,12 +1958,14 @@ class MainActivity : Activity() {
                 systemPrompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT,
                 userMessage = prompt
             )
+            val fileWriteStatus = if (response.isSuccess) {
+                writeGodotBlocksFromGroqReply(response.content.orEmpty())
+            } else null
             runOnUiThread {
                 modelBusy = false
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (response.isSuccess) {
                     val reply = response.content.orEmpty()
-                    val fileWriteStatus = writeGodotBlocksFromGroqReply(reply)
                     status.text = "Ready • Groq API"
                     output.text = if (fileWriteStatus == null) reply else "$reply\n\n$fileWriteStatus"
                     if (fileWriteStatus != null) logZeroTapActivity(fileWriteStatus)
