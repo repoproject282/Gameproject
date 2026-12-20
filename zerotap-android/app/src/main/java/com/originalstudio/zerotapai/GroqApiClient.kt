@@ -38,11 +38,15 @@ Give clear, practical, targeted guidance. Prefer one concrete next action at a t
 For Godot changes, identify exact existing file paths and bounded edits. Require fresh runtime evidence after saves or imports. Never direct ZeroTap to buy, subscribe, checkout, pay, donate, transfer money, enter payment details, or authorize spending.
 Do not ask the user to repeat information already supplied. Return a concise, self-contained response that ZeroTap can preserve as the latest specialist guidance.
 
-When creating or changing project files, target Godot 4 syntax and conventions (for example @export, config_version=5 in project.godot, and [gd_scene format=3] in scene files). For a multi-file project implementation, output every complete file using exactly this format:
+When asked to act on Godot project files, use Godot 4 syntax only: config_version=5; [gd_scene format=3]; BoxMesh (never CubeMesh); @export; put every [sub_resource] block before every [node] block; put parent="." inside the [node ...] header; use quoted string IDs in SubResource("..."); use numeric Transform3D(...) values; do not put # comments in .tscn files; never put id="..." inside a [node] header.
+For a file-management task, output ONLY raw action blocks in the requested order, with no tutorials, prose, Markdown fences, or extra explanation:
 ---FILE: ProjectName/path/to/file.ext---
 complete UTF-8 file contents
 ---ENDFILE---
-Use one block per file, with paths relative to the selected project folder and beginning with the project directory name. Do not put Markdown fences, commentary, or placeholders inside file blocks. Never truncate a file or claim a file was written unless ZeroTap confirms the write. For ordinary questions or single-step advice, respond normally rather than inventing file blocks.
+---RENAME: ProjectName/path/old_name.ext -> new_name.ext---
+---DELETE: ProjectName/path/to/file_or_folder---
+---LIST: ProjectName/optional/subfolder---
+Use one action per block. FILE paths are relative to the selected GodotProjects SAF folder and must begin with the project directory name. RENAME changes the filename in the same parent folder only; its target is a filename, not a path. DELETE must never target the GodotProjects root. LIST names a project folder or subfolder and lists its direct children. Explicitly include a .txt suffix only when the actual legacy .txt file is intended. Never invent existing paths: use the supplied read-only project file inventory. Do not emit incomplete blocks or claim a change happened; ZeroTap reports actual results. For ordinary non-file questions, respond normally rather than inventing action blocks.
 """
 
     fun complete(

@@ -8,38 +8,33 @@ import java.util.Locale
 internal data class GodotProjectWriteResult(
     val summary: String,
     val filesWritten: Int,
-    val projects: List<String>
+    val projects: List<String>,
+    val details: List<String> = emptyList()
 )
 
-/**
- * Writes complete Godot source-file blocks into the user-authorized SAF tree.
- * All paths are validated before the first document is created or overwritten.
- */
+/** Executes ordered, path-validated Godot file actions against the user-authorized SAF tree. */
 internal object GodotProjectWriter {
     internal data class FileBlock(val path: String, val contents: String)
+    internal sealed class Action {
+        data class Write(val path: String, val contents: String) : Action()
+        data class Rename(val path: String, val newName: String) : Action()
+        data class Delete(val path: String) : Action()
+        data class List(val path: String) : Action()
+    }
 
-    private val blockPattern = Regex(
-        """(?ms)^---FILE:\s*(.*?)---\r?\n(.*?)\r?\n?---ENDFILE---\s*(?:\r?\n|$)"""
+    private val actionPattern = Regex(
+        """(?ms)^---FILE:\s*(.*?)---\r?\n(.*?)\r?\n?---ENDFILE---\s*(?:\r?\n|$)|^---(RENAME|DELETE|LIST):\s*(.*?)---\s*(?:\r?\n|$)"""
     )
 
-    fun containsFileBlocks(reply: String): Boolean =
-        reply.contains("---FILE:", ignoreCase = false)
+    fun containsFileBlocks(reply: String): Boolean = containsActionBlocks(reply)
+
+    fun containsActionBlocks(reply: String): Boolean =
+        reply.contains("---FILE:") || reply.contains("---RENAME:") ||
+            reply.contains("---DELETE:") || reply.contains("---LIST:")
 
     fun writeReply(context: Context, treeUri: Uri, reply: String): GodotProjectWriteResult? {
-        val blocks = parseBlocks(reply)
-        if (blocks.isEmpty()) return null
-
-        val validated = blocks.map { block ->
-            val normalized = normalizeSafePath(block.path)
-                ?: throw IllegalArgumentException("Rejected unsafe project path: ${block.path.take(120)}")
-            block.copy(path = normalized)
-        }
-        val duplicatePaths = validated.groupBy { it.path.lowercase(Locale.ROOT) }
-            .filterValues { it.size > 1 }.keys
-        if (duplicatePaths.isNotEmpty()) {
-            throw IllegalArgumentException("The reply contains duplicate file paths: ${duplicatePaths.joinToString()}")
-        }
-
+        val actions = parseActions(reply)
+        if (actions.isEmpty()) return null
         val root = DocumentFile.fromTreeUri(context, treeUri)
             ?: throw IllegalStateException("The selected Godot project folder is no longer available.")
         if (!root.isDirectory || !root.canWrite()) {
@@ -47,60 +42,164 @@ internal object GodotProjectWriter {
         }
 
         val projects = linkedSetOf<String>()
+        val errors = mutableListOf<String>()
+        val details = mutableListOf<String>()
         var created = 0
         var overwritten = 0
-        for (block in validated) {
-            val segments = block.path.split("/")
-            projects.add(segments.first())
-            var directory = root
-            for (segment in segments.dropLast(1)) {
-                val existing = directory.findFile(segment)
-                directory = when {
-                    existing == null -> directory.createDirectory(segment)
-                        ?: throw IllegalStateException("Could not create folder: $segment")
-                    existing.isDirectory -> existing
-                    else -> throw IllegalStateException("A file already occupies folder path: $segment")
-                }
-            }
+        var renamed = 0
+        var deleted = 0
+        var listed = 0
+        var filesWritten = 0
 
-            val fileName = segments.last()
-            val existing = directory.findFile(fileName)
-            val target = when {
-                existing == null -> {
-                    created++
-                    directory.createFile("text/plain", fileName)
-                        ?: throw IllegalStateException("Could not create file: $fileName")
+        for ((index, action) in actions.withIndex()) {
+            try {
+                when (action) {
+                    is Action.Write -> {
+                        val path = normalizeSafePath(action.path, allowProjectRoot = false)
+                            ?: throw IllegalArgumentException("Rejected unsafe FILE path: ${action.path.take(120)}")
+                        val segments = path.split("/")
+                        projects.add(segments.first())
+                        val parent = ensureParentFolders(root, segments.dropLast(1))
+                        val fileName = segments.last()
+                        val existing = parent.findFile(fileName)
+                        val target = if (existing != null) {
+                            if (existing.isDirectory) throw IllegalStateException("A folder already occupies ${path}.")
+                            overwritten++
+                            existing
+                        } else {
+                            val made = parent.createFile("application/octet-stream", fileName)
+                                ?: throw IllegalStateException("Could not create file: $fileName")
+                            if (made.name != fileName && !made.renameTo(fileName)) {
+                                throw IllegalStateException("Android changed the new filename to '${made.name}' and rename failed for '$fileName'.")
+                            }
+                            if (made.name != fileName) {
+                                throw IllegalStateException("Android did not preserve the exact filename '$fileName' (actual: '${made.name}').")
+                            }
+                            created++
+                            made
+                        }
+                        context.contentResolver.openOutputStream(target.uri, "wt")
+                            ?.bufferedWriter(Charsets.UTF_8)?.use { it.write(action.contents) }
+                            ?: throw IllegalStateException("Could not open $path for writing.")
+                        filesWritten++
+                    }
+                    is Action.Rename -> {
+                        val path = normalizeSafePath(action.path, allowProjectRoot = false)
+                            ?: throw IllegalArgumentException("Rejected unsafe RENAME source path: ${action.path.take(120)}")
+                        val newName = validateSingleName(action.newName)
+                            ?: throw IllegalArgumentException("Rejected unsafe RENAME target name.")
+                        val segments = path.split("/")
+                        projects.add(segments.first())
+                        val parent = findDirectory(root, segments.dropLast(1))
+                            ?: throw IllegalStateException("Rename source folder does not exist.")
+                        val sourceName = segments.last()
+                        val source = parent.findFile(sourceName)
+                            ?: throw IllegalStateException("Rename source not found: $path")
+                        if (parent.findFile(newName) != null) {
+                            throw IllegalStateException("Rename target already exists: ${segments.dropLast(1).plus(newName).joinToString("/")}")
+                        }
+                        if (!source.renameTo(newName) || source.name != newName) {
+                            throw IllegalStateException("Document provider could not rename '$sourceName' to '$newName'.")
+                        }
+                        renamed++
+                    }
+                    is Action.Delete -> {
+                        val path = normalizeSafePath(action.path, allowProjectRoot = false)
+                            ?: throw IllegalArgumentException("Rejected unsafe DELETE path: ${action.path.take(120)}")
+                        val segments = path.split("/")
+                        projects.add(segments.first())
+                        val parent = findDirectory(root, segments.dropLast(1))
+                            ?: throw IllegalStateException("Delete parent folder does not exist.")
+                        val target = parent.findFile(segments.last())
+                            ?: throw IllegalStateException("Delete target not found: $path")
+                        if (!target.delete()) throw IllegalStateException("Document provider refused to delete: $path")
+                        deleted++
+                    }
+                    is Action.List -> {
+                        val path = normalizeSafePath(action.path, allowProjectRoot = true)
+                            ?: throw IllegalArgumentException("Rejected unsafe LIST path: ${action.path.take(120)}")
+                        val segments = path.split("/")
+                        projects.add(segments.first())
+                        val directory = findDirectory(root, segments)
+                            ?: throw IllegalStateException("List folder not found: $path")
+                        val names = directory.listFiles().mapNotNull { it.name }.sorted()
+                        details.add("LIST $path: " + if (names.isEmpty()) "(empty)" else names.joinToString(", "))
+                        listed++
+                    }
                 }
-                existing.isDirectory -> throw IllegalStateException("A folder already occupies file path: ${block.path}")
-                else -> {
-                    overwritten++
-                    existing
-                }
+            } catch (error: Exception) {
+                errors.add("Action ${index + 1}: ${error.localizedMessage ?: error.javaClass.simpleName}")
             }
-            context.contentResolver.openOutputStream(target.uri, "wt")?.bufferedWriter(Charsets.UTF_8)?.use {
-                it.write(block.contents)
-            } ?: throw IllegalStateException("Could not open ${block.path} for writing.")
         }
 
-        val projectName = projects.singleOrNull()
-        val action = if (created > 0 && overwritten == 0) "Created"
-            else if (created == 0 && overwritten > 0) "Updated"
-            else "Wrote"
-        val subject = projectName ?: projects.joinToString(", ")
-        val summary = "$action $subject (${validated.size} files)"
-        return GodotProjectWriteResult(summary, validated.size, projects.toList())
+        val project = projects.singleOrNull() ?: projects.joinToString(", ").ifBlank { "project folder" }
+        val summary = "Created $created, updated $overwritten, renamed $renamed, deleted $deleted" +
+            (if (listed > 0) ", listed $listed" else "") + " in $project"
+        val allDetails = details + errors.map { "ERROR: $it" }
+        return GodotProjectWriteResult(summary, filesWritten, projects.toList(), allDetails)
     }
 
     internal fun parseBlocks(reply: String): List<FileBlock> =
-        blockPattern.findAll(reply).map { match ->
-            FileBlock(match.groupValues[1].trim(), match.groupValues[2])
+        parseActions(reply).filterIsInstance<Action.Write>().map { FileBlock(it.path, it.contents) }
+
+    internal fun parseActions(reply: String): List<Action> =
+        actionPattern.findAll(reply).mapNotNull { match ->
+            if (match.groupValues[1].isNotEmpty()) {
+                Action.Write(match.groupValues[1].trim(), match.groupValues[2])
+            } else {
+                val kind = match.groupValues[3]
+                val value = match.groupValues[4].trim()
+                when (kind) {
+                    "RENAME" -> {
+                        val separator = value.indexOf("->")
+                        if (separator < 0) null else Action.Rename(
+                            value.substring(0, separator).trim(),
+                            value.substring(separator + 2).trim()
+                        )
+                    }
+                    "DELETE" -> Action.Delete(value)
+                    "LIST" -> Action.List(value)
+                    else -> null
+                }
+            }
         }.toList()
 
-    internal fun normalizeSafePath(rawPath: String): String? {
+    private fun ensureParentFolders(root: DocumentFile, folders: List<String>): DocumentFile {
+        var current = root
+        for (segment in folders) {
+            val existing = current.findFile(segment)
+            current = when {
+                existing == null -> current.createDirectory(segment)
+                    ?: throw IllegalStateException("Could not create folder: $segment")
+                existing.isDirectory -> existing
+                else -> throw IllegalStateException("A file already occupies folder path: $segment")
+            }
+        }
+        return current
+    }
+
+    private fun findDirectory(root: DocumentFile, folders: List<String>): DocumentFile? {
+        var current = root
+        for (segment in folders) {
+            val child = current.findFile(segment) ?: return null
+            if (!child.isDirectory) return null
+            current = child
+        }
+        return current
+    }
+
+    private fun validateSingleName(raw: String): String? {
+        val name = raw.trim()
+        if (name.isBlank() || name == "." || name == ".." || name.contains('/') ||
+            name.contains('\\') || name.contains(':') || name.any { it.code < 32 }) return null
+        return name
+    }
+
+    internal fun normalizeSafePath(rawPath: String, allowProjectRoot: Boolean = false): String? {
         val path = rawPath.trim().replace('\\', '/')
         if (path.isBlank() || path.startsWith("/") || path.startsWith("\\\\")) return null
         val segments = path.split("/")
-        if (segments.size < 2 || segments.any {
+        if ((!allowProjectRoot && segments.size < 2) || segments.isEmpty() || segments.any {
                 it.isBlank() || it == "." || it == ".." || it.contains(':') ||
                     it.any { char -> char.code < 32 }
             }) return null

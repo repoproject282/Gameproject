@@ -1709,7 +1709,7 @@ class MainActivity : Activity() {
                                 apiKey = groqApiKey,
                                 model = groqModel,
                                 systemPrompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT,
-                                userMessage = handoffPrompt
+                                userMessage = handoffPrompt + buildGroqProjectContext(handoffPrompt)
                             )
                             val fileWriteStatus = if (response.isSuccess) {
                                 writeGodotBlocksFromGroqReply(response.content.orEmpty())
@@ -1925,26 +1925,55 @@ class MainActivity : Activity() {
         runBasicCommand(text)
     }
 
-    /**
-     * Automatically applies Groq's complete Godot file blocks to the saved SAF tree.
-     * A missing folder is reported explicitly; ordinary Groq replies are untouched.
-     */
+    /** Executes ordered Groq file actions and returns the ACTIVITY summary plus exact LIST results/errors. */
     private fun writeGodotBlocksFromGroqReply(reply: String): String? {
-        if (!GodotProjectWriter.containsFileBlocks(reply)) return null
+        if (!GodotProjectWriter.containsActionBlocks(reply)) return null
         val folderPreferences = getSharedPreferences(AUTONOMOUS_PREFS, MODE_PRIVATE)
         val savedTree = projectTreeUri ?: (
             folderPreferences.getString(KEY_GODOT_PROJECTS_TREE_URI, null)
                 ?: folderPreferences.getString(KEY_PROJECT_FOLDER_URI, null)
             )?.let { Uri.parse(it) }
         if (savedTree == null) {
-            return "Godot files were returned, but no writable project folder is selected. Tap Choose Godot project folder first."
+            return "Godot file actions were returned, but no writable project folder is selected. Tap Choose Godot project folder first."
         }
         return try {
             val result = GodotProjectWriter.writeReply(this, savedTree, reply)
-                ?: return "Groq included a FILE marker, but no complete ---FILE--- / ---ENDFILE--- blocks were found."
-            result.summary
+                ?: return "Groq returned action markers, but no complete supported action blocks were found."
+            (listOf(result.summary) + result.details).joinToString("\n")
         } catch (error: Exception) {
-            "Godot project write failed: " + (error.localizedMessage ?: error.javaClass.simpleName)
+            "Godot project file manager failed: " + (error.localizedMessage ?: error.javaClass.simpleName)
+        }
+    }
+
+    /** Supplies Groq with a read-only inventory for the named project, or the sole project. */
+    private fun buildGroqProjectContext(task: String): String {
+        val root = projectRootDocumentUri() ?: return ""
+        val tree = projectTreeUri ?: return ""
+        return try {
+            val rootEntries = queryProjectDirectory(root)
+            val projects = rootEntries.filter { it.isDirectory }
+            val selected = projects.firstOrNull { task.contains(it.name, ignoreCase = true) }
+                ?: projects.singleOrNull()
+                ?: return ""
+            val pending = java.util.ArrayDeque<Pair<Uri, String>>()
+            val visited = mutableSetOf<String>()
+            val paths = mutableListOf<String>()
+            pending.add(selected.uri to selected.name)
+            while (pending.isNotEmpty() && paths.size < 100) {
+                val (directoryUri, prefix) = pending.removeFirst()
+                val id = DocumentsContract.getDocumentId(directoryUri)
+                if (!visited.add(id)) continue
+                for (entry in queryProjectDirectory(directoryUri)) {
+                    val relative = "$prefix/${entry.name}"
+                    if (entry.isDirectory) pending.add(entry.uri to relative)
+                    else paths.add(relative)
+                    if (paths.size >= 100) break
+                }
+            }
+            "READ-ONLY GODOT PROJECT INVENTORY (exact existing relative paths; do not infer other paths):\n" +
+                if (paths.isEmpty()) "${selected.name}/ (empty project folder)" else paths.sorted().joinToString("\n")
+        } catch (error: Exception) {
+            "READ-ONLY GODOT PROJECT INVENTORY unavailable: ${error.localizedMessage ?: "document provider error"}"
         }
     }
 
@@ -1962,7 +1991,7 @@ class MainActivity : Activity() {
                 apiKey = apiKey,
                 model = model,
                 systemPrompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT,
-                userMessage = prompt
+                userMessage = prompt + buildGroqProjectContext(prompt)
             )
             val fileWriteStatus = if (response.isSuccess) {
                 writeGodotBlocksFromGroqReply(response.content.orEmpty())
