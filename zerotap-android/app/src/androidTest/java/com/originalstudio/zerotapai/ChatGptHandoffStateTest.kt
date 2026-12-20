@@ -73,6 +73,39 @@ class ChatGptHandoffStateTest {
     }
 
     @Test
+    fun appScreenContextIdentifiesAnyForegroundAppWithoutAssumingGodot() {
+        val context = formatAppScreenContext(
+            appLabel = "Settings",
+            packageName = "com.android.settings",
+            windowTitle = "App info",
+            windowType = "APPLICATION",
+            rootClassName = "android.widget.FrameLayout",
+            isActive = true,
+            isFocused = true
+        )
+        assertTrue(context.contains("App: Settings"))
+        assertTrue(context.contains("Package: com.android.settings"))
+        assertTrue(context.contains("Active window: App info"))
+        assertFalse(context.contains("Godot"))
+        assertTrue(
+            includeAppScreenContext(context, "Visible controls: Back, Search")
+                .contains("Visible controls: Back, Search")
+        )
+    }
+
+    @Test
+    fun appOnlyNavigationDoesNotRequireASelectedGodotProjectFolder() {
+        assertFalse(
+            taskNeedsGodotProjectFolder(
+                "Find the StarterCity project row in Godot Project Manager, tap it, and wait for the editor."
+            )
+        )
+        assertFalse(taskNeedsGodotProjectFolder("Open Settings and inspect the current screen."))
+        assertTrue(taskNeedsGodotProjectFolder("Fix superhero flight movement in the Godot game."))
+        assertTrue(taskNeedsGodotProjectFolder("Read scenes/city_map.tscn"))
+    }
+
+    @Test
     fun replyExtractionDoesNotAcceptAReplyWhenPromptBoundaryIsMissing() {
         assertTrue(
             extractFreshChatGptReplyLines(
