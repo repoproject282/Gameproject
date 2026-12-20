@@ -1551,3 +1551,13 @@
 - Added smoke assertions for READ parsing, unsafe/cache path rejection, log configuration insertion/idempotence, preservation of existing debug settings, and the Groq READ/logging prompt contract.
 - Source implementation commit: 12b9c103a90e52228b17393a062b665dfdba87c8. Smoke-test commit: aa3c500478732af4ba2a99873d39c04bb0a636b3. CI compilation/emulator tests/APK artifact and physical Samsung Galaxy Z Fold 8 validation are not yet confirmed.
 - Repository governance: only zerotap-ai was updated; main remains 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
+
+
+## ZeroTap ChatGPT handoff verification hardening — 2026-12-20
+
+- Narrowed restricted-screen matching so ordinary prose containing words such as “buy”, “pay”, or “order” is not treated as a purchase screen; standalone purchase controls and explicit checkout/payment phrases remain blocked. Added ordinary-prose regression cases.
+- ChatGPT reply collection now excludes editable accessibility nodes and their descendants, preventing composer drafts/descriptions from becoming reply text or prompt boundaries.
+- Submission is accepted only when the composer is empty, or when no composer is exposed and a generation indicator is present. A visible non-empty draft is never accepted as sent merely because a generation label exists.
+- Added bounded resend behavior: retry only when the full normalized original prompt remains in the composer and no generation indicator is present; stop after five send attempts and report an explicit error without reading a reply or applying project changes.
+- Added regression coverage for visible-draft rejection and exact-prompt-only retry eligibility. Latest source/test commit: 940b22950b48f6e43dd315d59f7b9cb15fb3eb4c. CI run 317 was queued at the time of this note; successful compilation, test execution, APK artifact availability, and physical-device behavior are not yet verified.
+- Repository governance: changes remain on fix/zerotap-chatgpt-handoff-state, based on zerotap-ai; main was not modified. User-facing PR operation is not required.
