@@ -1517,3 +1517,13 @@
 - Corrected Groq key masking order: set singleLine first, then reapply PasswordTransformationMethod; the saved key is still loaded from app-private preferences.
 - Added emulator smoke tests for explicit GPT requests, unknown free-text routing, disabled/blank-key fallback and preservation of built-in commands.
 - Code/test commits: 1e60cc557a90c4c6a44221719e657236c760e51e and cc01ebad9191c72f46bee3d4f3db5e8a6692c418. Android CI and updated APK artifact are pending; do not claim the new behavior is verified until the workflow completes. Physical Galaxy Z Fold 8 validation remains outstanding.
+
+
+## ZeroTap Godot 4 multi-file SAF project writer — 2026-12-20
+
+- Added `GodotProjectWriter.kt` using `DocumentFile.fromTreeUri` and the persisted `godot_projects_tree_uri` / `KEY_PROJECT_FOLDER_URI` tree permission. It parses complete `---FILE: ...---` / `---ENDFILE---` blocks, validates every path before writing, rejects absolute/traversal/malformed paths and duplicate destinations, creates missing project/subfolders, and writes UTF-8 using `openOutputStream(uri, "wt")` to create or overwrite files.
+- Added AndroidX DocumentFile dependency. Groq's system prompt now explicitly requires Godot 4 syntax (including `@export`, `config_version=5`, and `[gd_scene format=3]`) and complete file blocks without Markdown fences inside blocks when a multi-file implementation is requested.
+- Both direct Groq requests and autonomous Groq specialist replies now process file blocks on the Groq worker thread. Successful writes and failures are reported in ACTIVITY; if no saved writable folder exists, ZeroTap instructs the user to tap **Choose Godot project folder** first. Generated source contents are not dumped into ACTIVITY.
+- Added emulator smoke assertions for multi-file parsing, path traversal/absolute-path rejection, and the Godot 4 Groq output contract.
+- Source commits: `fb67ee99d20bbaa3865a0aa385535d184c6fd58e`, `0448d7a473059d11dc1df1fdc162f2f49334e562`, `ff78c019e1cd6a53b7a92c9c59ba28299ebb0268`, `f13c3fd75db22fe65009f7e3c6930b6b4cf43027`, `f2ce02fa88f74cf7ba6aaf9b47e5cd60fd7ff1f4`, `c976c5a9981796c3d80cfea64954068614fed834`, `809ff958d6f9faa73dfc879426b80da82e5c2c33`, `6627c51dd28f9b87e4cdeaad9a84a10f8c6693f6`.
+- CI must be checked against the final documentation-updated branch head before claiming compilation, emulator tests, or APK artifact success. Physical Galaxy Z Fold 8 validation remains outstanding.
