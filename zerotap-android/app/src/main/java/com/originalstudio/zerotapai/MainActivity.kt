@@ -2053,7 +2053,7 @@ class MainActivity : Activity() {
             append("""9. For an explicitly requested UI action, return exactly one ---DEVICE_ACTION--- block with one JSON object: {"type":"tap_control","label":"exact visible control text"}. Choose an exact label from the current visible controls. Do not invent labels or coordinates. ZeroTap captures a fresh screen after each tap and asks you to verify the result. If no action is needed or the goal is complete, return one REPORT block.
 """)
         }
-        val returnedToProjectApp = service.returnToLastExternalApp()        val returnedToProjectApp = service.returnToLastExternalApp()
+        val returnedToProjectApp = service.returnToLastExternalApp()
         mainHandler.postDelayed({
             if (!autonomousInProgress) return@postDelayed
             service.captureCurrentScreenDescription { screen ->
