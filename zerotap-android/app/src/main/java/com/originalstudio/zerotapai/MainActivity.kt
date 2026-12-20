@@ -1968,8 +1968,12 @@ class MainActivity : Activity() {
                     val reply = response.content.orEmpty()
                     status.text = "Ready • Groq API"
                     output.text = if (fileWriteStatus == null) reply else "$reply\n\n$fileWriteStatus"
-                    if (fileWriteStatus != null) logZeroTapActivity(fileWriteStatus)
-                    logZeroTapActivity("Groq reply: $reply")
+                    if (fileWriteStatus != null) {
+                        logZeroTapActivity(fileWriteStatus)
+                        logZeroTapActivity("Groq reply included generated Godot project files.")
+                    } else {
+                        logZeroTapActivity("Groq reply: $reply")
+                    }
                 } else {
                     val message = "Groq API request failed: " +
                         (response.errorMessage ?: "Unknown API error.")
