@@ -349,6 +349,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun isRestrictedScreenOrAction(root: AccessibilityNodeInfo?, actionLabel: String = ""): Boolean {
+        // ZeroTap's own UI is never a purchase surface, even if task text mentions payment terms.
+        if (root?.packageName?.toString()?.equals(packageName, ignoreCase = true) == true) return false
         if (ZeroTapSafetyPolicy.isRestrictedAction(actionLabel)) return true
         if (root == null) return false
         val visibleText = StringBuilder()
