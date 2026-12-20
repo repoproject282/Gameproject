@@ -1592,6 +1592,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     /** Finds an unlabeled clickable Send sibling to the right of the populated composer. */
     private fun findChatGptSendSibling(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val editor = findEditableNode(root) ?: return null
+        if (editor.text.isNullOrBlank()) {
+            editor.recycle()
+            return null
+        }
         val parent = editor.parent
         val editorBounds = Rect()
         editor.getBoundsInScreen(editorBounds)
@@ -1827,9 +1831,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val lines = collectChatGptLines(root)
             val snapshot = lines.joinToString("\n").take(18000)
             val lower = snapshot.lowercase()
-            val generating = lower.contains("stop generating") ||
-                lower.contains("stop response") || lower.contains("stop streaming") ||
-                lower.contains("cancel response") || Regex("""\bstop\b""").containsMatchIn(lower)
+            val generating = lines.any { line ->
+                line.trim().equals("stop", true) ||
+                    line.trim().equals("stop generating", true) ||
+                    line.trim().equals("stop response", true) ||
+                    line.trim().equals("stop streaming", true) ||
+                    line.trim().equals("cancel response", true)
+            }
             val composer = findEditableNode(root)
             val composerText = composer?.text?.toString().orEmpty()
             composer?.recycle()
