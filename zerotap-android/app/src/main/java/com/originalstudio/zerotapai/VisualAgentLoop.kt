@@ -110,16 +110,27 @@ class VisualAgentLoop(
 
         service.dispatchVisualTap(x, y) { tapResult ->
             val action = Action.Tap(tapResult)
-            if (tapResult == ZeroTapAccessibilityService.VisualTapResult.Completed) {
-                // The gesture completed, but the engine/visual result is still unknown.
-                AccessibilityScreenshotCapture.capture(
-                    service,
-                    callbackExecutor
-                ) { observation ->
-                    callback(TurnReport(turnId, action, observation))
+            when (tapResult) {
+                ZeroTapAccessibilityService.VisualTapResult.Dispatched -> {
+                    // Android accepted the tap request. This is not completion
+                    // and is not evidence of a Godot/editor visual result.
+                    callbackExecutor.execute {
+                        callback(TurnReport(turnId, action, null))
+                    }
                 }
-            } else {
-                callbackExecutor.execute {
+
+                ZeroTapAccessibilityService.VisualTapResult.Completed -> {
+                    // The gesture completed. Now collect a fresh frame; its
+                    // foregroundPackage identifies which app was actually seen.
+                    AccessibilityScreenshotCapture.capture(
+                        service,
+                        callbackExecutor
+                    ) { observation ->
+                        callback(TurnReport(turnId, action, observation))
+                    }
+                }
+
+                else -> callbackExecutor.execute {
                     callback(TurnReport(turnId, action, null))
                 }
             }
