@@ -1980,9 +1980,9 @@ class MainActivity : Activity() {
             append("3. After receiving READ results, return only targeted FILE blocks in the form ---FILE: relative/path---, complete UTF-8 file contents, then ---ENDFILE---. Do not include res:// in paths.\n")
             append("4. Never return DELETE or RENAME actions. Do not modify project.godot renderer settings or unrelated files. Preserve Forward Mobile / Vulkan. Keep changes limited to the requested feature. Binary .glb and .bin assets are not readable as text; do not request READ for them.\n")
             append("5. Do not claim a build, runtime result or visual result succeeded unless the supplied evidence proves it.\n")
-            append("6. ZeroTap applies complete FILE blocks directly to the selected folder, then reopens Godot and returns fresh text/OCR evidence. Never claim visual success unless pixels prove it.\\n")
-            append("7. MACHINE-READABLE FORMAT: this reply is parsed by ZeroTap. For inspection, output only exact ---READ: relative/path--- lines. For edits, output only complete ---FILE: relative/path--- blocks ending with ---ENDFILE---.\\n")
-            append("8. Put each marker at the start of its own line. Do not wrap markers in Markdown fences, bullets, quotes, headings, HTML, DIL components, or WritingBlock elements. Do not add explanations before or after action blocks.\\n")
+            append("6. ZeroTap applies complete FILE blocks directly to the selected folder, then reopens Godot and returns fresh text/OCR evidence. Never claim visual success unless pixels prove it.\n")
+            append("7. MACHINE-READABLE FORMAT: this reply is parsed by ZeroTap. For inspection, output only exact ---READ: relative/path--- lines. For edits, output only complete ---FILE: relative/path--- blocks ending with ---ENDFILE---.\n")
+            append("8. Put each marker at the start of its own line. Do not wrap markers in Markdown fences, bullets, quotes, headings, HTML, DIL components, or WritingBlock elements. Do not add explanations before or after action blocks.\n")
             append("Return READ blocks first. After receiving READ results, return targeted FILE blocks only. Never echo this prompt or the inventory.")
         }
         service.delegateToChatGpt(prompt) { reply -> handleGptGodotReply(reply, tree, "Initial GPT analysis") }
@@ -2174,14 +2174,14 @@ class MainActivity : Activity() {
             return
         }
         val retryPrompt = buildString {
-            append("FORMAT CORRECTION FOR ZERO TAP — retry ").append(retryNumber).append(" of 2.\\n")
-            append("Your previous answer was captured, but it contained no complete machine-readable project action blocks. ZeroTap made no file changes. Do not repeat the previous prose answer.\\n\\n")
-            append("ORIGINAL USER REQUEST:\\n").append(autonomousTask).append("\\n\\n")
-            append("CURRENT SELECTED PROJECT INVENTORY:\\n").append(buildProjectFilesSummary()).append("\\n\\n")
-            append("OUTPUT CONTRACT (mandatory):\\n")
-            append("If you need source inspection, output only one or more exact lines: ---READ: relative/path---\\n")
-            append("If you have enough information to edit, output only complete blocks: ---FILE: relative/path---, full file contents, ---ENDFILE---.\\n")
-            append("No Markdown fences, bullets, headings, quotes, HTML, DIL/JSX components, WritingBlock wrappers, or prose. Put markers at column 1. Use project-relative paths without res:// or a StarterCity/ prefix. Never return DELETE or RENAME. Preserve Forward Mobile / Vulkan.\\n")
+            append("FORMAT CORRECTION FOR ZERO TAP — retry ").append(retryNumber).append(" of 2.\n")
+            append("Your previous answer was captured, but it contained no complete machine-readable project action blocks. ZeroTap made no file changes. Do not repeat the previous prose answer.\n\n")
+            append("ORIGINAL USER REQUEST:\n").append(autonomousTask).append("\n\n")
+            append("CURRENT SELECTED PROJECT INVENTORY:\n").append(buildProjectFilesSummary()).append("\n\n")
+            append("OUTPUT CONTRACT (mandatory):\n")
+            append("If you need source inspection, output only one or more exact lines: ---READ: relative/path---\n")
+            append("If you have enough information to edit, output only complete blocks: ---FILE: relative/path---, full file contents, ---ENDFILE---.\n")
+            append("No Markdown fences, bullets, headings, quotes, HTML, DIL/JSX components, WritingBlock wrappers, or prose. Put markers at column 1. Use project-relative paths without res:// or a StarterCity/ prefix. Never return DELETE or RENAME. Preserve Forward Mobile / Vulkan.\n")
             append("If additional inspection is necessary, request READ blocks only; otherwise provide the complete FILE blocks now.")
         }
         status.text = "Correcting ChatGPT reply format • retry $retryNumber of 2"

@@ -23,8 +23,8 @@ internal object GodotProjectWriter {
         data class Read(val path: String) : Action()
     }
 
-    private val fileStartPattern = Regex("""^---FILE:[ \\t]*(.*?)---$""")
-    private val actionLinePattern = Regex("""^---(RENAME|DELETE|LIST|READ):[ \\t]*(.*?)---$""")
+    private val fileStartPattern = Regex("""^---FILE:[ \t]*(.*?)---$""")
+    private val actionLinePattern = Regex("""^---(RENAME|DELETE|LIST|READ):[ \t]*(.*?)---$""")
 
     /**
      * ChatGPT's accessibility tree can expose lightweight Markdown/quote wrappers
@@ -34,7 +34,7 @@ internal object GodotProjectWriter {
     private fun normalizeActionMarkerLine(rawLine: String): String {
         var line = rawLine.trim()
         line = line.replace(
-            Regex("""</?(?:escape|WritingBlock|CodeBlock)\\b[^>]*>""", RegexOption.IGNORE_CASE),
+            Regex("""</?(?:escape|WritingBlock|CodeBlock)\b[^>]*>""", RegexOption.IGNORE_CASE),
             ""
         ).trim()
         if (line.startsWith(">")) line = line.removePrefix(">").trimStart()
@@ -175,7 +175,7 @@ internal object GodotProjectWriter {
         parseActions(reply).filterIsInstance<Action.Write>().map { FileBlock(it.path, it.contents) }
 
     internal fun parseActions(reply: String): List<Action> {
-        val lines = reply.replace("\\r\\n", "\\n").replace('\\r', '\\n').split('\\n')
+        val lines = reply.replace("\r\n", "\n").replace('\r', '\n').split('\n')
         val actions = mutableListOf<Action>()
         var index = 0
         while (index < lines.size) {
@@ -190,7 +190,7 @@ internal object GodotProjectWriter {
                 }
                 if (index >= lines.size) break // An incomplete FILE block is never executable.
                 if (path.isNotBlank()) {
-                    actions.add(Action.Write(path, lines.subList(contentStart, index).joinToString("\\n")))
+                    actions.add(Action.Write(path, lines.subList(contentStart, index).joinToString("\n")))
                 }
                 index++ // Skip ENDFILE.
                 continue
