@@ -405,7 +405,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         cancelActiveAutomation()
     }
 
-    private fun isRestrictedScreenOrAction(root: AccessibilityNodeInfo?, actionLabel: String = ""): Boolean {
+    private fun isRestrictedScreenOrAction(
+        root: AccessibilityNodeInfo?,
+        actionLabel: String = "",
+        assistantMessageSubmission: Boolean = false
+    ): Boolean {
         // ChatGPT UI chrome can contain unrelated ad/payment wording. The
         // policy helper scopes this exception to the active ChatGPT handoff only.
         if (root?.packageName?.toString()?.equals(packageName, ignoreCase = true) == true) return false
@@ -427,12 +431,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
         }
         collect(root)
-        return ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
-            packageName = root.packageName?.toString(),
-            handoffPackageName = chatGptPackageName,
-            handoffActive = chatGptActive,
-            visibleScreenText = visibleText.toString()
-        )
+        return if (assistantMessageSubmission) {
+            ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
+                packageName = root.packageName?.toString(),
+                handoffPackageName = chatGptPackageName,
+                handoffActive = chatGptActive,
+                visibleScreenText = visibleText.toString()
+            )
+        } else {
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                packageName = root.packageName?.toString(),
+                handoffPackageName = chatGptPackageName,
+                handoffActive = chatGptActive,
+                visibleScreenText = visibleText.toString()
+            )
+        }
     }
 
     /**
@@ -1560,8 +1573,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * Pick the ChatGPT composer, not an unrelated editable control such as search.
      * The returned node is an owned copy; the caller must recycle it.
      */
-    private fun findEditableNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-        if (node == null || isRestrictedScreenOrAction(node)) return null
+    private fun findEditableNode(
+        node: AccessibilityNodeInfo?,
+        assistantMessageSubmission: Boolean = false
+    ): AccessibilityNodeInfo? {
+        if (node == null || isRestrictedScreenOrAction(node, assistantMessageSubmission = assistantMessageSubmission)) return null
         var best: AccessibilityNodeInfo? = null
         var bestScore = Int.MIN_VALUE
 
@@ -1574,6 +1590,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     current.contentDescription?.toString().orEmpty(),
                     current.viewIdResourceName.orEmpty()
                 ).joinToString(" ").lowercase()
+                val fieldIdentity = listOf(
+                    current.hintText?.toString().orEmpty(),
+                    current.contentDescription?.toString().orEmpty(),
+                    current.viewIdResourceName.orEmpty()
+                ).joinToString(" ").lowercase()
+                if (ZeroTapSafetyPolicy.isRestrictedField(fieldIdentity)) return
                 var score = 0
                 if (label.contains("message") || label.contains("ask anything") ||
                     label.contains("chatgpt") || label.contains("gemini") ||
@@ -1634,8 +1656,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     /** Finds an unlabeled clickable Send sibling to the right of the populated composer. */
-    private fun findChatGptSendSibling(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-        val editor = findEditableNode(root) ?: return null
+    private fun findChatGptSendSibling(
+        root: AccessibilityNodeInfo,
+        assistantMessageSubmission: Boolean = false
+    ): AccessibilityNodeInfo? {
+        val editor = findEditableNode(root, assistantMessageSubmission = assistantMessageSubmission) ?: return null
         if (editor.text.isNullOrBlank()) {
             editor.recycle()
             return null
@@ -1764,13 +1789,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (isRestrictedScreenOrAction(root)) {
+        if (isRestrictedScreenOrAction(root, assistantMessageSubmission = true)) {
             root.recycle()
-            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No text was entered and no control was tapped.", generation)
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: A checkout or payment-entry screen was detected. No text was entered and no control was tapped.", generation)
             return
         }
 
-        val editor = findEditableNode(root)
+        val editor = findEditableNode(root, assistantMessageSubmission = true)
         if (editor == null) {
             root.recycle()
             if (attempt >= 24) {
@@ -1810,16 +1835,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (isRestrictedScreenOrAction(root)) {
+        if (isRestrictedScreenOrAction(root, assistantMessageSubmission = true)) {
             root.recycle()
-            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No message was sent and no control was tapped.", generation)
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: A checkout or payment-entry screen was detected. No message was sent and no control was tapped.", generation)
             return
         }
 
         // Count only real Send attempts after a safe, live ChatGPT window is available.
         chatGptSendAttempts++
         var submitted = false
-        val send = findChatGptSendNode(root) ?: findChatGptSendSibling(root)
+        val send = findChatGptSendNode(root) ?: findChatGptSendSibling(root, assistantMessageSubmission = true)
         if (send != null) {
             submitted = send.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             if (!submitted) submitted = tapNodeCenter(send)
@@ -1891,7 +1916,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     line.trim().equals("stop streaming", true) ||
                     line.trim().equals("cancel response", true)
             }
-            val composer = findEditableNode(root)
+            val composer = findEditableNode(root, assistantMessageSubmission = true)
             val composerText = composer?.text?.toString().orEmpty()
             composer?.recycle()
             root.recycle()
