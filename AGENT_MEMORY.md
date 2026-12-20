@@ -1565,3 +1565,5 @@
 - Follow-up refinement: the five-attempt ceiling now counts only actual Send-control/IME action attempts. Temporary periods where the ChatGPT accessibility root is unavailable do not consume a Send attempt. Source commit: 567ab77752cdf86ca7f43fec000f1dbc2827e11e.
 
 - Additional false-positive refinement: the screen-wide `checkout` match now blocks only a standalone Checkout control line, not ordinary explanatory prose containing the word. Added a normal-prose regression case; existing checkout/payment-screen coverage still exercises the standalone control label.
+
+- Emulator run #323 compiled successfully but 1 of 92 instrumented tests failed: `normalChatAndGodotProseDoesNotBecomeARestrictedScreen`, due to a broad `\\bcheckout\\b` screen matcher. Corrected the screen matcher to require a standalone Checkout control line; existing regression tests cover both ordinary checkout prose and actual checkout screens. Fix commit: b04f4b80559ddafb92ea96a1afeaac506828380a. A new emulator run is required before the APK can be treated as tested.
