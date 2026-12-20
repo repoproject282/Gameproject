@@ -2417,7 +2417,8 @@ class MainActivity : Activity() {
                 append("No Markdown fences, bullets, headings, quotes, HTML, DIL/JSX components, WritingBlock wrappers, or prose outside the selected block. Put markers at column 1. Use project-relative paths without res:// or a StarterCity/ prefix. Never return DELETE or RENAME. Preserve Forward Mobile / Vulkan.\n")
                 append("If additional inspection is necessary, request READ blocks only; otherwise return REPORT or FILE according to the original request.")
             }
-        }        status.text = "Correcting ChatGPT reply format • retry $retryNumber of 2"
+        }
+        status.text = "Correcting ChatGPT reply format • retry $retryNumber of 2"
         output.text = "ChatGPT's previous reply did not contain executable file markers. ZeroTap is asking ChatGPT to return the exact READ/FILE format. No project files have been changed."
         logZeroTapActivity("ChatGPT action format retry $retryNumber after $phase")
         service.delegateToChatGpt(retryPrompt) { retryReply ->
