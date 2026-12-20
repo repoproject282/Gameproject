@@ -988,17 +988,34 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * accessibility. No API, API key, internet permission or ZeroTap network
      * request is used. Reading is limited to this explicitly started session.
      */
-    fun openAppByLabel(label: String): Boolean {
-        if (label.isBlank()) return false
-        val wanted = when (label.lowercase()) {
+    private fun findInstalledAppByLabel(label: String): android.content.pm.ApplicationInfo? {
+        if (label.isBlank()) return null
+        val wanted = when (label.trim().lowercase()) {
             "gpt", "chat gpt", "openai" -> "chatgpt"
             "google ai", "gemini ai" -> "gemini"
-            else -> label.lowercase()
+            else -> label.trim().lowercase()
         }
-        val app = packageManager.getInstalledApplications(0).firstOrNull {
+        return packageManager.getInstalledApplications(0).firstOrNull {
             val appLabel = packageManager.getApplicationLabel(it).toString().lowercase()
             appLabel == wanted || appLabel.contains(wanted)
-        } ?: return false
+        }
+    }
+
+    /** Verify an app really became the foreground application before planning its next action. */
+    fun isAppInForeground(label: String): Boolean {
+        val expected = findInstalledAppByLabel(label)?.packageName ?: return false
+        val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        }?.root ?: rootInActiveWindow ?: return false
+        return try {
+            root.packageName?.toString() == expected
+        } finally {
+            root.recycle()
+        }
+    }
+
+    fun openAppByLabel(label: String): Boolean {
+        val app = findInstalledAppByLabel(label) ?: return false
         val launch = packageManager.getLaunchIntentForPackage(app.packageName) ?: return false
         return try {
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -2024,9 +2041,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             onComplete("SCREEN_OBSERVATION_ERROR: Android 11 or newer is required for local screen capture."); return
         }
         if (visionBusy) { onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running."); return }
-        val safetyRoot = windows.firstOrNull {
+        val applicationWindow = windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
-        }?.root ?: rootInActiveWindow
+        }
+        val screenshotWindowId = if (Build.VERSION.SDK_INT >= 34) applicationWindow?.id else null
+        val safetyRoot = applicationWindow?.root ?: rootInActiveWindow
         if (isRestrictedScreenOrAction(safetyRoot)) {
             safetyRoot?.recycle()
             postActivity("Blocked: screen reading on a purchase or payment screen")
@@ -2036,21 +2055,38 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         safetyRoot?.recycle()
 
         visionBusy = true
-        val oldPanel = panel
-        val oldParams = panelLayoutParams
-        val oldBubble = bubble
-        if (oldPanel != null) safeRemoveView(oldPanel)
-        if (oldBubble != null) safeRemoveView(oldBubble)
-        panel = null
-        bubble = null
-        bubbleStatus = null
-        bubbleStop = null
-        panelLayoutParams = null
-        panelResult = null
-        panelActivityLog = null
-        panelRunSummary = null
-        typeInput = null
-        tapInput = null
+        // Android 14+ can capture only the underlying app window, excluding
+        // accessibility overlays. Keep the floating controls attached and stable
+        // instead of making the bubble disappear on every observation.
+        val hideOverlayForCapture = screenshotWindowId == null
+        val oldPanel = if (hideOverlayForCapture) panel else null
+        val oldParams = if (hideOverlayForCapture) panelLayoutParams else null
+        val oldBubble = if (hideOverlayForCapture) bubble else null
+        if (hideOverlayForCapture) {
+            if (oldPanel != null) safeRemoveView(oldPanel)
+            if (oldBubble != null) safeRemoveView(oldBubble)
+            panel = null
+            bubble = null
+            bubbleStatus = null
+            bubbleStop = null
+            panelLayoutParams = null
+            panelResult = null
+            panelActivityLog = null
+            panelRunSummary = null
+            typeInput = null
+            tapInput = null
+        }
+        val restoreOverlay: () -> Unit = {
+            if (hideOverlayForCapture) {
+                if (oldPanel != null && oldParams != null) {
+                    panel = oldPanel
+                    panelLayoutParams = oldParams
+                    safeAddView(oldPanel, oldParams)
+                } else {
+                    showFloatingAssistant()
+                }
+            }
+        }
 
         requestScreenCapture(object : TakeScreenshotCallback {
             override fun onSuccess(screenshot: ScreenshotResult) {
@@ -2087,8 +2123,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         } catch (error: Exception) { "SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Local screen analysis failed."}" }
                         mainHandler.post {
                             visionBusy = false
-                            if (oldPanel != null && oldParams != null) { panel = oldPanel; panelLayoutParams = oldParams; safeAddView(oldPanel, oldParams) }
-                            else showFloatingAssistant()
+                            restoreOverlay()
                             onComplete(description.take(12000))
                         }
                     }
@@ -2096,7 +2131,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     bitmap?.recycle()
                     mainHandler.post {
                         visionBusy = false
-                        if (oldPanel != null && oldParams != null) { panel = oldPanel; panelLayoutParams = oldParams; safeAddView(oldPanel, oldParams) } else showFloatingAssistant()
+                        restoreOverlay()
                         onComplete("SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Could not analyse the current screen."}")
                     }
                 }
@@ -2104,21 +2139,25 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             override fun onFailure(errorCode: Int) {
                 mainHandler.post {
                     visionBusy = false
-                    if (oldPanel != null && oldParams != null) { panel = oldPanel; panelLayoutParams = oldParams; safeAddView(oldPanel, oldParams) } else showFloatingAssistant()
+                    restoreOverlay()
                     onComplete("SCREEN_OBSERVATION_ERROR: Android screenshot capture failed (error $errorCode).")
                 }
             }
-        })
+        }, screenshotWindowId)
     }
 
-    private fun requestScreenCapture(callback: TakeScreenshotCallback) {
+    private fun requestScreenCapture(callback: TakeScreenshotCallback, accessibilityWindowId: Int? = null) {
         // All manual and autonomous screenshot paths pass through this guard.
         if (isForegroundScreenRestricted()) {
             mainHandler.post { callback.onFailure(-2) }
             return
         }
         try {
-            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, callback)
+            if (Build.VERSION.SDK_INT >= 34 && accessibilityWindowId != null) {
+                takeScreenshotOfWindow(accessibilityWindowId, mainExecutor, callback)
+            } else {
+                takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, callback)
+            }
         } catch (_: Exception) {
             // Normalise synchronous platform exceptions into the same callback
             // path used for asynchronous screenshot failures.

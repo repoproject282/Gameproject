@@ -1341,3 +1341,10 @@
 - Corrective repair after commit `85560f10b9cdcd0df698cab1b8a59fcb6876a270`: a line-range retrieval returned only a selected excerpt, and that excerpt was mistakenly written as the complete `ZeroTapAccessibilityService.kt`. This reduced the file from 106,938 bytes to 2,831 bytes and made intervening source/build state untrustworthy.
 - Restored the complete service file from parent blob `6584be0bb00a5c6ffdb7723f919b128c6a1df8d8` (106,938-byte source) and reapplied only the targeted `readVisibleText()` cleanup: child nodes are recycled in `finally`, root is always recycled, and traversal stops at 250 unique lines.
 - Verified expected service entry points and original service size before committing. New exact-head Android CI run must pass before treating the restoration as validated. No Fold 8 test claim.
+
+
+## ZeroTap foreground verification and persistent overlay capture — 2026-12-20
+- On Android 14/API 34 and newer, screen observations now use `AccessibilityService.takeScreenshotOfWindow()` for the foreground application window. Android documents this API specifically for excluding accessibility-overlay pixels, so ZeroTap's bubble/panel remains attached and visible during repeated screen observations. Android 11–13 retain the existing hide-and-restore fallback.
+- App-launch actions now verify the requested app became the foreground application before advancing. Failed or unverified launches are reported explicitly, no follow-up taps are attempted, and retry backoff is increased to 30 seconds rather than immediately pretending the app opened.
+- This is intended to address the disappearing/reappearing bubble and silent no-progress app launches. Android CI and physical Galaxy Z Fold 8 verification remain pending.
+- Parent `zerotap-ai` HEAD: 0e63842cc3b95904052a85d44508a0ee88fb2666.

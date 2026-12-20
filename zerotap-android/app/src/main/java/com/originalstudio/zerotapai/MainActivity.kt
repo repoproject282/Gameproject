@@ -1467,13 +1467,33 @@ class MainActivity : Activity() {
                 else service.delegateToChatGpt(handoffPrompt, callback)
             }
             "open_app" -> {
-                val appName = action.optString("app")
+                val appName = action.optString("app").trim()
                 logZeroTapActivity("Opening app: $appName")
                 val opened = service?.openAppByLabel(appName) == true
-                logZeroTapActivity(if (opened) "App opened: $appName" else "Could not open app: $appName")
-                autonomousLastSpecialistReply = if (opened) "Opened $appName." else "Could not open an installed app matching $appName."
-                status.text = autonomousLastSpecialistReply
-                mainHandler.postDelayed({ advanceAutonomousTask() }, 1000)
+                if (!opened || service == null) {
+                    autonomousLastSpecialistReply = "Could not launch an installed app matching $appName. No taps or other actions were attempted."
+                    logZeroTapActivity(autonomousLastSpecialistReply)
+                    pauseAutonomousTask(autonomousLastSpecialistReply, minimumDelayMs = 30000L)
+                    return
+                }
+                status.text = "Opening $appName • verifying launch…"
+                output.text = "Android accepted the launch request. ZeroTap is checking that $appName actually became the foreground app before choosing another action."
+                fun verifyForeground(attempt: Int) {
+                    if (!autonomousInProgress) return
+                    if (service.isAppInForeground(appName)) {
+                        autonomousLastSpecialistReply = "Opened and verified $appName is the foreground app. Inspecting its screen before taking another action."
+                        logZeroTapActivity(autonomousLastSpecialistReply)
+                        status.text = "$appName open • inspecting screen"
+                        advanceAutonomousTask()
+                    } else if (attempt < 8) {
+                        mainHandler.postDelayed({ verifyForeground(attempt + 1) }, 350L)
+                    } else {
+                        autonomousLastSpecialistReply = "$appName launch was requested, but Android did not expose it as the foreground app. No taps were attempted. Check that it is installed and openable, then ZeroTap can retry."
+                        logZeroTapActivity("App launch not verified: $appName")
+                        pauseAutonomousTask(autonomousLastSpecialistReply, minimumDelayMs = 30000L)
+                    }
+                }
+                mainHandler.postDelayed({ verifyForeground(0) }, 350L)
             }
             "describe_controls" -> {
                 autonomousLastSpecialistReply = service?.describeInteractiveControls()
