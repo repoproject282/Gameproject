@@ -109,6 +109,51 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun godotWriterParsesCompleteMultiFileBlocksAndPreservesContents() {
+        val reply = """
+            Here is the project.
+            ---FILE: StarterCity/project.godot---
+            config_version=5
+            [application]
+            config/name="StarterCity"
+            ---ENDFILE---
+            ---FILE: StarterCity/scripts/city.gd---
+            extends Node3D
+
+            @export var city_name := "Starter City"
+            ---ENDFILE---
+        """.trimIndent()
+        val blocks = GodotProjectWriter.parseBlocks(reply)
+        assertEquals(2, blocks.size)
+        assertEquals("StarterCity/project.godot", blocks[0].path)
+        assertTrue(blocks[0].contents.contains("config_version=5"))
+        assertEquals("StarterCity/scripts/city.gd", blocks[1].path)
+        assertTrue(blocks[1].contents.contains("@export var city_name"))
+        assertTrue(GodotProjectWriter.containsFileBlocks(reply))
+    }
+
+    @Test
+    fun godotWriterRejectsTraversalAbsoluteAndMalformedPaths() {
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("../outside.txt"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity/../../outside.txt"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("/storage/emulated/0/file.gd"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("C:\\private\\file.gd"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity//scripts/file.gd"))
+        assertEquals("StarterCity/scripts/file.gd", GodotProjectWriter.normalizeSafePath("StarterCity\\scripts\\file.gd"))
+    }
+
+    @Test
+    fun groqSystemPromptRequiresGodot4AndExplicitCompleteFileBlocks() {
+        val prompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT
+        assertTrue(prompt.contains("Godot 4 syntax"))
+        assertTrue(prompt.contains("config_version=5"))
+        assertTrue(prompt.contains("[gd_scene format=3]"))
+        assertTrue(prompt.contains("---FILE: ProjectName/path/to/file.ext---"))
+        assertTrue(prompt.contains("---ENDFILE---"))
+        assertTrue(prompt.contains("Do not put Markdown fences"))
+    }
+
+    @Test
     fun setupPanelShowsModelImportAndScreenControls() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Tools and setup  ▾")).perform(click())
