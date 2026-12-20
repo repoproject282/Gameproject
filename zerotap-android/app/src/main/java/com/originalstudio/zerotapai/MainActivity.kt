@@ -643,7 +643,7 @@ class MainActivity : Activity() {
             localModel = candidate
             previous?.close()
             runOnUiThread {
-                modelStatus.text = "Local AI: ready • ${candidate.providerName} • ${candidate.activeBackendName}"
+                modelStatus.text = "Local AI: ready • ${localModel?.providerName ?: "on-device model"} • ${localModel?.activeBackendName ?: "backend ready"}"
                 status.text = "Ready • private on-device AI"
                 output.text = "ZeroTap is ready to coordinate apps and continue tasks autonomously."
                 if (autonomousInProgress && autonomousTask.isNotBlank()) {
