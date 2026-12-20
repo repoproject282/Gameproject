@@ -168,6 +168,9 @@ internal object GodotProjectWriter {
                         val contents = readFileText(context, treeUri, path)
                         details.add("READ $path (${contents.length} chars):\n$contents")
                     }
+                    is Action.Report -> {
+                        details.add("REPORT:\n${action.contents}")
+                    }
                 }
             } catch (error: Exception) {
                 errors.add("Action ${index + 1}: ${error.localizedMessage ?: error.javaClass.simpleName}")
