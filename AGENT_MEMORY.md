@@ -1574,3 +1574,11 @@
 - Ordinary prose remains insufficient for Godot project tasks. READ, FILE and REPORT validation paths are unchanged; payment safety and project write protections are unchanged.
 - Added instrumentation coverage for exact match, extra text, mismatch, and unrelated tasks.
 - Source/test changes are on fix/zerotap-chatgpt-handoff-state. Build and physical-device verification are pending.
+
+
+## ZeroTap ChatGPT-directed Android UI action handoff — 2026-12-20
+
+- Added a bounded DEVICE_ACTION response path to the free ChatGPT app handoff in MainActivity. A complete action block may request only a visible text-control tap; the label is checked by ZeroTapSafetyPolicy before dispatch. Purchase/payment-related labels remain prohibited.
+- After a tap is accepted, ZeroTap waits, captures a fresh accessibility screen description and visible controls, and asks ChatGPT to verify the resulting state. ChatGPT must return a REPORT based on that fresh evidence or request another exact visible-control tap. The path stops after two tap attempts and does not claim that dispatch acceptance proves the editor opened.
+- No Godot project files or renderer settings are modified by this handoff change. Scope is limited to MainActivity.kt plus this memory note.
+- Source changes are on fix/zerotap-chatgpt-handoff-state. Android compilation, automated tests, APK build, and physical-device execution remain unverified until CI/build evidence and a fresh ZeroTap test are available.
