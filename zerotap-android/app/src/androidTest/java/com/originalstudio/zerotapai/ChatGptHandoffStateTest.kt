@@ -3,6 +3,7 @@ package com.originalstudio.zerotapai
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -118,4 +119,33 @@ class ChatGptHandoffStateTest {
             ).isEmpty()
         )
     }
+
+    @Test
+    fun deviceActionParserAcceptsCanonicalAndLegacyEndMarkersButRejectsTypos() {
+        val payload = """{"type":"tap_control","label":"Run"}"""
+        val canonical = "---DEVICE_ACTION---\n$payload\n---ENDDEVICE_ACTION---"
+        val legacy = "---DEVICE_ACTION---\n$payload\n---END_DEVICE_ACTION---"
+        val misspelled = "---DEVICE_ACTION---\n$payload\n---ENDEVICE_ACTION---"
+
+        assertTrue(hasDeviceActionMarker(canonical))
+        assertEquals(payload, extractDeviceActionPayload(canonical))
+        assertEquals(payload, extractDeviceActionPayload(legacy))
+        assertTrue(hasDeviceActionMarker(misspelled))
+        assertNull(extractDeviceActionPayload(misspelled))
+        assertNull(extractDeviceActionPayload("---DEVICE_ACTION---\n$payload"))
+    }
+
+    @Test
+    fun recursiveRunTapIsBlockedOnlyWhenZeroTapItselfIsForeground() {
+        val zeroTapScreen = "App: ZeroTap AI\nPackage: com.originalstudio.zerotapai\nActive window: ZeroTap AI"
+        val godotScreen = "App: Godot\nPackage: org.godotengine.editor\nActive window: Project Manager"
+
+        assertEquals("com.originalstudio.zerotapai", extractObservedAppPackage(zeroTapScreen))
+        assertTrue(isZeroTapSelfRunControl("com.originalstudio.zerotapai", "Run"))
+        assertFalse(isZeroTapSelfRunControl("org.godotengine.editor", "Run"))
+        assertFalse(isZeroTapSelfRunControl("com.originalstudio.zerotapai", "Open StarterCity"))
+        assertNull(extractObservedAppPackage("SCREEN_OBSERVATION_ERROR: unavailable"))
+        assertFalse(isZeroTapSelfRunControl(extractObservedAppPackage(godotScreen).orEmpty(), "Run"))
+    }
+
 }

@@ -2050,7 +2050,11 @@ class MainActivity : Activity() {
             append("6. Never make purchases or financial transactions. Never tap Buy, Purchase, Subscribe, Checkout, Pay, order-confirmation, banking, transfer, donation, or payment controls. If such a screen appears, stop without interacting.\n")
             append("7. Do not alter Android or app settings unless the user's original request explicitly asks for that exact settings change. Do not enter passwords, payment details, or other secrets.\n")
             append("8. Put machine-readable markers at column 1, with no Markdown fences or prose around them.\n")
-            append("""9. For an explicitly requested UI action, return exactly one ---DEVICE_ACTION--- block with one JSON object: {"type":"tap_control","label":"exact visible control text"}. Choose an exact label from the current visible controls. Do not invent labels or coordinates. ZeroTap captures a fresh screen after each tap and asks you to verify the result. If no action is needed or the goal is complete, return one REPORT block.
+            append("""9. For an explicitly requested UI action, return exactly one complete block with this literal marker spelling and structure, with every marker at column 1:
+---DEVICE_ACTION---
+{"type":"tap_control","label":"exact visible control text"}
+---ENDDEVICE_ACTION---
+Do not add an underscore, omit a character, or alter either marker. Choose an exact label from the current visible controls. Do not invent labels or coordinates. ZeroTap captures a fresh screen after each tap and asks you to verify the result. If no action is needed or the goal is complete, return one complete REPORT block ending in ---ENDREPORT---.
 """)
         }
         val returnedToProjectApp = service.returnToLastExternalApp()
@@ -2127,12 +2131,13 @@ class MainActivity : Activity() {
             return
         }
 
-        if (reply.contains("---DEVICE_ACTION---") || reply.contains("---ENDDEVICE_ACTION---")) {
-            if (!reply.contains("---DEVICE_ACTION---") || !reply.contains("---ENDDEVICE_ACTION---")) {
-                finishGptGodotTask("ChatGPT returned an incomplete DEVICE_ACTION block. No screen action was attempted.");
-                return
+        if (hasDeviceActionMarker(reply)) {
+            val payload = extractDeviceActionPayload(reply)
+            if (payload == null) {
+                finishGptGodotTask("ChatGPT returned an incomplete or malformed DEVICE_ACTION block. No screen action was attempted.")
+            } else {
+                handleGptGodotDeviceAction(payload, tree, phase)
             }
-            handleGptGodotDeviceAction(reply, tree, phase)
             return
         }
 
@@ -2312,19 +2317,12 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun handleGptGodotDeviceAction(reply: String, tree: Uri, phase: String) {
+    private fun handleGptGodotDeviceAction(payload: String, tree: Uri, phase: String) {
         if (!autonomousInProgress) return
         if (++gptGodotDeviceActionRound > 6) {
             finishGptGodotTask("ZeroTap stopped after six individually verified screen-action attempts without claiming success. The task may need a different route or clearer screen evidence.")
             return
         }
-        val start = reply.indexOf("---DEVICE_ACTION---")
-        val end = reply.indexOf("---ENDDEVICE_ACTION---", start)
-        if (start < 0 || end <= start) {
-            finishGptGodotTask("ChatGPT's DEVICE_ACTION block was malformed. No screen action was attempted.")
-            return
-        }
-        val payload = reply.substring(start + "---DEVICE_ACTION---".length, end).trim()
         val action = try { JSONObject(payload) } catch (_: Exception) {
             finishGptGodotTask("ChatGPT's DEVICE_ACTION JSON was invalid. No screen action was attempted.")
             return
@@ -2344,41 +2342,67 @@ class MainActivity : Activity() {
             finishGptGodotTask("ZeroTap accessibility disconnected before the requested tap. No screen action was attempted.")
             return
         }
-        status.text = "Tapping visible control • $label"
-        output.text = "ZeroTap is attempting the requested visible control, then it will inspect the resulting screen. This is not yet confirmation that the editor opened."
-        logZeroTapActivity("Attempting ChatGPT-directed visible control tap: $label")
-        val tapped = service.clickVisibleText(label)
-        if (!tapped) {
-            finishGptGodotTask("ZeroTap could not find or activate the visible control '$label'. No successful tap is being claimed.")
-            return
-        }
-        autonomousLastSpecialistReply = "Accessibility accepted a tap on the visible control '$label'. A fresh screen observation is required to verify the result."
-        persistAutonomousCheckpoint()
-        mainHandler.postDelayed({
-            if (!autonomousInProgress) return@postDelayed
-            service.captureCurrentScreenDescription { screen ->
-                if (!autonomousInProgress) return@captureCurrentScreenDescription
-                if (isScreenObservationError(screen)) {
-                    finishGptGodotTask("The tap was dispatched, but ZeroTap could not capture the resulting screen: " +
-                        screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim())
-                    return@captureCurrentScreenDescription
-                }
-                val controls = service.describeInteractiveControls()
-                val reviewPrompt = buildString {
-                    append("Continue the same Android UI action task. The previous tap was dispatched by ZeroTap; dispatch acceptance is not proof it worked.\n\n")
-                    append("ORIGINAL USER REQUEST:\n").append(autonomousTask).append("\n\n")
-                    append("PREVIOUS ACTION RESULT:\n").append(autonomousLastSpecialistReply).append("\n\n")
-                    append("FRESH SCREEN OBSERVATION:\n").append(screen.take(10000)).append("\n\n")
-                    append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\n").append(controls.take(6000)).append("\n\n")
-                    append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another step is genuinely required, return one ---DEVICE_ACTION--- JSON block using only type tap_control and an exact visible label from this fresh observation. Do not repeat a tap that already worked. Do not edit project files unless the original request explicitly requires it. Do not change app or Android settings unless the original request explicitly asked for that exact change. Never tap purchase/payment/checkout/subscription/banking/transfer/donation controls.\n")
-                }
-                status.text = "Checking the screen after tap"
-                output.text = "A tap was dispatched. ZeroTap is sending the fresh screen observation to ChatGPT for verification."
-                service.delegateToChatGpt(reviewPrompt) { nextReply ->
-                    handleGptGodotReply(nextReply, tree, "Screen action verification after $phase")
-                }
+
+        // Re-observe the foreground app immediately before dispatch. In particular,
+        // never let a ChatGPT-directed "Run" tap press ZeroTap's own Run button and
+        // recursively start the same handoff task again.
+        status.text = "Verifying foreground app • before tap"
+        output.text = "ZeroTap is confirming the foreground app before dispatching the requested control."
+        service.captureCurrentScreenDescription { currentScreen ->
+            if (!autonomousInProgress) return@captureCurrentScreenDescription
+            if (isScreenObservationError(currentScreen)) {
+                finishGptGodotTask("ZeroTap could not verify the foreground app before the requested tap: " +
+                    currentScreen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim() + ". No screen action was attempted.")
+                return@captureCurrentScreenDescription
             }
-        }, 1200L)
+            val activePackage = extractObservedAppPackage(currentScreen)
+            if (activePackage.isNullOrBlank()) {
+                finishGptGodotTask("ZeroTap could not identify the foreground app from the fresh observation. No screen action was attempted.")
+                return@captureCurrentScreenDescription
+            }
+            if (isZeroTapSelfRunControl(activePackage, label)) {
+                finishGptGodotTask(
+                    "Stopped a recursive ZeroTap self-tap: the fresh foreground observation identifies ZeroTap itself, and ChatGPT requested ZeroTap's own Run button. No tap was dispatched. The task handoff must contain the original app-navigation instruction, not a DEVICE_ACTION response block."
+                )
+                return@captureCurrentScreenDescription
+            }
+
+            status.text = "Tapping visible control • $label"
+            output.text = "ZeroTap is attempting the requested visible control, then it will inspect the resulting screen. This is not yet confirmation that the editor opened."
+            logZeroTapActivity("Attempting ChatGPT-directed visible control tap: $label")
+            val tapped = service.clickVisibleText(label)
+            if (!tapped) {
+                finishGptGodotTask("ZeroTap could not find or activate the visible control '$label'. No successful tap is being claimed.")
+                return@captureCurrentScreenDescription
+            }
+            autonomousLastSpecialistReply = "Accessibility accepted a tap on the visible control '$label'. A fresh screen observation is required to verify the result."
+            persistAutonomousCheckpoint()
+            mainHandler.postDelayed({
+                if (!autonomousInProgress) return@postDelayed
+                service.captureCurrentScreenDescription { screen ->
+                    if (!autonomousInProgress) return@captureCurrentScreenDescription
+                    if (isScreenObservationError(screen)) {
+                        finishGptGodotTask("The tap was dispatched, but ZeroTap could not capture the resulting screen: " +
+                            screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim())
+                        return@captureCurrentScreenDescription
+                    }
+                    val controls = service.describeInteractiveControls()
+                    val reviewPrompt = buildString {
+                        append("Continue the same Android UI action task. The previous tap was dispatched by ZeroTap; dispatch acceptance is not proof it worked.\n\n")
+                        append("ORIGINAL USER REQUEST:\n").append(autonomousTask).append("\n\n")
+                        append("PREVIOUS ACTION RESULT:\n").append(autonomousLastSpecialistReply).append("\n\n")
+                        append("FRESH SCREEN OBSERVATION:\n").append(screen.take(10000)).append("\n\n")
+                        append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\n").append(controls.take(6000)).append("\n\n")
+                        append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another step is genuinely required, return one ---DEVICE_ACTION--- block with JSON and the exact closing marker ---ENDDEVICE_ACTION---, using only type tap_control and an exact visible label from this fresh observation. Do not repeat a tap that already worked. Do not edit project files unless the original request explicitly requires it. Do not change app or Android settings unless the original request explicitly asked for that exact change. Never tap purchase/payment/checkout/subscription/banking/transfer/donation controls.\n")
+                    }
+                    status.text = "Checking the screen after tap"
+                    output.text = "A tap was dispatched. ZeroTap is sending the fresh screen observation to ChatGPT for verification."
+                    service.delegateToChatGpt(reviewPrompt) { nextReply ->
+                        handleGptGodotReply(nextReply, tree, "Screen action verification after $phase")
+                    }
+                }
+            }, 1200L)
+        }
     }
 
     private fun retryGptGodotActionProtocol(tree: Uri, phase: String) {
@@ -2951,3 +2975,44 @@ class AutonomousRunService : android.app.Service() {
         private const val NOTIFICATION_ID = 8412
     }
 }
+
+private const val ZERO_TAP_APP_PACKAGE = "com.originalstudio.zerotapai"
+
+internal fun hasDeviceActionMarker(reply: String): Boolean =
+    reply.contains("---DEVICE_ACTION---") ||
+        reply.contains("---ENDDEVICE_ACTION---") ||
+        reply.contains("---END_DEVICE_ACTION---")
+
+/**
+ * Extract one complete visible-control action. The underscored end marker is
+ * accepted for compatibility; misspelled or incomplete markers fail closed.
+ */
+internal fun extractDeviceActionPayload(reply: String): String? {
+    val startMarker = "---DEVICE_ACTION---"
+    val start = reply.indexOf(startMarker)
+    if (start < 0 || reply.indexOf(startMarker, start + startMarker.length) >= 0) return null
+
+    val endMarkers = listOf("---ENDDEVICE_ACTION---", "---END_DEVICE_ACTION---")
+    val endMatch = endMarkers.mapNotNull { marker ->
+        val index = reply.indexOf(marker, start + startMarker.length)
+        if (index >= 0) index to marker else null
+    }.minByOrNull { it.first } ?: return null
+
+    if (reply.substring(0, start).isNotBlank()) return null
+    val payloadEnd = endMatch.first
+    val markerEnd = payloadEnd + endMatch.second.length
+    if (reply.substring(markerEnd).isNotBlank()) return null
+
+    return reply.substring(start + startMarker.length, payloadEnd).trim().takeIf { it.isNotEmpty() }
+}
+
+internal fun extractObservedAppPackage(screenObservation: String): String? =
+    Regex("(?m)^Package:\\s*([^\\s]+)\\s*$")
+        .find(screenObservation)
+        ?.groupValues
+        ?.getOrNull(1)
+
+/** True only when ChatGPT is trying to press ZeroTap's own task-start button. */
+internal fun isZeroTapSelfRunControl(activePackage: String, controlLabel: String): Boolean =
+    activePackage.equals(ZERO_TAP_APP_PACKAGE, ignoreCase = true) &&
+        controlLabel.trim().equals("Run", ignoreCase = true)
