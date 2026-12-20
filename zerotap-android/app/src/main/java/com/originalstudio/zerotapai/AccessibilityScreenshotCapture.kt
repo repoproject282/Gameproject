@@ -77,7 +77,7 @@ object AccessibilityScreenshotCapture {
             service.takeScreenshot(
                 Display.DEFAULT_DISPLAY,
                 callbackExecutor,
-                object : AccessibilityService.TakeScreenshotCallback() {
+                object : AccessibilityService.TakeScreenshotCallback {
                     override fun onSuccess(
                         screenshot: AccessibilityService.ScreenshotResult
                     ) {
