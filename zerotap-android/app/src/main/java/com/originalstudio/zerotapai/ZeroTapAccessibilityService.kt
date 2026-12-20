@@ -281,6 +281,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private val automationGate = ZeroTapAutomationGate()
     // Visual actions remain disarmed until a user-started autonomous run begins.
     private val visualActionsStopped = AtomicBoolean(true)
+    // Prevent overlapping device gestures; released only by Android's terminal callback.
+    private val visualGestureInFlight = AtomicBoolean(false)
     private var chatGptSessionGeneration = 0L
     private var chatGptActive = false
     private fun isAutomationCurrent(generation: Long): Boolean = automationGate.isCurrent(generation)
@@ -986,7 +988,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 val actions = plan.optJSONArray("actions") ?: org.json.JSONArray()
                 val results = mutableListOf<String>()
                 val reply = plan.optString("reply", "").trim()
-                for (i in 0 until actions.length()) {
+                // One model turn may execute at most one action. Re-observe before requesting another.
+                for (i in 0 until minOf(actions.length(), 1)) {
                     if (!isAutomationCurrent(generation)) return@execute
                     val action = actions.optJSONObject(i) ?: continue
                     when (action.optString("type")) {
@@ -2474,31 +2477,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         postActivity(if (clicked) "Control tap completed" else "Control not found; no tap performed")
         return clicked
     }
-    /** Tap a point in the current app window after the safety policy approves it. */
+    /**
+     * Legacy synchronous adapter. Android's dispatch return means accepted,
+     * not completed; callers must use fresh screenshot evidence for the result.
+     */
     fun tapAt(x: Float, y: Float): Boolean {
-        if (!x.isFinite() || !y.isFinite()) return false
-        val root = windows.firstOrNull {
-            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
-        }?.root ?: rootInActiveWindow ?: return false
-        if (isRestrictedScreenOrAction(root)) {
-            root.recycle()
-            postActivity("Blocked: coordinate tap on a purchase or payment screen")
-            return false
+        var accepted = false
+        dispatchVisualTap(x, y) { result ->
+            if (result == VisualTapResult.Dispatched) accepted = true
         }
-        val bounds = Rect()
-        root.getBoundsInScreen(bounds)
-        root.recycle()
-        if (bounds.isEmpty || !bounds.contains(x.toInt(), y.toInt())) {
-            postActivity("Tap rejected: point is outside the active app window")
-            return false
-        }
-        val path = Path().apply { moveTo(x, y); lineTo(x + 1f, y + 1f) }
-        val gesture = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0, 90))
-            .build()
-        val dispatched = try { dispatchGesture(gesture, null, null) } catch (_: Exception) { false }
-        postActivity(if (dispatched) "Coordinate tap dispatched" else "Coordinate tap failed")
-        return dispatched
+        return accepted
     }
 
 
@@ -2556,7 +2544,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             callback(VisualTapResult.Stopped)
             return
         }
+        if (!visualGestureInFlight.compareAndSet(false, true)) {
+            callback(VisualTapResult.Rejected)
+            return
+        }
         if (!x.isFinite() || !y.isFinite()) {
+            visualGestureInFlight.set(false)
             callback(VisualTapResult.Rejected)
             return
         }
@@ -2567,6 +2560,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         val root = activeWindow?.root ?: rootInActiveWindow
         if (root == null) {
+            visualGestureInFlight.set(false)
             callback(VisualTapResult.Failed("No active application window is available."))
             return
         }
@@ -2574,11 +2568,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val bounds = Rect()
         try {
             if (isRestrictedScreenOrAction(root)) {
+                visualGestureInFlight.set(false)
                 callback(VisualTapResult.Rejected)
                 return
             }
             root.getBoundsInScreen(bounds)
             if (bounds.isEmpty || !bounds.contains(x.toInt(), y.toInt())) {
+                visualGestureInFlight.set(false)
                 callback(VisualTapResult.Rejected)
                 return
             }
@@ -2588,6 +2584,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         // Stop can arrive while the window/safety checks are running.
         if (visualActionsStopped.get()) {
+            visualGestureInFlight.set(false)
             callback(VisualTapResult.Stopped)
             return
         }
@@ -2607,24 +2604,22 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     override fun onCompleted(
                         gestureDescription: GestureDescription?
                     ) {
-                        callback(
-                            if (visualActionsStopped.get()) {
-                                VisualTapResult.Stopped
-                            } else {
-                                VisualTapResult.Completed
-                            }
-                        )
+                        visualGestureInFlight.set(false)
+                        // Completion is a device-level fact, not proof of a Godot visual result.
+                        callback(VisualTapResult.Completed)
                     }
 
                     override fun onCancelled(
                         gestureDescription: GestureDescription?
                     ) {
+                        visualGestureInFlight.set(false)
                         callback(VisualTapResult.Cancelled)
                     }
                 },
                 mainHandler
             )
         } catch (error: Exception) {
+            visualGestureInFlight.set(false)
             callback(
                 VisualTapResult.Failed(
                     error.localizedMessage ?: "Android gesture dispatch failed."
@@ -2638,6 +2633,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             // the gesture completed or that Godot rendered the expected result.
             callback(VisualTapResult.Dispatched)
         } else {
+            visualGestureInFlight.set(false)
             callback(
                 VisualTapResult.Failed("Android rejected the gesture dispatch.")
             )
