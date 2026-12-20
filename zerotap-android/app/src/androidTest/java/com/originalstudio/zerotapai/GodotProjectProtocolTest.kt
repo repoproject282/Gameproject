@@ -20,6 +20,16 @@ class GodotProjectProtocolTest {
     }
 
     @Test
+    fun appLaunchCommandExtractionIsCaseInsensitiveAndKeepsTarget() {
+        assertEquals("godot", extractAppLabelFromCommand("Open godot"))
+        assertEquals("Godot 4.8", extractAppLabelFromCommand("OPEN Godot 4.8"))
+        assertEquals("Godot", extractAppLabelFromCommand("switch to Godot"))
+        assertEquals("ChatGPT", extractAppLabelFromCommand("Switch To ChatGPT"))
+        assertEquals(null, extractAppLabelFromCommand("open"))
+        assertEquals(null, extractAppLabelFromCommand("read screen"))
+    }
+
+    @Test
     fun parserFindsReadMarkersInsideChatGptPresentationWrappers() {
         val reply = """
             CHATGPT_FULL_REPLY_CAPTURED: ZeroTap captured the complete reply.

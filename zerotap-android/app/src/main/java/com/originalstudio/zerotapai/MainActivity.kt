@@ -2504,6 +2504,16 @@ class MainActivity : Activity() {
         )
     }
 
+internal fun extractAppLabelFromCommand(raw: String): String? {
+    val text = raw.trim()
+    val prefixLength = when {
+        text.startsWith("open ", ignoreCase = true) -> "open ".length
+        text.startsWith("switch to ", ignoreCase = true) -> "switch to ".length
+        else -> return null
+    }
+    return text.substring(prefixLength).trim().takeIf { it.isNotEmpty() }
+}
+
     private fun runBasicCommand(text: String) {
         status.text = "Command: $text"
         val service = ZeroTapAccessibilityService.instance
@@ -2530,8 +2540,10 @@ class MainActivity : Activity() {
                 output.text = if (service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK) == true) "Went back." else "Enable accessibility controls first."
             text.equals("go home", true) || text.equals("home", true) ->
                 output.text = if (service?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME) == true) "Went home." else "Enable accessibility controls first."
-            text.startsWith("open ", true) || text.startsWith("switch to ", true) ->
-                output.text = openApp(text.substringAfter(if (text.startsWith("switch to ", true)) "switch to " else "open ", missingDelimiterValue = "").trim())
+            text.startsWith("open ", true) || text.startsWith("switch to ", true) -> {
+                val appLabel = extractAppLabelFromCommand(text)
+                output.text = if (appLabel == null) "Tell me which app to open." else openApp(appLabel)
+            }
             else -> output.text = "I don't recognise that request yet. Import a local AI model to understand full English sentences."
         }
     }
