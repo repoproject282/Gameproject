@@ -1600,3 +1600,6 @@
 
 
 - Cross-app QA follow-up: clarified the foreground-app observation KDoc and added a regression assertion that app-context formatting never alters a purchase/payment SCREEN_OBSERVATION_ERROR. Follow-up commits: dec5709e77487d60b3f7bd5d05444d0dc31f5903 and e1bc3befd7d69fef680a0fd1e8a32f52fc30a6b6. Re-run CI against the branch head that includes these tests before validation claims.
+
+
+- Project-task routing refinement: expanded source-work verbs (including make, update, enhance, polish, redesign and render) so natural-language requests such as “make the StarterCity game look more realistic” still require the selected Godot project folder instead of being misrouted as app-only navigation. Added an instrumentation regression assertion. Commits: 1fd4de03d7d7189f1b1e729b4d74d6c57513f786 and d41996c6e47e555eac00690bb025461db5e04cb0. Validate the final branch head before installing.
