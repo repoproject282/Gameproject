@@ -19,7 +19,8 @@ object AccessibilityScreenshotCapture {
             val bitmap: Bitmap,
             val width: Int,
             val height: Int,
-            val capturedAtMillis: Long
+            val capturedAtMillis: Long,
+            val foregroundPackage: String?
         ) : Result()
 
         data class Failure(
@@ -114,7 +115,8 @@ object AccessibilityScreenshotCapture {
                                     bitmap = softwareBitmap,
                                     width = softwareBitmap.width,
                                     height = softwareBitmap.height,
-                                    capturedAtMillis = System.currentTimeMillis()
+                                    capturedAtMillis = System.currentTimeMillis(),
+                                    foregroundPackage = zeroTapService.activeVisualPackage()
                                 )
                             )
                         } catch (error: Exception) {
