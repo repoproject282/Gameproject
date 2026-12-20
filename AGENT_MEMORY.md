@@ -1298,3 +1298,8 @@
 
 ## ZeroTap visual refinement — 2026-12-20
 - Updated `zerotap-android/app/src/main/java/com/originalstudio/zerotapai/ZeroTapUiStyle.kt` in commit `cf8a445a1116b7690eff6ad0c6060e25d38e6154`: refined dark navy/blue palette, adaptive horizontal insets and title sizing for wide displays, improved input/output spacing and readability, selectable activity output, and accessibility descriptions for Run, Stop and setup controls. Existing automation and model-loading logic was intentionally left untouched. Build/CI verification is pending; no physical Fold 8 visual approval is claimed.
+
+
+## ZeroTap Android build error correction — 2026-12-20
+- CI run `50559854857` for UI refinement commit `cf8a445a1116b7690eff6ad0c6060e25d38e6154` failed at Kotlin compilation. The exact diagnostics were `ZeroTapUiStyle.kt` unresolved `textIsSelectable` and two Long-to-Int paint color assignments in `ZeroTapSentinelView.kt`.
+- Follow-up commits `96ba8202ad001fd7eb3c122a719ef812bd1ee53e` and `cbb1d656136ee44ae36038682114bb359bb88dd3` use `TextView.setTextIsSelectable(true)` and explicitly convert the two ARGB literals with `.toInt()`. These are compile-error corrections; the fresh CI run must pass before claiming a valid APK. No physical Fold 8 testing is claimed.
