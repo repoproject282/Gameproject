@@ -104,6 +104,7 @@ class ChatGptHandoffStateTest {
         )
         assertFalse(taskNeedsGodotProjectFolder("Open Settings and inspect the current screen."))
         assertTrue(taskNeedsGodotProjectFolder("Fix superhero flight movement in the Godot game."))
+        assertTrue(taskNeedsGodotProjectFolder("Make the StarterCity game look more realistic."))
         assertTrue(taskNeedsGodotProjectFolder("Read scenes/city_map.tscn"))
     }
 
