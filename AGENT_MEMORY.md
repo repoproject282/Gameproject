@@ -1479,3 +1479,6 @@
 - Tightened the safety tests: transaction action labels remain blocked, ordinary tip, plan and subscription prose does not classify a screen as checkout, and explicit multiword financial/checkout screens remain blocked. Corrected a case-sensitive planner test assertion.
 - Re-checked service stability work already present at this parent: own-package safety bypass, overlay widget reference restoration, safe view removal, touch/drag/long-press emergency stop, actual newline separators and YOUR TASK dynamic insertion are already implemented. Added a stale-capture cancellation path that restores the overlay before returning.
 - Validation is pending for the exact resulting branch head. A successful Android compile/emulator run is required before claiming the APK is verified; physical Galaxy Z Fold 8 behavior remains unverified.
+
+
+- Follow-up hardening: Groq requests now use a dedicated background executor, separate from the local planner executor, so a slow network request cannot block local planning. The service ignores stale Groq completions after Stop/new-run generation changes. UI smoke tests now check the Groq key/toggle and the manifest test expects INTERNET while continuing to forbid RECORD_AUDIO.

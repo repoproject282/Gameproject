@@ -851,10 +851,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 userMessage = userMessage
             )
             mainHandler.post {
-                if (!isAutomationCurrent(generation)) {
-                    visionBusy = false
-                    return@post
-                }
+                if (!isAutomationCurrent(generation)) return@post
                 visionBusy = false
                 if (response.isSuccess) {
                     val answer = response.content.orEmpty()

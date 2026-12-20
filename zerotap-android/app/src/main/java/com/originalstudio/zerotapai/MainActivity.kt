@@ -95,6 +95,7 @@ class MainActivity : Activity() {
     @Volatile private var modelBusy = false
     private var notificationPermissionRequestPending = false
     private val aiExecutor = Executors.newSingleThreadExecutor()
+    private val groqExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentDocumentUri: Uri? = null
     private var currentDocumentName: String? = null
@@ -1665,7 +1666,7 @@ class MainActivity : Activity() {
                         status.text = "Consulting Groq API…"
                         output.text = "Sending the current task, screen description and selected project context to Groq. The request runs in the background."
                         modelBusy = true
-                        aiExecutor.execute {
+                        groqExecutor.execute {
                             val response = GroqApiClient.complete(
                                 apiKey = groqApiKey,
                                 model = groqModel,
@@ -2112,6 +2113,7 @@ class MainActivity : Activity() {
                 }
             }
             aiExecutor.shutdown()
+            groqExecutor.shutdownNow()
         }
         super.onDestroy()
     }

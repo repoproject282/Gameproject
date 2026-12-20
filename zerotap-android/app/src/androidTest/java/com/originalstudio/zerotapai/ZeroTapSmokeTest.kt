@@ -90,6 +90,8 @@ class ZeroTapSmokeTest {
     fun setupPanelShowsModelImportAndScreenControls() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Tools and setup  ▾")).perform(click())
+            onView(withHint("Groq API Key (gsk_...)")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Use Groq API instead of opening ChatGPT app")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Import Gemma 4 (text + screen vision)")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Import FastVLM Turbo (GPU • ~0.9 GB)")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Read screen")).perform(scrollTo()).check(matches(isDisplayed()))
@@ -119,7 +121,7 @@ class ZeroTapSmokeTest {
             PackageManager.GET_PERMISSIONS
         )
         val requested = info.requestedPermissions.orEmpty().toSet()
-        assertFalse("ZeroTap must not request internet access", requested.contains(Manifest.permission.INTERNET))
+        assertTrue("Optional Groq API mode requires internet access", requested.contains(Manifest.permission.INTERNET))
         assertFalse("ZeroTap must not request microphone access", requested.contains(Manifest.permission.RECORD_AUDIO))
     }
 
