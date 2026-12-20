@@ -1441,3 +1441,15 @@
 - Current source already contains a GPT-led observe/act/report loop and text-only screen-report fallback (see preceding entries), but the actual ChatGPT-UI-mediated bridge and end-to-end free-account workflow are not yet independently verified. Do not claim this architecture is fully implemented until source review and device testing prove it.
 - Latest branch HEAD before this architecture record: f9163d7be4d3f5d69f3005ea540abe03397c5550. Exact-head Android workflow run 50610388950 completed successfully: Android build and emulator smoke-test steps succeeded, and both APK artifact upload steps completed. This validates CI build/emulator execution only, not ChatGPT UI automation or physical Galaxy Z Fold 8 behaviour.
 - main remains unchanged at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322.
+
+## 2026-12-20 — ZeroTap Android stability and UI pass
+
+- Fixed the dismissed AI file-preview cancellation callback so the autonomous retry body executes.
+- Added Android 13+ POST_NOTIFICATIONS declaration and runtime request while retaining the foreground task and in-app Stop routes when permission is denied.
+- Made explicit Gemini-first requests retain their chosen first specialist route.
+- Limited optional vision startup to VisionPsy2 first, with Turbo as its fallback; Gemma remains the required local coordinator and final vision fallback. VisionPsy2 inference is cancelled before its engine is closed.
+- Unified screenshot perception as VisionPsy2 → Turbo → Gemma across the three screen-analysis entry points.
+- Preserved floating-panel widget references across overlay-hidden screenshots; fixed chip click, long-press emergency stop, and drag dispatch.
+- Corrected prompt newlines, safe overlay removal, accessibility-node recycling, nested result scrolling, and the YOUR TASK label insertion index.
+- Removed unused action prompt text, duplicate safety pattern, and unused MainActivity action-execution methods after checking references.
+- Android build and emulator smoke-test evidence must be taken from the GitHub Actions ZeroTap Android APK workflow; do not claim success before the run completes.
