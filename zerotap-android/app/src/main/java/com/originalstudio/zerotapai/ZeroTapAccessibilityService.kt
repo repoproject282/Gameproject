@@ -1763,13 +1763,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun submitChatGptPrompt(attempt: Int, generation: Long) {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
-        if (attempt >= 5) {
+        if (chatGptSendAttempts >= 5) {
             finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not confirm the message after five Send attempts. The draft is left open; no reply was read and no project action was taken.", generation)
             return
         }
         val root = chatGptRoot()
         if (root == null) {
-            if (attempt >= 4) {
+            if (attempt >= 7) {
                 finishChatGptTask("ZEROTAP_ERROR: ChatGPT closed or changed screens before the message could be sent.", generation)
             } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
             return
@@ -1781,7 +1781,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
-        chatGptSendAttempts = attempt + 1
+        chatGptSendAttempts++
         var submitted = false
         val send = findChatGptSendNode(root) ?: findChatGptSendSibling(root)
         if (send != null) {
@@ -1814,7 +1814,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         root.recycle()
 
         if (!submitted && chatGptSendAttempts < 5) {
-            mainHandler.postDelayed({ submitChatGptPrompt(chatGptSendAttempts, generation) }, 700)
+            mainHandler.postDelayed({ submitChatGptPrompt(0, generation) }, 700)
             return
         }
         if (!submitted) {
@@ -1877,7 +1877,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             // composer and no generation indicator is present.
                             chatGptSubmissionChecks = 0
                             mainHandler.postDelayed({
-                                submitChatGptPrompt(chatGptSendAttempts, generation)
+                                submitChatGptPrompt(0, generation)
                             }, 250)
                         } else {
                             finishChatGptTask("ZEROTAP_ERROR: The original draft remained in ChatGPT after five Send attempts. No reply was read and no project action was taken.", generation)
