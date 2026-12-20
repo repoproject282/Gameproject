@@ -1421,3 +1421,12 @@
 - Test commit: `365f7914e38c38da0df020f3d7522fa4abbe48d9`.
 - Extended `coordinatorUsesTheReplaceableLocalAiEngineContract` to assert the engine interface and capability enum are public declarations, matching the public `LocalLanguageModel` implementation.
 - Workflow run `50609389003` was created for source commit `6b77e178085d52ee7efbfe314e3505ec4b5066bf` before this additional test commit. Verify a workflow run for the final code/test head before marking the upgrade CI-passed.
+
+
+## Focused text-entry hardening — 2026-12-20
+- Code commit: `15bc0e81ca46ed82aabbe80dc5b25cf49a3a58b2` on `zerotap-ai`.
+- `ZeroTapAccessibilityService.typeIntoFocusedField()` now requires an active application window and its currently focused input node. It fails closed if no active window/focus exists, or if the field is not editable, enabled, visible, focused, and bounded on screen.
+- Removed fallback selection of an arbitrary editable field and removed automatic focus-stealing before typing. Existing purchase/payment screen and field guards remain in place.
+- Added `ZeroTapSafetyPolicy.isSafeFocusedEditableTarget()` plus `FocusedInputSafetyTest`, covering all five required target conditions.
+- Validation pending for commit `15bc0e81ca46ed82aabbe80dc5b25cf49a3a58b2` in Android workflow run `50610388950`. Previous baseline commit `365f7914e38c38da0df020f3d7522fa4abbe48d9` passed 68 Android emulator tests and produced standard plus VisionPsy2 ARM64 debug APK artifacts; this is not physical Galaxy Z Fold 8 validation.
+- Repository safety: development branch only; `main` was verified unchanged at `75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322` before this memory update.
