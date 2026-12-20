@@ -293,6 +293,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptLastSnapshot = ""
     private var chatGptStablePolls = 0
     private var chatGptPolls = 0
+    private var chatGptAwaitingSubmission = false
+    private var chatGptSubmissionChecks = 0
     private var chatGptResultCallback: ((String) -> Unit)? = null
     private val chatGptReplyPages = mutableListOf<List<String>>()
     private var chatGptReplyScrollAttempts = 0
@@ -356,7 +358,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun isRestrictedScreenOrAction(root: AccessibilityNodeInfo?, actionLabel: String = ""): Boolean {
-        // ZeroTap's own UI is never a purchase surface, even if task text mentions payment terms.
+        // ChatGPT UI chrome can contain unrelated ad/payment wording. During an
+        // explicitly started handoff, do not classify that chrome as a purchase flow.
+        if (chatGptActive && root?.packageName?.toString()?.equals(chatGptPackageName, ignoreCase = true) == true) return false
         if (root?.packageName?.toString()?.equals(packageName, ignoreCase = true) == true) return false
         if (ZeroTapSafetyPolicy.isRestrictedAction(actionLabel)) return true
         if (root == null) return false
@@ -1252,6 +1256,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptLastSnapshot = ""
         chatGptStablePolls = 0
         chatGptPolls = 0
+        chatGptAwaitingSubmission = false
+        chatGptSubmissionChecks = 0
         chatGptReplyPages.clear()
         chatGptReplyScrollAttempts = 0
         chatGptReplyReading = false
@@ -1688,8 +1694,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Give Compose/WebView a moment to update its Send control after typing.
-        mainHandler.postDelayed({ submitChatGptPrompt(0, generation) }, 850)
+        // Let Compose/WebView commit the multi-line text, then query a fresh root.
+        mainHandler.postDelayed({ submitChatGptPrompt(0, generation) }, 450)
     }
 
     private fun submitChatGptPrompt(attempt: Int, generation: Long) {
@@ -1749,9 +1755,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
 
         chatGptStartedAt = System.currentTimeMillis()
+        chatGptAwaitingSubmission = true
+        chatGptSubmissionChecks = 0
         chatGptLastSnapshot = ""
         chatGptStablePolls = 0
-        mainHandler.postDelayed(chatGptPollRunnable, 1600)
+        mainHandler.postDelayed(chatGptPollRunnable, 500)
     }
 
     private val chatGptPollRunnable = object : Runnable {
@@ -1759,8 +1767,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val generation = chatGptSessionGeneration
             if (!chatGptActive || !isAutomationCurrent(generation) || chatGptReplyReading) return
             chatGptPolls++
-            if (chatGptPolls > 120 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
-                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a readable response within three minutes. Its screen is left open.", generation)
+            if (System.currentTimeMillis() - chatGptStartedAt > 120_000L) {
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a complete readable response within two minutes. Its screen is left open.", generation)
                 return
             }
 
@@ -1770,13 +1778,30 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 return
             }
             val lines = collectChatGptLines(root)
-            root.recycle()
-
             val snapshot = lines.joinToString("\n").take(18000)
             val lower = snapshot.lowercase()
             val generating = lower.contains("stop generating") ||
                 lower.contains("stop response") || lower.contains("stop streaming") ||
-                lower.contains("cancel response")
+                lower.contains("cancel response") || Regex("""\bstop\b""").containsMatchIn(lower)
+            val composer = findEditableNode(root)
+            val composerText = composer?.text?.toString().orEmpty()
+            composer?.recycle()
+            root.recycle()
+
+            if (chatGptAwaitingSubmission) {
+                if (composerText.isBlank() || generating) {
+                    chatGptAwaitingSubmission = false
+                    chatGptStartedAt = System.currentTimeMillis()
+                    chatGptLastSnapshot = ""
+                    chatGptStablePolls = 0
+                    mainHandler.postDelayed(this, 500)
+                } else if (++chatGptSubmissionChecks >= 10) {
+                    finishChatGptTask("ZEROTAP_ERROR: Send was activated, but ChatGPT did not clear the draft or show a generating state within five seconds. No reply was read and no project action was taken.", generation)
+                } else {
+                    mainHandler.postDelayed(this, 500)
+                }
+                return
+            }
             val responseLines = extractFreshChatGptReplyLines(
                 currentLines = lines.toList(),
                 promptAnchor = chatGptReplyPromptAnchor.ifBlank { chatGptPrompt.take(40) }
