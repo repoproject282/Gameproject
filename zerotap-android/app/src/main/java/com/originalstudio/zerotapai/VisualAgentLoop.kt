@@ -45,7 +45,7 @@ class VisualAgentLoop(
     }
 
     fun stopImmediately() {
-        serviceProvider()?.stopVisualActions()
+        serviceProvider()?.cancelActiveAutomation()
     }
 
     /**
