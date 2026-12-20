@@ -1866,7 +1866,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
             if (!generating && elapsed >= 4500L && response.length >= 50) {
                 if (response == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
-                if (chatGptStablePolls >= 3) {
+                if (chatGptStablePolls >= 2) {
                     beginChatGptFullReplyRead(generation)
                     return
                 }
@@ -1875,7 +1875,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
 
             chatGptLastSnapshot = response
-            mainHandler.postDelayed(this, 1400)
+            mainHandler.postDelayed(this, 700)
         }
     }
 
