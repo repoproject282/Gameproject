@@ -1252,7 +1252,7 @@
 
 
 ## ZeroTap current checkpoint — 2026-12-21
-- GPT-first enforcement commits 5b4e081, f45b998 and 0fd9957 are on development. Every non-empty command enters the ChatGPT handoff first; direct Groq routing is disabled. Recovery now observes the current app/project and asks ChatGPT for the next action; Gemma no longer selects task actions.
-- Added emulator regression tests for command routing, Groq bypass prevention and GPT-only recovery prompts. Exact-HEAD ZeroTap run 50871806607 was queued on 0fd9957 at the last check; its result must be inspected before claiming a pass. Prior tested APK run 50868849957 passed its emulator job (artifact 17467198060). No physical Fold 8 test.
-- Remaining proof: test the latest APK on-device, then run a real Godot shader/material task with GPT planning and visual review. Bitmap texture generation and Blender automation are not yet end-to-end verified.
-- Memory checkpoint base SHA: a822fc796ca42ef8a33ef65694a201b9bb651810
+- GPT-first enforcement on development: non-empty user commands go through ChatGPT first; recovery re-observes the foreground app/project and asks GPT for the next action. Gemma no longer selects task actions; direct Groq routing is disabled. Texture/material/building/asset/model/Blender requests now attach the selected Godot project context.
+- Regression tests cover command routing, Groq bypass prevention, GPT-only recovery prompts and visual-asset project detection. Latest ZeroTap CI for source commit 121aefc is pending; verify its build and emulator tests before claiming success. Previous APK run 50868849957 passed its emulator job (artifact 17467198060). No physical Fold 8 test.
+- Next: verify latest APK, then exercise GPT-led Godot shader/material creation and review. Bitmap texture generation/Blender automation remain unverified end to end.
+- Memory checkpoint base SHA: 121aefc12fb8bea617be0c1bb61b7b0b7e63bafe
