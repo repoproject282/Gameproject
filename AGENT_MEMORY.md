@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: e72ff616f7af2cad3defa44b73bcffb26667bdcc
+- Memory checkpoint base SHA: c15e1c81f793beddf7e9622cd2eb8ee8c1b6f343
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1266,4 +1266,4 @@
 ## ZeroTap action and Blender viewport grounding — 2026-12-21
 - Source commits 2f5668c2, b95b7b71 and e72ff616 expand the GPT-led phone loop. The direct ChatGPT path now supports exact labelled taps, safe focused text, bounded swipes, Back, app launch and wait; each action is checked against the observed foreground package and followed by a fresh GPT review.
 - Blender tap_at is limited to the 3D viewport and requires the fresh Blender screenshot attached to the GPT turn. Coordinates use a 0–1000 screenshot-panel frame; ZeroTap maps them through captured window geometry, requires the returning screen to match the reviewed frame, then rechecks package, Stop and payment safety at dispatch. Text-only image fallback clears the coordinate frame and disables tap_at. Regression tests cover mapping, stale/changed frames and action availability.
-- Latest ZeroTap CI run 50840812450 is pending/in progress; physical Galaxy Z Fold 8 verification remains outstanding.
+- CI run 50840812450 failed because a public screenshot-grounding accessor exposed an internal type; fixed by making the accessor internal in source commit c15e1c81. Fresh build and emulator tests are still required; no APK has been produced. Physical Galaxy Z Fold 8 verification remains outstanding.
