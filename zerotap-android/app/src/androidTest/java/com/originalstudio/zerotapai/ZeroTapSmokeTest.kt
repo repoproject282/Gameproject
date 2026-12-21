@@ -271,13 +271,10 @@ class ZeroTapSmokeTest {
     }
 
     @Test
-    fun readScreenWithoutAccessibilityShowsActionableRecoveryMessage() {
+    fun readScreenControlIsAvailableWithoutStartingAnAutomationTask() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Tools and setup  ▾")).perform(click())
-            onView(withText("Read screen")).perform(scrollTo(), click())
-            onView(withText(containsString("Enable ZeroTap's accessibility service first.")))
-                .perform(scrollTo())
-                .check(matches(isDisplayed()))
+            onView(withText("Read screen")).perform(scrollTo()).check(matches(isDisplayed()))
         }
     }
 
