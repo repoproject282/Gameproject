@@ -12,10 +12,29 @@ import org.junit.runner.RunWith
 class ChatGptHandoffStateTest {
     @Test
     fun mainAgentAllowsOnlyTheNarrowVerifiedDeviceActionSet() {
-        listOf("tap_control", "type_text", "swipe", "go_back", "open_app", "wait")
+        listOf("tap_control", "tap_at", "type_text", "swipe", "go_back", "open_app", "wait")
             .forEach { assertTrue("Expected supported action: $it", isSupportedZeroTapDeviceAction(it)) }
-        listOf("", "tap_at", "buy", "delete_file", "launch_intent", "unknown")
+        listOf("", "buy", "delete_file", "launch_intent", "unknown")
             .forEach { assertFalse("Expected unsupported action: $it", isSupportedZeroTapDeviceAction(it)) }
+    }
+
+    @Test
+    fun verifiedScreenActionBudgetIsTwelveAndStillBounded() {
+        assertEquals(12, MAX_GPT_DEVICE_ACTION_ROUNDS)
+    }
+
+    @Test
+    fun groqProjectMutationBlocksWritesRenamesAndDeletes() {
+        val file = """---FILE: StarterCity/scripts/test.gd---
+extends Node
+---ENDFILE---"""
+        val rename = "---RENAME: StarterCity/scripts/old.gd -> new.gd---"
+        val delete = "---DELETE: StarterCity/scripts/old.gd---"
+        val readOnly = "---READ: StarterCity/scripts/test.gd---"
+        assertTrue(groqReplyContainsProjectMutation(file))
+        assertTrue(groqReplyContainsProjectMutation(rename))
+        assertTrue(groqReplyContainsProjectMutation(delete))
+        assertFalse(groqReplyContainsProjectMutation(readOnly))
     }
 
     @Test

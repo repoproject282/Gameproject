@@ -1,6 +1,9 @@
 package com.originalstudio.zerotapai
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import android.net.Uri
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,6 +12,41 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GodotProjectProtocolTest {
+    @Test
+    fun transactionalWriterRejectsDestructiveActionsBeforeAccessingProjectTree() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val backupRoot = File(context.cacheDir, "zerotap-test-backups")
+        val thrown = runCatching {
+            GodotProjectWriter.writeReplyWithBackup(
+                context,
+                Uri.EMPTY,
+                "---DELETE: StarterCity/scripts/old.gd---",
+                backupRoot
+            )
+        }.exceptionOrNull()
+        assertTrue(thrown is IllegalArgumentException)
+        assertTrue(thrown?.message.orEmpty().contains("Only approved FILE blocks"))
+    }
+
+    @Test
+    fun transactionalWriterRejectsDuplicateFileTargetsBeforeWriting() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val backupRoot = File(context.cacheDir, "zerotap-test-backups")
+        val reply = """
+            ---FILE: StarterCity/scripts/same.gd---
+            extends Node
+            ---ENDFILE---
+            ---FILE: StarterCity/scripts/same.gd---
+            extends Node3D
+            ---ENDFILE---
+        """.trimIndent()
+        val thrown = runCatching {
+            GodotProjectWriter.writeReplyWithBackup(context, Uri.EMPTY, reply, backupRoot)
+        }.exceptionOrNull()
+        assertTrue(thrown is IllegalArgumentException)
+        assertTrue(thrown?.message.orEmpty().contains("duplicate target paths"))
+    }
+
     @Test
     fun basicPhoneCommandsDoNotOpenChatGptEvenWhenGemmaIsLoaded() {
         assertFalse(shouldUseGptGodotHandoff("open Godot"))
