@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 88d0bddcb552bf7fa65f2de73c0cde56b9ed106a
+- Memory checkpoint base SHA: 07da2d1a9747d37bef433df8c8da20694905410a
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1240,28 +1240,16 @@
 - This proves Android's app-to-app image handoff contract in CI. It does not prove the external ChatGPT app accepts the image, nor that GPT visually reviews it; those still require a separate integration/device test.
 
 
-## Blender screenshot receiver CI repair — 2026-12-21
-- GitHub Actions run 50752147629 built the ZeroTap debug APK, then failed one new emulator integration test. Logcat confirmed Android launched the test-only receiving Activity, which crashed on a missing `kotlin.io.CloseableKt` reference while reading the FileProvider image stream. The test's generic timeout message initially obscured that receiver-side crash.
-- Reworked the fake receiver to use direct `java.io` stream reads and explicit close/finally, avoiding Kotlin I/O extension runtime linkage in the test Activity. This is a test-harness correction; it does not establish a production screenshot-share failure or success. A fresh emulator CI run must pass before the Android delivery contract is marked verified.
-
-
-## Instrumentation APK Kotlin runtime fix — 2026-12-21
-- The follow-up ZeroTap emulator run 50764132687 built both APK variants and started 107 instrumentation tests, but the test-only receiver Activity crashed when Kotlin-generated code called `kotlin.jvm.internal.Intrinsics`; logcat showed the instrumentation APK lacked Kotlin stdlib. The direct Java I/O stream-read fix removed the earlier `kotlin.io.CloseableKt` crash but could not remove Kotlin runtime references from Kotlin-compiled receiver code.
-- Added Kotlin stdlib 2.4.0 as an explicit `androidTestImplementation`, matching the Android module's Kotlin Gradle plugin version, so the standalone test APK contains the runtime needed by its Kotlin instrumentation classes. Emulator CI must pass before the screenshot handoff contract is marked verified.
-
-
-## Java-only Blender screenshot test receiver — 2026-12-21
-- ZeroTap run 50765953559 passed APK assembly and emulator startup, then failed the new image-share integration test. Logcat still showed `NoClassDefFoundError: kotlin.jvm.internal.Intrinsics` while Android instantiated the fake receiver Activity. The explicit androidTest Kotlin stdlib dependency did not resolve the Activity's process-classloader issue.
-- Replaced the test-only receiver Activity and receipt holder with plain Java and updated the Kotlin instrumentation test to read its Java static receipt/getter properties. The receiver continues to validate ACTION_SEND, MIME type, prompt, EXTRA_STREAM, ClipData and actual FileProvider URI bytes. This changes only androidTest code; the production ZeroTap handoff implementation is untouched.
-- Re-run the Android emulator suite before marking the receiver contract verified. A passing CI receiver test still does not prove that the external ChatGPT app accepted the image or that GPT visually reviewed it.
-
-
-## Blender screenshot-share emulator receipt fix — 2026-12-21
-- Emulator run 50774688275 showed Android successfully launched the Java test receiver Activity, but the receiver and instrumentation runner ran in separate processes. A static in-memory latch/receipt therefore could not cross the process boundary; this was a test-harness defect, not an ACTION_SEND launch failure.
-- Replaced the static receipt with an atomic binary file in the instrumentation APK's private cache. The test now waits for and reads that cross-process receipt, then checks the ACTION_SEND payload, prompt, MIME, stream/ClipData URIs, URI read result and exact JPEG bytes. External ChatGPT acceptance and GPT visual understanding remain unverified.
-- Memory-only checkpoint: this note follows source commit 520e6bd0d286789df1a97510efaa58cdcaa7e28a; the canonical marker above records that immediate parent.
-
+## Blender screenshot receiver test history — 2026-12-21
+- Runs 50752147629, 50764132687 and 50765953559 exposed Kotlin runtime failures in the separate test-APK Activity; replacing that receiver with Java removed those crashes.
+- Run 50774688275 exposed that static receipts cannot cross the target/test APK process boundary; a private-cache file receipt was attempted.
+- Run 50776185913 still timed out. Run 50779367991 repeated the timeout after explicitly targeting the registered Activity. Diagnostics show Android started the test receiver process, while its instrumentation APK cache path failed with mkdir ENOENT.
+- Receiver test now returns metadata and JPEG bytes by explicit package-scoped broadcast to the test runner, avoiding test-APK filesystem storage. Payload/URI assertions remain. ChatGPT acceptance and GPT visual review remain unverified.
 
 ## Screenshot receiver launch-target hardening — 2026-12-21
 - ZeroTap emulator run 50776185913 built the debug APK and started all 107 instrumentation tests; 106 passed and the screenshot-share integration test failed because its package-scoped implicit ACTION_SEND did not produce a receiver receipt. The job log did not identify a receiver-side crash.
 - The integration test now verifies that the fake receiver component is declared in the instrumentation APK, then targets that component explicitly while retaining the production ACTION_SEND action, image/jpeg MIME type, production share-intent payload, FileProvider URI read grant, prompt, ClipData and exact-byte assertions. This isolates app-to-app delivery from intent-filter discovery ambiguity. The emulator rerun is required; ChatGPT acceptance and GPT visual review remain unverified.
+
+
+## Cross-process screenshot receipt transport — 2026-12-21
+- Emulator diagnostics for run 50779367991 confirmed Android started the test receiver process but the instrumentation APK cache directory was unavailable. Replaced the receiver's file receipt with a package-scoped broadcast carrying ACTION_SEND metadata, image/ClipData URIs, read error and actual received JPEG bytes back to the test runner. The test registers a temporary exported receiver, launches the explicit test Activity using the production ACTION_SEND/FileProvider URI grant, and keeps exact payload/byte assertions. Emulator rerun pending; do not mark verified until CI passes.
