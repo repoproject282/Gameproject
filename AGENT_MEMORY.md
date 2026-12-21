@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 1beb042342bd465a1790b35a7d0c7a47e55b5322
+- Memory checkpoint base SHA: c14677fe5c9d2898d332db8dfca408242d2c4993
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1259,3 +1259,9 @@
 - Expanding Blender Studio beyond its five fixed legacy templates. GPT's new data-only blueprint supports original characters, creatures, props, environments, modular scenes and static VFX using a bounded vocabulary of mesh primitives, transforms, material values and optional poly curves.
 - The Android parser validates material names/colours/physical values, object counts, primitive names, transforms, bevel limits and curve points before any trusted Blender runner is written. No GPT-supplied Python or shell commands are executed. Legacy five templates remain accepted for compatibility.
 - First milestone is the general blueprint parser and its Android instrumentation tests. Full character/VFX geometry and reference-image support remain separate work and need their own visual tests; static VFX are not animated effects.
+
+
+## General Blender blueprint generator and reference-guided planning — 2026-12-21
+- Blender Studio asks GPT for a structured data-only build plan across characters, creatures, props, environments, modular scenes and static VFX. Users can optionally choose a local reference image; an on-device vision model describes its silhouette, proportions, surfaces, palette and visible cues, and GPT receives that analysis alongside a fresh Blender screenshot. The original reference pixels are not yet attached directly to ChatGPT.
+- The trusted Blender runner revalidates primitive/material/transform bounds, builds mesh geometry from the approved vocabulary, creates a camera framed to the object bounds and exports a new .blend, GLB, preview and report. Curves are converted to meshes for GLB compatibility.
+- Explicit limits: basic procedural geometry rather than hand sculpting; no character rig/skin weights/animation; VFX are static geometry snapshots, not animated particle/shader simulations. Visual quality and reference similarity require GPT screenshot review and a real Blender device test.

@@ -2,6 +2,8 @@ package com.originalstudio.zerotapai
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -14,6 +16,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.documentfile.provider.DocumentFile
+import java.io.ByteArrayOutputStream
 import org.json.JSONObject
 
 /**
@@ -24,9 +27,13 @@ class BlenderAssetStudioActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var briefInput: EditText
     private lateinit var folderLabel: TextView
+    private lateinit var referenceLabel: TextView
     private lateinit var statusLabel: TextView
     private lateinit var logLabel: TextView
     private var workspaceUri: Uri? = null
+    private var referenceImageName = ""
+    private var referenceDescription = ""
+    private var referenceProcessing = false
     private var runnerName = ""
     private var workspaceName = "selected folder"
     private var running = false
@@ -54,12 +61,22 @@ class BlenderAssetStudioActivity : Activity() {
             setPadding(0, 10, 0, 16)
         })
         briefInput = EditText(this).apply {
-            hint = "Example: A detailed rooftop air-conditioning unit with graphite panels and ice-blue status lighting"
+            hint = "Describe anything to create: a villain, creature, prop, environment, 3D effect, or scene"
             minLines = 3
             gravity = Gravity.TOP
             setSingleLine(false)
         }
         root.addView(briefInput, LinearLayout.LayoutParams(-1, -2))
+        root.addView(Button(this).apply {
+            text = "Choose optional visual reference"
+            setOnClickListener { chooseReferenceImage() }
+        })
+        referenceLabel = TextView(this).apply {
+            text = "Reference: none selected"
+            textSize = 13f
+            setPadding(0, 4, 0, 10)
+        }
+        root.addView(referenceLabel)
         root.addView(Button(this).apply {
             text = "Choose Blender workspace folder"
             setOnClickListener { chooseWorkspace() }
@@ -94,11 +111,28 @@ class BlenderAssetStudioActivity : Activity() {
         startActivityForResult(intent, REQUEST_WORKSPACE)
     }
 
-    @Deprecated("Uses the platform document-tree picker for broad Android compatibility.")
+    private fun chooseReferenceImage() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_REFERENCE)
+    }
+
+    @Deprecated("Uses the platform document picker for broad Android compatibility.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_WORKSPACE || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == REQUEST_REFERENCE) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+            loadReferenceImage(uri)
+            return
+        }
+        if (requestCode != REQUEST_WORKSPACE) return
         try {
             contentResolver.takePersistableUriPermission(
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -108,6 +142,80 @@ class BlenderAssetStudioActivity : Activity() {
         getSharedPreferences("blender_asset_studio", MODE_PRIVATE)
             .edit().putString("workspace_uri", uri.toString()).apply()
         refreshFolderLabel()
+    }
+
+    private fun loadReferenceImage(uri: Uri) {
+        referenceProcessing = true
+        referenceImageName = uri.lastPathSegment?.substringAfterLast('/')?.take(100) ?: "selected image"
+        referenceDescription = ""
+        referenceLabel.text = "Reference: " + referenceImageName + " — analysing locally..."
+        setStatus("Preparing the reference image for local visual analysis.")
+        Thread({
+            try {
+                val jpeg = prepareReferenceImage(uri)
+                val description = describeReferenceImage(jpeg)
+                runOnUiThread {
+                    referenceDescription = description
+                    referenceProcessing = false
+                    referenceLabel.text = "Reference: " + referenceImageName + " — analysed by local vision"
+                    setStatus("Reference analysed. GPT will use its visual description alongside Blender's live screenshot.")
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    referenceProcessing = false
+                    referenceImageName = ""
+                    referenceDescription = ""
+                    referenceLabel.text = "Reference unavailable: " + (error.localizedMessage ?: "image analysis failed")
+                    setStatus("Reference image was not used. Choose another image or continue using the written brief.")
+                }
+            }
+        }, "ZeroTap-Reference-Analysis").apply {
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun prepareReferenceImage(uri: Uri): ByteArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            ?: throw IllegalStateException("Android could not open the selected reference.")
+        if (bounds.outWidth < 1 || bounds.outHeight < 1) {
+            throw IllegalArgumentException("The selected file is not a readable image.")
+        }
+        var sample = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600 && sample < 16) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bitmap = contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: throw IllegalStateException("The selected reference could not be decoded.")
+        try {
+            for (quality in listOf(90, 82, 74, 66, 58)) {
+                val bytes = ByteArrayOutputStream().use { output ->
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, output)) {
+                        throw IllegalStateException("Android could not prepare the reference JPEG.")
+                    }
+                    output.toByteArray()
+                }
+                if (bytes.isNotEmpty() && bytes.size <= 6 * 1024 * 1024) return bytes
+            }
+            throw IllegalArgumentException("The reference image remains too large after compression.")
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun describeReferenceImage(imageJpeg: ByteArray): String {
+        val prompt = "Describe this user-provided visual reference for an original 3D game asset. " +
+            "Report the overall silhouette, proportions, visible front/side details, major forms, " +
+            "costume or surface layers, material appearance, colour palette, distinctive features, " +
+            "lighting and style. Separate clearly visible facts from uncertain guesses. Do not copy " +
+            "copyrighted logos or exact protected character designs; describe an original interpretation."
+        val description = LocalLanguageModel.active?.describeImage(imageJpeg, prompt)
+            ?: VisionPsy2Model.active?.describeScreen(imageJpeg) { true }
+            ?: TurboVisionModel.active?.describeScreen(imageJpeg)
+            ?: throw IllegalStateException("No local visual model is loaded. Load Gemma or the ARM64 QVAC/Turbo vision model first.")
+        if (description.isBlank()) throw IllegalStateException("The local vision model returned no reference description.")
+        return description.take(5000)
     }
 
     private fun refreshFolderLabel() {
@@ -122,6 +230,7 @@ class BlenderAssetStudioActivity : Activity() {
         val brief = briefInput.text.toString().trim()
         val uri = workspaceUri
         if (brief.isBlank()) { setStatus("Describe the asset first."); return }
+        if (referenceProcessing) { setStatus("Wait for the selected reference to finish analysing."); return }
         if (uri == null) { setStatus("Choose a writable workspace folder first."); return }
         val root = DocumentFile.fromTreeUri(this, uri)
         if (root?.isDirectory != true || !root.canWrite()) {
@@ -162,12 +271,24 @@ class BlenderAssetStudioActivity : Activity() {
             val prompt = buildString {
                 append("You are the asset-design specialist guiding ZeroTap's local Blender workflow.\n")
                 append("User asset brief:\n").append(brief).append("\n\n")
-                append("Current Blender screen:\n").append(screen.take(6500)).append("\n\n")
-                append("Choose one supported procedural template only: city_building, rooftop_unit, streetlamp, sci_fi_terminal, armor_piece.\n")
-                append("Return exactly this data block and nothing else:\n---BLENDER_SPEC---\n")
-                append("{\"asset_type\":\"...\",\"detail\":\"high\",\"name\":\"...\",\"description\":\"...\"}\n")
+                if (referenceDescription.isNotBlank()) {
+                    append("USER REFERENCE IMAGE ANALYSIS (created on-device; GPT receives this description, not the original reference pixels):\n")
+                    append(referenceDescription).append("\n")
+                    append("Use this as visual guidance for silhouette, proportions, materials, colours and details while creating an original design.\n\n")
+                } else if (referenceImageName.isNotBlank()) {
+                    append("A reference image was selected but could not be analysed. Do not pretend to have seen it; follow the written brief only.\n\n")
+                }
+                append("Current Blender screen and fresh screenshot evidence:\n").append(screen.take(6500)).append("\n\n")
+                append("Choose asset_type: character, creature, prop, environment, vfx or modular_scene.\n")
+                append("Return a complete data-only blueprint with 1-100 objects and 1-24 materials. Supported primitives: cube, uv_sphere, ico_sphere, cylinder, cone, torus, plane, curve.\n")
+                append("Return exactly this schema inside the markers; no Python, executable code, shell commands or extra prose:\n---BLENDER_SPEC---\n")
+                append("{\"asset_type\":\"character|creature|prop|environment|vfx|modular_scene\",\"detail\":\"high\",\"name\":\"...\",\"description\":\"...\",")
+                append("\"materials\":[{\"name\":\"armor\",\"base_color\":[0.04,0.06,0.08],\"metallic\":0.7,\"roughness\":0.3,\"emission_strength\":0}],")
+                append("\"objects\":[{\"name\":\"Torso\",\"primitive\":\"uv_sphere\",\"location\":[0,0,1.1],\"dimensions\":[0.6,0.4,0.7],\"rotation\":[0,0,0],\"material\":\"armor\",\"bevel\":0.02,\"smooth\":true}]}\n")
                 append("---END_BLENDER_SPEC---\n")
-                append("Do not provide Python, shell commands, code, extra keys, or instructions to buy/install/subscribe to anything.")
+                append("Coordinates are Blender metres, Z up. For humanoids begin at the feet and use roughly 1.8 units overall height. Build recognisable anatomy: torso, pelvis, neck, head/helmet, shoulders, upper arms, forearms, hands, thighs, shins, boots, plus layered costume/armour and distinctive accessories. Mirror left/right parts. Avoid making a character from only a few spheres.")
+                append("For creatures define the head, torso, limbs and requested tail/wings. For props create coherent primary and secondary forms. For environments build ground, structures and set dressing. For vfx create a static 3D visual snapshot from emissive materials, rings, beams, cones, curves and mesh particles; do not claim animation or simulation.")
+                append("Use unique material names and ensure every object references one. Colour/transform values must be numeric and plausible. Curve geometry needs 2-16 XYZ points. Do not output executable code or instructions to buy/install/subscribe.")
             }
             service.delegateToChatGpt(prompt) { reply ->
                 if (!running) return@delegateToChatGpt
@@ -454,6 +575,7 @@ class BlenderAssetStudioActivity : Activity() {
 
     companion object {
         private const val REQUEST_WORKSPACE = 4107
+        private const val REQUEST_REFERENCE = 4108
         private const val MAX_STEPS = 40
     }
 }

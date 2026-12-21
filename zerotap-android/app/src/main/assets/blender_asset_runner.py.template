@@ -6,7 +6,18 @@ SPEC_B64 = "__ZEROTAP_SPEC_B64__"
 import bpy
 from mathutils import Vector
 
-KINDS = {"city_building", "rooftop_unit", "streetlamp", "sci_fi_terminal", "armor_piece"}
+LEGACY_KINDS = {"city_building", "rooftop_unit", "streetlamp", "sci_fi_terminal", "armor_piece"}
+BLUEPRINT_KINDS = {"character", "creature", "prop", "environment", "vfx", "modular_scene"}
+KINDS = LEGACY_KINDS | BLUEPRINT_KINDS
+PRIMITIVES = {"cube", "uv_sphere", "ico_sphere", "cylinder", "cone", "torus", "plane", "curve"}
+
+def _vector(value, low, high):
+    if not isinstance(value, list) or len(value) != 3:
+        raise ValueError("Vector must contain exactly three numbers.")
+    result = [float(v) for v in value]
+    if not all(math.isfinite(v) and low <= v <= high for v in result):
+        raise ValueError("Vector values are outside the trusted range.")
+    return result
 
 def read_spec():
     d = json.loads(base64.b64decode(SPEC_B64).decode("utf-8"))
@@ -20,8 +31,46 @@ def read_spec():
     if not name:
         raise ValueError("name cannot be empty")
     slug = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_")[:56].lower() or "zerotap_asset"
-    return {"asset_type": d["asset_type"], "detail": detail, "name": name,
-            "description": desc, "slug": slug}
+    result = {"asset_type": d["asset_type"], "detail": detail, "name": name,
+              "description": desc, "slug": slug}
+    if d["asset_type"] in BLUEPRINT_KINDS:
+        materials, objects = d.get("materials"), d.get("objects")
+        if not isinstance(materials, list) or not 1 <= len(materials) <= 24:
+            raise ValueError("Blueprint needs 1-24 materials.")
+        if not isinstance(objects, list) or not 1 <= len(objects) <= 100:
+            raise ValueError("Blueprint needs 1-100 objects.")
+        material_names = set()
+        for item in materials:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid material entry.")
+            mat_name = str(item.get("name", ""))
+            item["base_color"] = _vector(item.get("base_color"), 0.0, 1.0)
+            metallic, roughness = float(item.get("metallic", -1)), float(item.get("roughness", -1))
+            emission = float(item.get("emission_strength", -1))
+            if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,39}", mat_name) or
+                mat_name in material_names or not math.isfinite(metallic) or not 0 <= metallic <= 1 or
+                not math.isfinite(roughness) or not .04 <= roughness <= 1 or
+                not math.isfinite(emission) or not 0 <= emission <= 12):
+                raise ValueError("Material values are invalid.")
+            material_names.add(mat_name)
+        for item in objects:
+            if not isinstance(item, dict):
+                raise ValueError("Invalid geometry entry.")
+            if item.get("primitive") not in PRIMITIVES or item.get("material") not in material_names:
+                raise ValueError("Geometry primitive or material is unsupported.")
+            item["location"] = _vector(item.get("location"), -50, 50)
+            item["dimensions"] = _vector(item.get("dimensions"), .01, 30)
+            item["rotation"] = _vector(item.get("rotation"), -6.2832, 6.2832)
+            bevel = float(item.get("bevel", -1))
+            if not math.isfinite(bevel) or not 0 <= bevel <= .4:
+                raise ValueError("Geometry bevel is outside the trusted range.")
+            if item["primitive"] == "curve":
+                points = item.get("points")
+                if not isinstance(points, list) or not 2 <= len(points) <= 16:
+                    raise ValueError("Curve needs 2-16 points.")
+                item["points"] = [_vector(point, -50, 50) for point in points]
+        result["materials"], result["objects"] = materials, objects
+    return result
 
 def clear():
     bpy.ops.object.select_all(action="SELECT")
@@ -204,6 +253,80 @@ def armour(spec,m):
         out.append(box("Raised brow",(0,-.61,.48),(.8,.09,.08),metal,.035))
     return out
 
+def blueprint(spec):
+    material_map = {}
+    for entry in spec["materials"]:
+        colour = tuple(entry["base_color"])
+        mat = bpy.data.materials.new("MAT_" + entry["name"])
+        mat.diffuse_color = (*colour, 1)
+        mat.use_nodes = True
+        shader = mat.node_tree.nodes.get("Principled BSDF")
+        shader.inputs["Base Color"].default_value = (*colour, 1)
+        shader.inputs["Metallic"].default_value = entry["metallic"]
+        shader.inputs["Roughness"].default_value = entry["roughness"]
+        strength = entry["emission_strength"]
+        if strength > 0:
+            key = "Emission Color" if "Emission Color" in shader.inputs else "Emission"
+            shader.inputs[key].default_value = (*colour, 1)
+            shader.inputs["Emission Strength"].default_value = strength
+        material_map[entry["name"]] = mat
+
+    result = []
+    for part in spec["objects"]:
+        name, shape = part["name"], part["primitive"]
+        loc, dims, rot = part["location"], part["dimensions"], part["rotation"]
+        if shape == "curve":
+            data = bpy.data.curves.new(name + "_Curve", "CURVE")
+            data.dimensions = "3D"
+            data.resolution_u = 16
+            data.bevel_depth = max(.003, part["bevel"])
+            data.bevel_resolution = 4
+            spline = data.splines.new("POLY")
+            points = part["points"]
+            spline.points.add(len(points) - 1)
+            for index, point in enumerate(points):
+                spline.points[index].co = (point[0], point[1], point[2], 1)
+            obj = bpy.data.objects.new(name, data)
+            bpy.context.collection.objects.link(obj)
+            obj.location, obj.rotation_euler = loc, rot
+            obj.select_set(True)
+            bpy.context.view_layer.objects.active = obj
+            bpy.ops.object.convert(target="MESH")
+            obj = bpy.context.object
+        else:
+            if shape == "cube":
+                bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+            elif shape == "uv_sphere":
+                bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, location=loc)
+            elif shape == "ico_sphere":
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1, location=loc)
+            elif shape == "cylinder":
+                bpy.ops.mesh.primitive_cylinder_add(vertices=40, radius=1, depth=1, location=loc)
+            elif shape == "cone":
+                bpy.ops.mesh.primitive_cone_add(vertices=40, radius1=1, radius2=.05, depth=1, location=loc)
+            elif shape == "torus":
+                bpy.ops.mesh.primitive_torus_add(major_segments=48, minor_segments=12, location=loc)
+            elif shape == "plane":
+                bpy.ops.mesh.primitive_plane_add(size=1, location=loc)
+            else:
+                raise ValueError("Unsupported primitive: " + str(shape))
+            obj = bpy.context.object
+            obj.name = name
+            obj.dimensions = dims
+            obj.rotation_euler = rot
+            bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+            if part["bevel"] > 0:
+                modifier = obj.modifiers.new("Trusted edge bevel", "BEVEL")
+                modifier.width = min(part["bevel"], min(dims) * .16)
+                modifier.segments = 3
+                obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+        obj.data.materials.append(material_map[part["material"]])
+        if part.get("smooth", False) and obj.type == "MESH":
+            for polygon in obj.data.polygons:
+                polygon.use_smooth = True
+        result.append(obj)
+    return result
+
 def prepare_scene(spec,objects,out_dir):
     root=bpy.data.objects.new("ROOT_"+spec["slug"],None)
     bpy.context.collection.objects.link(root)
@@ -212,23 +335,27 @@ def prepare_scene(spec,objects,out_dir):
     root["asset_description"]=spec["description"]
     for obj in objects:
         obj.parent=root
-    largest=max(max(obj.dimensions) for obj in objects)
-    distance=max(9.0,largest*2.05)
-    bpy.ops.object.camera_add(location=(distance,-distance,distance*.78))
+    world_corners = [obj.matrix_world @ Vector(corner) for obj in objects for corner in obj.bound_box]
+    low = Vector((min(v.x for v in world_corners), min(v.y for v in world_corners), min(v.z for v in world_corners)))
+    high = Vector((max(v.x for v in world_corners), max(v.y for v in world_corners), max(v.z for v in world_corners)))
+    center = (low + high) * .5
+    largest = max(high.x-low.x, high.y-low.y, high.z-low.z, 1.0)
+    distance = max(9.0, largest * 2.25)
+    bpy.ops.object.camera_add(location=center + Vector((distance,-distance,distance*.72)))
     cam=bpy.context.object
     cam.name="Preview camera"
-    cam.rotation_euler=(Vector((0,0,largest*.3))-cam.location).to_track_quat("-Z","Y").to_euler()
+    cam.rotation_euler=(center-cam.location).to_track_quat("-Z","Y").to_euler()
     cam.data.lens=52
     bpy.context.scene.camera=cam
     for name,pos,power,colour in [
-        ("Soft key",(distance*.1,-distance*.8,distance),1800,(1,1,1)),
-        ("Cool rim",(-distance*.8,distance*.2,distance*.55),1100,(.55,.72,1))
+        ("Soft key",center+Vector((distance*.1,-distance*.8,distance)),1800,(1,1,1)),
+        ("Cool rim",center+Vector((-distance*.8,distance*.2,distance*.55)),1100,(.55,.72,1))
     ]:
         bpy.ops.object.light_add(type="AREA",location=pos)
         light=bpy.context.object
         light.name=name
         light.data.energy,light.data.color,light.data.size=power,colour,distance*.7
-        light.rotation_euler=(Vector((0,0,largest*.25))-light.location).to_track_quat("-Z","Y").to_euler()
+        light.rotation_euler=(center-light.location).to_track_quat("-Z","Y").to_euler()
     scene=bpy.context.scene
     scene.render.engine="BLENDER_EEVEE_NEXT" if bpy.app.version >= (4,2,0) else "BLENDER_EEVEE"
     scene.render.resolution_x=scene.render.resolution_y=1024
@@ -294,7 +421,7 @@ def main():
             material("MAT_Brushed_Alloy", (.34,.41,.48), .78,.29))
     builders = {"city_building":building, "rooftop_unit":rooftop, "streetlamp":lamp,
                 "sci_fi_terminal":terminal, "armor_piece":armour}
-    objects = builders[spec["asset_type"]](spec, mats)
+    objects = blueprint(spec) if spec.get("objects") else builders[spec["asset_type"]](spec, mats)
     if not objects:
         raise RuntimeError("Template created no geometry.")
     root = prepare_scene(spec, objects, out)
@@ -332,10 +459,11 @@ def main():
               "files":[blend.name, glb.name, preview.name],
               "validation":{"glb_header":"PASS", "mesh_objects":mesh_count,
                             "triangles":tri_count, "materials":material_names},
-              "limitations":["Procedural template-based model, not a hand-sculpted asset.",
-                             "Armour is a static accessory; no character body, rig, skin weights or animations.",
+              "limitations":["Procedural, data-driven geometry; not a hand-sculpted or scanned production asset.",
+                             "Characters and creatures are static mesh blockouts; no rig, skin weights or animations are created.",
+                             "VFX are static mesh snapshots; no particle simulation, shader graph or animation is generated.",
                              "GLB header and scene geometry were checked locally; Blender re-import was not performed.",
-                             "Review scale, pivot, collisions and visual quality in Godot before production use."]}
+                             "Review silhouette, scale, pivot, collisions and visual quality in Godot before production use."]}
     (out / "asset_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print("ZEROTAP_BLENDER_ASSET=PASS|TYPE=%s|MESHES=%d|TRIANGLES=%d|MATERIALS=%d" %
           (spec["asset_type"], mesh_count, tri_count, len(material_names)))
