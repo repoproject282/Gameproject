@@ -22,6 +22,8 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
     private var mainActivity = WeakReference<MainActivity>(null)
     private val lastValues = mutableMapOf<String, String>()
     private val seenActivityEntries = linkedSetOf<String>()
+    private var initialObservationStartedAtMs = 0L
+    private var initialObservationTimeoutReported = false
 
     private val poll = object : Runnable {
         override fun run() {
@@ -63,6 +65,7 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
         try {
             val service = ZeroTapAccessibilityService.instance
             if (service != null) {
+                recordWhenChanged("ACCESSIBILITY_SERVICE", "Connected")
                 val stateFields = listOf(
                     "chatGptActive",
                     "chatGptPackageName",
@@ -129,14 +132,94 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
                 fields.forEach { name ->
                     recordWhenChanged("MAIN_ACTIVITY_$name", readField(activity, name)?.toString())
                 }
-                recordWhenChanged("MAIN_ACTIVITY_STATUS", readTextView(activity, "status"))
+                val activityStatus = readTextView(activity, "status")
+                recordWhenChanged("MAIN_ACTIVITY_STATUS", activityStatus)
                 recordWhenChanged("MAIN_ACTIVITY_OUTPUT", readTextView(activity, "output"))
+                monitorInitialScreenObservation(activity, service, activityStatus)
             }
         } catch (error: Exception) {
             enqueue(
                 "DIAGNOSTICS_CAPTURE_ERROR",
                 "${error.javaClass.simpleName}: ${error.localizedMessage ?: "No further error detail"}"
             )
+        }
+    }
+
+    /**
+     * The main screen announces the initial GPT handoff before its screen-observation
+     * callback has returned. If that exact stage remains active without a GPT session,
+     * stop the run instead of leaving the UI spinning indefinitely.
+     */
+    private fun monitorInitialScreenObservation(
+        activity: Activity,
+        service: ZeroTapAccessibilityService?,
+        statusText: String?
+    ) {
+        val isTaskActive = readField(activity, "autonomousInProgress") as? Boolean == true
+        val gptActive = service?.let { readField(it, "chatGptActive") as? Boolean } == true
+        val isWaitingForInitialObservation =
+            isTaskActive &&
+            statusText == INITIAL_SCREEN_OBSERVATION_STATUS &&
+            !gptActive
+
+        if (!isWaitingForInitialObservation) {
+            if (initialObservationStartedAtMs != 0L) {
+                val elapsed = System.currentTimeMillis() - initialObservationStartedAtMs
+                if (statusText != INITIAL_SCREEN_OBSERVATION_STATUS && elapsed > 0L) {
+                    enqueue(
+                        "INITIAL_SCREEN_OBSERVATION_STAGE_EXIT",
+                        "The initial observation stage ended after ${elapsed}ms. New status: ${statusText ?: "[unavailable]"}. ChatGPT active: $gptActive."
+                    )
+                }
+            }
+            initialObservationStartedAtMs = 0L
+            initialObservationTimeoutReported = false
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        if (initialObservationStartedAtMs == 0L) {
+            initialObservationStartedAtMs = now
+            initialObservationTimeoutReported = false
+            enqueue(
+                "INITIAL_SCREEN_OBSERVATION_STARTED",
+                "ZeroTap is waiting for the initial Android screen-observation callback. Accessibility service connected: ${service != null}; ChatGPT session active: $gptActive."
+            )
+            return
+        }
+
+        val elapsed = now - initialObservationStartedAtMs
+        if (elapsed < INITIAL_SCREEN_OBSERVATION_TIMEOUT_MS || initialObservationTimeoutReported) return
+
+        initialObservationTimeoutReported = true
+        val message =
+            "ZeroTap timed out waiting for the initial Android screen observation after ${INITIAL_SCREEN_OBSERVATION_TIMEOUT_MS / 1000L} seconds. The ChatGPT request was not submitted, and no device action was attempted. The stalled run has been stopped; review the diagnostic report for the last observed service and app state."
+        enqueue(
+            "INITIAL_SCREEN_OBSERVATION_TIMEOUT",
+            "Elapsed: ${elapsed}ms; accessibility service connected: ${service != null}; chatGptActive: $gptActive; no GPT prompt submission or device action was observed."
+        )
+
+        try {
+            val finishMethod = activity.javaClass.getDeclaredMethod(
+                "finishGptGodotTask",
+                String::class.java,
+                Boolean::class.javaPrimitiveType
+            )
+            finishMethod.isAccessible = true
+            finishMethod.invoke(activity, message, false)
+            enqueue(
+                "INITIAL_SCREEN_OBSERVATION_TIMEOUT_ACTION",
+                "Stopped the stalled task through MainActivity's normal cleanup path. Active automation was cancelled and its pending checkpoint was cleared."
+            )
+        } catch (error: Exception) {
+            enqueue(
+                "INITIAL_SCREEN_OBSERVATION_TIMEOUT_ACTION",
+                "Could not invoke the normal task cleanup method: ${error.javaClass.simpleName}: ${error.localizedMessage ?: "unknown error"}. The timeout was detected, but the user must press Stop running."
+            )
+            runCatching {
+                readField(activity, "status")?.let { (it as? TextView)?.text = "Screen observation timed out" }
+                readField(activity, "output")?.let { (it as? TextView)?.text = message + " Press Stop running to cancel this attempt." }
+            }
         }
     }
 
@@ -169,6 +252,8 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
 
     companion object {
         private const val POLL_INTERVAL_MS = 2500L
+        private const val INITIAL_SCREEN_OBSERVATION_TIMEOUT_MS = 30000L
+        private const val INITIAL_SCREEN_OBSERVATION_STATUS = "Asking ChatGPT • free app handoff"
         private const val MAX_SEEN_ACTIVITY_ENTRIES = 3000
     }
 }
