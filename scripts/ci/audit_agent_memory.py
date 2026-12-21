@@ -9,7 +9,7 @@ import re
 import subprocess
 import sys
 
-MEMORY_LIMIT_BYTES = 200_000  # Current operating-prompt ceiling: 200 KB (200,000 UTF-8 bytes).
+MEMORY_LIMIT_BYTES = 300_000  # User-approved operating-prompt ceiling: 300 KB (300,000 UTF-8 bytes).
 
 def git(*args):
     return subprocess.run(["git", *args], check=True, text=True, capture_output=True).stdout.strip()
