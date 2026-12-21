@@ -1252,7 +1252,8 @@
 
 
 ## ZeroTap current checkpoint — 2026-12-21
-- GPT-first enforcement on development: every non-empty command goes to ChatGPT before execution; recovery re-observes the app/project and asks GPT for the next action. Gemma no longer plans actions; Groq cannot bypass GPT. Texture/material/building/asset/model/Blender tasks attach project context; generate/design/apply verbs are recognised.
-- Regression tests cover command routing, Groq bypass prevention, GPT-only recovery prompt and asset-task project detection. Latest ZeroTap run 50872533068 targets source b0b2a9c; pending at checkpoint time. Verify build and emulator tests before claiming success. Earlier run 50868849957 passed emulator tests (artifact 17467198060). No physical Fold 8 test.
-- Next: verify latest APK, then exercise GPT-led Godot shader/material creation and visual review. Bitmap generation/Blender automation remain unverified end to end.
-- Memory checkpoint base SHA: b0b2a9cc3fb728164f1d413551af858c2da3b869
+- GPT-first remains mandatory for every non-empty command. Gemma is a local fallback/perception aid, not the task planner; Groq cannot bypass GPT. The VisionPsy2 importer exists only in the ARM64 visionPsy2 build flavour, and requires both exact GGUF filenames: VisionPsy2-850M-q4_k_m-imat.gguf and mmproj-VisionPsy2-850M-q8.gguf. MainActivity copies both into private app storage and loads QVAC; standard flavour intentionally hides the importer.
+- Source 4f993b763abeedf68206c1a2bfb92b6fcf7e0ae7 includes the VisionPsy2 UI/importer and QVAC ARM64 implementation. Run 50873850150 built both standard and visionPsy2 APK flavours successfully, then failed two stale emulator assertions: GodotProjectProtocolTest expected basic commands to bypass GPT; ZeroTapSmokeTest expected an obsolete accessibility warning. No APK artifact was uploaded because artifact upload is gated on all emulator tests passing. This is a test-gate failure, not a model-flavour compile failure.
+- Test-only correction commit 691d39f9e7bb0f5c65a1a662b7d4cbe93019320f updates both assertions to match current GPT-first routing and actual recovery text. Fresh exact-HEAD emulator tests and both APK artifacts remain pending. No physical Fold 8 installation/inference verification.
+- Next: complete Actions run, retrieve the ARM64 visionPsy2 APK, install on Fold 8, then import both Downloads files together and confirm VisionPsy2 ready status. Do not remove Gemma; GPT remains task planner. No purchase/payment flows are permitted.
+- Memory checkpoint base SHA: 691d39f9e7bb0f5c65a1a662b7d4cbe93019320f
