@@ -1240,20 +1240,8 @@
 - This proves Android's app-to-app image handoff contract in CI. It does not prove the external ChatGPT app accepts the image, nor that GPT visually reviews it; those still require a separate integration/device test.
 
 
-## Blender screenshot receiver test history — 2026-12-21
-- Runs 50752147629, 50764132687 and 50765953559 exposed Kotlin runtime failures in the separate test-APK Activity; replacing that receiver with Java removed those crashes.
-- Run 50774688275 exposed that static receipts cannot cross the target/test APK process boundary; a private-cache file receipt was attempted.
-- Run 50776185913 still timed out. Run 50779367991 repeated the timeout after explicitly targeting the registered Activity. Diagnostics show Android started the test receiver process, while its instrumentation APK cache path failed with mkdir ENOENT.
-- Receiver test now returns metadata and JPEG bytes by explicit package-scoped broadcast to the test runner, avoiding test-APK filesystem storage. Payload/URI assertions remain. ChatGPT acceptance and GPT visual review remain unverified.
-
-## Screenshot receiver launch-target hardening — 2026-12-21
-- ZeroTap emulator run 50776185913 built the debug APK and started all 107 instrumentation tests; 106 passed and the screenshot-share integration test failed because its package-scoped implicit ACTION_SEND did not produce a receiver receipt. The job log did not identify a receiver-side crash.
-- The integration test now verifies that the fake receiver component is declared in the instrumentation APK, then targets that component explicitly while retaining the production ACTION_SEND action, image/jpeg MIME type, production share-intent payload, FileProvider URI read grant, prompt, ClipData and exact-byte assertions. This isolates app-to-app delivery from intent-filter discovery ambiguity. The emulator rerun is required; ChatGPT acceptance and GPT visual review remain unverified.
-
-
-## Cross-process screenshot receipt transport — 2026-12-21
-- Emulator diagnostics for run 50779367991 confirmed Android started the test receiver process but the instrumentation APK cache directory was unavailable. Replaced the receiver's file receipt with a package-scoped broadcast carrying ACTION_SEND metadata, image/ClipData URIs, read error and actual received JPEG bytes back to the test runner. The test registers a temporary exported receiver, launches the explicit test Activity using the production ACTION_SEND/FileProvider URI grant, and keeps exact payload/byte assertions. Emulator rerun pending; do not mark verified until CI passes.
-
+## Blender screenshot receiver integration tests — 2026-12-21
+- Emulator runs exposed receiver APK launch/process-filesystem issues; the fake receiver now returns ACTION_SEND metadata and JPEG bytes to the test runner through an explicit Activity and package-scoped broadcast. Retain URI-grant and exact-byte assertions. This verifies Android transport only, not external ChatGPT receipt or GPT visual review.
 
 ## Blender Studio image-limit fallback — 2026-12-21
 - V3 contact-sheet APK run 50807623517 passed 112 Android instrumentation tests. One-image reference/current-view handoff is available. Upload-quota fallback preserves local reference text and retries once after explicit image quota rejection; the early detector only runs after ChatGPT stops generating. Generic image-size guidance, GPT message limits and Groq API limits do not trigger it. Physical Fold/ChatGPT receipt remains unverified.
@@ -1264,7 +1252,7 @@
 
 
 ## ZeroTap current checkpoint — 2026-12-21
-- GPT-first enforcement source commits: 5b4e081, f45b998 and 0fd9957 on development. Every non-empty command entered in MainActivity now routes through startAutonomousTask/startGptGodotTask before execution; direct Groq routing is disabled. The checkpoint/recovery advance path now observes the active app and project inventory, then asks ChatGPT for the next action; it no longer calls Gemma's planNextStep. GPT replies use handleGptGodotReply, retaining existing safety gates and fresh-observation review.
-- Added emulator regression coverage for all-command GPT routing, disabled Groq bypass, and continuation-prompt context/safety requirements. Exact-HEAD ZeroTap CI run 50871806607 on 0fd9957 is in progress at checkpoint time; do not claim it passed until complete. Prior successful ZeroTap run 50868849957 built the APK and passed its emulator job; artifact 17467198060. No physical Fold 8 test.
-- Remaining proof: inspect exact-HEAD build/test result, exercise a task on the phone, then demonstrate GPT plans and iteratively reviews a real Godot holographic shader/material workflow. Image texture generation and Blender automation are not yet end-to-end verified.
-- Memory checkpoint base SHA: 0fd9957a94d9a4938fec09e0261463dbd4a1e7b1
+- GPT-first enforcement commits 5b4e081, f45b998 and 0fd9957 are on development. Every non-empty command enters the ChatGPT handoff first; direct Groq routing is disabled. Recovery now observes the current app/project and asks ChatGPT for the next action; Gemma no longer selects task actions.
+- Added emulator regression tests for command routing, Groq bypass prevention and GPT-only recovery prompts. Exact-HEAD ZeroTap run 50871806607 was queued on 0fd9957 at the last check; its result must be inspected before claiming a pass. Prior tested APK run 50868849957 passed its emulator job (artifact 17467198060). No physical Fold 8 test.
+- Remaining proof: test the latest APK on-device, then run a real Godot shader/material task with GPT planning and visual review. Bitmap texture generation and Blender automation are not yet end-to-end verified.
+- Memory checkpoint base SHA: a822fc796ca42ef8a33ef65694a201b9bb651810
