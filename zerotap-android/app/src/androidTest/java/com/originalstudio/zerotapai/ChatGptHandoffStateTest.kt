@@ -182,6 +182,23 @@ extends Node
     }
 
     @Test
+    fun activeApplicationWindowPackageWinsOverFirstInactivePane() {
+        assertEquals(
+            "com.android.chrome",
+            selectForegroundApplicationPackage("com.android.chrome", "com.sec.android.app.launcher")
+        )
+        assertEquals(
+            "com.sec.android.app.launcher",
+            selectForegroundApplicationPackage(null, "com.sec.android.app.launcher")
+        )
+        assertNull(selectForegroundApplicationPackage(null, null))
+        assertEquals(
+            "com.android.chrome",
+            selectForegroundApplicationPackage("com.android.chrome", "")
+        )
+    }
+
+    @Test
     fun foregroundScreenGuardDistinguishesPaymentFromMissingWindow() {
         assertEquals(SCREEN_CAPTURE_BLOCK_PAYMENT, classifyForegroundScreenBlock(true, true))
         assertEquals(SCREEN_CAPTURE_BLOCK_UNVERIFIED, classifyForegroundScreenBlock(false, false))

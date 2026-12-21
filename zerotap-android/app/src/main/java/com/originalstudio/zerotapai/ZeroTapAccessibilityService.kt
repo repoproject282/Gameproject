@@ -57,6 +57,13 @@ internal data class ChatGptPromptBoundary(
     val startAnchor: String
 )
 
+internal fun selectForegroundApplicationPackage(
+    activeApplicationPackage: String?,
+    fallbackApplicationPackage: String?
+): String? =
+    activeApplicationPackage?.takeIf { it.isNotBlank() }
+        ?: fallbackApplicationPackage?.takeIf { it.isNotBlank() }
+
 internal const val SCREEN_CAPTURE_BLOCK_PAYMENT = -2
 internal const val SCREEN_CAPTURE_BLOCK_UNVERIFIED = -4
 internal const val CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS = 15000L
@@ -1377,13 +1384,28 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun currentForegroundApplicationPackageName(): String? {
-        val root = windows.firstOrNull {
+        // In split-screen, the first TYPE_APPLICATION window may belong to the inactive pane.
+        // Prefer Android's active application window before falling back to any app root.
+        val activeRoot = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        }?.root
+        val activePackage = try {
+            activeRoot?.packageName?.toString()
+        } finally {
+            activeRoot?.recycle()
+        }
+        if (!activePackage.isNullOrBlank()) return activePackage
+
+        val fallbackRoot = windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }?.root ?: rootInActiveWindow ?: return null
         return try {
-            root.packageName?.toString()
+            selectForegroundApplicationPackage(
+                activeApplicationPackage = activePackage,
+                fallbackApplicationPackage = fallbackRoot.packageName?.toString()
+            )
         } finally {
-            root.recycle()
+            fallbackRoot.recycle()
         }
     }
 
