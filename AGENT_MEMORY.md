@@ -1238,3 +1238,8 @@
 - GitHub Actions already runs `connectedStandardDebugAndroidTest` on an API 30 x86_64 Android emulator; no workflow change is needed.
 - Added an `androidTest`-only fake image-receiver activity and an end-to-end test that creates a synthetic JPEG in the app-private `zerotap-shares` cache, obtains the real production FileProvider URI, launches the production `BlenderScreenshotHandoff` ACTION_SEND intent into the test APK, and asserts the receiver reads the exact image bytes and receives the prompt, MIME type, stream URI and ClipData URI through Android's URI-grant mechanism.
 - This proves Android's app-to-app image handoff contract in CI. It does not prove the external ChatGPT app accepts the image, nor that GPT visually reviews it; those still require a separate integration/device test.
+
+
+## Blender screenshot receiver CI repair — 2026-12-21
+- GitHub Actions run 50752147629 built the ZeroTap debug APK, then failed one new emulator integration test. Logcat confirmed Android launched the test-only receiving Activity, which crashed on a missing `kotlin.io.CloseableKt` reference while reading the FileProvider image stream. The test's generic timeout message initially obscured that receiver-side crash.
+- Reworked the fake receiver to use direct `java.io` stream reads and explicit close/finally, avoiding Kotlin I/O extension runtime linkage in the test Activity. This is a test-harness correction; it does not establish a production screenshot-share failure or success. A fresh emulator CI run must pass before the Android delivery contract is marked verified.

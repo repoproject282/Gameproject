@@ -60,10 +60,22 @@ class FakeChatGptImageReceiverActivity : Activity() {
         var imageBytes: ByteArray? = null
         var readError: String? = null
         try {
-            imageBytes = imageUri?.let { uri ->
-                contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                    ?: throw IllegalStateException("ContentResolver returned no stream.")
-            } ?: throw IllegalArgumentException("EXTRA_STREAM did not contain an image URI.")
+            val uri = imageUri
+                ?: throw IllegalArgumentException("EXTRA_STREAM did not contain an image URI.")
+            val input = contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("ContentResolver returned no stream.")
+            try {
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count > 0) output.write(buffer, 0, count)
+                }
+                imageBytes = output.toByteArray()
+            } finally {
+                input.close()
+            }
         } catch (error: Exception) {
             readError = error.javaClass.simpleName + ": " + (error.message ?: "image read failed")
         }
