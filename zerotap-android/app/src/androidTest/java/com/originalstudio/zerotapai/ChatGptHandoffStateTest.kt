@@ -182,6 +182,30 @@ extends Node
     }
 
     @Test
+    fun foregroundScreenGuardDistinguishesPaymentFromMissingWindow() {
+        assertEquals(SCREEN_CAPTURE_BLOCK_PAYMENT, classifyForegroundScreenBlock(true, true))
+        assertEquals(SCREEN_CAPTURE_BLOCK_UNVERIFIED, classifyForegroundScreenBlock(false, false))
+        assertNull(classifyForegroundScreenBlock(true, false))
+    }
+
+    @Test
+    fun accessibilityFastPathSkipsOnlyWhenUsefulTextOrControlsAreAvailableOutsideVisualWorkspaces() {
+        assertTrue(shouldUseAccessibilityFastPath(true, false, true, false))
+        assertTrue(shouldUseAccessibilityFastPath(true, false, false, true))
+        assertFalse(shouldUseAccessibilityFastPath(false, false, true, true))
+        assertFalse(shouldUseAccessibilityFastPath(true, true, true, true))
+        assertFalse(shouldUseAccessibilityFastPath(true, false, false, false))
+    }
+
+    @Test
+    fun collapsedPromptWithoutExposedBoundaryFailsAfterBoundedWait() {
+        assertFalse(shouldFailCollapsedPromptCapture(true, false, 7999L))
+        assertTrue(shouldFailCollapsedPromptCapture(true, false, 8000L))
+        assertFalse(shouldFailCollapsedPromptCapture(true, true, 9000L))
+        assertFalse(shouldFailCollapsedPromptCapture(false, false, 9000L))
+    }
+
+    @Test
     fun chatGptFreshChatAndCollapsedPromptControlsAreRecognisedPrecisely() {
         assertTrue(isChatGptNewConversationControl("New chat", null, null))
         assertTrue(isChatGptNewConversationControl(null, "New chat button", null))

@@ -2176,7 +2176,9 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         val returnedToProjectApp = service.returnToLastExternalApp()
         mainHandler.postDelayed({
             if (!autonomousInProgress) return@postDelayed
-            service.captureCurrentScreenDescription { screen ->
+            service.captureCurrentScreenDescription(
+                preferAccessibilityFastPath = !projectContextAvailable
+            ) { screen ->
                 if (!autonomousInProgress) return@captureCurrentScreenDescription
                 if (isScreenObservationError(screen)) {
                     finishGptGodotTask("ZeroTap could not obtain a fresh Android app screen observation before asking ChatGPT to act: " +
@@ -2611,7 +2613,9 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
     ) {
         mainHandler.postDelayed({
             if (!autonomousInProgress) return@postDelayed
-            service.captureCurrentScreenDescription { screen ->
+            service.captureCurrentScreenDescription(
+                preferAccessibilityFastPath = tree == Uri.EMPTY
+            ) { screen ->
                 if (!autonomousInProgress) return@captureCurrentScreenDescription
                 if (isScreenObservationError(screen)) {
                     finishGptGodotTask("The device action was dispatched, but ZeroTap could not capture the resulting screen: " +

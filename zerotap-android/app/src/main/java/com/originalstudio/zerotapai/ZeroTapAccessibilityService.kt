@@ -57,6 +57,33 @@ internal data class ChatGptPromptBoundary(
     val startAnchor: String
 )
 
+internal const val SCREEN_CAPTURE_BLOCK_PAYMENT = -2
+internal const val SCREEN_CAPTURE_BLOCK_UNVERIFIED = -4
+internal const val CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS = 8000L
+
+internal fun classifyForegroundScreenBlock(
+    hasVerifiableRoot: Boolean,
+    restricted: Boolean
+): Int? = when {
+    !hasVerifiableRoot -> SCREEN_CAPTURE_BLOCK_UNVERIFIED
+    restricted -> SCREEN_CAPTURE_BLOCK_PAYMENT
+    else -> null
+}
+
+internal fun shouldUseAccessibilityFastPath(
+    preferred: Boolean,
+    visualWorkspace: Boolean,
+    hasUsefulText: Boolean,
+    hasUsefulControls: Boolean
+): Boolean = preferred && !visualWorkspace && (hasUsefulText || hasUsefulControls)
+
+internal fun shouldFailCollapsedPromptCapture(
+    promptStartVisible: Boolean,
+    promptEndVisible: Boolean,
+    elapsedMillis: Long
+): Boolean = promptStartVisible && !promptEndVisible &&
+    elapsedMillis >= CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS
+
 /**
  * Appends a per-handoff sentinel after the complete user prompt. The reader must
  * start after this end marker, not after the first 40 characters: long prompts
@@ -319,6 +346,7 @@ internal fun mergeChatGptReplyPages(
 }
 
 private const val MAX_CHATGPT_REPLY_SCROLL_PAGES = 18
+private const val MAX_CHATGPT_ACCESSIBILITY_TREE_NODES = 1200
 
 private val ZERO_TAP_NON_TARGET_PACKAGE_FRAGMENTS = setOf(
     "com.android.systemui",
@@ -463,6 +491,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptReplyPromptStartAnchor = ""
     private var chatGptPromptExpandAttempts = 0
     private var chatGptPromptExpansionLogged = false
+    private var chatGptPromptBoundaryMissingSinceMs = 0L
     private var chatGptReplyRootRetries = 0
     @Volatile private var lastExternalPackageName: String? = null
     // Keep only the latest fresh Blender frame for the immediate, user-started GPT handoff.
@@ -573,7 +602,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * A screen that cannot be verified is not safe to inspect or manipulate.
      * This check is shared by screenshot, gesture and assistant handoff routes.
      */
-    private fun isForegroundScreenRestricted(): Boolean {
+    private fun foregroundScreenCaptureBlockCode(): Int? {
         val root = windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
         }?.root ?: windows.firstOrNull {
@@ -581,13 +610,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }?.root ?: rootInActiveWindow
         if (root == null) {
             postActivity("Blocked: current screen could not be verified")
-            return true
+            return classifyForegroundScreenBlock(hasVerifiableRoot = false, restricted = false)
         }
-        val restricted = isRestrictedScreenOrAction(root)
-        root.recycle()
+        val restricted = try {
+            isRestrictedScreenOrAction(root)
+        } finally {
+            root.recycle()
+        }
         if (restricted) postActivity("Blocked: purchase or payment screen detected")
-        return restricted
+        return classifyForegroundScreenBlock(hasVerifiableRoot = true, restricted = restricted)
     }
+
+    private fun isForegroundScreenRestricted(): Boolean =
+        foregroundScreenCaptureBlockCode() != null
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -732,6 +767,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyPromptStartAnchor = ""
         chatGptPromptExpandAttempts = 0
         chatGptPromptExpansionLogged = false
+        chatGptPromptBoundaryMissingSinceMs = 0L
         chatGptResultCallback = null
         visionBusy = false
         VisionPsy2Model.active?.cancelCurrentInference()
@@ -1540,6 +1576,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyPromptStartAnchor = ""
         chatGptPromptExpandAttempts = 0
         chatGptPromptExpansionLogged = false
+        chatGptPromptBoundaryMissingSinceMs = 0L
         chatGptReplyRootRetries = 0
 
         panel?.let { safeRemoveView(it) }
@@ -1959,8 +1996,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun collectChatGptLines(root: AccessibilityNodeInfo?): Set<String> {
         val lines = linkedSetOf<String>()
+        var visited = 0
         fun collect(node: AccessibilityNodeInfo?) {
-            if (node == null || lines.size >= 500) return
+            if (node == null || lines.size >= 500 || visited++ >= MAX_CHATGPT_ACCESSIBILITY_TREE_NODES) return
             // Exclude the entire editable subtree: its text and descriptions are
             // composer data, never assistant output or a reply-boundary source.
             if (node.isEditable) return
@@ -1970,6 +2008,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 val child = node.getChild(index) ?: continue
                 collect(child)
                 child.recycle()
+                if (lines.size >= 500 || visited >= MAX_CHATGPT_ACCESSIBILITY_TREE_NODES) break
             }
         }
         collect(root)
@@ -2040,52 +2079,63 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         node: AccessibilityNodeInfo?,
         matches: (String?, String?, String?) -> Boolean
     ): AccessibilityNodeInfo? {
-        if (node == null) return null
-        val text = node.text?.toString()
-        val description = node.contentDescription?.toString()
-        val resource = node.viewIdResourceName
-        if (matches(text, description, resource) && node.isEnabled && node.isVisibleToUser) {
-            if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
-                return AccessibilityNodeInfo.obtain(node)
-            }
-            var parent = node.parent
-            var depth = 0
-            while (parent != null && depth++ < 4) {
-                val next = parent.parent
-                if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) {
-                    next?.recycle()
-                    return parent
+        var visited = 0
+        fun visit(current: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (current == null || visited++ >= MAX_CHATGPT_ACCESSIBILITY_TREE_NODES) return null
+            val text = current.text?.toString()
+            val description = current.contentDescription?.toString()
+            val resource = current.viewIdResourceName
+            if (matches(text, description, resource) && current.isEnabled && current.isVisibleToUser) {
+                if (current.isClickable || current.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
+                    return AccessibilityNodeInfo.obtain(current)
                 }
-                parent.recycle()
-                parent = next
+                var parent = current.parent
+                var depth = 0
+                while (parent != null && depth++ < 4) {
+                    val next = parent.parent
+                    if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) {
+                        next?.recycle()
+                        return parent
+                    }
+                    parent.recycle()
+                    parent = next
+                }
             }
+            for (index in 0 until current.childCount) {
+                val child = current.getChild(index) ?: continue
+                val found = visit(child)
+                child.recycle()
+                if (found != null) return found
+                if (visited >= MAX_CHATGPT_ACCESSIBILITY_TREE_NODES) break
+            }
+            return null
         }
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val found = findChatGptControlNode(child, matches)
-            child.recycle()
-            if (found != null) return found
-        }
-        return null
+        return visit(node)
     }
 
     private fun findChatGptAnchorNode(node: AccessibilityNodeInfo?, anchor: String): AccessibilityNodeInfo? {
         if (node == null || anchor.isBlank()) return null
         val normalisedAnchor = normaliseChatGptAnchor(anchor)
-        val nodeText = listOf(
-            node.text?.toString().orEmpty(),
-            node.contentDescription?.toString().orEmpty()
-        ).joinToString(" ")
-        if (normaliseChatGptAnchor(nodeText).contains(normalisedAnchor)) {
-            return AccessibilityNodeInfo.obtain(node)
+        var visited = 0
+        fun visit(current: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (current == null || visited++ >= MAX_CHATGPT_ACCESSIBILITY_TREE_NODES) return null
+            val nodeText = listOf(
+                current.text?.toString().orEmpty(),
+                current.contentDescription?.toString().orEmpty()
+            ).joinToString(" ")
+            if (normaliseChatGptAnchor(nodeText).contains(normalisedAnchor)) {
+                return AccessibilityNodeInfo.obtain(current)
+            }
+            for (index in 0 until current.childCount) {
+                val child = current.getChild(index) ?: continue
+                val found = visit(child)
+                child.recycle()
+                if (found != null) return found
+                if (visited >= MAX_CHATGPT_ACCESSIBILITY_TREE_NODES) break
+            }
+            return null
         }
-        for (index in 0 until node.childCount) {
-            val child = node.getChild(index) ?: continue
-            val found = findChatGptAnchorNode(child, anchor)
-            child.recycle()
-            if (found != null) return found
-        }
-        return null
+        return visit(node)
     }
 
     private fun findChatGptPromptExpandNode(
@@ -2326,32 +2376,58 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val expandControlVisible = lines.any { line ->
                 isChatGptExpandPromptControl(line, null, null)
             }
-            val shouldTryPromptExpansion = !chatGptAwaitingSubmission && shouldExpandChatGptPrompt(
+            val collapsedPrompt = !chatGptAwaitingSubmission && !generating &&
+                promptStartVisible && !promptEndVisible
+            if (!collapsedPrompt) {
+                chatGptPromptBoundaryMissingSinceMs = 0L
+                chatGptPromptExpandAttempts = 0
+            } else if (chatGptPromptBoundaryMissingSinceMs == 0L) {
+                chatGptPromptBoundaryMissingSinceMs = System.currentTimeMillis()
+            }
+            val shouldTryPromptExpansion = collapsedPrompt && shouldExpandChatGptPrompt(
                 promptStartVisible,
                 promptEndVisible,
                 expandControlVisible,
                 chatGptPromptExpandAttempts
             )
-            val expandNode = if (shouldTryPromptExpansion) {
-                findChatGptPromptExpandNode(root, chatGptReplyPromptStartAnchor)
-            } else null
-            val promptExpanded = if (expandNode != null) {
-                try {
-                    expandNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) || tapNodeCenter(expandNode)
-                } finally {
-                    expandNode.recycle()
+            var promptExpanded = false
+            if (shouldTryPromptExpansion) {
+                // Count every attempt, including an accessibility lookup miss, to avoid a retry loop.
+                chatGptPromptExpandAttempts++
+                val expandNode = findChatGptPromptExpandNode(root, chatGptReplyPromptStartAnchor)
+                if (expandNode != null) {
+                    promptExpanded = try {
+                        expandNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) || tapNodeCenter(expandNode)
+                    } finally {
+                        expandNode.recycle()
+                    }
                 }
-            } else false
+                if (promptExpanded) {
+                    postActivity("Expanded the current ZeroTap task prompt in ChatGPT to expose its reply-capture boundary.")
+                } else {
+                    postActivity("ChatGPT exposed Show more, but ZeroTap could not activate the prompt expansion control.")
+                }
+            }
             root.recycle()
 
-            if (promptStartVisible && !promptEndVisible && !chatGptPromptExpansionLogged) {
+            if (collapsedPrompt && !chatGptPromptExpansionLogged) {
                 chatGptPromptExpansionLogged = true
                 postActivity("ChatGPT's ZeroTap prompt is collapsed: its start marker is visible but its end-of-prompt boundary is hidden.")
             }
             if (promptExpanded) {
-                chatGptPromptExpandAttempts++
-                postActivity("Expanded the current ZeroTap task prompt in ChatGPT to expose its reply-capture boundary.")
                 mainHandler.postDelayed(this, 500)
+                return
+            }
+            if (shouldFailCollapsedPromptCapture(
+                    promptStartVisible,
+                    promptEndVisible,
+                    System.currentTimeMillis() - chatGptPromptBoundaryMissingSinceMs
+                )
+            ) {
+                finishChatGptTask(
+                    "ZEROTAP_ERROR: ChatGPT's ZeroTap prompt remained collapsed and its unique reply boundary could not be exposed after two guarded expansion attempts. No assistant reply or device action was accepted.",
+                    generation
+                )
                 return
             }
 
@@ -2636,6 +2712,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyPromptStartAnchor = promptBoundary.startAnchor
         chatGptPromptExpandAttempts = 0
         chatGptPromptExpansionLogged = false
+        chatGptPromptBoundaryMissingSinceMs = 0L
         clearChatGptSharedScreenshot()
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""
@@ -2944,12 +3021,46 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun captureCurrentScreenDescription(onComplete: (String) -> Unit) {
+    fun captureCurrentScreenDescription(
+        preferAccessibilityFastPath: Boolean = false,
+        onComplete: (String) -> Unit
+    ) {
         clearPendingBlenderScreenshot()
         val appContext = describeCurrentAppContext()
         val observedPackageName = Regex("(?m)^Package:\\s*([A-Za-z0-9._]+)\\s*$")
             .find(appContext)?.groupValues?.getOrNull(1)
         val observedBlenderScreen = isBlenderPackage(observedPackageName)
+        if (preferAccessibilityFastPath) {
+            val visibleText = readVisibleText()
+            val controls = describeInteractiveControls()
+            if (visibleText.startsWith("SAFETY_BLOCKED:") || controls.startsWith("SAFETY_BLOCKED:")) {
+                onComplete("SCREEN_OBSERVATION_ERROR: A purchase or payment screen was detected. No screen content was returned.")
+                return
+            }
+            val hasUsefulText = visibleText.isNotBlank() &&
+                !visibleText.startsWith("No accessible screen content") &&
+                !visibleText.startsWith("No readable text exposed")
+            val hasUsefulControls = controls.lineSequence().any { line ->
+                Regex("""^\s*\d+\. .+bounds=""").containsMatchIn(line)
+            }
+            val visualWorkspace = observedBlenderScreen ||
+                observedPackageName.orEmpty().contains("godot", ignoreCase = true)
+            if (shouldUseAccessibilityFastPath(
+                    preferred = true,
+                    visualWorkspace = visualWorkspace,
+                    hasUsefulText = hasUsefulText,
+                    hasUsefulControls = hasUsefulControls
+                )
+            ) {
+                onComplete(includeAppScreenContext(appContext, buildString {
+                    append("TEXT_ONLY_SCREEN_OBSERVATION (fast accessibility path; no screenshot or local vision inference was used).\\n")
+                    append("VISIBLE ACCESSIBILITY TEXT:\\n").append(visibleText.take(7000)).append("\\n\\n")
+                    append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\\n").append(controls.take(6000)).append("\\n\\n")
+                    append("LIMITATION: Controls or content not exposed by Android accessibility are omitted. This is not a screenshot or pixel-level visual analysis.")
+                }))
+                return
+            }
+        }
         val model = LocalLanguageModel.active
         val hasLocalVision = model != null || VisionPsy2Model.active != null || TurboVisionModel.active != null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -3174,9 +3285,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     visionBusy = false
                     restoreOverlay()
                     clearPendingBlenderScreenshot()
-                    if (errorCode == -2) {
-                        onComplete("SCREEN_OBSERVATION_ERROR: Screenshot and screen reading were blocked by ZeroTap's purchase/payment safety policy. No screen content was returned.")
-                    } else {
+                    when (errorCode) {
+                        SCREEN_CAPTURE_BLOCK_PAYMENT -> {
+                            onComplete("SCREEN_OBSERVATION_ERROR: A purchase or payment screen was detected. No screen content was returned.")
+                        }
+                        SCREEN_CAPTURE_BLOCK_UNVERIFIED -> {
+                            onComplete("SCREEN_OBSERVATION_ERROR: Android did not expose a verifiable foreground application window. No screen content was read or sent; bring the target app to the foreground and retry.")
+                        }
+                        else -> {
                         val visibleText = readVisibleText()
                         val controls = describeInteractiveControls()
                         if (visibleText.startsWith("SAFETY_BLOCKED:") || controls.startsWith("SAFETY_BLOCKED:")) {
@@ -3190,6 +3306,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 append("VISIBLE CONTROLS AND BOUNDS:\\n").append(controls.take(5000)).append("\\n\\n")
                                 append("LIMITATION: This text-only fallback cannot confirm Godot canvas rendering, colours, materials, model appearance, or other pixels. Do not claim a visual result was verified.")
                             })
+                        }
                         }
                     }
                 }
@@ -3322,8 +3439,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
         // All manual and autonomous screenshot paths pass through this guard.
-        if (isForegroundScreenRestricted()) {
-            mainHandler.post { callback.onFailure(-2) }
+        val blockCode = foregroundScreenCaptureBlockCode()
+        if (blockCode != null) {
+            mainHandler.post { callback.onFailure(blockCode) }
             return
         }
         try {
