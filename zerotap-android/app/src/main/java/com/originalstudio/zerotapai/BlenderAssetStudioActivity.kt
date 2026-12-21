@@ -261,7 +261,7 @@ class BlenderAssetStudioActivity : Activity() {
                 }
                 append("Current observed Blender screen and controls:\n").append(screen.take(7000)).append("\n\n")
                 append("SCREEN-EVIDENCE RULES:\n")
-                append("- The report identifies its source. The screenshot is processed on-device; ChatGPT receives text, not the screenshot image.\n")
+                append("- You receive a text report, never the screenshot image. If it contains OCR_ONLY or TEXT_ONLY, treat it as recognised text/accessibility evidence only. Otherwise it may be a local vision model's text description; rely only on details that description explicitly states.\n")
                 append("- For OCR_ONLY or TEXT_ONLY reports, you can use recognised text and accessible control labels only. You cannot see the pixels, icons, colours, 3D geometry, materials, lighting or viewport appearance.\n")
                 append("- Separate directly observed facts from inferences. Do not invent a control, file dialog, selection, or successful result. Prefer exact visible control labels.\n")
                 append("- Never guess a coordinate. Use tap_at only when the target location is unambiguous from the current evidence; otherwise request another observation.\n")
