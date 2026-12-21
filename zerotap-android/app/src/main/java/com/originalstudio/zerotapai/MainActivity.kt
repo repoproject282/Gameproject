@@ -580,6 +580,7 @@ class MainActivity : Activity() {
         autonomousInProgress = false
         autonomousAwaitingSave = false
         autonomousNeedsGptReview = false
+        gptGodotScreenshotGrounding = null
         autonomousLastAppliedChangeSummary = ""
         autonomousTask = ""
         autonomousLastSpecialistReply = ""
@@ -1998,6 +1999,7 @@ class MainActivity : Activity() {
     private var gptGodotProtocolRetryRound = 0
     private var gptGodotDeviceActionRound = 0
     private var gptGodotObservedPackage: String? = null
+    private var gptGodotScreenshotGrounding: BlenderScreenshotGrounding? = null
 
     private fun startGptGodotTask(task: String) {
         if (autonomousInProgress) {
@@ -2049,6 +2051,7 @@ class MainActivity : Activity() {
         gptGodotProtocolRetryRound = 0
         gptGodotDeviceActionRound = 0
         gptGodotObservedPackage = null
+        gptGodotScreenshotGrounding = null
         autonomousActionGuard.reset()
         clearPendingAutonomousTask()
         persistAutonomousCheckpoint()
@@ -2104,6 +2107,7 @@ class MainActivity : Activity() {
 ---ENDDEVICE_ACTION---
 Supported action types (choose only one per response):
 - tap_control: exact currently visible control label.
+- tap_at: only for a clearly identified target INSIDE Blender's 3D viewport in an attached fresh Blender screenshot; JSON {"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}. x/y are normalized 0..1000 relative to the Blender screenshot panel only (RIGHT panel when a reference comparison is attached). Never use phone-screen pixels, guessed locations, menus, toolbars, dialogs, file pickers, purchase/payment controls or ambiguous targets. Do not use tap_at unless the actual screenshot pixels are visible to you.
 - type_text: {"type":"type_text","text":"non-sensitive text"}; use only for ordinary visible focused fields. Never enter passwords, passcodes, PINs, one-time codes, verification codes, recovery phrases, payment details or secrets.
 - swipe: {"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}; coordinates must be grounded in the current screenshot/control bounds and in Android screen pixels.
 - go_back: {"type":"go_back"}; one Back action only.
@@ -2124,6 +2128,7 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                     return@captureCurrentScreenDescription
                 }
                 gptGodotObservedPackage = extractObservedAppPackage(screen)
+                gptGodotScreenshotGrounding = service.pendingBlenderScreenshotGroundingForCurrentApp()
                 val controls = service.describeInteractiveControls()
                 val observedPrompt = buildString {
                     append(prompt)
@@ -2131,7 +2136,8 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                     append(screen.take(10000))
                     append("\n\nVISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
                     append(controls.take(6000))
-                    append("\n\nChoose a tap only from these currently visible controls. The foreground app identity in the screen report is authoritative. Do not invent coordinates or labels.")
+                    append("\n\nChoose a tap only from these currently visible controls. The foreground app identity in the screen report is authoritative. Do not invent coordinates or labels.\n\n")
+                    append(buildBlenderScreenshotTapGuidance(gptGodotScreenshotGrounding))
                 }
                 status.text = "Sending the live Android app screen to ChatGPT"
                 output.text = "ZeroTap captured the current Android screen and visible controls. ChatGPT is choosing the next safe action from that evidence."
@@ -2404,6 +2410,10 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         val label = action.optString("label").trim()
         val appLabel = action.optString("app").trim()
         val textValue = action.optString("text")
+        val imageX = action.optDouble("x", Double.NaN)
+        val imageY = action.optDouble("y", Double.NaN)
+        val coordinateSpace = action.optString("coordinate_space")
+        val coordinateRegion = action.optString("region")
         val startX = action.optDouble("start_x", Double.NaN).toFloat()
         val startY = action.optDouble("start_y", Double.NaN).toFloat()
         val endX = action.optDouble("end_x", Double.NaN).toFloat()
@@ -2425,6 +2435,20 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                 finishGptGodotTask("ZeroTap rejected swipe coordinates that were missing or invalid. No gesture was attempted.")
                 return
             }
+            "tap_at" -> {
+                val frame = gptGodotScreenshotGrounding
+                if (coordinateSpace != "blender_screen_normalized_0_1000" ||
+                    coordinateRegion != "3d_viewport" ||
+                    !imageX.isFinite() || !imageY.isFinite() ||
+                    imageX !in 0.0..1000.0 || imageY !in 0.0..1000.0 ||
+                    frame == null ||
+                    !frame.isFreshForForegroundApp(expectedPackage, System.currentTimeMillis()) ||
+                    !frame.packageName.equals(expectedPackage, ignoreCase = true)
+                ) {
+                    finishGptGodotTask("ZeroTap rejected tap_at because it was not grounded in a fresh attached Blender screenshot of the 3D viewport. No tap was attempted.")
+                    return
+                }
+            }
             "open_app" -> if (appLabel.isBlank() || appLabel.length > 80 || appLabel.contains('\n') ||
                 Regex("ZeroTap|ChatGPT|Gemini", RegexOption.IGNORE_CASE).containsMatchIn(appLabel)) {
                 finishGptGodotTask("ZeroTap rejected the app label. It will not open its own app or the specialist assistant as a task target.")
@@ -2433,8 +2457,11 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         }
 
         status.text = "Verifying foreground app • before action"
-        output.text = "ZeroTap is checking that the app GPT observed is still the foreground app before carrying out one safe action."
-        service.captureCurrentScreenDescription { currentScreen ->
+        output.text = "ZeroTap is returning to the app GPT observed and checking it again before carrying out one safe action."
+        val returnedToTargetApp = service.returnToLastExternalApp()
+        mainHandler.postDelayed({
+            if (!autonomousInProgress) return@postDelayed
+            service.captureCurrentScreenDescription { currentScreen ->
             if (!autonomousInProgress) return@captureCurrentScreenDescription
             if (isScreenObservationError(currentScreen)) {
                 finishGptGodotTask("ZeroTap could not verify the foreground app before the requested action: " +
@@ -2447,6 +2474,7 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                 return@captureCurrentScreenDescription
             }
 
+            val freshScreenshotGrounding = service.pendingBlenderScreenshotGroundingForCurrentApp()
             val actionAccepted: Boolean
             val actionSummary: String
             val delayAfterAction: Long
@@ -2465,6 +2493,30 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                         "The exact visible control '$label' could not be activated. No successful tap is being claimed."
                     }
                     delayAfterAction = 1200L
+                }
+                "tap_at" -> {
+                    val previousFrame = gptGodotScreenshotGrounding
+                    if (previousFrame == null || freshScreenshotGrounding == null ||
+                        !previousFrame.isFreshForForegroundApp(expectedPackage, System.currentTimeMillis()) ||
+                        !freshScreenshotGrounding.isFreshForForegroundApp(activePackage, System.currentTimeMillis()) ||
+                        !previousFrame.isVisuallySimilarTo(freshScreenshotGrounding)
+                    ) {
+                        finishGptGodotTask("ZeroTap refused the coordinate tap because the Blender screen no longer matches the screenshot GPT reviewed, the frame is stale, or the viewport geometry changed. No tap was attempted.")
+                        return@captureCurrentScreenDescription
+                    }
+                    val target = freshScreenshotGrounding.resolveScreenPoint(imageX, imageY)
+                    if (target == null) {
+                        finishGptGodotTask("ZeroTap refused the coordinate tap because the target resolved outside Blender's active app window. No tap was attempted.")
+                        return@captureCurrentScreenDescription
+                    }
+                    status.text = "Tapping Blender 3D viewport • screenshot grounded"
+                    actionAccepted = service.tapAt(target.x.toFloat(), target.y.toFloat(), activePackage)
+                    actionSummary = if (actionAccepted) {
+                        "Android accepted one screenshot-grounded Blender viewport tap at normalized image coordinates ($imageX, $imageY), mapped to the current app window. Fresh-frame similarity was checked first; the resulting screen still needs verification."
+                    } else {
+                        "ZeroTap's guarded coordinate tap was rejected by the active-window, Stop or purchase/payment safety gate."
+                    }
+                    delayAfterAction = 1000L
                 }
                 "type_text" -> {
                     status.text = "Entering text into the focused field"
@@ -2545,7 +2597,8 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                     service, tree, phase, actionSummary, delayMs = delayAfterAction
                 )
             }
-        }
+            }
+        }, if (returnedToTargetApp) 900L else 200L)
     }
 
     private fun requestGptReviewAfterDeviceAction(
@@ -2570,6 +2623,7 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                     return@captureCurrentScreenDescription
                 }
                 gptGodotObservedPackage = activePackage
+                gptGodotScreenshotGrounding = service.pendingBlenderScreenshotGroundingForCurrentApp()
                 val controls = service.describeInteractiveControls()
                 if (controls.startsWith("SAFETY_BLOCKED:")) {
                     finishGptGodotTask("The resulting screen is protected by ZeroTap's safety policy. No further action was attempted.")
@@ -2581,7 +2635,8 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                     append("PREVIOUS ACTION RESULT:\n").append(actionSummary).append("\n\n")
                     append("FRESH SCREEN OBSERVATION:\n").append(screen.take(10000)).append("\n\n")
                     append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\n").append(controls.take(6000)).append("\n\n")
-                    append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another step is genuinely required, return exactly one complete ---DEVICE_ACTION--- block with one supported action: tap_control using an exact visible label; type_text for ordinary non-sensitive text in a verified focused field; swipe with coordinates grounded in this observation; go_back; open_app using an exact installed app label; or wait. Coordinates are Android screen pixels. Never guess. Never type passwords, passcodes, PINs, one-time codes, recovery phrases, payment details or secrets. Do not repeat a successful action. Do not edit project files or change app/Android settings unless the original request explicitly requires it. Never buy, pay, subscribe, checkout, order, donate, transfer money or enter financial details.\n")
+                    append(buildBlenderScreenshotTapGuidance(gptGodotScreenshotGrounding)).append("\n\n")
+                    append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another step is genuinely required, return exactly one complete ---DEVICE_ACTION--- block with one supported action: tap_control using an exact visible label; tap_at only when a fresh attached Blender screenshot and unchanged viewport are available, using normalized 0..1000 coordinates inside the 3D viewport panel; type_text for ordinary non-sensitive text in a verified focused field; swipe with coordinates grounded in this observation; go_back; open_app using an exact installed app label; or wait. Coordinates are Android screen pixels. Never guess. Never type passwords, passcodes, PINs, one-time codes, recovery phrases, payment details or secrets. Do not repeat a successful action. Do not edit project files or change app/Android settings unless the original request explicitly requires it. Never buy, pay, subscribe, checkout, order, donate, transfer money or enter financial details.\n")
                 }
                 status.text = "Sending fresh screen to ChatGPT for verification"
                 output.text = "ZeroTap captured the current app again. ChatGPT is checking the result before another action is allowed."
@@ -2643,6 +2698,7 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         autonomousAwaitingSave = false
         autonomousNeedsGptReview = false
         gptGodotObservedPackage = null
+        gptGodotScreenshotGrounding = null
         autonomousRetryRunnable?.let { mainHandler.removeCallbacks(it) }
         autonomousRetryRunnable = null
         autonomousTask = ""
@@ -3190,7 +3246,23 @@ class AutonomousRunService : android.app.Service() {
 private const val ZERO_TAP_APP_PACKAGE = "com.originalstudio.zerotapai"
 
 internal fun isSupportedZeroTapDeviceAction(type: String): Boolean =
-    type in setOf("tap_control", "type_text", "swipe", "go_back", "open_app", "wait")
+    type in setOf("tap_control", "tap_at", "type_text", "swipe", "go_back", "open_app", "wait")
+
+internal fun buildBlenderScreenshotTapGuidance(frame: BlenderScreenshotGrounding?): String {
+    if (frame == null) {
+        return "SCREENSHOT COORDINATE LIMITATION: No fresh Blender screenshot is attached to this GPT turn. Do not return tap_at. Use accessible exact control labels or report that visual coordinates are unavailable."
+    }
+    return buildString {
+        append("SCREENSHOT COORDINATE GROUNDING: A fresh Blender screenshot is attached to this ChatGPT turn. ")
+        append("Attached Blender panel resolution: ").append(frame.imageWidth).append(" x ").append(frame.imageHeight).append(" pixels. ")
+        append("Capture mode: ").append(if (frame.windowCapture) "active Blender window" else "full display").append(". ")
+        append("App window screen bounds: left ").append(frame.appLeft).append(", top ").append(frame.appTop)
+            .append(", right ").append(frame.appRight).append(", bottom ").append(frame.appBottom).append(". ")
+        append("For tap_at, x/y must be normalized 0..1000 relative to the Blender screen panel (RIGHT panel if a reference comparison image is attached), not the phone display. ")
+        append("Use region=3d_viewport only for a clearly visible target inside the 3D viewport. Do not use coordinates for menus, toolbars, dialogs or any uncertain target. ")
+        append("If the screenshot pixels are not actually visible to you, do not return tap_at.")
+    }
+}
 
 internal fun hasDeviceActionMarker(reply: String): Boolean =
     reply.contains("---DEVICE_ACTION---") ||

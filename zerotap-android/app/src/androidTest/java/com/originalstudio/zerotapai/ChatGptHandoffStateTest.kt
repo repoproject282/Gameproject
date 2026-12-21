@@ -29,6 +29,67 @@ class ChatGptHandoffStateTest {
     }
 
     @Test
+    fun blenderScreenshotCoordinatesMapOnlyInsideTheObservedAppWindow() {
+        val fullDisplay = BlenderScreenshotGrounding(
+            packageName = "com.blender.android",
+            capturedAtMillis = 10_000L,
+            imageWidth = 800,
+            imageHeight = 600,
+            screenWidth = 1600,
+            screenHeight = 1200,
+            appLeft = 100,
+            appTop = 50,
+            appRight = 1500,
+            appBottom = 1150,
+            windowCapture = false,
+            visualHash = 0L
+        )
+        val center = fullDisplay.resolveScreenPoint(500.0, 500.0)
+        assertEquals(800, center?.x)
+        assertEquals(600, center?.y)
+        assertNull(fullDisplay.resolveScreenPoint(0.0, 500.0))
+        assertNull(fullDisplay.resolveScreenPoint(500.0, 1001.0))
+
+        val windowCapture = fullDisplay.copy(windowCapture = true)
+        val windowCenter = windowCapture.resolveScreenPoint(500.0, 500.0)
+        assertEquals(800, windowCenter?.x)
+        assertEquals(600, windowCenter?.y)
+    }
+
+    @Test
+    fun blenderScreenshotGroundingRejectsStaleDifferentAppOrChangedFrames() {
+        val frame = BlenderScreenshotGrounding(
+            packageName = "com.blender.android",
+            capturedAtMillis = 10_000L,
+            imageWidth = 800,
+            imageHeight = 600,
+            screenWidth = 1600,
+            screenHeight = 1200,
+            appLeft = 100,
+            appTop = 50,
+            appRight = 1500,
+            appBottom = 1150,
+            windowCapture = false,
+            visualHash = 0x00000000000000ffL
+        )
+        assertTrue(frame.isFreshForForegroundApp("com.blender.android", 20_000L))
+        assertFalse(frame.isFreshForForegroundApp("com.android.settings", 20_000L))
+        assertFalse(frame.isFreshForForegroundApp("com.blender.android", 60_001L))
+        val nearFrame = frame.copy(capturedAtMillis = 10_500L, visualHash = 0x00000000000001ffL)
+        assertTrue(frame.isVisuallySimilarTo(nearFrame))
+        val changedFrame = frame.copy(visualHash = -1L)
+        assertFalse(frame.isVisuallySimilarTo(changedFrame))
+        assertFalse(frame.isVisuallySimilarTo(frame.copy(appRight = 1400)))
+    }
+
+    @Test
+    fun screenshotCoordinateActionRequiresTheExplicitSupportedType() {
+        assertTrue(isSupportedZeroTapDeviceAction("tap_at"))
+        assertFalse(isSupportedZeroTapDeviceAction("coordinate_tap"))
+        assertFalse(isSupportedZeroTapDeviceAction("tap_anywhere"))
+    }
+
+    @Test
     fun submissionRequiresComposerToClearOrGeneratingStateWithoutVisibleDraft() {
         assertFalse(chatGptSubmissionConfirmed(true, "read city_map.tscn", generating = false))
         assertFalse(chatGptSubmissionConfirmed(false, "", generating = false))

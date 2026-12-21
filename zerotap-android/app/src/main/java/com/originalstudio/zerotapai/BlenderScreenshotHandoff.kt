@@ -2,10 +2,92 @@ package com.originalstudio.zerotapai
 
 import android.content.ClipData
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Point
 import android.content.Intent
 import android.net.Uri
 import java.io.ByteArrayOutputStream
 import java.io.File
+
+/**
+ * Geometry and visual identity for one Blender screenshot actually prepared
+ * for a ChatGPT image handoff. GPT coordinates are relative to the Blender
+ * screen panel, not the phone's whole display.
+ */
+internal data class BlenderScreenshotGrounding(
+    val packageName: String,
+    val capturedAtMillis: Long,
+    val imageWidth: Int,
+    val imageHeight: Int,
+    val screenWidth: Int,
+    val screenHeight: Int,
+    val appLeft: Int,
+    val appTop: Int,
+    val appRight: Int,
+    val appBottom: Int,
+    val windowCapture: Boolean,
+    val visualHash: Long
+) {
+    fun isFreshForForegroundApp(
+        foregroundPackageName: String?,
+        nowMillis: Long,
+        maxAgeMillis: Long = BlenderScreenshotHandoff.MAX_AGE_MILLIS
+    ): Boolean {
+        val foreground = foregroundPackageName?.trim().orEmpty()
+        val age = nowMillis - capturedAtMillis
+        return packageName.isNotBlank() &&
+            foreground.equals(packageName, ignoreCase = true) &&
+            capturedAtMillis > 0L &&
+            age in 0L..maxAgeMillis &&
+            imageWidth > 0 && imageHeight > 0 &&
+            screenWidth > 0 && screenHeight > 0 &&
+            appRight > appLeft && appBottom > appTop &&
+            appLeft >= 0 && appTop >= 0 &&
+            appRight <= screenWidth && appBottom <= screenHeight
+    }
+
+    fun hasSameCaptureGeometry(other: BlenderScreenshotGrounding): Boolean =
+        packageName.equals(other.packageName, ignoreCase = true) &&
+            imageWidth == other.imageWidth &&
+            imageHeight == other.imageHeight &&
+            screenWidth == other.screenWidth &&
+            screenHeight == other.screenHeight &&
+            appLeft == other.appLeft &&
+            appTop == other.appTop &&
+            appRight == other.appRight &&
+            appBottom == other.appBottom &&
+            windowCapture == other.windowCapture
+
+    fun isVisuallySimilarTo(other: BlenderScreenshotGrounding, maxHashDistance: Int = 12): Boolean {
+        if (!hasSameCaptureGeometry(other) || maxHashDistance !in 0..64) return false
+        return java.lang.Long.bitCount(visualHash xor other.visualHash) <= maxHashDistance
+    }
+
+    /** Resolve GPT's normalized 0..1000 screenshot-panel coordinate into screen pixels. */
+    fun resolveScreenPoint(normalizedX: Double, normalizedY: Double): Point? {
+        if (!normalizedX.isFinite() || !normalizedY.isFinite() ||
+            normalizedX !in 0.0..1000.0 || normalizedY !in 0.0..1000.0 ||
+            imageWidth <= 0 || imageHeight <= 0 ||
+            screenWidth <= 0 || screenHeight <= 0 ||
+            appRight <= appLeft || appBottom <= appTop
+        ) return null
+
+        val screenX = if (windowCapture) {
+            appLeft + normalizedX / 1000.0 * (appRight - appLeft)
+        } else {
+            normalizedX / 1000.0 * screenWidth
+        }
+        val screenY = if (windowCapture) {
+            appTop + normalizedY / 1000.0 * (appBottom - appTop)
+        } else {
+            normalizedY / 1000.0 * screenHeight
+        }
+        val x = screenX.toInt().coerceIn(0, screenWidth - 1)
+        val y = screenY.toInt().coerceIn(0, screenHeight - 1)
+        if (x !in appLeft until appRight || y !in appTop until appBottom) return null
+        return Point(x, y)
+    }
+}
 
 /**
  * Forwards one fresh Blender screenshot to ChatGPT. A queued reference is
@@ -15,6 +97,31 @@ import java.io.File
 internal object BlenderScreenshotHandoff {
     const val MAX_SCREENSHOT_BYTES = 6 * 1024 * 1024
     const val MAX_AGE_MILLIS = 45_000L
+
+    /** Average-hash fingerprint used to refuse stale or visibly changed viewport frames. */
+    fun visualHash(bitmap: Bitmap): Long {
+        val small = Bitmap.createScaledBitmap(bitmap, 8, 8, true)
+        try {
+            val pixels = IntArray(64)
+            small.getPixels(pixels, 0, 8, 0, 0, 8, 8)
+            val luminance = IntArray(64) { index ->
+                val color = pixels[index]
+                val red = (color shr 16) and 0xff
+                val green = (color shr 8) and 0xff
+                val blue = color and 0xff
+                (red * 299 + green * 587 + blue * 114) / 1000
+            }
+            val average = luminance.average()
+            var hash = 0L
+            for (value in luminance) {
+                hash = hash shl 1
+                if (value >= average) hash = hash or 1L
+            }
+            return hash
+        } finally {
+            if (small !== bitmap) small.recycle()
+        }
+    }
 
     private data class PendingReference(
         val context: Context,

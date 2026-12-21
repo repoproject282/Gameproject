@@ -390,6 +390,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     @Volatile private var pendingBlenderScreenshotJpeg: ByteArray? = null
     @Volatile private var pendingBlenderScreenshotCapturedAtMillis = 0L
     @Volatile private var pendingBlenderScreenshotPackageName: String? = null
+    @Volatile private var pendingBlenderScreenshotGrounding: BlenderScreenshotGrounding? = null
     private var chatGptSharedScreenshotFile: File? = null
     private var chatGptSharedScreenshotUri: Uri? = null
     private data class SharedScreenshotHandle(val file: File, val uri: Uri)
@@ -2656,6 +2657,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }
         val screenshotWindowId = if (Build.VERSION.SDK_INT >= 34) applicationWindow?.id else null
+        val screenshotAppBounds = Rect()
+        val boundsRoot = applicationWindow?.root
+        try {
+            boundsRoot?.getBoundsInScreen(screenshotAppBounds)
+        } finally {
+            boundsRoot?.recycle()
+        }
+        val screenshotIsWindowCapture = screenshotWindowId != null
         val safetyRoot = applicationWindow?.root ?: rootInActiveWindow
         if (isRestrictedScreenOrAction(safetyRoot)) {
             safetyRoot?.recycle()
@@ -2717,12 +2726,37 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     try { bitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false) }
                     finally { hardware?.recycle(); screenshot.hardwareBuffer.close() }
                     val source = bitmap ?: throw IllegalStateException("Could not prepare the screen image.")
+                    val sourceWidth = source.width
+                    val sourceHeight = source.height
                     val maxImageSide = if (VisionPsy2Model.active != null || TurboVisionModel.active != null) 1024f else 1600f
                     val scale = minOf(1f, maxImageSide / maxOf(source.width, source.height).toFloat())
                     val prepared = if (scale < 1f) Bitmap.createScaledBitmap(source,
                         (source.width * scale).toInt().coerceAtLeast(1),
                         (source.height * scale).toInt().coerceAtLeast(1), true) else source
                     if (prepared !== source) source.recycle()
+                    val displayMetrics = resources.displayMetrics
+                    val screenWidth = if (screenshotIsWindowCapture) displayMetrics.widthPixels else sourceWidth
+                    val screenHeight = if (screenshotIsWindowCapture) displayMetrics.heightPixels else sourceHeight
+                    val screenshotGrounding = if (
+                        observedBlenderScreen && !screenshotAppBounds.isEmpty &&
+                        screenshotAppBounds.left >= 0 && screenshotAppBounds.top >= 0 &&
+                        screenshotAppBounds.right <= screenWidth && screenshotAppBounds.bottom <= screenHeight
+                    ) {
+                        BlenderScreenshotGrounding(
+                            packageName = observedPackageName.orEmpty(),
+                            capturedAtMillis = System.currentTimeMillis(),
+                            imageWidth = prepared.width,
+                            imageHeight = prepared.height,
+                            screenWidth = screenWidth,
+                            screenHeight = screenHeight,
+                            appLeft = screenshotAppBounds.left,
+                            appTop = screenshotAppBounds.top,
+                            appRight = screenshotAppBounds.right,
+                            appBottom = screenshotAppBounds.bottom,
+                            windowCapture = screenshotIsWindowCapture,
+                            visualHash = BlenderScreenshotHandoff.visualHash(prepared)
+                        )
+                    } else null
 
                     // Free mode uses bundled on-device ML Kit OCR when no local
                     // vision model is installed. The screenshot stays on-device;
@@ -2754,7 +2788,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                     if (report.startsWith("SCREEN_OBSERVATION_ERROR:")) {
                                         clearPendingBlenderScreenshot()
                                     } else if (observedBlenderScreen && screenshotJpeg != null) {
-                                        rememberPendingBlenderScreenshot(screenshotJpeg, observedPackageName)
+                                        rememberPendingBlenderScreenshot(screenshotJpeg, observedPackageName, screenshotGrounding)
                                     }
                                     onComplete(report)
                                 }
@@ -2799,7 +2833,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             if (description.startsWith("SCREEN_OBSERVATION_ERROR:")) {
                                 clearPendingBlenderScreenshot()
                             } else if (observedBlenderScreen) {
-                                rememberPendingBlenderScreenshot(bytes, observedPackageName)
+                                rememberPendingBlenderScreenshot(bytes, observedPackageName, screenshotGrounding)
                             }
                             onComplete(includeAppScreenContext(appContext, description.take(12000)))
                         }
@@ -2864,17 +2898,23 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun rememberPendingBlenderScreenshot(jpeg: ByteArray, packageName: String?) {
+    private fun rememberPendingBlenderScreenshot(
+        jpeg: ByteArray,
+        packageName: String?,
+        grounding: BlenderScreenshotGrounding?
+    ) {
         if (jpeg.isEmpty() || jpeg.size > 6 * 1024 * 1024 ||
             !isBlenderPackage(packageName) ||
+            grounding == null ||
             !isExpectedForegroundPackage(currentForegroundApplicationPackageName(), packageName)
         ) {
             clearPendingBlenderScreenshot()
             return
         }
         pendingBlenderScreenshotJpeg = jpeg
-        pendingBlenderScreenshotCapturedAtMillis = System.currentTimeMillis()
+        pendingBlenderScreenshotCapturedAtMillis = grounding.capturedAtMillis
         pendingBlenderScreenshotPackageName = packageName
+        pendingBlenderScreenshotGrounding = grounding
         postActivity("Fresh Blender screenshot ready for the next ChatGPT visual-review handoff.")
     }
 
@@ -2882,6 +2922,26 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         pendingBlenderScreenshotJpeg = null
         pendingBlenderScreenshotCapturedAtMillis = 0L
         pendingBlenderScreenshotPackageName = null
+        pendingBlenderScreenshotGrounding = null
+    }
+
+    /** Return frame data only when its screenshot JPEG is still eligible for the next GPT attachment. */
+    fun pendingBlenderScreenshotGroundingForCurrentApp(): BlenderScreenshotGrounding? {
+        val frame = pendingBlenderScreenshotGrounding ?: return null
+        val jpeg = pendingBlenderScreenshotJpeg ?: return null
+        val foreground = currentForegroundApplicationPackageName()
+        val now = System.currentTimeMillis()
+        return frame.takeIf {
+            isBlenderPackage(foreground) &&
+                BlenderScreenshotHandoff.isFreshForSameForegroundApp(
+                    capturedPackageName = pendingBlenderScreenshotPackageName,
+                    foregroundPackageName = foreground,
+                    capturedAtMillis = pendingBlenderScreenshotCapturedAtMillis,
+                    nowMillis = now,
+                    imageSizeBytes = jpeg.size
+                ) &&
+                it.isFreshForForegroundApp(foreground, now)
+        }
     }
 
     private fun prepareScreenshotForChatGpt(
@@ -3195,9 +3255,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * Legacy synchronous adapter. Android's dispatch return means accepted,
      * not completed; callers must use fresh screenshot evidence for the result.
      */
-    fun tapAt(x: Float, y: Float): Boolean {
+    fun tapAt(x: Float, y: Float, expectedPackageName: String? = null): Boolean {
         var accepted = false
-        dispatchVisualTap(x, y) { result ->
+        dispatchVisualTap(x, y, expectedPackageName) { result ->
             if (result == VisualTapResult.Dispatched) accepted = true
         }
         return accepted
@@ -3252,6 +3312,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     fun dispatchVisualTap(
         x: Float,
         y: Float,
+        expectedPackageName: String? = null,
         callback: (VisualTapResult) -> Unit
     ) {
         if (visualActionsStopped.get()) {
@@ -3281,6 +3342,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         val bounds = Rect()
         try {
+            val activePackage = root.packageName?.toString()
+            if (!expectedPackageName.isNullOrBlank() &&
+                !activePackage.equals(expectedPackageName, ignoreCase = true)
+            ) {
+                visualGestureInFlight.set(false)
+                callback(VisualTapResult.Rejected)
+                return
+            }
             if (isRestrictedScreenOrAction(root)) {
                 visualGestureInFlight.set(false)
                 callback(VisualTapResult.Rejected)
