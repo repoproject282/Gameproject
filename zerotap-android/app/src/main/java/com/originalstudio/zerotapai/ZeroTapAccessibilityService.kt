@@ -363,6 +363,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptAwaitingSubmission = false
     private var chatGptSubmissionChecks = 0
     private var chatGptSendAttempts = 0
+    private var chatGptImageHandoffPending = false
+    private var chatGptImageTextFallbackUsed = false
+    private var chatGptTextOnlyFallbackPrompt = ""
     private var chatGptResultCallback: ((String) -> Unit)? = null
     private val chatGptReplyPages = mutableListOf<List<String>>()
     private var chatGptReplyScrollAttempts = 0
@@ -1389,6 +1392,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (sharedScreenshot != null) promptForAttachedScreenshot(prompt) else prompt,
             20000
         )
+        chatGptImageHandoffPending = sharedScreenshot != null
+        chatGptImageTextFallbackUsed = false
+        chatGptTextOnlyFallbackPrompt = ""
         chatGptResultCallback = onComplete
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""
@@ -1428,12 +1434,27 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         imageUri = sharedScreenshot.uri,
                         prompt = chatGptPrompt
                     )
+                    // ACTION_SEND carries the reference description/contact-sheet guidance.
+                    // Type the same effective text into the composer instead of replacing it
+                    // with the pre-contact-sheet prompt.
+                    val effectiveSharePrompt = shareIntent.getStringExtra(Intent.EXTRA_TEXT)
+                    if (!effectiveSharePrompt.isNullOrBlank()) {
+                        chatGptPrompt = compactPlannerText(effectiveSharePrompt, 20000)
+                        chatGptTextOnlyFallbackPrompt = compactPlannerText(
+                            ChatGptImageLimitFallback.buildTextOnlyFallbackPrompt(effectiveSharePrompt),
+                            20000
+                        )
+                    }
                     startActivity(shareIntent)
                     postActivity("Blender screenshot share intent opened in ChatGPT; image receipt still needs visual confirmation.")
                 } catch (_: Exception) {
                     // Fall back without claiming an image was attached.
                     clearChatGptSharedScreenshot()
-                    chatGptPrompt = compactPlannerText(prompt, 20000)
+                    chatGptImageHandoffPending = false
+                    chatGptPrompt = compactPlannerText(
+                        chatGptTextOnlyFallbackPrompt.ifBlank { prompt },
+                        20000
+                    )
                     launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     startActivity(launch)
                     postActivity("ChatGPT image sharing was unavailable; continuing with text-only screen evidence.")
@@ -2257,12 +2278,57 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * If ChatGPT explicitly rejects the image/file upload, retry the same prompt
+     * once as text in the current conversation. Keep local reference analysis,
+     * and never claim GPT saw the original pixels.
+     */
+    private fun retryChatGptWithoutImageAfterLimit(
+        result: String,
+        generation: Long
+    ): Boolean {
+        if (!chatGptImageHandoffPending || chatGptImageTextFallbackUsed ||
+            !ChatGptImageLimitFallback.isExplicitImageUploadLimitMessage(result)
+        ) return false
+        val textOnlyPrompt = chatGptTextOnlyFallbackPrompt.takeIf { it.isNotBlank() } ?: return false
+
+        chatGptImageTextFallbackUsed = true
+        chatGptImageHandoffPending = false
+        chatGptPrompt = textOnlyPrompt
+        clearChatGptSharedScreenshot()
+        chatGptStartedAt = System.currentTimeMillis()
+        chatGptLastSnapshot = ""
+        chatGptStablePolls = 0
+        chatGptPolls = 0
+        chatGptAwaitingSubmission = false
+        chatGptSubmissionChecks = 0
+        chatGptSendAttempts = 0
+        chatGptReplyPages.clear()
+        chatGptReplyScrollAttempts = 0
+        chatGptReplyReading = false
+        chatGptReplyLastPage = null
+        chatGptReplyRepeatedPages = 0
+        chatGptReplyPromptAnchor = ""
+        chatGptReplyRootRetries = 0
+        postActivity("ChatGPT rejected the image upload limit. Retrying this request once as text with local reference analysis; no original pixels are claimed.")
+        mainHandler.postDelayed({
+            if (chatGptActive && chatGptSessionGeneration == generation && isAutomationCurrent(generation)) {
+                enterChatGptPrompt(0, generation)
+            }
+        }, 450)
+        return true
+    }
+
     private fun finishChatGptTask(result: String, generation: Long = chatGptSessionGeneration) {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
+        if (retryChatGptWithoutImageAfterLimit(result, generation)) return
         chatGptActive = false
         mainHandler.removeCallbacks(chatGptPollRunnable)
         chatGptPackageName = null
         chatGptPrompt = ""
+        chatGptTextOnlyFallbackPrompt = ""
+        chatGptImageHandoffPending = false
+        chatGptImageTextFallbackUsed = false
         clearChatGptSharedScreenshot()
         chatGptReplyReading = false
         chatGptReplyPages.clear()
