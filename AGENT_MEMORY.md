@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 15af3a0b8e8f6b374ad66c348e89078e31d706e0
+- Memory checkpoint base SHA: ab04c4f76a5b956ef8d48aee1cd773062d2054c3
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1264,6 +1264,6 @@
 
 
 ## ZeroTap current checkpoint — 2026-12-21
-- Source 2a4c800b adds approval previews, private backups/rollback/Undo, Groq mutation blocking, untrusted-screen rules and a 12-action cap.
-- Source b3806cdf bounds format retries and fixes Gemma branch prompt; test source 9f8295cc updates tap_at expectations plus Groq/backup guards. Source 15af3a0 fixes preview newlines.
-- c15e1c81 APK compiled but old emulator suite failed stale tap_at expectation; corrected tests are building. Memory audit passed. No tested APK yet; Fold 8 and real ChatGPT image receipt unverified.
+- Source 2a4c800b adds GPT approval previews, private file backups/rollback/Undo, Groq mutation blocking, untrusted-screen rules and a 12-action cap.
+- Source b3806cdf bounds format retries and fixes the Gemma planner branch; test source 9f8295cc updates tap_at expectations plus Groq/backup guards; source 15af3a0 fixes preview newlines.
+- APK compiled on run 50846794936, but emulator tests failed two stale assertions: the old Groq prompt expected FILE/ENDFILE output, and the old planner test expected zerotap-ai. Test commit ab04c4f updates both to the read-only Groq policy and development branch. Fresh emulator rerun required; no tested APK yet.
