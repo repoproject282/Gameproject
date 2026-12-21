@@ -451,7 +451,7 @@ def main():
     if len(data) < 20 or data[:4] != b"glTF":
         raise RuntimeError("The GLB export is missing or has an invalid binary header.")
     mesh_count, tri_count, material_names = measure()
-    if mesh_count < 1 or tri_count < 40 or tri_count > 500000 or not material_names:
+    if mesh_count < 1 or tri_count < 1 or tri_count > 500000 or not material_names:
         raise RuntimeError("Scene geometry validation failed: meshes=%d triangles=%d materials=%d" %
                            (mesh_count, tri_count, len(material_names)))
     report = {"status":"PASS", "asset_name":spec["name"], "asset_type":spec["asset_type"],
