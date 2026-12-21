@@ -360,6 +360,43 @@ extends Node
     }
 
     @Test
+    fun deviceActionParserIgnoresOnlyKnownChatGptControlsAroundACompleteBlock() {
+        val payload = """{"type":"open_app","app":"Calculator"}"""
+        val reply = """
+            show less
+            ---DEVICE_ACTION---
+            $payload
+            ---ENDDEVICE_ACTION---
+            Copy
+            Good response
+            Bad response
+            Read aloud
+            Share
+            More actions
+            Is this conversation helpful so far?
+            Yes
+            No
+            Navigation menu
+            Edit Menu
+            Reply to ChatGPT
+            Attachment
+            Dictation
+            Start a voice conversation
+        """.trimIndent()
+
+        assertEquals(payload, extractDeviceActionPayload(reply))
+    }
+
+    @Test
+    fun deviceActionParserStillRejectsUnrecognisedTextOutsideTheBlock() {
+        val payload = """{"type":"open_app","app":"Calculator"}"""
+        val block = "---DEVICE_ACTION---\n$payload\n---ENDDEVICE_ACTION---"
+
+        assertNull(extractDeviceActionPayload("Here is the action:\n$block"))
+        assertNull(extractDeviceActionPayload("$block\nI have also completed the task."))
+    }
+
+    @Test
     fun visibleControlTapRequiresAnExactLabelAndOneDistinctTarget() {
         assertTrue(isExactVisibleControlLabelMatch("Run", "Run"))
         assertTrue(isExactVisibleControlLabelMatch(" run ", "Run"))

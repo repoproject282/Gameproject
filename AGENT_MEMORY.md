@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 081f8c14e732cf4f054eb3a72b143a10dc2c9144
+- Memory checkpoint base SHA: 486de569f35ea586cf473ff5425faa5c3d7f67a3
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -296,7 +296,6 @@
 - Existing Godot/Unity source trees and their historical workflow records are preserved. No ProjectSettings, package manifests, export presets, or main branch changes were made.
 - Validation status: workflow reviewed for path filters, trigger gating and toolchain preflight. No GitHub Actions run has executed against this newly added workflow yet; YAML/action runtime validation and remote runner availability remain pending.
 - Immediate parent checkpoint base: 189e0767bbb8c2c256618dee4bee10d7cd4122e3.
-
 
 ## Unreal game-target bootstrap — 2026-12-10
 - Parent development HEAD verified before writing: 357d67825ecfd97c4eabdca422391b9ea091cc1b. Added the first native Unreal game project build targets: InvincibleTarget (Game), InvincibleEditorTarget (Editor), and the Invincible game module Build.cs. The game module explicitly depends on the existing InvincibleTelemetry runtime plugin and Enhanced Input so gameplay classes can consume the hero/telemetry APIs.
@@ -597,7 +596,6 @@
 - Parent development HEAD: a107a8931b94cf3070dd4f2a2ce326380bafcdcc. Restored qa/regional_scan_test.gd, qa/save_recovery_test.gd, qa/skin_rarity_ui_test.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
 - Region scan, save recovery and cosmetic UI test sources are restored. These remain unexecuted on the current recovered tree.
 - No Godot import/render, APK or device test was performed. Immediate parent checkpoint base: a107a8931b94cf3070dd4f2a2ce326380bafcdcc.
-
 
 ## Godot recovery batch 30 — character and combat/environment test scenes (2026-12-11)
 - Parent development HEAD: 44e62ccec1500311b6f910e310c25e4839cec1c8. Restored scenes/qa/character_material_preview.tscn, scenes/tests/combat_combos.tscn, scenes/tests/environment.tscn from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989.
@@ -1269,3 +1267,9 @@
 - Non-launch REPORT tasks retain their existing completion path. This is a narrow fail-closed repair, not proof that the complete phone-only GPT/Godot workflow is finished.
 - Validation required: ZeroTap Android CI tests/build, then a fresh physical-device app-launch test on the Fold 8. Do not reuse the previously installed APK as evidence for this repair.
 
+## ZeroTap ChatGPT reply-capture parser fix — 2026-12-21
+- Parent development HEAD verified before this change: 486de569f35ea586cf473ff5425faa5c3d7f67a3; main remains untouched.
+- Physical-device diagnostics showed ChatGPT's accessibility reply included UI controls around a valid DEVICE_ACTION block (for example, Show less before the block and Copy/feedback/navigation labels after it). The strict parser rejected the block because it required all text outside the markers to be whitespace.
+- Updated the app-only DEVICE_ACTION parser to remove only exact, known ChatGPT interface labels at the outer edges. Unknown text, incomplete/misspelled markers, duplicate action markers and trailing prose remain rejected.
+- Added regression tests using the observed Calculator open_app block with ChatGPT accessibility chrome, plus negative tests proving unknown prefix/suffix prose still fails closed.
+- Exact-head Android instrumentation/build validation is pending; no physical Fold 8 retest has been performed yet.
