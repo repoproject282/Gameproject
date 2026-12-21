@@ -277,8 +277,8 @@ def main():
     if not script_path:
         raise RuntimeError("Open this saved ZeroTap runner from Blender's Text Editor before running it.")
     script_path = bpy.path.abspath(script_path)
-    out = Path(script_path).resolve().parent / "ZeroTapExports" / spec["slug"]
-    out.mkdir(parents=True, exist_ok=True)
+    out = Path(script_path).resolve().parent / "ZeroTapExports" / Path(script_path).stem
+    out.mkdir(parents=True, exist_ok=False)
 
     window = bpy.context.window
     if window is None:

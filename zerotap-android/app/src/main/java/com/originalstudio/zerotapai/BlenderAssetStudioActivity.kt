@@ -361,8 +361,9 @@ class BlenderAssetStudioActivity : Activity() {
 
     private fun verifyOutputs(observedScreen: String) {
         val root = workspaceUri?.let { DocumentFile.fromTreeUri(this, it) }
-        val files = mutableListOf<DocumentFile>()
-        if (root != null) collectFiles(root, files, 0)
+        val exportFolderName = runnerName.removeSuffix(".py")
+        val exportFolder = root?.findFile("ZeroTapExports")?.findFile(exportFolderName)
+        val files = exportFolder?.listFiles()?.toList().orEmpty()
         val blend = files.any { it.isFile && it.name.orEmpty().endsWith(".blend", true) && it.length() > 0 }
         val glb = files.any { it.isFile && it.name.orEmpty().endsWith(".glb", true) && it.length() > 0 }
         val preview = files.any { it.isFile && it.name.orEmpty().endsWith("_preview.png", true) && it.length() > 0 }
@@ -394,15 +395,6 @@ class BlenderAssetStudioActivity : Activity() {
             val action = parseAction(reply)
             if (action == null) stopStudio("GPT did not provide a valid follow-up action after the failed file check.")
             else executeAction(action, observedScreen)
-        }
-    }
-
-    private fun collectFiles(folder: DocumentFile, output: MutableList<DocumentFile>, depth: Int) {
-        if (depth > 4 || output.size > 500) return
-        for (child in folder.listFiles()) {
-            output.add(child)
-            if (child.isDirectory) collectFiles(child, output, depth + 1)
-            if (output.size > 500) return
         }
     }
 
