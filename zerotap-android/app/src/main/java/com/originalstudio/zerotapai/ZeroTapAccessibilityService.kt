@@ -138,8 +138,8 @@ internal fun isChatGptNewConversationControl(
         value.orEmpty().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
     return listOf(text, contentDescription, resourceId).any { raw ->
         val value = normalise(raw)
-        value == "new chat" || value.startsWith("new chat ") || value.endsWith(" new chat") ||
-            value == "new conversation" || value.startsWith("new conversation ") || value.endsWith(" new conversation")
+        value == "new chat" || value == "new chat button" || value.endsWith(" new chat") || value.endsWith(" new chat button") ||
+            value == "new conversation" || value == "new conversation button" || value.endsWith(" new conversation") || value.endsWith(" new conversation button")
     }
 }
 
@@ -1415,9 +1415,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (startNewConversation) {
                 // MainActivity already captured and supplied the fresh app observation.
                 // Do not reopen the previous target or append a new task to an old GPT thread.
+                val openSeparateConversation = startNewConversation && screenshotJpeg == null
+                if (startNewConversation && screenshotJpeg != null) {
+                    postActivity("Keeping the ChatGPT image-share composer open so its screenshot attachment is not discarded by a second New chat action.")
+                }
                 startAssistantTask(
                     appLabel, prompt, onComplete, generation, screenshotJpeg,
-                    startNewConversation = true
+                    startNewConversation = openSeparateConversation
                 )
                 return@post
             }

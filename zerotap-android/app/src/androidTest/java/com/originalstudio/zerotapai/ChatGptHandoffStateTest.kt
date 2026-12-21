@@ -188,6 +188,7 @@ extends Node
         assertTrue(isChatGptNewConversationControl(null, null, "com.openai.chatgpt:id/new_chat"))
         assertFalse(isChatGptNewConversationControl("Chat history", null, null))
         assertFalse(isChatGptNewConversationControl("New conversation history", null, null))
+        assertFalse(isChatGptNewConversationControl("New chat history", null, null))
 
         assertTrue(isChatGptExpandPromptControl("Show more", null, null))
         assertTrue(isChatGptExpandPromptControl(null, "Show more content", null))
