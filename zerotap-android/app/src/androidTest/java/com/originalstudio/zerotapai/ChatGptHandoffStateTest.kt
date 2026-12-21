@@ -152,6 +152,54 @@ extends Node
         )
     }
 
+
+    @Test
+    fun replyCaptureIgnoresActionTemplateInsideUserPromptAndStartsAfterUniqueEndBoundary() {
+        val prompt = """
+            You are ZeroTap's Android task agent.
+            For a UI action, use this exact format:
+            ---DEVICE_ACTION---
+            {"type":"tap_control","label":"exact visible control text"}
+            ---ENDDEVICE_ACTION---
+            The current app is ZeroTap.
+        """.trimIndent()
+        val boundary = buildChatGptPromptBoundary(prompt, "test-session-42")
+        val assistantReply = listOf(
+            "---REPORT---",
+            "The supplied observation shows the ZeroTap setup screen.",
+            "---ENDREPORT---"
+        )
+        val captured = extractFreshChatGptReplyLines(
+            currentLines = listOf("Older assistant text", boundary.prompt) + assistantReply,
+            promptAnchor = boundary.anchor
+        )
+
+        assertEquals(assistantReply, captured)
+        assertFalse(hasDeviceActionMarker(captured.joinToString("\n")))
+        assertTrue(boundary.prompt.endsWith(boundary.anchor))
+        assertTrue(boundary.prompt.length <= 20000)
+    }
+
+    @Test
+    fun replyCaptureStillAcceptsARealDeviceActionAfterTheUniqueEndBoundary() {
+        val boundary = buildChatGptPromptBoundary(
+            "The prompt itself includes ---DEVICE_ACTION--- as an example.",
+            "test-session-43"
+        )
+        val actionReply = listOf(
+            "---DEVICE_ACTION---",
+            """{"type":"wait","milliseconds":1000}""",
+            "---ENDDEVICE_ACTION---"
+        )
+        assertEquals(
+            actionReply,
+            extractFreshChatGptReplyLines(
+                currentLines = listOf(boundary.prompt) + actionReply,
+                promptAnchor = boundary.anchor
+            )
+        )
+    }
+
     @Test
     fun exactPlainTextHandoffTestReplyCanCompleteWithoutGodotActionBlocks() {
         val task = """

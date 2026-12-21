@@ -31,6 +31,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -49,6 +50,25 @@ internal data class ChatGptReplyMerge(
     val text: String,
     val promptBoundaryFound: Boolean
 )
+
+internal data class ChatGptPromptBoundary(val prompt: String, val anchor: String)
+
+/**
+ * Appends a per-handoff sentinel after the complete user prompt. The reader must
+ * start after this end marker, not after the first 40 characters: long prompts
+ * contain example DEVICE_ACTION blocks that must never be mistaken for replies.
+ */
+internal fun buildChatGptPromptBoundary(prompt: String, token: String): ChatGptPromptBoundary {
+    val safeToken = token.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+    require(safeToken.isNotBlank()) { "A non-empty handoff token is required." }
+    val anchor = "[[ZERO_TAP_REPLY_BOUNDARY:$safeToken]]"
+    val suffix = "\n\nThe final line is a technical reply-capture boundary; do not repeat it in your reply.\n$anchor"
+    val bodyLength = (20000 - suffix.length).coerceAtLeast(0)
+    return ChatGptPromptBoundary(
+        prompt = prompt.take(bodyLength).trimEnd() + suffix,
+        anchor = anchor
+    )
+}
 
 internal fun formatAppScreenContext(
     appLabel: String?,
@@ -1489,7 +1509,17 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 startActivity(launch)
             }
             mainHandler.postDelayed({
-                if (isAutomationCurrent(generation)) enterChatGptPrompt(0, generation)
+                if (isAutomationCurrent(generation) && chatGptActive &&
+                    chatGptSessionGeneration == generation
+                ) {
+                    val promptBoundary = buildChatGptPromptBoundary(
+                        chatGptPrompt,
+                        UUID.randomUUID().toString()
+                    )
+                    chatGptPrompt = promptBoundary.prompt
+                    chatGptReplyPromptAnchor = promptBoundary.anchor
+                    enterChatGptPrompt(0, generation)
+                }
             }, 1800)
         } catch (error: Exception) {
             clearChatGptSharedScreenshot()
@@ -2090,7 +2120,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             val responseLines = extractFreshChatGptReplyLines(
                 currentLines = lines.toList(),
-                promptAnchor = chatGptReplyPromptAnchor.ifBlank { chatGptPrompt.take(40) }
+                promptAnchor = chatGptReplyPromptAnchor
             )
             val response = responseLines.joinToString("\n").take(16000).trim()
             // Check the fresh reply immediately so even a short upload-limit banner
@@ -2200,7 +2230,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyLastPage = null
         chatGptReplyRepeatedPages = 0
         chatGptReplyRootRetries = 0
-        chatGptReplyPromptAnchor = chatGptPrompt.take(40).trim()
+        if (chatGptReplyPromptAnchor.isBlank()) {
+            chatGptReplyReading = false
+            finishChatGptTask(
+                "ZEROTAP_ERROR: ChatGPT reply capture has no unique end-of-prompt boundary. No device or project action was attempted.",
+                generation
+            )
+            return
+        }
         collectNextChatGptReplyPage(generation)
     }
 
@@ -2323,7 +2360,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptImageTextFallbackUsed = true
         chatGptImageHandoffPending = false
         chatGptImageNotAttached = true
-        chatGptPrompt = textOnlyPrompt
+        val promptBoundary = buildChatGptPromptBoundary(
+            textOnlyPrompt,
+            UUID.randomUUID().toString()
+        )
+        chatGptPrompt = promptBoundary.prompt
+        chatGptReplyPromptAnchor = promptBoundary.anchor
         clearChatGptSharedScreenshot()
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""
@@ -2337,7 +2379,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyReading = false
         chatGptReplyLastPage = null
         chatGptReplyRepeatedPages = 0
-        chatGptReplyPromptAnchor = ""
         chatGptReplyRootRetries = 0
         postActivity("ChatGPT rejected the image upload limit. Retrying this request once as text with local reference analysis; no original pixels are claimed.")
         mainHandler.postDelayed({
