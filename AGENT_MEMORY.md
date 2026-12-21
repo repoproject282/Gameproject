@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: c15e1c81f793beddf7e9622cd2eb8ee8c1b6f343
+- Memory checkpoint base SHA: 2a4c800b293c6dc972b1122f4cfc0e19cfe276e8
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1263,7 +1263,7 @@
 - Root cause: MainActivity's Read screen button called readVisibleText(), returning accessibility text only and bypassing screenshot vision. It now captures the screen and sends JPEG pixels directly to already-loaded Gemma 4 E2B, then displays its reply in the main activity. The typed command uses the same Gemma-first path. Manual reads no longer require an active autonomous-run token; autonomous reads still honour Stop. Images stay on-device; no Groq/ChatGPT image upload. CI and physical Fold 8 inference remain pending.
 
 
-## ZeroTap action and Blender viewport grounding — 2026-12-21
-- Source commits 2f5668c2, b95b7b71 and e72ff616 expand the GPT-led phone loop. The direct ChatGPT path now supports exact labelled taps, safe focused text, bounded swipes, Back, app launch and wait; each action is checked against the observed foreground package and followed by a fresh GPT review.
-- Blender tap_at is limited to the 3D viewport and requires the fresh Blender screenshot attached to the GPT turn. Coordinates use a 0–1000 screenshot-panel frame; ZeroTap maps them through captured window geometry, requires the returning screen to match the reviewed frame, then rechecks package, Stop and payment safety at dispatch. Text-only image fallback clears the coordinate frame and disables tap_at. Regression tests cover mapping, stale/changed frames and action availability.
-- CI run 50840812450 failed because a public screenshot-grounding accessor exposed an internal type; fixed by making the accessor internal in source commit c15e1c81. Fresh build and emulator tests are still required; no APK has been produced. Physical Galaxy Z Fold 8 verification remains outstanding.
+## ZeroTap current safety/approval checkpoint — 2026-12-21
+- Source commit 2a4c800b adds explicit untrusted-screen rules, a 12-action verified cap, connected format retries, GPT file previews requiring user approval, private pre-write backups with partial-batch rollback and an Undo action; Groq FILE/RENAME/DELETE mutations are blocked while optional advisory Groq remains. Restarted tasks now request GPT review before another local plan.
+- Next: fix the stale test that incorrectly expects tap_at to be unsupported; update the Gemma prompt's obsolete zerotap-ai branch reference; verify backup/rollback and all emulator tests. The preceding c15e1c81 build compiled but emulator tests failed; no tested APK was published.
+- Physical Galaxy Z Fold 8 and real ChatGPT screenshot receipt remain unverified.
