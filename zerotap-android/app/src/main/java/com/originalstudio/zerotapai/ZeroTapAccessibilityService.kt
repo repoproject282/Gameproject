@@ -2,8 +2,11 @@ package com.originalstudio.zerotapai
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Bitmap
@@ -28,6 +31,7 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -369,6 +373,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptReplyPromptAnchor = ""
     private var chatGptReplyRootRetries = 0
     @Volatile private var lastExternalPackageName: String? = null
+    // Keep only the latest fresh Blender frame for the immediate, user-started GPT handoff.
+    @Volatile private var pendingBlenderScreenshotJpeg: ByteArray? = null
+    @Volatile private var pendingBlenderScreenshotCapturedAtMillis = 0L
+    @Volatile private var pendingBlenderScreenshotPackageName: String? = null
+    private var chatGptSharedScreenshotFile: File? = null
+    private var chatGptSharedScreenshotUri: Uri? = null
+    private data class SharedScreenshotHandle(val file: File, val uri: Uri)
 
     override fun onServiceConnected() {
         instance = this
@@ -1253,14 +1264,32 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun delegateToChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
-        delegateToAssistant("ChatGPT", prompt, onComplete)
+        val foregroundPackage = currentForegroundApplicationPackageName()
+        val capturedPackage = pendingBlenderScreenshotPackageName
+        val ageMs = System.currentTimeMillis() - pendingBlenderScreenshotCapturedAtMillis
+        val screenshotJpeg = pendingBlenderScreenshotJpeg?.takeIf {
+            ageMs in 0..45000L &&
+                isBlenderPackage(foregroundPackage) &&
+                isExpectedForegroundPackage(foregroundPackage, capturedPackage)
+        }
+        clearPendingBlenderScreenshot()
+        if (screenshotJpeg != null && !foregroundPackage.isNullOrBlank()) {
+            // The observed Blender app, not a previously remembered unrelated app, is the handoff source.
+            lastExternalPackageName = foregroundPackage
+        }
+        delegateToAssistant("ChatGPT", prompt, onComplete, screenshotJpeg)
     }
 
     fun delegateToGemini(prompt: String, onComplete: ((String) -> Unit)? = null) {
         delegateToAssistant("Gemini", prompt, onComplete)
     }
 
-    private fun delegateToAssistant(appLabel: String, prompt: String, onComplete: ((String) -> Unit)? = null) {
+    private fun delegateToAssistant(
+        appLabel: String,
+        prompt: String,
+        onComplete: ((String) -> Unit)? = null,
+        screenshotJpeg: ByteArray? = null
+    ) {
         val generation = automationGate.currentGeneration()
         mainHandler.post {
             if (!isAutomationCurrent(generation)) return@post
@@ -1274,7 +1303,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     startActivity(previousLaunch)
                     mainHandler.postDelayed({
                         if (isAutomationCurrent(generation)) {
-                            analyseScreenThenAskAssistant(appLabel, prompt, onComplete, generation)
+                            if (screenshotJpeg != null && appLabel.equals("ChatGPT", ignoreCase = true)) {
+                                startAssistantTask(appLabel, prompt, onComplete, generation, screenshotJpeg)
+                            } else {
+                                analyseScreenThenAskAssistant(appLabel, prompt, onComplete, generation)
+                            }
                         }
                     }, 1200)
                 } catch (error: Exception) {
@@ -1288,7 +1321,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 // The current task may already contain an observation from ZeroTap.
                 // Do not block GPT/Gemini handoff just because there is no safe
                 // previously remembered app to reopen.
-                startAssistantTask(appLabel, prompt, onComplete, generation)
+                startAssistantTask(appLabel, prompt, onComplete, generation, screenshotJpeg)
             }
         }
     }
@@ -1323,7 +1356,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         appLabel: String,
         prompt: String,
         onComplete: ((String) -> Unit)? = null,
-        generation: Long = automationGate.currentGeneration()
+        generation: Long = automationGate.currentGeneration(),
+        screenshotJpeg: ByteArray? = null
     ) {
         if (!isAutomationCurrent(generation)) return
         if (chatGptActive) {
@@ -1343,7 +1377,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptSessionGeneration = generation
         chatGptPackageName = app.packageName
         knownAssistantPackages.add(app.packageName)
-        chatGptPrompt = compactPlannerText(prompt, 20000)
+        clearChatGptSharedScreenshot()
+        val sharedScreenshot = if (
+            screenshotJpeg != null && appLabel.equals("ChatGPT", ignoreCase = true)
+        ) prepareScreenshotForChatGpt(app.packageName, screenshotJpeg) else null
+        chatGptPrompt = compactPlannerText(
+            if (sharedScreenshot != null) promptForAttachedScreenshot(prompt) else prompt,
+            20000
+        )
         chatGptResultCallback = onComplete
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""
@@ -1376,12 +1417,35 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         showFloatingAssistant()
 
         try {
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            startActivity(launch)
+            if (sharedScreenshot != null) {
+                try {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/jpeg"
+                        putExtra(Intent.EXTRA_STREAM, sharedScreenshot.uri)
+                        putExtra(Intent.EXTRA_TEXT, chatGptPrompt)
+                        clipData = ClipData.newUri(contentResolver, "ZeroTap Blender screenshot", sharedScreenshot.uri)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        setPackage(app.packageName)
+                    }
+                    startActivity(shareIntent)
+                    postActivity("Fresh Blender screenshot handed to the installed ChatGPT app for visual review.")
+                } catch (_: Exception) {
+                    // Fall back without claiming an image was attached.
+                    clearChatGptSharedScreenshot()
+                    chatGptPrompt = compactPlannerText(prompt, 20000)
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    startActivity(launch)
+                    postActivity("ChatGPT image sharing was unavailable; continuing with text-only screen evidence.")
+                }
+            } else {
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(launch)
+            }
             mainHandler.postDelayed({
                 if (isAutomationCurrent(generation)) enterChatGptPrompt(0, generation)
             }, 1800)
         } catch (error: Exception) {
+            clearChatGptSharedScreenshot()
             finishChatGptTask(
                 "ZEROTAP_ERROR: Couldn't open $appLabel: ${error.localizedMessage ?: "unknown error"}",
                 generation
@@ -2198,6 +2262,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         mainHandler.removeCallbacks(chatGptPollRunnable)
         chatGptPackageName = null
         chatGptPrompt = ""
+        clearChatGptSharedScreenshot()
         chatGptReplyReading = false
         chatGptReplyPages.clear()
         val callback = chatGptResultCallback
@@ -2444,7 +2509,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun captureCurrentScreenDescription(onComplete: (String) -> Unit) {
+        clearPendingBlenderScreenshot()
         val appContext = describeCurrentAppContext()
+        val observedPackageName = Regex("(?m)^Package:\\s*([A-Za-z0-9._]+)\\s*$")
+            .find(appContext)?.groupValues?.getOrNull(1)
+        val observedBlenderScreen = isBlenderPackage(observedPackageName)
         val model = LocalLanguageModel.active
         val hasLocalVision = model != null || VisionPsy2Model.active != null || TurboVisionModel.active != null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -2545,6 +2614,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     // vision model is installed. The screenshot stays on-device;
                     // ChatGPT receives only the resulting text and explicit limits.
                     if (!hasLocalVision) {
+                        // Retain a compressed image only for an immediate Blender-to-ChatGPT visual review.
+                        val screenshotJpeg = encodeScreenshotForHandoff(prepared)
                         textRecognizer.process(InputImage.fromBitmap(prepared, 0))
                             .addOnSuccessListener { ocr ->
                                 val visibleText = readVisibleText()
@@ -2556,7 +2627,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 } else {
                                     buildString {
                                         append(appContext).append("\\n\\n")
-                                        append("OCR_ONLY_SCREEN_OBSERVATION (fresh screenshot captured and analysed locally; image was not sent to ChatGPT).\\n")
+                                        append("OCR_ONLY_SCREEN_OBSERVATION (fresh screenshot captured; this text report was produced by local OCR).\\n")
                                         append("OCR TEXT:\\n").append(ocr.text.take(7000)).append("\\n\\n")
                                         append("ACCESSIBILITY TEXT:\\n").append(visibleText.take(5000)).append("\\n\\n")
                                         append("VISIBLE CONTROLS:\\n").append(controls.take(4000)).append("\\n\\n")
@@ -2566,6 +2637,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 mainHandler.post {
                                     visionBusy = false
                                     restoreOverlay()
+                                    if (report.startsWith("SCREEN_OBSERVATION_ERROR:")) {
+                                        clearPendingBlenderScreenshot()
+                                    } else if (observedBlenderScreen && screenshotJpeg != null) {
+                                        rememberPendingBlenderScreenshot(screenshotJpeg, observedPackageName)
+                                    }
                                     onComplete(report)
                                 }
                             }
@@ -2573,6 +2649,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 mainHandler.post {
                                     visionBusy = false
                                     restoreOverlay()
+                                    clearPendingBlenderScreenshot()
                                     onComplete("SCREEN_OBSERVATION_ERROR: On-device OCR failed: ${error.localizedMessage ?: "unknown error"}. No visual result was verified.")
                                 }
                             }
@@ -2580,10 +2657,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         return
                     }
 
-                    val bytes = ByteArrayOutputStream().use { output ->
-                        if (!prepared.compress(Bitmap.CompressFormat.JPEG, 86, output)) throw IllegalStateException("Could not encode the screen image.")
-                        output.toByteArray()
-                    }
+                    val bytes = encodeScreenshotForHandoff(prepared)
+                        ?: throw IllegalStateException("Could not encode the screen image for local analysis.")
                     prepared.recycle()
                     visionExecutor.execute {
                         val description = try {
@@ -2607,6 +2682,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             }
                             visionBusy = false
                             restoreOverlay()
+                            if (description.startsWith("SCREEN_OBSERVATION_ERROR:")) {
+                                clearPendingBlenderScreenshot()
+                            } else if (observedBlenderScreen) {
+                                rememberPendingBlenderScreenshot(bytes, observedPackageName)
+                            }
                             onComplete(includeAppScreenContext(appContext, description.take(12000)))
                         }
                     }
@@ -2615,6 +2695,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     mainHandler.post {
                         visionBusy = false
                         restoreOverlay()
+                        clearPendingBlenderScreenshot()
                         onComplete("SCREEN_OBSERVATION_ERROR: ${error.localizedMessage ?: "Could not analyse the current screen."}")
                     }
                 }
@@ -2623,6 +2704,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 mainHandler.post {
                     visionBusy = false
                     restoreOverlay()
+                    clearPendingBlenderScreenshot()
                     if (errorCode == -2) {
                         onComplete("SCREEN_OBSERVATION_ERROR: Screenshot and screen reading were blocked by ZeroTap's purchase/payment safety policy. No screen content was returned.")
                     } else {
@@ -2644,6 +2726,98 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 }
             }
         }, screenshotWindowId)
+    }
+
+    private fun isBlenderPackage(packageName: String?): Boolean {
+        if (packageName.isNullOrBlank()) return false
+        return try {
+            val appInfo = packageManager.getApplicationInfo(packageName, 0)
+            packageManager.getApplicationLabel(appInfo).toString().contains("Blender", ignoreCase = true)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun encodeScreenshotForHandoff(bitmap: Bitmap): ByteArray? {
+        return try {
+            val bytes = ByteArrayOutputStream().use { output ->
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 86, output)) return null
+                output.toByteArray()
+            }
+            bytes.takeIf { it.isNotEmpty() && it.size <= 6 * 1024 * 1024 }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun rememberPendingBlenderScreenshot(jpeg: ByteArray, packageName: String?) {
+        if (jpeg.isEmpty() || jpeg.size > 6 * 1024 * 1024 ||
+            !isBlenderPackage(packageName) ||
+            !isExpectedForegroundPackage(currentForegroundApplicationPackageName(), packageName)
+        ) {
+            clearPendingBlenderScreenshot()
+            return
+        }
+        pendingBlenderScreenshotJpeg = jpeg
+        pendingBlenderScreenshotCapturedAtMillis = System.currentTimeMillis()
+        pendingBlenderScreenshotPackageName = packageName
+        postActivity("Fresh Blender screenshot ready for the next ChatGPT visual-review handoff.")
+    }
+
+    private fun clearPendingBlenderScreenshot() {
+        pendingBlenderScreenshotJpeg = null
+        pendingBlenderScreenshotCapturedAtMillis = 0L
+        pendingBlenderScreenshotPackageName = null
+    }
+
+    private fun prepareScreenshotForChatGpt(
+        appPackageName: String,
+        jpeg: ByteArray
+    ): SharedScreenshotHandle? {
+        if (jpeg.isEmpty() || jpeg.size > 6 * 1024 * 1024) return null
+        var file: File? = null
+        return try {
+            val directory = File(cacheDir, "zerotap-shares")
+            if (!directory.exists() && !directory.mkdirs()) return null
+            file = File.createTempFile("blender_screen_", ".jpg", directory)
+            file.writeBytes(jpeg)
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            grantUriPermission(appPackageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            chatGptSharedScreenshotFile = file
+            chatGptSharedScreenshotUri = uri
+            SharedScreenshotHandle(file, uri)
+        } catch (_: Exception) {
+            file?.delete()
+            null
+        }
+    }
+
+    private fun clearChatGptSharedScreenshot() {
+        chatGptSharedScreenshotUri?.let { uri ->
+            try {
+                revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+        }
+        chatGptSharedScreenshotFile?.delete()
+        chatGptSharedScreenshotFile = null
+        chatGptSharedScreenshotUri = null
+    }
+
+    private fun promptForAttachedScreenshot(prompt: String): String {
+        val visuallyAwarePrompt = prompt
+            .replace(
+                "You receive a text report, never the screenshot image.",
+                "You receive the text report AND an actual screenshot image attached from the current Blender app. Inspect the attached pixels directly."
+            )
+            .replace(
+                "For OCR_ONLY or TEXT_ONLY reports, you can use recognised text and accessible control labels only. You cannot see the pixels, icons, colours, 3D geometry, materials, lighting or viewport appearance.",
+                "OCR_ONLY/TEXT_ONLY describes the accompanying text report only; the attached screenshot remains available for direct visual review of pixels, icons, colours, geometry, materials, lighting and viewport appearance."
+            )
+            .replace(
+                "image was not sent to ChatGPT",
+                "image is attached to ChatGPT for direct visual review"
+            )
+        return visuallyAwarePrompt + "\\n\\nVISUAL EVIDENCE: A fresh JPEG screenshot captured from Blender is attached to this message. Review the image itself before recommending the next action or judging asset quality. If the attachment is not visible in the conversation, explicitly say that visual review was unavailable; never pretend to have seen it."
     }
 
     private fun requestScreenCapture(callback: TakeScreenshotCallback, accessibilityWindowId: Int? = null) {
@@ -3199,6 +3373,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         bubble?.let { safeRemoveView(it) }
         focusedTargetInput?.recycle()
         focusedTargetInput = null
+        clearPendingBlenderScreenshot()
+        clearChatGptSharedScreenshot()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) textRecognizer.close()
         visionExecutor.shutdownNow()
         groqExecutor.shutdownNow()
