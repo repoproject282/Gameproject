@@ -1817,13 +1817,21 @@ class MainActivity : Activity() {
                     return
                 }
                 logZeroTapActivity("Attempting visible control: ${label.take(45)}")
+                val tapService = service
+                if (tapService == null) {
+                    autonomousLastSpecialistReply = "ZeroTap accessibility disconnected before the tap. No screen action was attempted."
+                    logZeroTapActivity("Tap rejected: accessibility service unavailable")
+                    persistAutonomousCheckpoint()
+                    mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                    return
+                }
                 val risky = Regex("save|delete|remove|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
                 // Capture a fresh screen immediately before every dispatch. The app
                 // must still be the same package that the planner actually observed.
                 // Re-check after the confirmation dialog too, since the user may
                 // switch apps while deciding whether to continue.
                 val dispatchTapAfterObservation = {
-                    service.captureCurrentScreenDescription { currentScreen ->
+                    tapService.captureCurrentScreenDescription { currentScreen ->
                         if (!autonomousInProgress) return@captureCurrentScreenDescription
                         val activePackage = extractObservedAppPackage(currentScreen)
                         if (isScreenObservationError(currentScreen) ||
@@ -1849,7 +1857,7 @@ class MainActivity : Activity() {
                             mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
                             return@captureCurrentScreenDescription
                         }
-                        val ok = service.clickVisibleText(label, activePackage)
+                        val ok = tapService.clickVisibleText(label, activePackage)
                         autonomousLastSpecialistReply = if (ok) {
                             "Accessibility accepted a tap on '$label'. A fresh screen observation is required to verify the result."
                         } else {
