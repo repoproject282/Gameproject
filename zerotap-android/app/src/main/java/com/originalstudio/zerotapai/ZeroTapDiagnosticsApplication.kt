@@ -237,11 +237,11 @@ internal object ZeroTapDiagnosticsLog {
         var safe = value
         safe = safe.replace(
             Regex("(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+"),
-            "\\$1[REDACTED]"
+            "\$1[REDACTED]"
         )
         safe = safe.replace(
             Regex("(?i)\\b(api[_ -]?key|password|passcode|pin|otp|verification code|recovery phrase|access token|secret)\\b\\s*[:=]\\s*[^\\s,;]+"),
-            "\\$1=[REDACTED]"
+            "\$1=[REDACTED]"
         )
         safe = safe.replace(
             Regex("(?i)\\b(?:gsk_|sk-|ghp_|github_pat_|AIza)[A-Za-z0-9_-]{12,}\\b"),
