@@ -87,6 +87,7 @@ class ChatGptHandoffStateTest {
         assertTrue(isSupportedZeroTapDeviceAction("tap_at"))
         assertFalse(isSupportedZeroTapDeviceAction("coordinate_tap"))
         assertFalse(isSupportedZeroTapDeviceAction("tap_anywhere"))
+        assertTrue(buildBlenderScreenshotTapGuidance(null).contains("Do not return tap_at"))
     }
 
     @Test

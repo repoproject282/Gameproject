@@ -2184,6 +2184,14 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
 
     private fun handleGptGodotReply(reply: String, tree: Uri, phase: String) {
         if (!autonomousInProgress) return
+        if (reply.startsWith("CHATGPT_IMAGE_NOT_ATTACHED:")) {
+            gptGodotScreenshotGrounding = null
+            val bodyStart = reply.indexOf("\n\n")
+            val textOnlyReply = if (bodyStart >= 0) reply.substring(bodyStart + 2) else reply.substringAfter(':').trim()
+            logZeroTapActivity("GPT image pixels were unavailable for this turn; screenshot-coordinate actions disabled")
+            handleGptGodotReply(textOnlyReply, tree, "$phase (text-only image fallback)")
+            return
+        }
         if (reply.startsWith("ZEROTAP_ERROR:") || reply.startsWith("ZEROTAP_SAFETY_BLOCKED:")) {
             finishGptGodotTask(reply)
             return

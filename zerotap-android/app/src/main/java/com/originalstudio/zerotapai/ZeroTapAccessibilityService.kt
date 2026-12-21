@@ -376,6 +376,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptSendAttempts = 0
     private var chatGptImageHandoffPending = false
     private var chatGptImageTextFallbackUsed = false
+    private var chatGptImageNotAttached = false
     private var chatGptTextOnlyFallbackPrompt = ""
     private var chatGptResultCallback: ((String) -> Unit)? = null
     private val chatGptReplyPages = mutableListOf<List<String>>()
@@ -1406,9 +1407,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptPackageName = app.packageName
         knownAssistantPackages.add(app.packageName)
         clearChatGptSharedScreenshot()
-        val sharedScreenshot = if (
-            screenshotJpeg != null && appLabel.equals("ChatGPT", ignoreCase = true)
-        ) prepareScreenshotForChatGpt(app.packageName, screenshotJpeg) else null
+        val screenshotWasRequested = screenshotJpeg != null && appLabel.equals("ChatGPT", ignoreCase = true)
+        val sharedScreenshot = if (screenshotWasRequested) {
+            prepareScreenshotForChatGpt(app.packageName, screenshotJpeg!!)
+        } else null
+        chatGptImageNotAttached = screenshotWasRequested && sharedScreenshot == null
         chatGptPrompt = compactPlannerText(
             if (sharedScreenshot != null) promptForAttachedScreenshot(prompt) else prompt,
             20000
@@ -1472,6 +1475,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     // Fall back without claiming an image was attached.
                     clearChatGptSharedScreenshot()
                     chatGptImageHandoffPending = false
+                    chatGptImageNotAttached = true
                     chatGptPrompt = compactPlannerText(
                         chatGptTextOnlyFallbackPrompt.ifBlank { prompt },
                         20000
@@ -2318,6 +2322,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         chatGptImageTextFallbackUsed = true
         chatGptImageHandoffPending = false
+        chatGptImageNotAttached = true
         chatGptPrompt = textOnlyPrompt
         clearChatGptSharedScreenshot()
         chatGptStartedAt = System.currentTimeMillis()
@@ -2346,6 +2351,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private fun finishChatGptTask(result: String, generation: Long = chatGptSessionGeneration) {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
         if (retryChatGptWithoutImageAfterLimit(result, generation)) return
+        val imageWasNotAttached = chatGptImageNotAttached
+        val resultForCallback = if (imageWasNotAttached) {
+            "CHATGPT_IMAGE_NOT_ATTACHED: ZeroTap could not deliver screenshot pixels to ChatGPT for this turn. Coordinate taps based on the image are disabled.\n\n" + result
+        } else result
         chatGptActive = false
         mainHandler.removeCallbacks(chatGptPollRunnable)
         chatGptPackageName = null
@@ -2353,6 +2362,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptTextOnlyFallbackPrompt = ""
         chatGptImageHandoffPending = false
         chatGptImageTextFallbackUsed = false
+        chatGptImageNotAttached = false
         clearChatGptSharedScreenshot()
         chatGptReplyReading = false
         chatGptReplyPages.clear()
@@ -2366,10 +2376,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             startActivity(returnIntent)
-            mainHandler.postDelayed({ if (isAutomationCurrent(generation)) callback(result.take(24000)) }, 700)
+            mainHandler.postDelayed({ if (isAutomationCurrent(generation)) callback(resultForCallback.take(24000)) }, 700)
         } else {
             showPanel()
-            panelResult?.text = result.take(24000)
+            panelResult?.text = resultForCallback.take(24000)
         }
     }
 
