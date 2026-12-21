@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: f411c6d950263fdb49cae20917bcf3b28459b30b
+- Memory checkpoint base SHA: 72e380dcd620dc87662a9c2cdd99ca5f81fbbecf
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -447,7 +447,6 @@
 - Parent development HEAD: 7dd53ecfb23ec0f11302e411be4096a630d2c4c3. Restored scripts/side_mission_spawner.gd, scripts/campaign_director.gd, scripts/campaign_boss_manager.gd from historical Godot checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989 using the original Git blobs.
 - This restores campaign and side-mission source only. No Godot import, runtime, render, Android export or physical-device test has been performed.
 - Immediate parent checkpoint base: 7dd53ecfb23ec0f11302e411be4096a630d2c4c3.
-
 
 ## Godot source recovery batch 5 — character visual integration (2026-12-11)
 - Parent development HEAD: 6c04a4cfab4683efe0dea298f61c310842ec10e0. Restored src/qa/character_asset_clip_qa.gd, scripts/hero_visual_enhancer.gd, scripts/rigged_hero_visual.gd from historical checkpoint f4779ba808933ea0ee73a5af15cfe3572ac59989. The rigged visual script is larger than 30 KB and was restored by its immutable historical Git blob reference without reading or editing its contents.
@@ -1197,7 +1196,6 @@
 - The two ModKit GLB repository entries are Git LFS pointer files (crate object SHA-256 ac0db53157216c7818a9a117e6874522e2ab764e59b32165adf3b1092167b2c8, size 22,464; debris object SHA-256 ab143b62862e2127758f56461930f628a626957fb89fbeb225a4893e5074d36d, size 78,740). Actual LFS payload availability and visual appearance remain unverified; fallback geometry keeps editor startup from being blocked by missing objects.
 - Repair commits: ee2924d (city prop fallback), 35914a6 (campaign QA type), 29e18f4 (manifest scope), 7d8ae79 (detect unhydrated LFS pointers before attempting GLB import). Godot headless CI and Android ARM64 debug APK workflows were queued on the resulting development HEAD; results pending at memory update time. Do not claim editor runtime or Fold 8 validation until evidenced.
 
-
 ## Godot editor delivery follow-up — 2026-12-19
 - Exact current source HEAD before this checkpoint: 47cd7e24e19ef45ab208c9d666c9c7ea32c7b651. The ModKit street prop loader now checks the first 40 bytes for a Git LFS pointer before calling ResourceLoader.load; missing or unhydrated source models use the procedural fallback without attempting to parse a pointer as glTF.
 - Godot CI run 50544474753 on 47cd7e24e19e was interrupted during project import by a subsequent workflow rerun targeting an older SHA; no failure from the current GDScript changes was established. The memory audit passed. The APK run 50544474752 was likewise cancelled before export. Do not claim a complete exact-HEAD pass or a new APK until a fresh run completes.
@@ -1272,3 +1270,9 @@
 - Keep known ChatGPT interface text removable only at the outer edges of an action capture. All unknown surrounding prose, duplicate markers, and incomplete action blocks remain rejected.
 - The regression test file was fetched and edited as a single complete UTF-8 file; its two tests cover the real Calculator open_app case with ChatGPT controls and rejection of unrelated surrounding prose.
 - Exact-head Android instrumentation/build validation is pending; no physical Fold 8 retest has been performed.
+
+## ZeroTap feedback-control edge cleanup — 2026-12-21
+- Parent development HEAD: 72e380dcd620dc87662a9c2cdd99ca5f81fbbecf.
+- Refined ChatGPT reply-edge cleanup to iterate after removing the exact feedback prompt and its Yes/No choices. This is required because doing so can expose preceding known controls such as More actions, Share, Copy and Read aloud at the captured tail.
+- Unknown surrounding text remains a hard rejection; the regression test uses the full captured ChatGPT control sequence and should exercise the entire loop.
+- Await exact-head ZeroTap Android instrumentation/build and physical Fold 8 confirmation.

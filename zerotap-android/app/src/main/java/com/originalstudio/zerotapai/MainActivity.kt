@@ -3412,33 +3412,43 @@ private fun stripChatGptReplyEdgeUiLabels(reply: String): String {
     val lines = reply.lines()
     var first = 0
     var last = lines.lastIndex
+    var changed = true
 
-    while (first <= last &&
-        (lines[first].isBlank() || isChatGptReplyEdgeUiLabel(lines[first]))
-    ) {
-        first++
-    }
-    while (last >= first &&
-        (lines[last].isBlank() || isChatGptReplyEdgeUiLabel(lines[last]))
-    ) {
-        last--
-    }
-
-    // "Yes"/"No" belong to ChatGPT's feedback prompt only when that exact
-    // prompt is immediately before them; otherwise they remain untrusted text.
-    if (last >= first &&
-        normaliseChatGptReplyEdgeLabel(lines[last]) in setOf("yes", "no")
-    ) {
-        var feedbackStart = last
-        while (feedbackStart >= first &&
-            normaliseChatGptReplyEdgeLabel(lines[feedbackStart]) in setOf("yes", "no")
+    // Removing a feedback prompt can expose more trailing ChatGPT controls
+    // (for example, "More actions" and "Share"), so repeat edge cleanup until
+    // neither end contains a recognised UI-only fragment.
+    while (changed && first <= last) {
+        changed = false
+        while (first <= last &&
+            (lines[first].isBlank() || isChatGptReplyEdgeUiLabel(lines[first]))
         ) {
-            feedbackStart--
+            first++
+            changed = true
         }
-        if (feedbackStart >= first &&
-            normaliseChatGptReplyEdgeLabel(lines[feedbackStart]) == "is this conversation helpful so far?"
+        while (last >= first &&
+            (lines[last].isBlank() || isChatGptReplyEdgeUiLabel(lines[last]))
         ) {
-            last = feedbackStart - 1
+            last--
+            changed = true
+        }
+
+        // "Yes"/"No" are removed only as part of ChatGPT's exact feedback
+        // question; otherwise those words remain ordinary untrusted content.
+        if (last >= first &&
+            normaliseChatGptReplyEdgeLabel(lines[last]) in setOf("yes", "no")
+        ) {
+            var feedbackStart = last
+            while (feedbackStart >= first &&
+                normaliseChatGptReplyEdgeLabel(lines[feedbackStart]) in setOf("yes", "no")
+            ) {
+                feedbackStart--
+            }
+            if (feedbackStart >= first &&
+                normaliseChatGptReplyEdgeLabel(lines[feedbackStart]) == "is this conversation helpful so far?"
+            ) {
+                last = feedbackStart - 1
+                changed = true
+            }
         }
     }
 
@@ -3497,7 +3507,6 @@ internal fun canDispatchControlFromObservedApp(
         plannedPackage.equals("unavailable", ignoreCase = true) ||
         currentPackage.equals("unavailable", ignoreCase = true)
     ) return false
-
     return plannedPackage.equals(currentPackage, ignoreCase = true) &&
         !isZeroTapSelfRunControl(currentPackage, controlLabel)
 }
