@@ -1,5 +1,6 @@
 package com.originalstudio.zerotapai
 
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -66,6 +67,18 @@ class BlenderScreenshotShareIntegrationTest {
             assertEquals(receiverContext.packageName, shareIntent.getPackage())
             assertTrue(shareIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
             assertEquals(screenshotUri, shareIntent.clipData?.getItemAt(0)?.uri)
+
+            // Confirm the receiver is declared by the instrumentation APK, then
+            // pin this ACTION_SEND to that component. This keeps Android's real
+            // cross-app launch and URI-grant behavior while avoiding package
+            // resolver ambiguity in the emulator's instrumentation environment.
+            val receiverComponent = ComponentName(
+                receiverContext.packageName,
+                FakeChatGptImageReceiverActivity::class.java.name
+            )
+            val receiverActivity = receiverContext.packageManager.getActivityInfo(receiverComponent, 0)
+            assertEquals(receiverContext.packageName, receiverActivity.packageName)
+            shareIntent.component = receiverComponent
 
             // Android starts the receiver in the test APK process. Its receipt is
             // written to that APK's cache because static fields are process-local.

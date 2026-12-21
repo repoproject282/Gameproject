@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 520e6bd0d286789df1a97510efaa58cdcaa7e28a
+- Memory checkpoint base SHA: cf37450288165a0aa4c148982ed5177488776bdd
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1260,3 +1260,8 @@
 - Emulator run 50774688275 showed Android successfully launched the Java test receiver Activity, but the receiver and instrumentation runner ran in separate processes. A static in-memory latch/receipt therefore could not cross the process boundary; this was a test-harness defect, not an ACTION_SEND launch failure.
 - Replaced the static receipt with an atomic binary file in the instrumentation APK's private cache. The test now waits for and reads that cross-process receipt, then checks the ACTION_SEND payload, prompt, MIME, stream/ClipData URIs, URI read result and exact JPEG bytes. External ChatGPT acceptance and GPT visual understanding remain unverified.
 - Memory-only checkpoint: this note follows source commit 520e6bd0d286789df1a97510efaa58cdcaa7e28a; the canonical marker above records that immediate parent.
+
+
+## Screenshot receiver launch-target hardening — 2026-12-21
+- ZeroTap emulator run 50776185913 built the debug APK and started all 107 instrumentation tests; 106 passed and the screenshot-share integration test failed because its package-scoped implicit ACTION_SEND did not produce a receiver receipt. The job log did not identify a receiver-side crash.
+- The integration test now verifies that the fake receiver component is declared in the instrumentation APK, then targets that component explicitly while retaining the production ACTION_SEND action, image/jpeg MIME type, production share-intent payload, FileProvider URI read grant, prompt, ClipData and exact-byte assertions. This isolates app-to-app delivery from intent-filter discovery ambiguity. The emulator rerun is required; ChatGPT acceptance and GPT visual review remain unverified.
