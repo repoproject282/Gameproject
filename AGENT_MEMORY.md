@@ -1248,3 +1248,9 @@
 ## Instrumentation APK Kotlin runtime fix — 2026-12-21
 - The follow-up ZeroTap emulator run 50764132687 built both APK variants and started 107 instrumentation tests, but the test-only receiver Activity crashed when Kotlin-generated code called `kotlin.jvm.internal.Intrinsics`; logcat showed the instrumentation APK lacked Kotlin stdlib. The direct Java I/O stream-read fix removed the earlier `kotlin.io.CloseableKt` crash but could not remove Kotlin runtime references from Kotlin-compiled receiver code.
 - Added Kotlin stdlib 2.4.0 as an explicit `androidTestImplementation`, matching the Android module's Kotlin Gradle plugin version, so the standalone test APK contains the runtime needed by its Kotlin instrumentation classes. Emulator CI must pass before the screenshot handoff contract is marked verified.
+
+
+## Java-only Blender screenshot test receiver — 2026-12-21
+- ZeroTap run 50765953559 passed APK assembly and emulator startup, then failed the new image-share integration test. Logcat still showed `NoClassDefFoundError: kotlin.jvm.internal.Intrinsics` while Android instantiated the fake receiver Activity. The explicit androidTest Kotlin stdlib dependency did not resolve the Activity's process-classloader issue.
+- Replaced the test-only receiver Activity and receipt holder with plain Java and updated the Kotlin instrumentation test to read its Java static receipt/getter properties. The receiver continues to validate ACTION_SEND, MIME type, prompt, EXTRA_STREAM, ClipData and actual FileProvider URI bytes. This changes only androidTest code; the production ZeroTap handoff implementation is untouched.
+- Re-run the Android emulator suite before marking the receiver contract verified. A passing CI receiver test still does not prove that the external ChatGPT app accepted the image or that GPT visually reviewed it.

@@ -6,7 +6,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.originalstudio.zerotapai.test.FakeChatGptImageReceipt
+import com.originalstudio.zerotapai.test.FakeChatGptImageReceiverActivity
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -44,7 +44,7 @@ class BlenderScreenshotShareIntegrationTest {
                 "${targetContext.packageName}.fileprovider",
                 screenshotFile
             )
-            FakeChatGptImageReceipt.reset()
+            FakeChatGptImageReceiverActivity.reset()
 
             val shareIntent = BlenderScreenshotHandoff.createShareIntent(
                 chatGptPackageName = receiverContext.packageName,
@@ -62,10 +62,10 @@ class BlenderScreenshotShareIntegrationTest {
             targetContext.startActivity(shareIntent)
             assertTrue(
                 "The receiving app was not launched by Android's ACTION_SEND resolver.",
-                FakeChatGptImageReceipt.await(10, TimeUnit.SECONDS)
+                FakeChatGptImageReceiverActivity.await(10, TimeUnit.SECONDS)
             )
 
-            val receipt = FakeChatGptImageReceipt.latest
+            val receipt = FakeChatGptImageReceiverActivity.latest
             assertNotNull("The fake receiving app produced no receipt.", receipt)
             requireNotNull(receipt)
             assertEquals(Intent.ACTION_SEND, receipt.action)
