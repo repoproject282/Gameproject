@@ -1205,3 +1205,12 @@
 - Godot CI run 50544474753 on 47cd7e24e19e was interrupted during project import by a subsequent workflow rerun targeting an older SHA; no failure from the current GDScript changes was established. The memory audit passed. The APK run 50544474752 was likewise cancelled before export. Do not claim a complete exact-HEAD pass or a new APK until a fresh run completes.
 - android-apk.yml creates a complete, LFS-hydrated source archive and APK bundle after Godot 4.8 import and ARM64 export. This is the preferred editor-ready delivery because a plain GitHub source ZIP may contain LFS pointers rather than the model payloads.
 - Latest editor readiness remains: source parse repairs committed; import/launch on older pre-LFS-guard source had succeeded in CI, while the latest exact-HEAD import, gameplay self-tests and fresh Android ARM64 export remain to be rerun without interrupting current workflows. No physical Fold 8 validation claim.
+
+
+## ZeroTap Blender Asset Studio — 2026-12-21
+- Added a development-branch headless Blender generation pipeline. It runs when `zerotap-asset-studio/asset_spec.json` changes; no GitHub token is embedded in the Android app or workflow.
+- Data-only templates: `city_building`, `rooftop_unit`, `streetlamp`, `sci_fi_terminal`, and `armor_piece`, with standard/high detail. Free-text description is length-limited and treated as metadata/style hints, never executed as code or shell input.
+- Each run is designed to produce an editable `.blend`, Godot-compatible `.glb`, PNG preview, JSON validation report and ZIP delivery artifact. The generator re-imports the GLB in Blender and measures mesh, triangle and material counts before upload.
+- Initial example spec requests a high-detail rooftop HVAC prop. Workflow execution and rendered asset quality are pending; no successful Blender CI result or in-Godot/Fold 8 verification is claimed yet.
+- Known limitation: this is a procedural prop/template pipeline, not a hand-sculpting system. The armour accessory template is static and does not generate a character body, rig, skin weights or animation.
+- Next task: inspect the first Actions artifact, validate GLB import in Godot 4.8, review the render, then wire trigger and artifact retrieval into the ZeroTap app once its Android source is available on the approved development branch.

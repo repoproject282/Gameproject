@@ -1,0 +1,63 @@
+name: ZeroTap Blender Asset Studio
+
+on:
+  push:
+    branches:
+      - development
+    paths:
+      - "zerotap-asset-studio/asset_spec.json"
+      - "zerotap-asset-studio/generate_asset.py"
+      - ".github/workflows/zerotap-blender-studio.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zerotap-blender-studio-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    name: Generate and validate Blender asset
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the triggering development commit
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install Blender and packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender zip
+
+      - name: Validate generator syntax
+        run: python3 -m py_compile zerotap-asset-studio/generate_asset.py
+
+      - name: Generate editable Blender project, GLB and preview
+        run: |
+          blender --background --python zerotap-asset-studio/generate_asset.py -- \
+            --spec zerotap-asset-studio/asset_spec.json \
+            --output-dir build/blender-asset
+
+      - name: Package delivery bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s build/blender-asset/asset_report.json
+          test -n "$(find build/blender-asset -maxdepth 1 -type f -name '*.blend' -print -quit)"
+          test -n "$(find build/blender-asset -maxdepth 1 -type f -name '*.glb' -print -quit)"
+          test -n "$(find build/blender-asset -maxdepth 1 -type f -name '*_preview.png' -print -quit)"
+          (cd build/blender-asset && zip -9 -r ../blender-asset-delivery.zip .)
+          unzip -l build/blender-asset-delivery.zip
+
+      - name: Upload model delivery bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: invincible-blender-asset-${{ github.run_id }}
+          path: |
+            build/blender-asset/
+            build/blender-asset-delivery.zip
+          if-no-files-found: error
+          retention-days: 30
