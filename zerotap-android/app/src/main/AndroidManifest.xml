@@ -27,6 +27,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".BlenderAssetStudioActivity"
+            android:exported="true"
+            android:label="ZeroTap Blender Studio"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <service
             android:name=".ZeroTapAccessibilityService"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
