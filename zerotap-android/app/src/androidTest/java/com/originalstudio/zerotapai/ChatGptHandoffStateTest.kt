@@ -157,7 +157,8 @@ class ChatGptHandoffStateTest {
         assertTrue(isExpectedForegroundPackage("org.godotengine.editor", "org.godotengine.editor"))
         assertFalse(isExpectedForegroundPackage("com.originalstudio.zerotapai", "org.godotengine.editor"))
         assertFalse(isExpectedForegroundPackage(null, "org.godotengine.editor"))
-        assertTrue(isExpectedForegroundPackage("org.godotengine.editor", null))
+        assertFalse(isExpectedForegroundPackage("org.godotengine.editor", null))
+        assertFalse(isExpectedForegroundPackage("org.godotengine.editor", ""))
     }
 
     @Test

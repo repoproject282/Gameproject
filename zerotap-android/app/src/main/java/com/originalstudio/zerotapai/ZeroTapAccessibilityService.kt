@@ -313,7 +313,8 @@ internal fun uniqueVisibleControlTargetKey(candidateKeys: List<String>): String?
 internal fun isExpectedForegroundPackage(actualPackage: String?, expectedPackage: String?): Boolean {
     val actual = actualPackage?.trim().orEmpty()
     val expected = expectedPackage?.trim().orEmpty()
-    return actual.isNotEmpty() && (expected.isEmpty() || actual.equals(expected, ignoreCase = true))
+    return actual.isNotEmpty() && expected.isNotEmpty() &&
+        actual.equals(expected, ignoreCase = true)
 }
 
 class ZeroTapAccessibilityService : AccessibilityService() {
@@ -1053,7 +1054,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         val ok = tapAt(coordinates.groupValues[1].toFloat(), coordinates.groupValues[2].toFloat())
                         if (ok) "Coordinate tap dispatched." else "Coordinate tap rejected or failed."
                     } else {
-                        if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label."
+                        if (clickVisibleTextInCurrentApp(label)) "Accessibility accepted a tap on $label." else "Tap rejected: the current app could not be verified or the control was unavailable."
                     }
                 }
                 request.startsWith("swipe ", true) -> {
@@ -1073,6 +1074,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             return
         }
+        // Bind any model-proposed control tap to the app visible when planning began.
+        // clickVisibleText re-checks this package immediately before dispatch.
+        val observedPackage = currentForegroundApplicationPackageName()
         visionBusy = true
         panelResult?.text = "Thinking on this phone…"
         visionExecutor.execute {
@@ -1114,7 +1118,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         }
                         "tap_control" -> {
                             val label = action.optString("label")
-                            results.add(if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label.")
+                            val expectedPackage = observedPackage
+                            val tapped = !expectedPackage.isNullOrBlank() &&
+                                clickVisibleText(label, expectedPackage)
+                            results.add(
+                                if (tapped) "Accessibility accepted a tap on $label."
+                                else "Tap rejected: the observed foreground app changed or could not be verified."
+                            )
                         }
                         "go_back" -> {
                             performGlobalAction(GLOBAL_ACTION_BACK)
@@ -2766,8 +2776,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun clickVisibleTextInCurrentApp(label: String): Boolean {
+        val expectedPackage = currentForegroundApplicationPackageName() ?: return false
+        return clickVisibleText(label, expectedPackage)
+    }
+
     fun clickVisibleText(label: String, expectedPackageName: String? = null): Boolean {
-        if (visualActionsStopped.get() || label.isBlank()) return false
+        if (visualActionsStopped.get() || label.isBlank() || expectedPackageName.isNullOrBlank()) {
+            postActivity("Control tap rejected: expected foreground app was not identified")
+            return false
+        }
 
         // Never fall back to an arbitrary application or input-method window.
         // The live foreground package must match the package seen by the planner.
@@ -2786,6 +2804,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val activePackage = root.packageName?.toString()
             if (!isExpectedForegroundPackage(activePackage, expectedPackageName)) {
                 rejectionReason = "foreground app changed since observation"
+                postActivity("Control tap rejected: $rejectionReason")
+                return false
+            }
+            if (isZeroTapSelfRunControl(activePackage.orEmpty(), label)) {
+                rejectionReason = "ZeroTap self Run control is not a valid external target"
                 postActivity("Control tap rejected: $rejectionReason")
                 return false
             }
