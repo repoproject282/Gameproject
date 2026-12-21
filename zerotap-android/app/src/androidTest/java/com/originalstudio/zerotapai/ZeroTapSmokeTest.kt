@@ -86,26 +86,54 @@ class ZeroTapSmokeTest {
         assertEquals(null, normalizeProjectRelativePath("scripts//hero.gd"))
     }
 
-        @Test
-    fun groqRoutesExplicitGptAndUnknownPromptsButPreservesBasicCommands() {
-        assertTrue(shouldRouteCommandToGroq("ask ChatGPT to say hello", true, "gsk_test"))
-        assertTrue(shouldRouteCommandToGroq("ask gpt for a Godot tip", true, "gsk_test"))
-        assertTrue(shouldRouteCommandToGroq("Give me a one-sentence Godot tip", true, "gsk_test"))
-        assertFalse(shouldRouteCommandToGroq("read screen", true, "gsk_test"))
-        assertFalse(shouldRouteCommandToGroq("open Godot", true, "gsk_test"))
+    @Test
+    fun everyNonEmptyUserCommandRequiresGptAndGroqCannotBypassIt() {
+        listOf(
+            "make a holographic texture",
+            "tap Settings",
+            "open Godot",
+            "read screen",
+            "type hello",
+            "swipe 10 20 30 40",
+            "back",
+            "ask Groq for a tip"
+        ).forEach { command ->
+            assertTrue("Command must consult GPT first: $command", shouldUseGptGodotHandoff(command))
+            assertFalse("Groq must not replace GPT: $command", shouldRouteCommandToGroq(command, true, "gsk_test"))
+        }
+        assertFalse(shouldUseGptGodotHandoff("   "))
         assertFalse(shouldRouteCommandToGroq("ask ChatGPT to say hello", false, "gsk_test"))
         assertFalse(shouldRouteCommandToGroq("ask ChatGPT to say hello", true, " "))
-        assertFalse(shouldRouteCommandToGroq("   ", true, "gsk_test"))
     }
 
     @Test
-    fun basicZeroTapCommandsRemainLocalWhenGroqIsEnabled() {
-        assertTrue(isRecognizedBasicZeroTapCommand("read screen"))
-        assertTrue(isRecognizedBasicZeroTapCommand("tap Settings"))
-        assertTrue(isRecognizedBasicZeroTapCommand("swipe 10 20 30 40"))
-        assertTrue(isRecognizedBasicZeroTapCommand("back"))
-        assertTrue(isRecognizedBasicZeroTapCommand("open Godot"))
+    fun basicDeviceCommandsAreRecognizedButStillRequireGptFirst() {
+        listOf("read screen", "tap Settings", "swipe 10 20 30 40", "back", "open Godot").forEach {
+            assertTrue(isRecognizedBasicZeroTapCommand(it))
+            assertTrue(shouldUseGptGodotHandoff(it))
+        }
         assertFalse(isRecognizedBasicZeroTapCommand("tell me a Godot tip"))
+        assertTrue(shouldUseGptGodotHandoff("tell me a Godot tip"))
+    }
+
+    @Test
+    fun recoveredTaskPromptMakesGptTheOnlyPlannerAndIncludesFreshEvidence() {
+        val prompt = buildGptFirstContinuationPrompt(
+            task = "Create a premium holographic material",
+            step = 7L,
+            latestGptGuidance = "Inspect the existing building material first.",
+            previousActionResult = "Opened the building scene.",
+            screenObservation = "Foreground app: Godot. Visible control: Scene",
+            projectInventory = "scenes/city.tscn\\nshaders/building.gdshader"
+        )
+        assertTrue(prompt.contains("ONLY task planner"))
+        assertTrue(prompt.contains("Create a premium holographic material"))
+        assertTrue(prompt.contains("Inspect the existing building material first."))
+        assertTrue(prompt.contains("Foreground app: Godot"))
+        assertTrue(prompt.contains("shaders/building.gdshader"))
+        assertTrue(prompt.contains("Do not return a local-model plan"))
+        assertTrue(prompt.contains("ZeroTap must wait for GPT's instruction"))
+        assertTrue(prompt.contains("Never purchase, pay, subscribe"))
     }
 
     @Test
