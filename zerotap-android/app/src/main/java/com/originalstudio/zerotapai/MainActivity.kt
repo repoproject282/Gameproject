@@ -2255,7 +2255,7 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
             retryGptGodotActionProtocol(tree, "$phase (unparseable action block)")
             return
         }
-        gptGodotProtocolRetryRound = 0
+        if (actions.isNotEmpty()) gptGodotProtocolRetryRound = 0
         val reads = actions.filterIsInstance<GodotProjectWriter.Action.Read>()
             .distinctBy { it.path.trim().replace('\\', '/').lowercase(Locale.ROOT) }
         val writes = actions.filterIsInstance<GodotProjectWriter.Action.Write>()
