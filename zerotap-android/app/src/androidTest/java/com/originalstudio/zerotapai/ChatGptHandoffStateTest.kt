@@ -258,6 +258,17 @@ extends Node
     }
 
     @Test
+    fun shortStableCompletedReplyEntersFullCaptureInsteadOfWaitingForFiftyCharacters() {
+        val firstVisibleFragment = "---DEVICE_ACTION---"
+        assertTrue(firstVisibleFragment.length < 50)
+        assertTrue(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 2))
+        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, true, 4500L, 2))
+        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4499L, 2))
+        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 1))
+        assertFalse(shouldStartChatGptFullReplyRead("", false, 4500L, 2))
+    }
+
+    @Test
     fun replyExtractionDoesNotAcceptAReplyWhenPromptBoundaryIsMissing() {
         assertTrue(
             extractFreshChatGptReplyLines(

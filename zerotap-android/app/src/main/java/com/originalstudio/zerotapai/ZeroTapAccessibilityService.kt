@@ -130,6 +130,19 @@ internal fun chatGptSubmissionConfirmed(
 ): Boolean =
     (composerFound && composerText.isBlank()) || (!composerFound && generating)
 
+/**
+ * A short visible assistant fragment can be the first viewport of a longer
+ * completed response. Admit it to the full scroll capture once it is stable;
+ * parsing still requires the complete, validated action block.
+ */
+internal fun shouldStartChatGptFullReplyRead(
+    response: String,
+    generating: Boolean,
+    elapsedMillis: Long,
+    stablePolls: Int
+): Boolean =
+    response.isNotBlank() && !generating && elapsedMillis >= 4500L && stablePolls >= 2
+
 internal fun chatGptComposerStillContainsPrompt(composerText: String, prompt: String): Boolean {
     val normalisedPrompt = normaliseChatGptAnchor(prompt)
     return normalisedPrompt.isNotBlank() &&
@@ -2128,9 +2141,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (!generating && retryChatGptWithoutImageAfterLimit(response, generation)) return
             val elapsed = System.currentTimeMillis() - chatGptStartedAt
 
-            if (!generating && elapsed >= 4500L && response.length >= 50) {
+            if (!generating && elapsed >= 4500L && response.isNotBlank()) {
                 if (response == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
-                if (chatGptStablePolls >= 2) {
+                if (shouldStartChatGptFullReplyRead(response, generating, elapsed, chatGptStablePolls)) {
                     beginChatGptFullReplyRead(generation)
                     return
                 }
