@@ -3,28 +3,28 @@ package com.originalstudio.zerotapai
 /** Detect only explicit image/file-upload quota failures, not ordinary model usage limits. */
 internal object ChatGptImageLimitFallback {
     private val uploadLimitMarkers = listOf(
-        "image upload limit",
-        "image uploads limit",
-        "upload limit for image",
-        "upload limit for images",
-        "limit for image uploads",
-        "limit for file uploads",
-        "file upload limit",
-        "daily upload limit",
-        "upload limit reached",
+        "you've reached your image upload limit",
+        "you have reached your image upload limit",
+        "you've reached your file upload limit",
+        "you have reached your file upload limit",
+        "you've reached your upload limit",
+        "you have reached your upload limit",
         "reached your upload limit",
-        "reached the upload limit",
-        "you have reached the upload limit",
-        "you've reached the upload limit",
+        "image upload limit reached",
+        "file upload limit reached",
+        "upload limit has been reached",
+        "limit for image uploads has been reached",
+        "daily upload limit reached",
         "too many image uploads",
         "too many file uploads",
         "too many uploads",
         "too many files uploaded",
         "maximum number of file uploads",
-        "maximum file uploads",
         "zero file uploads remaining",
         "0 file uploads remaining",
-        "0 uploads remaining"
+        "0 uploads remaining",
+        "upload quota exceeded",
+        "file upload quota exceeded"
     )
 
     fun isExplicitImageUploadLimitMessage(reply: String): Boolean {

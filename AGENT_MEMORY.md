@@ -1256,4 +1256,4 @@
 
 
 ## Blender Studio image-limit fallback — 2026-12-21
-- V3 contact-sheet APK run 50807623517 passed 112 Android instrumentation tests. One-image reference/current-view handoff is in source 5c5a73a. Source 54804be adds an explicit upload-limit-only one-shot text retry, preserving the local reference description and using the effective ACTION_SEND prompt in ChatGPT's composer. Source c5fe180 fixes the fallback regex to preserve that analysis. Current Fold 8/ChatGPT receipt remains unverified.
+- V3 contact-sheet APK run 50807623517 passed 112 Android instrumentation tests. One-image reference/current-view handoff is available. Upload-quota fallback in source 54804be preserves the local reference description and effective ACTION_SEND prompt, retries once as text, and now checks the fresh reply early for short quota warnings. Detector excludes generic image-size advice, GPT message limits and Groq rate limits. Physical Fold/ChatGPT receipt remains unverified.

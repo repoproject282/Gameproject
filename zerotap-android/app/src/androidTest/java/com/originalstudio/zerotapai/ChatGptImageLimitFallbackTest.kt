@@ -9,7 +9,8 @@ class ChatGptImageLimitFallbackTest {
     fun detectsExplicitImageAndFileUploadLimitsOnly() {
         val uploadLimitMessages = listOf(
             "You've reached your image upload limit. Try again later.",
-            "You have reached the limit for image uploads today.",
+            "The limit for image uploads has been reached today.",
+            "Image upload limit reached.",
             "File upload limit reached.",
             "Too many files uploaded. You can upload more tomorrow.",
             "You have 0 file uploads remaining today."
@@ -21,6 +22,7 @@ class ChatGptImageLimitFallbackTest {
         val unrelatedLimits = listOf(
             "You've reached your message usage limit.",
             "Groq API rate limit exceeded.",
+            "Image upload limit is 20 MB per image.",
             "Image generation is temporarily unavailable.",
             "Please wait before sending another message."
         )

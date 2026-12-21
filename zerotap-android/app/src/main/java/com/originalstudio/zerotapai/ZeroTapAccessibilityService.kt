@@ -2068,6 +2068,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 promptAnchor = chatGptReplyPromptAnchor.ifBlank { chatGptPrompt.take(40) }
             )
             val response = responseLines.joinToString("\n").take(16000).trim()
+            // Check the fresh reply immediately so even a short upload-limit banner
+            // can trigger the one-shot text fallback without waiting for a long answer.
+            if (retryChatGptWithoutImageAfterLimit(response, generation)) return
             val elapsed = System.currentTimeMillis() - chatGptStartedAt
 
             if (!generating && elapsed >= 4500L && response.length >= 50) {
