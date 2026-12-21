@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 6e53e68ad9eafbcef27eae7759b9deb8db0ab17a
+- Memory checkpoint base SHA: a7a24b5861a7db1390a86063ea1f708f21953651
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1257,3 +1257,7 @@
 
 ## Blender Studio image-limit fallback — 2026-12-21
 - V3 contact-sheet APK run 50807623517 passed 112 Android instrumentation tests. One-image reference/current-view handoff is available. Upload-quota fallback preserves local reference text and retries once after explicit image quota rejection; the early detector only runs after ChatGPT stops generating. Generic image-size guidance, GPT message limits and Groq API limits do not trigger it. Physical Fold/ChatGPT receipt remains unverified.
+
+
+## Gemma-first screen reader wiring — 2026-12-21
+- Root cause: MainActivity's Read screen button called readVisibleText(), returning accessibility text only and bypassing screenshot vision. It now captures the screen and sends JPEG pixels directly to already-loaded Gemma 4 E2B, then displays its reply in the main activity. The typed command uses the same Gemma-first path. Manual reads no longer require an active autonomous-run token; autonomous reads still honour Stop. Images stay on-device; no Groq/ChatGPT image upload. CI and physical Fold 8 inference remain pending.

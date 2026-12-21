@@ -2813,7 +2813,15 @@ Do not add an underscore, omit a character, or alter either marker. Choose an ex
         val service = ZeroTapAccessibilityService.instance
         when {
             text.equals("read screen", true) || text.equals("read this screen", true) -> {
-                output.text = service?.readVisibleText() ?: "Enable ZeroTap accessibility controls first."
+                val activeService = service
+                if (activeService == null) {
+                    output.text = "Enable ZeroTap accessibility controls first."
+                } else {
+                    output.text = "Capturing this screen for private Gemma 4 E2B visual analysis…"
+                    activeService.readScreenWithVision(preferGemma = true) { result ->
+                        runOnUiThread { output.text = result }
+                    }
+                }
             }
             text.startsWith("type ", true) -> {
                 val value = text.substringAfter(' ')

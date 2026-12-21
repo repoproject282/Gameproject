@@ -1028,8 +1028,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             request.equals("read this app", true) || request.equals("what is on my screen", true)
 
         if (screenRequest) {
-            if (LocalLanguageModel.active != null) readScreenWithVision()
-            else readScreenWithOcr()
+            if (LocalLanguageModel.active != null) {
+                readScreenWithVision(preferGemma = true, requireActiveAutomation = true)
+            } else {
+                readScreenWithOcr()
+            }
             return
         }
 
@@ -2426,18 +2429,32 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * The screenshot is compressed in memory and sent to the already-loaded local
      * multimodal model. It is never written to disk or sent over the network.
      */
-    private fun readScreenWithVision() {
+    fun readScreenWithVision(
+        preferGemma: Boolean = false,
+        requireActiveAutomation: Boolean = false,
+        onResult: ((String) -> Unit)? = null
+    ) {
+        fun publishResult(message: String) {
+            val visibleMessage = message.take(12000)
+            panelResult?.text = visibleMessage
+            onResult?.invoke(visibleMessage)
+        }
+
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            panelResult?.text = "On-device screen capture requires Android 11 or newer."
+            publishResult("On-device screen capture requires Android 11 or newer.")
             return
         }
         val model = LocalLanguageModel.active
+        if (preferGemma && model == null) {
+            publishResult("Gemma 4 E2B is not loaded. Open ZeroTap and wait for Local AI to show Ready, then retry.")
+            return
+        }
         if (model == null && VisionPsy2Model.active == null && TurboVisionModel.active == null) {
-            panelResult?.text = "No local vision model is loaded. Import Gemma, VisionPsy2, or Turbo first."
+            publishResult("No local vision model is loaded. Import Gemma, VisionPsy2, or Turbo first.")
             return
         }
         if (visionBusy) {
-            panelResult?.text = "ZeroTap is already analysing a screenshot."
+            publishResult("ZeroTap is already analysing a screenshot.")
             return
         }
 
@@ -2465,7 +2482,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     val source = sourceBitmap
                     if (source == null) {
                         visionBusy = false
-                        panelResult?.text = "Couldn't prepare the screenshot for local AI."
+                        publishResult("Couldn't prepare the screenshot for local AI.")
                         return
                     }
 
@@ -2493,26 +2510,36 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     panelResult?.text = "The local vision model is reading the screen…"
                     visionExecutor.execute {
                         try {
-                            val answer = describeScreenWithFallback(
-                                visionPsy2Describe = VisionPsy2Model.active?.let { visionPsy2 ->
-                                    { visionPsy2.describeScreen(imageBytes) { isAutomationCurrent(generation) } }
-                                },
-                                turboDescribe = TurboVisionModel.active?.let { fastVision ->
-                                    { fastVision.describeScreen(imageBytes) }
-                                },
-                                gemmaDescribe = model?.let { gemma ->
-                                    { gemma.describeImage(imageBytes, "Please explain what is visible on this Android screen. Identify the app or editor, read important visible text, and describe any error messages or controls relevant to the user. Be concise and do not guess at unreadable text.") }
-                                }
-                            ).description
+                            val prompt = "Please explain what is visible on this Android screen. Identify the app or editor, read important visible text, and describe important controls, errors, dialogs and the current state. Be concise and do not guess at unreadable text."
+                            val answer = if (preferGemma) {
+                                val gemma = model ?: throw IllegalStateException("Gemma 4 E2B is not loaded.")
+                                "Gemma 4 E2B visual analysis:\n" + gemma.describeImage(imageBytes, prompt)
+                            } else {
+                                describeScreenWithFallback(
+                                    visionPsy2Describe = VisionPsy2Model.active?.let { visionPsy2 ->
+                                        { visionPsy2.describeScreen(imageBytes) { isAutomationCurrent(generation) } }
+                                    },
+                                    turboDescribe = TurboVisionModel.active?.let { fastVision ->
+                                        { fastVision.describeScreen(imageBytes) }
+                                    },
+                                    gemmaDescribe = model?.let { gemma ->
+                                        { gemma.describeImage(imageBytes, prompt) }
+                                    }
+                                ).description
+                            }
                             mainHandler.post {
-                                if (!isAutomationCurrent(generation)) return@post
+                                if (requireActiveAutomation && !isAutomationCurrent(generation)) {
+                                    visionBusy = false
+                                    return@post
+                                }
                                 visionBusy = false
-                                panelResult?.text = answer.take(12000)
+                                publishResult(answer)
+                                postActivity(if (preferGemma) "Gemma 4 E2B completed a private screenshot analysis." else "Local vision model completed a private screenshot analysis.")
                             }
                         } catch (error: Exception) {
                             mainHandler.post {
                                 visionBusy = false
-                                panelResult?.text = "Local screen analysis failed: ${error.localizedMessage ?: "unknown error"}"
+                                publishResult("Local screen analysis failed: ${error.localizedMessage ?: "unknown error"}")
                             }
                         }
                     }
@@ -2520,14 +2547,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     sourceBitmap?.recycle()
                     restorePanelAfterCapture(panelView, savedParams)
                     visionBusy = false
-                    panelResult?.text = "Couldn't analyse this screenshot: ${error.localizedMessage ?: "unknown error"}"
+                    publishResult("Couldn't analyse this screenshot: ${error.localizedMessage ?: "unknown error"}")
                 }
             }
 
             override fun onFailure(errorCode: Int) {
                 restorePanelAfterCapture(panelView, savedParams)
                 visionBusy = false
-                panelResult?.text = "Android couldn't capture this screen (error $errorCode). Check that screen capture is allowed."
+                publishResult("Android couldn't capture this screen (error $errorCode). Check that screen capture is allowed.")
             }
         })
     }
