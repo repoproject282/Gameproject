@@ -59,7 +59,7 @@ internal data class ChatGptPromptBoundary(
 
 internal const val SCREEN_CAPTURE_BLOCK_PAYMENT = -2
 internal const val SCREEN_CAPTURE_BLOCK_UNVERIFIED = -4
-internal const val CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS = 8000L
+internal const val CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS = 15000L
 
 internal fun classifyForegroundScreenBlock(
     hasVerifiableRoot: Boolean,
@@ -80,8 +80,11 @@ internal fun shouldUseAccessibilityFastPath(
 internal fun shouldFailCollapsedPromptCapture(
     promptStartVisible: Boolean,
     promptEndVisible: Boolean,
-    elapsedMillis: Long
+    elapsedMillis: Long,
+    isGenerating: Boolean = false,
+    awaitingSubmission: Boolean = false
 ): Boolean = promptStartVisible && !promptEndVisible &&
+    !isGenerating && !awaitingSubmission &&
     elapsedMillis >= CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS
 
 /**
@@ -2419,9 +2422,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 return
             }
             if (shouldFailCollapsedPromptCapture(
-                    promptStartVisible,
-                    promptEndVisible,
-                    System.currentTimeMillis() - chatGptPromptBoundaryMissingSinceMs
+                    promptStartVisible = promptStartVisible,
+                    promptEndVisible = promptEndVisible,
+                    elapsedMillis = System.currentTimeMillis() - chatGptPromptBoundaryMissingSinceMs,
+                    isGenerating = generating,
+                    awaitingSubmission = chatGptAwaitingSubmission
                 )
             ) {
                 finishChatGptTask(
@@ -3030,6 +3035,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val observedPackageName = Regex("(?m)^Package:\\s*([A-Za-z0-9._]+)\\s*$")
             .find(appContext)?.groupValues?.getOrNull(1)
         val observedBlenderScreen = isBlenderPackage(observedPackageName)
+        if (preferAccessibilityFastPath && visionBusy) {
+            onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running.")
+            return
+        }
         if (preferAccessibilityFastPath) {
             val visibleText = readVisibleText()
             val controls = describeInteractiveControls()
@@ -3053,9 +3062,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 )
             ) {
                 onComplete(includeAppScreenContext(appContext, buildString {
-                    append("TEXT_ONLY_SCREEN_OBSERVATION (fast accessibility path; no screenshot or local vision inference was used).\\n")
-                    append("VISIBLE ACCESSIBILITY TEXT:\\n").append(visibleText.take(7000)).append("\\n\\n")
-                    append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\\n").append(controls.take(6000)).append("\\n\\n")
+                    append("TEXT_ONLY_SCREEN_OBSERVATION (fast accessibility path; no screenshot or local vision inference was used).\n")
+                    append("VISIBLE ACCESSIBILITY TEXT:\n").append(visibleText.take(7000)).append("\n\n")
+                    append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\n").append(controls.take(6000)).append("\n\n")
                     append("LIMITATION: Controls or content not exposed by Android accessibility are omitted. This is not a screenshot or pixel-level visual analysis.")
                 }))
                 return

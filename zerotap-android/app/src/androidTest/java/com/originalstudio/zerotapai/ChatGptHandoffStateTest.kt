@@ -199,10 +199,12 @@ extends Node
 
     @Test
     fun collapsedPromptWithoutExposedBoundaryFailsAfterBoundedWait() {
-        assertFalse(shouldFailCollapsedPromptCapture(true, false, 7999L))
-        assertTrue(shouldFailCollapsedPromptCapture(true, false, 8000L))
-        assertFalse(shouldFailCollapsedPromptCapture(true, true, 9000L))
-        assertFalse(shouldFailCollapsedPromptCapture(false, false, 9000L))
+        assertFalse(shouldFailCollapsedPromptCapture(true, false, 14999L))
+        assertTrue(shouldFailCollapsedPromptCapture(true, false, 15000L))
+        assertFalse(shouldFailCollapsedPromptCapture(true, false, 30000L, isGenerating = true))
+        assertFalse(shouldFailCollapsedPromptCapture(true, false, 30000L, awaitingSubmission = true))
+        assertFalse(shouldFailCollapsedPromptCapture(true, true, 30000L))
+        assertFalse(shouldFailCollapsedPromptCapture(false, false, 30000L))
     }
 
     @Test
