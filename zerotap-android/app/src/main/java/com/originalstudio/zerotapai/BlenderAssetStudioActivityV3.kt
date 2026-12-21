@@ -408,7 +408,8 @@ class BlenderAssetStudioActivityV3 : Activity() {
                 append("Current observed Blender screen and controls:\n").append(screen.take(7000)).append("\n\n")
                 append("SCREEN-EVIDENCE RULES:\n")
                 append(blenderScreenshotAttachmentGuidance()).append("\n")
-                append("- The screen report itself is text. OCR_ONLY and TEXT_ONLY reports provide recognised text/accessibility evidence only; a local vision description is also text rather than the source pixels.\\n")                append("- Separate directly observed facts from inferences. Do not invent a control, file dialog, selection, or successful result. Prefer exact visible control labels.\n")
+                append("- The screen report itself is text. OCR_ONLY and TEXT_ONLY reports provide recognised text/accessibility evidence only; a local vision description is also text rather than the source pixels.\n")
+                append("- Separate directly observed facts from inferences. Do not invent a control, file dialog, selection, or successful result. Prefer exact visible control labels.\n")
                 append("- Never guess a coordinate. Use tap_at only when the target location is unambiguous from the current evidence; otherwise request another observation.\n")
                 append("Guide the Blender interface to open that Python file in Blender's Text Editor and run it. ")
                 append("Do not type or execute new code. The script was generated from ZeroTap's bundled trusted template. ")
@@ -572,9 +573,9 @@ class BlenderAssetStudioActivityV3 : Activity() {
                 return@captureCurrentScreenDescription
             }
             val prompt = buildString {
-                append("The previous completion claim is not accepted. ").append(missing).append("\\n\\n")
-                append("FRESH BLENDER SCREEN OBSERVATION:\\n").append(freshScreen.take(7000)).append("\\n\\n")
-                append(blenderScreenshotAttachmentGuidance()).append("\\n\\n")
+                append("The previous completion claim is not accepted. ").append(missing).append("\n\n")
+                append("FRESH BLENDER SCREEN OBSERVATION:\n").append(freshScreen.take(7000)).append("\n\n")
+                append(blenderScreenshotAttachmentGuidance()).append("\n\n")
                 append("Inspect the current evidence and choose the next safe step to finish or diagnose the export. ")
                 append("Return one ---BLENDER_ACTION--- JSON block using the same allowed action types. ")
                 append("If the current screen evidence is ambiguous, request reobserve rather than guessing a tap.")
