@@ -1655,7 +1655,7 @@ class MainActivity : Activity() {
             previousActionResult = buildString {
                 append(autonomousLastAppliedChangeSummary)
                 if (autonomousLastSpecialistReply.isNotBlank()) {
-                    if (isNotEmpty()) append("\\n")
+                    if (isNotEmpty()) append("\n")
                     append(autonomousLastSpecialistReply)
                 }
             },
