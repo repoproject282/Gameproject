@@ -3,7 +3,11 @@ package com.originalstudio.zerotapai
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 
 internal data class GodotProjectWriteResult(
     val summary: String,
@@ -183,6 +187,146 @@ internal object GodotProjectWriter {
         val allDetails = details + errors.map { "ERROR: $it" }
         return GodotProjectWriteResult(summary, filesWritten, projects.toList(), allDetails)
     }
+
+    /**
+     * Writes an approved FILE-only batch after saving exact originals to app-private storage.
+     * A partial failure triggers rollback before the caller is told that the batch failed.
+     */
+    fun writeReplyWithBackup(context: Context, treeUri: Uri, reply: String, backupRoot: File): GodotProjectWriteResult? {
+        val actions = parseActions(reply)
+        val writes = actions.map { action ->
+            action as? Action.Write ?: throw IllegalArgumentException("Only approved FILE blocks may use the transactional writer.")
+        }
+        if (writes.isEmpty()) return null
+        val paths = writes.map { normalizeSafePath(it.path, allowProjectRoot = false)
+            ?: throw IllegalArgumentException("Rejected unsafe FILE path: ${it.path.take(120)}") }
+        if (paths.size != paths.distinctBy { it.lowercase(Locale.ROOT) }.size) {
+            throw IllegalArgumentException("The approved batch contains duplicate target paths.")
+        }
+        val root = DocumentFile.fromTreeUri(context, treeUri)
+            ?: throw IllegalStateException("The selected Godot project folder is no longer available.")
+        if (!root.isDirectory || !root.canWrite()) throw IllegalStateException("The selected Godot project folder is not writable.")
+        if (!backupRoot.exists() && !backupRoot.mkdirs()) throw IllegalStateException("Could not create ZeroTap's private project-backup folder.")
+        val stamp = System.currentTimeMillis()
+        var batchDirectory = File(backupRoot, "batch-$stamp")
+        var suffix = 1
+        while (batchDirectory.exists()) { batchDirectory = File(backupRoot, "batch-$stamp-$suffix"); suffix++ }
+        if (!batchDirectory.mkdirs()) throw IllegalStateException("Could not create a private backup for this file batch.")
+
+        try {
+            val entries = JSONArray()
+            var totalBackupBytes = 0L
+            for ((index, path) in paths.withIndex()) {
+                val segments = path.split("/")
+                val parent = findDirectory(root, segments.dropLast(1))
+                val existing = parent?.findFile(segments.last())
+                if (existing != null && !existing.isFile) throw IllegalArgumentException("A folder occupies the proposed file path: $path")
+                val existed = existing != null
+                val backupName = if (existed) index.toString().padStart(4, '0') + ".bin" else ""
+                if (existing != null) {
+                    val bytes = readBackupBytes(context, existing.uri, MAX_BACKUP_FILE_BYTES)
+                    totalBackupBytes += bytes.size
+                    if (totalBackupBytes > MAX_BACKUP_BATCH_BYTES) throw IllegalArgumentException("The original files exceed ZeroTap's 32 MiB backup limit. No changes were made.")
+                    File(batchDirectory, backupName).writeBytes(bytes)
+                }
+                entries.put(JSONObject().put("path", path).put("existed", existed).put("backup", backupName))
+            }
+            val manifest = JSONObject().put("treeUri", treeUri.toString()).put("createdAt", stamp).put("entries", entries)
+            val manifestFile = File(batchDirectory, "manifest.json")
+            val tempManifest = File(batchDirectory, "manifest.json.tmp")
+            tempManifest.writeText(manifest.toString(), Charsets.UTF_8)
+            if (!tempManifest.renameTo(manifestFile)) { tempManifest.copyTo(manifestFile, overwrite = true); tempManifest.delete() }
+
+            val result = try {
+                writeReply(context, treeUri, reply) ?: throw IllegalStateException("The approved file batch contained no complete FILE blocks.")
+            } catch (error: Exception) {
+                val rollbackError = runCatching { restoreBackupFolder(context, treeUri, batchDirectory) }.exceptionOrNull()
+                if (rollbackError == null) {
+                    File(batchDirectory, "restored").writeText("rolled back after write exception", Charsets.UTF_8)
+                    throw IllegalStateException("File batch failed and original files were restored: ${error.localizedMessage ?: error.javaClass.simpleName}", error)
+                }
+                throw IllegalStateException("File batch failed and automatic rollback also failed: ${rollbackError.localizedMessage ?: rollbackError.javaClass.simpleName}. Keep the private backup for recovery.", error)
+            }
+            if (result.filesWritten != writes.size || result.details.any { it.startsWith("ERROR:") }) {
+                val rollbackError = runCatching { restoreBackupFolder(context, treeUri, batchDirectory) }.exceptionOrNull()
+                val status = if (rollbackError == null) {
+                    File(batchDirectory, "restored").writeText("rolled back after partial write", Charsets.UTF_8)
+                    "ROLLBACK: original versions restored; no partial GPT batch was left applied."
+                } else "ROLLBACK_FAILED: ${rollbackError.localizedMessage ?: rollbackError.javaClass.simpleName}. Backup retained at ${batchDirectory.name}."
+                return result.copy(details = result.details + status)
+            }
+            return result.copy(details = result.details + "BACKUP_SAVED: ${batchDirectory.name}")
+        } catch (error: Exception) {
+            if (!File(batchDirectory, "manifest.json").exists()) batchDirectory.deleteRecursively()
+            throw error
+        }
+    }
+
+    fun restoreLatestBackup(context: Context, treeUri: Uri, backupRoot: File): String {
+        val candidates = backupRoot.listFiles()
+            ?.filter { it.isDirectory && it.name.startsWith("batch-") && !File(it, "restored").exists() }
+            ?.sortedByDescending { it.lastModified() }.orEmpty()
+        val folder = candidates.firstOrNull { candidate ->
+            val manifest = runCatching { JSONObject(File(candidate, "manifest.json").readText(Charsets.UTF_8)) }.getOrNull()
+            manifest?.optString("treeUri") == treeUri.toString()
+        } ?: return "No unused GPT project backup exists for this selected project folder."
+        val count = restoreBackupFolder(context, treeUri, folder)
+        File(folder, "restored").writeText("restored at ${System.currentTimeMillis()}", Charsets.UTF_8)
+        return "Restored $count project file(s) from the previous approved GPT batch."
+    }
+
+    private fun restoreBackupFolder(context: Context, treeUri: Uri, folder: File): Int {
+        val manifestFile = File(folder, "manifest.json")
+        if (!manifestFile.isFile) throw IllegalStateException("The private project backup manifest is missing.")
+        val manifest = JSONObject(manifestFile.readText(Charsets.UTF_8))
+        if (manifest.optString("treeUri") != treeUri.toString()) throw IllegalArgumentException("This backup belongs to a different selected project folder.")
+        val root = DocumentFile.fromTreeUri(context, treeUri)
+            ?: throw IllegalStateException("The selected Godot project folder is no longer available.")
+        if (!root.isDirectory || !root.canWrite()) throw IllegalStateException("The selected Godot project folder is not writable.")
+        val entries = manifest.optJSONArray("entries") ?: throw IllegalStateException("The private backup manifest has no file entries.")
+        var restored = 0
+        for (index in entries.length() - 1 downTo 0) {
+            val entry = entries.getJSONObject(index)
+            val path = normalizeSafePath(entry.optString("path"), allowProjectRoot = false)
+                ?: throw IllegalStateException("The backup contains an unsafe project path.")
+            val parts = path.split("/")
+            val parent = ensureParentFolders(root, parts.dropLast(1))
+            val name = parts.last()
+            val current = parent.findFile(name)
+            if (entry.optBoolean("existed", false)) {
+                if (current != null && !current.isFile) throw IllegalStateException("Cannot restore $path because a folder now occupies its path.")
+                val backupName = entry.optString("backup")
+                val backup = File(folder, backupName)
+                if (backupName.isBlank() || !backup.isFile) throw IllegalStateException("The saved original for $path is missing.")
+                val target = current ?: parent.createFile("application/octet-stream", name)
+                    ?: throw IllegalStateException("Could not recreate the original file $path.")
+                context.contentResolver.openOutputStream(target.uri, "wt")?.use { it.write(backup.readBytes()) }
+                    ?: throw IllegalStateException("Could not restore original file $path.")
+            } else if (current != null && !current.delete()) {
+                throw IllegalStateException("Could not remove newly created file $path during rollback.")
+            }
+            restored++
+        }
+        return restored
+    }
+
+    private fun readBackupBytes(context: Context, uri: Uri, maxBytes: Int): ByteArray {
+        val input = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("Could not read an existing project file for backup.")
+        input.use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = stream.read(buffer)
+                if (read < 0) break
+                if (output.size() + read > maxBytes) throw IllegalArgumentException("An existing project file is larger than the 16 MiB backup limit.")
+                output.write(buffer, 0, read)
+            }
+            return output.toByteArray()
+        }
+    }
+
+    private const val MAX_BACKUP_FILE_BYTES = 16 * 1024 * 1024
+    private const val MAX_BACKUP_BATCH_BYTES = 32L * 1024L * 1024L
 
     internal fun parseBlocks(reply: String): List<FileBlock> =
         parseActions(reply).filterIsInstance<Action.Write>().map { FileBlock(it.path, it.contents) }
