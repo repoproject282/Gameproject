@@ -298,6 +298,16 @@ class BlenderAssetStudioActivity : Activity() {
             verifyOutputs(observedScreen)
             return
         }
+        if (type != "error") {
+            val observedApp = Regex("(?m)^App:\\s*(.+)\\s*$")
+                .find(observedScreen)?.groupValues?.getOrNull(1).orEmpty()
+            if (!observedApp.contains("Blender", ignoreCase = true) ||
+                !service.isAppInForeground("Blender")
+            ) {
+                stopStudio("The foreground app is not the observed Blender app. No UI action was attempted.")
+                return
+            }
+        }
         stepCount++
         var dispatched = false
         when (type) {
