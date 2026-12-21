@@ -168,7 +168,7 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
     }
 
     companion object {
-        private const val POLL_INTERVAL_MS = 850L
+        private const val POLL_INTERVAL_MS = 2500L
         private const val MAX_SEEN_ACTIVITY_ENTRIES = 3000
     }
 }
