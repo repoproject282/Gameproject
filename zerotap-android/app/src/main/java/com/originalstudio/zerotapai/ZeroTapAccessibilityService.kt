@@ -34,6 +34,17 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal fun isSensitiveZeroTapTextEntry(isPassword: Boolean, fieldDescription: String): Boolean {
+    if (isPassword) return true
+    val sensitivePatterns = listOf(
+        Regex("""\b(password|passcode|pass phrase|pin)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(one[ -]?time (code|password)|otp|verification code|authentication code)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(authenticator|recovery (phrase|code)|security question|secret)\b""", RegexOption.IGNORE_CASE)
+    )
+    return sensitivePatterns.any { it.containsMatchIn(fieldDescription) } ||
+        ZeroTapSafetyPolicy.isRestrictedField(fieldDescription)
+}
+
 internal data class ChatGptReplyMerge(
     val text: String,
     val promptBoundaryFound: Boolean
@@ -1206,10 +1217,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             "google ai", "gemini ai" -> "gemini"
             else -> label.trim().lowercase()
         }
-        return packageManager.getInstalledApplications(0).firstOrNull {
-            val appLabel = packageManager.getApplicationLabel(it).toString().lowercase()
-            appLabel == wanted || appLabel.contains(wanted)
+        val installed = packageManager.getInstalledApplications(0)
+        val exactMatches = installed.filter {
+            packageManager.getApplicationLabel(it).toString().equals(wanted, ignoreCase = true)
         }
+        if (exactMatches.size == 1) return exactMatches.single()
+        if (exactMatches.size > 1) return null
+        val partialMatches = installed.filter {
+            packageManager.getApplicationLabel(it).toString().contains(wanted, ignoreCase = true)
+        }
+        return partialMatches.singleOrNull()
     }
 
     /** Verify an app really became the foreground application before planning its next action. */
@@ -3353,7 +3370,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun typeIntoFocusedField(value: String): Boolean {
+    fun typeIntoFocusedField(value: String, expectedPackageName: String? = null): Boolean {
+        if (value.isEmpty() || value.length > 2000) {
+            postActivity("Text entry blocked: requested text was empty or too long")
+            return false
+        }
         if (visualActionsStopped.get()) {
             postActivity("Text entry blocked: ZeroTap is stopped")
             return false
@@ -3367,6 +3388,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return false
         }
         val root = activeWindow.root ?: return false
+        val actualPackage = root.packageName?.toString()
+        if (!expectedPackageName.isNullOrBlank() &&
+            !actualPackage.equals(expectedPackageName, ignoreCase = true)
+        ) {
+            postActivity("Text entry blocked: the foreground app changed after observation")
+            root.recycle()
+            return false
+        }
         // Do not enter text on checkout/payment screens, even when a task prompt asks.
         if (isRestrictedScreenOrAction(root)) {
             postActivity("Blocked: text entry on a purchase or payment screen")
@@ -3402,8 +3431,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             target.viewIdResourceName.orEmpty(),
             target.hintText?.toString().orEmpty()
         ).joinToString(" ")
-        if (ZeroTapSafetyPolicy.isRestrictedField(fieldDescription)) {
-            postActivity("Blocked: payment or billing field")
+        if (isSensitiveZeroTapTextEntry(target.isPassword, fieldDescription)) {
+            postActivity("Blocked: password, credential, payment or sensitive field")
             target.recycle()
             root.recycle()
             return false
@@ -3429,14 +3458,24 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         startY: Float,
         endX: Float,
         endY: Float,
-        durationMs: Long = 350L
+        durationMs: Long = 350L,
+        expectedPackageName: String? = null
     ): Boolean {
         if (visualActionsStopped.get()) return false
         if (listOf(startX, startY, endX, endY).any { !it.isFinite() }) return false
         if (isForegroundScreenRestricted()) return false
-        val root = windows.firstOrNull {
-            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
-        }?.root ?: rootInActiveWindow ?: return false
+        val activeWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: return false
+        val root = activeWindow.root ?: return false
+        val actualPackage = root.packageName?.toString()
+        if (!expectedPackageName.isNullOrBlank() &&
+            !actualPackage.equals(expectedPackageName, ignoreCase = true)
+        ) {
+            root.recycle()
+            postActivity("Swipe rejected: the foreground app changed after observation")
+            return false
+        }
         val bounds = Rect()
         root.getBoundsInScreen(bounds)
         root.recycle()

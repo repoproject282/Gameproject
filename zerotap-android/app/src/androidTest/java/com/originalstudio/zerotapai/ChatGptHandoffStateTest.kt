@@ -11,6 +11,24 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ChatGptHandoffStateTest {
     @Test
+    fun mainAgentAllowsOnlyTheNarrowVerifiedDeviceActionSet() {
+        listOf("tap_control", "type_text", "swipe", "go_back", "open_app", "wait")
+            .forEach { assertTrue("Expected supported action: $it", isSupportedZeroTapDeviceAction(it)) }
+        listOf("", "tap_at", "buy", "delete_file", "launch_intent", "unknown")
+            .forEach { assertFalse("Expected unsupported action: $it", isSupportedZeroTapDeviceAction(it)) }
+    }
+
+    @Test
+    fun textEntryRejectsPasswordsCredentialsAndFinancialFields() {
+        assertTrue(isSensitiveZeroTapTextEntry(true, ""))
+        listOf("password", "account passcode", "PIN", "one-time code", "OTP", "verification code",
+            "authenticator", "recovery phrase", "credit_card_number", "payment method")
+            .forEach { field -> assertTrue("Expected to block sensitive field: $field", isSensitiveZeroTapTextEntry(false, field)) }
+        listOf("Search", "Blender object name", "Godot script editor", "File name")
+            .forEach { field -> assertFalse("Ordinary field should remain usable: $field", isSensitiveZeroTapTextEntry(false, field)) }
+    }
+
+    @Test
     fun submissionRequiresComposerToClearOrGeneratingStateWithoutVisibleDraft() {
         assertFalse(chatGptSubmissionConfirmed(true, "read city_map.tscn", generating = false))
         assertFalse(chatGptSubmissionConfirmed(false, "", generating = false))
