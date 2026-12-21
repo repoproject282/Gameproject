@@ -2936,7 +2936,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     /** Return frame data only when its screenshot JPEG is still eligible for the next GPT attachment. */
-    fun pendingBlenderScreenshotGroundingForCurrentApp(): BlenderScreenshotGrounding? {
+    internal fun pendingBlenderScreenshotGroundingForCurrentApp(): BlenderScreenshotGrounding? {
         val frame = pendingBlenderScreenshotGrounding ?: return null
         val jpeg = pendingBlenderScreenshotJpeg ?: return null
         val foreground = currentForegroundApplicationPackageName()
