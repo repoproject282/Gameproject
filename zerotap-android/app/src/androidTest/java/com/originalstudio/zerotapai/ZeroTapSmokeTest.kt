@@ -198,14 +198,18 @@ class ZeroTapSmokeTest {
     }
 
     @Test
-    fun groqSystemPromptRequiresGodot4AndExplicitCompleteFileBlocks() {
+    fun groqSystemPromptIsGodot4CompatibleAndReadOnly() {
         val prompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT
         assertTrue(prompt.contains("Godot 4 syntax"))
         assertTrue(prompt.contains("config_version=5"))
         assertTrue(prompt.contains("[gd_scene format=3]"))
+        assertTrue(prompt.contains("Groq is advisory and read-only"))
         assertTrue(prompt.contains("---READ: ProjectName/path/to/file.ext---"))
-        assertTrue(prompt.contains("---FILE: ProjectName/path/to/file.ext---"))
-        assertTrue(prompt.contains("---ENDFILE---"))
+        assertTrue(prompt.contains("---LIST: ProjectName/optional/subfolder---"))
+        assertFalse(prompt.contains("---FILE:"))
+        assertFalse(prompt.contains("---ENDFILE---"))
+        assertFalse(prompt.contains("---RENAME:"))
+        assertFalse(prompt.contains("---DELETE:"))
         assertTrue(prompt.contains("file_logging/enable_file_logging=true"))
         assertTrue(prompt.contains("Do not put Markdown fences"))
     }
@@ -321,11 +325,12 @@ class ZeroTapSmokeTest {
     }
 
     @Test
-    fun coordinatorFallsBackFromDropboxToChromeAndConfiguredGithubBranch() {
+    fun coordinatorFallsBackFromDropboxToChromeAndDevelopmentBranch() {
         val instructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
         assertTrue(instructions.contains("Dropbox's installed app UI"))
         assertTrue(instructions.contains("Chrome and GitHub UI as the fallback"))
-        assertTrue(instructions.contains("repoproject282/Gameproject branch zerotap-ai"))
+        assertTrue(instructions.contains("repoproject282/Gameproject branch development"))
+        assertFalse(instructions.contains("repoproject282/Gameproject branch zerotap-ai"))
         assertTrue(instructions.contains("agent-handoffs/<short-task-name>/"))
         assertTrue(instructions.contains("never upload credentials, tokens, personal documents"))
         assertTrue(instructions.contains("Never use main"))
