@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: a39f1980b1a5309700290caa248ce662f974ce7b
+- Memory checkpoint base SHA: 82f5ef670d0ee7ac0f5f74b53d2d1022934aa580
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1264,5 +1264,5 @@
 
 
 ## ZeroTap current checkpoint — 2026-12-21
-- Source commits: 2a4c800b adds GPT approval/backup/Undo and Groq read-only; b3806cdf fixes bounded retries/branch; 15af3a0 fixes preview newlines.
-- Test commits: 9f8295cc and ab04c4f align contracts; a39f198 removes a stale Groq logging assertion. Run 50855547446 compiled the APK but failed that emulator assertion; rerun pending. No tested APK or Fold 8 verification yet.
+- Source: 2a4c800b adds GPT approval/backup/Undo and Groq read-only; b3806cdf bounds retries/fixes branch; 15af3a0 fixes approval-preview newlines; 82f5ef6 explicitly requires unwrapped Groq action-marker lines.
+- Tests: 9f8295cc and ab04c4f aligned protocol expectations; a39f198 removed a stale logging assertion. Android run 50867296382 built the APK but failed 1/123 tests: Groq prompt lacked the expected Markdown-fence instruction. Prompt now supplies it; rerun pending. Memory audit passed on retry. No tested ZeroTap APK or physical Fold 8 verification yet.
