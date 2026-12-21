@@ -1214,3 +1214,9 @@
 - Initial example spec requests a high-detail rooftop HVAC prop. Workflow execution and rendered asset quality are pending; no successful Blender CI result or in-Godot/Fold 8 verification is claimed yet.
 - Known limitation: this is a procedural prop/template pipeline, not a hand-sculpting system. The armour accessory template is static and does not generate a character body, rig, skin weights or animation.
 - Next task: inspect the first Actions artifact, validate GLB import in Godot 4.8, review the render, then wire trigger and artifact retrieval into the ZeroTap app once its Android source is available on the approved development branch.
+
+
+## Blender runner display fix — 2026-12-21
+- First Blender Studio CI run (50729988753) installed Blender 4.0.2 and passed Python syntax validation, then exited 134 because the runner lacked `libEGL.so.1` while Blender created its render context.
+- Updated the Blender runner dependencies to include EGL/Mesa/Xvfb and now launch the headless render under `xvfb-run` with software OpenGL enabled.
+- The retry must confirm the render, GLB re-import validation, ZIP packaging and artifact upload; no successful generated model is claimed until the complete job passes.

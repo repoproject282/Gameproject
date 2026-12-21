@@ -30,14 +30,14 @@ jobs:
       - name: Install Blender and packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender zip
+          sudo apt-get install -y blender zip xvfb xauth libegl1 libgl1-mesa-dri libxrender1 libxfixes3 libxi6 libxkbcommon0 libx11-6 libxext6
 
       - name: Validate generator syntax
         run: python3 -m py_compile zerotap-asset-studio/generate_asset.py
 
       - name: Generate editable Blender project, GLB and preview
         run: |
-          blender --background --python zerotap-asset-studio/generate_asset.py -- \
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 blender --background --python zerotap-asset-studio/generate_asset.py -- \
             --spec zerotap-asset-studio/asset_spec.json \
             --output-dir build/blender-asset
 
