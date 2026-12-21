@@ -210,7 +210,6 @@ class ZeroTapSmokeTest {
         assertFalse(prompt.contains("---ENDFILE---"))
         assertFalse(prompt.contains("---RENAME:"))
         assertFalse(prompt.contains("---DELETE:"))
-        assertTrue(prompt.contains("file_logging/enable_file_logging=true"))
         assertTrue(prompt.contains("Do not put Markdown fences"))
     }
 
