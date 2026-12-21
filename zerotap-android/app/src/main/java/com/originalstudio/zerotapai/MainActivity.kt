@@ -1818,6 +1818,48 @@ class MainActivity : Activity() {
                 }
                 logZeroTapActivity("Attempting visible control: ${label.take(45)}")
                 val risky = Regex("save|delete|remove|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
+                // Capture a fresh screen immediately before every dispatch. The app
+                // must still be the same package that the planner actually observed.
+                // Re-check after the confirmation dialog too, since the user may
+                // switch apps while deciding whether to continue.
+                val dispatchTapAfterObservation = {
+                    service.captureCurrentScreenDescription { currentScreen ->
+                        if (!autonomousInProgress) return@captureCurrentScreenDescription
+                        val activePackage = extractObservedAppPackage(currentScreen)
+                        if (isScreenObservationError(currentScreen) ||
+                            !canDispatchControlFromObservedApp(screenDescription, currentScreen, label)
+                        ) {
+                            val reason = when {
+                                isScreenObservationError(currentScreen) ->
+                                    "the fresh screen observation failed"
+                                isZeroTapSelfRunControl(activePackage.orEmpty(), label) ->
+                                    "the requested Run control belongs to ZeroTap itself"
+                                extractObservedAppPackage(screenDescription).isNullOrBlank() ||
+                                    extractObservedAppPackage(screenDescription).equals("unavailable", true) ->
+                                    "the planner's original observation did not identify the target app"
+                                activePackage.isNullOrBlank() || activePackage.equals("unavailable", true) ->
+                                    "the fresh observation could not identify the foreground app"
+                                else ->
+                                    "the foreground app changed since the planner's observation"
+                            }
+                            autonomousLastSpecialistReply =
+                                "ZeroTap refused to tap '$label' because $reason. No tap was attempted."
+                            logZeroTapActivity("Tap blocked: $reason")
+                            persistAutonomousCheckpoint()
+                            mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                            return@captureCurrentScreenDescription
+                        }
+                        val ok = service.clickVisibleText(label, activePackage)
+                        autonomousLastSpecialistReply = if (ok) {
+                            "Accessibility accepted a tap on '$label'. A fresh screen observation is required to verify the result."
+                        } else {
+                            "The visible control '$label' was not activated. No successful tap is being claimed."
+                        }
+                        logZeroTapActivity(if (ok) "Visible control tap dispatched" else "Visible control tap rejected")
+                        persistAutonomousCheckpoint()
+                        mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                    }
+                }
                 if (risky) {
                     AlertDialog.Builder(this)
                         .setTitle("Confirm consequential action")
@@ -1828,14 +1870,10 @@ class MainActivity : Activity() {
                             mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
                         }
                         .setPositiveButton("Continue") { _, _ ->
-                            val ok = service?.clickVisibleText(label) == true
-                            autonomousLastSpecialistReply = if (ok) "Tapped $label." else "The visible control $label could not be tapped."
-                            mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                            dispatchTapAfterObservation()
                         }.show()
                 } else {
-                    val ok = label.isNotBlank() && service?.clickVisibleText(label) == true
-                    autonomousLastSpecialistReply = if (ok) "Tapped $label." else "Could not find or tap the visible control: $label."
-                    mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
+                    dispatchTapAfterObservation()
                 }
             }
             "type_text" -> {
@@ -2776,8 +2814,23 @@ Do not add an underscore, omit a character, or alter either marker. Choose an ex
             }
             text.startsWith("tap ", true) || text.startsWith("click ", true) -> {
                 val label = text.substringAfter(' ')
-                val ok = service?.clickVisibleText(label) == true
-                output.text = if (ok) "Tapped: $label" else "Couldn't find an accessible control named: $label"
+                val activeService = service
+                if (activeService == null) {
+                    output.text = "Enable ZeroTap accessibility controls first. No tap was attempted."
+                } else {
+                    activeService.captureCurrentScreenDescription { screen ->
+                        val activePackage = extractObservedAppPackage(screen)
+                        val ok = !isScreenObservationError(screen) &&
+                            canDispatchControlFromObservedApp(screen, screen, label) &&
+                            activeService.clickVisibleText(label, activePackage)
+                        output.text = when {
+                            isScreenObservationError(screen) ->
+                                "Tap refused because the current app screen could not be verified. No tap was attempted."
+                            !ok -> "Couldn't safely find or tap the visible control named: $label"
+                            else -> "Accessibility accepted a tap on: $label. Check the resulting screen to verify it."
+                        }
+                    }
+                }
             }
             text.startsWith("swipe ", true) -> {
                 val values = text.substringAfter(' ').split(Regex("[,\\s]+")).mapNotNull { it.toFloatOrNull() }
@@ -3016,3 +3069,23 @@ internal fun extractObservedAppPackage(screenObservation: String): String? =
 internal fun isZeroTapSelfRunControl(activePackage: String, controlLabel: String): Boolean =
     activePackage.equals(ZERO_TAP_APP_PACKAGE, ignoreCase = true) &&
         controlLabel.trim().equals("Run", ignoreCase = true)
+
+/**
+ * Allows a visible-control tap only when a fresh observation still identifies
+ * the same foreground app the planner observed. Unknown packages fail closed.
+ */
+internal fun canDispatchControlFromObservedApp(
+    plannedObservation: String,
+    currentObservation: String,
+    controlLabel: String
+): Boolean {
+    val plannedPackage = extractObservedAppPackage(plannedObservation)?.trim().orEmpty()
+    val currentPackage = extractObservedAppPackage(currentObservation)?.trim().orEmpty()
+    if (plannedPackage.isBlank() || currentPackage.isBlank() ||
+        plannedPackage.equals("unavailable", ignoreCase = true) ||
+        currentPackage.equals("unavailable", ignoreCase = true)
+    ) return false
+
+    return plannedPackage.equals(currentPackage, ignoreCase = true) &&
+        !isZeroTapSelfRunControl(currentPackage, controlLabel)
+}

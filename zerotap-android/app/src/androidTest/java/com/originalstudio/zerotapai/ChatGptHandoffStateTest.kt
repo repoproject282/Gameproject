@@ -173,4 +173,36 @@ class ChatGptHandoffStateTest {
         assertFalse(isZeroTapSelfRunControl(extractObservedAppPackage(godotScreen).orEmpty(), "Run"))
     }
 
+
+    @Test
+    fun normalTaskTapRequiresTheSameFreshlyObservedForegroundApp() {
+        val godotScreen =
+            "App: Godot\\nPackage: org.godotengine.editor\\nActive window: Project Manager"
+        val changedToZeroTap =
+            "App: ZeroTap AI\\nPackage: com.originalstudio.zerotapai\\nActive window: ZeroTap AI"
+        val changedToSettings =
+            "App: Settings\\nPackage: com.android.settings\\nActive window: App info"
+        val unknownPackage =
+            "App: Unknown\\nPackage: unavailable\\nActive window: untitled"
+
+        assertTrue(canDispatchControlFromObservedApp(godotScreen, godotScreen, "Run"))
+        assertFalse(canDispatchControlFromObservedApp(godotScreen, changedToZeroTap, "Run"))
+        assertFalse(canDispatchControlFromObservedApp(godotScreen, changedToSettings, "Run"))
+        assertFalse(canDispatchControlFromObservedApp(godotScreen, unknownPackage, "Run"))
+        assertFalse(
+            canDispatchControlFromObservedApp(
+                "SCREEN_OBSERVATION_ERROR: unavailable",
+                godotScreen,
+                "Run"
+            )
+        )
+        assertFalse(canDispatchControlFromObservedApp(changedToZeroTap, changedToZeroTap, "Run"))
+        assertTrue(
+            canDispatchControlFromObservedApp(
+                changedToZeroTap,
+                changedToZeroTap,
+                "Tools and setup"
+            )
+        )
+    }
 }
