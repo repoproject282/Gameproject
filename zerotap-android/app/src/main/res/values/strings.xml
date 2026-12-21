@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">ZeroTap AI</string>
+    <string name="accessibility_description">Allows ZeroTap AI to perform actions you explicitly request, such as navigation and screen gestures.</string>
+</resources>

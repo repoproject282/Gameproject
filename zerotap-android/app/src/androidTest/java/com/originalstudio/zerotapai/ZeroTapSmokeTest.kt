@@ -1,0 +1,906 @@
+package com.originalstudio.zerotapai
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withHint
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import org.hamcrest.Matchers.containsString
+
+@RunWith(AndroidJUnit4::class)
+class ZeroTapSmokeTest {
+
+    @Test
+    fun launchShowsCommandInputAndRunButton() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("YOUR TASK")).check(matches(isDisplayed()))
+            onView(withHint("Tell ZeroTap what to do…")).check(matches(isDisplayed()))
+            onView(withText("Run")).check(matches(isDisplayed()))
+            onView(withText("ACTIVITY")).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun stopInvalidatesOldAutomationEvenAfterANewRunStarts() {
+        val gate = ZeroTapAutomationGate()
+        val firstRun = gate.begin()
+        assertTrue(gate.isCurrent(firstRun))
+
+        gate.stop()
+        assertFalse(gate.isCurrent(firstRun))
+
+        val secondRun = gate.begin()
+        assertTrue(secondRun > firstRun)
+        assertTrue(gate.isCurrent(secondRun))
+        assertFalse("A callback from the first run must never become valid again", gate.isCurrent(firstRun))
+
+        gate.stop()
+        assertFalse(gate.isCurrent(secondRun))
+    }
+
+    @Test
+    fun activeTaskCheckpointSurvivesActivityRecreation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("zerotap_autonomous_checkpoint", android.content.Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("task", "Continue the ZeroTap recovery smoke test.")
+            .putInt("step", 9)
+            .putString("last_specialist_reply", "Last verified action completed.")
+            .putBoolean("in_progress", true)
+            .putBoolean("awaiting_save", false)
+            .putBoolean("needs_gpt_review", false)
+            .putLong("started_at", System.currentTimeMillis())
+            .commit()
+
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                onView(withText(containsString("recovered your unfinished task at step 9")))
+                    .check(matches(isDisplayed()))
+                onView(withHint("Tell ZeroTap what to do…")).check(matches(isDisplayed()))
+            }
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun projectRelativePathsAreNormalizedAndTraversalIsRejected() {
+        assertEquals("scripts/hero_controller.gd", normalizeProjectRelativePath("res://scripts\\hero_controller.gd"))
+        assertEquals("scenes/main.tscn", normalizeProjectRelativePath("scenes/main.tscn"))
+        assertEquals(null, normalizeProjectRelativePath("../private.txt"))
+        assertEquals(null, normalizeProjectRelativePath("res://scripts/../../private.txt"))
+        assertEquals(null, normalizeProjectRelativePath("/storage/emulated/0/private.txt"))
+        assertEquals(null, normalizeProjectRelativePath("scripts//hero.gd"))
+    }
+
+        @Test
+    fun groqRoutesExplicitGptAndUnknownPromptsButPreservesBasicCommands() {
+        assertTrue(shouldRouteCommandToGroq("ask ChatGPT to say hello", true, "gsk_test"))
+        assertTrue(shouldRouteCommandToGroq("ask gpt for a Godot tip", true, "gsk_test"))
+        assertTrue(shouldRouteCommandToGroq("Give me a one-sentence Godot tip", true, "gsk_test"))
+        assertFalse(shouldRouteCommandToGroq("read screen", true, "gsk_test"))
+        assertFalse(shouldRouteCommandToGroq("open Godot", true, "gsk_test"))
+        assertFalse(shouldRouteCommandToGroq("ask ChatGPT to say hello", false, "gsk_test"))
+        assertFalse(shouldRouteCommandToGroq("ask ChatGPT to say hello", true, " "))
+        assertFalse(shouldRouteCommandToGroq("   ", true, "gsk_test"))
+    }
+
+    @Test
+    fun basicZeroTapCommandsRemainLocalWhenGroqIsEnabled() {
+        assertTrue(isRecognizedBasicZeroTapCommand("read screen"))
+        assertTrue(isRecognizedBasicZeroTapCommand("tap Settings"))
+        assertTrue(isRecognizedBasicZeroTapCommand("swipe 10 20 30 40"))
+        assertTrue(isRecognizedBasicZeroTapCommand("back"))
+        assertTrue(isRecognizedBasicZeroTapCommand("open Godot"))
+        assertFalse(isRecognizedBasicZeroTapCommand("tell me a Godot tip"))
+    }
+
+    @Test
+    fun godotWriterParsesCompleteMultiFileBlocksAndPreservesContents() {
+        val reply = """
+            Here is the project.
+            ---FILE: StarterCity/project.godot---
+            config_version=5
+            [application]
+            config/name="StarterCity"
+            ---ENDFILE---
+            ---FILE: StarterCity/scripts/city.gd---
+            extends Node3D
+
+            @export var city_name := "Starter City"
+            ---ENDFILE---
+        """.trimIndent()
+        val blocks = GodotProjectWriter.parseBlocks(reply)
+        assertEquals(2, blocks.size)
+        assertEquals("StarterCity/project.godot", blocks[0].path)
+        assertTrue(blocks[0].contents.contains("config_version=5"))
+        assertEquals("StarterCity/scripts/city.gd", blocks[1].path)
+        assertTrue(blocks[1].contents.contains("@export var city_name"))
+        assertTrue(GodotProjectWriter.containsFileBlocks(reply))
+    }
+
+    @Test
+    fun godotWriterRejectsTraversalAbsoluteAndMalformedPaths() {
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("../outside.txt"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity/../../outside.txt"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("/storage/emulated/0/file.gd"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("C:\\private\\file.gd"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity//scripts/file.gd"))
+        assertEquals("StarterCity/scripts/file.gd", GodotProjectWriter.normalizeSafePath("StarterCity\\scripts\\file.gd"))
+    }
+
+    @Test
+    fun godotWriterParsesReadBlocksAndRejectsCachePaths() {
+        val actions = GodotProjectWriter.parseActions(
+            """
+                ---READ: StarterCity/godot.log---
+                ---READ: StarterCity/scripts/player.gd---
+            """.trimIndent()
+        )
+        assertEquals(2, actions.size)
+        assertEquals(GodotProjectWriter.Action.Read("StarterCity/godot.log"), actions[0])
+        assertEquals(GodotProjectWriter.Action.Read("StarterCity/scripts/player.gd"), actions[1])
+        assertTrue(GodotProjectWriter.containsActionBlocks("---READ: StarterCity/godot.log---"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity/.godot/editor/project_metadata.cfg"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity/.godot"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath(""))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("StarterCity/../outside.gd"))
+        assertEquals(null, GodotProjectWriter.normalizeSafePath("/StarterCity/godot.log"))
+    }
+
+    @Test
+    fun projectGodotLoggingSettingsAreInsertedAndRemainIdempotent() {
+        val original = """
+            config_version=5
+
+            [application]
+            config/name="StarterCity"
+        """.trimIndent()
+        val configured = GodotProjectWriter.ensureGodotFileLogging(original)
+        assertTrue(configured.contains("[debug]"))
+        assertTrue(configured.contains("file_logging/enable_file_logging=true"))
+        assertTrue(configured.contains("file_logging/log_path=\"res://godot.log\""))
+        val repeated = GodotProjectWriter.ensureGodotFileLogging(configured)
+        assertEquals(1, Regex("file_logging/enable_file_logging=true").findAll(repeated).count())
+        assertEquals(1, Regex("file_logging/log_path=").findAll(repeated).count())
+    }
+
+    @Test
+    fun existingDebugSectionIsUpdatedWithoutDuplicatingOtherSettings() {
+        val original = """
+            config_version=5
+
+            [debug]
+            gdscript/warnings/untyped_declaration=1
+            file_logging/enable_file_logging=false
+
+            [application]
+            config/name="StarterCity"
+        """.trimIndent()
+        val configured = GodotProjectWriter.ensureGodotFileLogging(original)
+        assertTrue(configured.contains("gdscript/warnings/untyped_declaration=1"))
+        assertTrue(configured.contains("file_logging/enable_file_logging=true"))
+        assertTrue(configured.contains("file_logging/log_path=\"res://godot.log\""))
+        assertEquals(1, Regex("\\[debug\\]").findAll(configured).count())
+    }
+
+    @Test
+    fun groqSystemPromptRequiresGodot4AndExplicitCompleteFileBlocks() {
+        val prompt = GroqApiClient.ZERO_TAP_SYSTEM_PROMPT
+        assertTrue(prompt.contains("Godot 4 syntax"))
+        assertTrue(prompt.contains("config_version=5"))
+        assertTrue(prompt.contains("[gd_scene format=3]"))
+        assertTrue(prompt.contains("---READ: ProjectName/path/to/file.ext---"))
+        assertTrue(prompt.contains("---FILE: ProjectName/path/to/file.ext---"))
+        assertTrue(prompt.contains("---ENDFILE---"))
+        assertTrue(prompt.contains("file_logging/enable_file_logging=true"))
+        assertTrue(prompt.contains("Do not put Markdown fences"))
+    }
+
+    @Test
+    fun setupPanelShowsModelImportAndScreenControls() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("Tools and setup  ▾")).perform(click())
+            onView(withHint("Groq API Key (gsk_...)")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Use Groq API instead of opening ChatGPT app")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Import Gemma 4 (text + screen vision)")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Import FastVLM Turbo (GPU • ~0.9 GB)")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Read screen")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Choose Godot project folder")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Browse project files")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("Enable screen controls")).perform(scrollTo()).check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun readScreenWithoutAccessibilityShowsActionableRecoveryMessage() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("Tools and setup  ▾")).perform(click())
+            onView(withText("Read screen")).perform(scrollTo(), click())
+            onView(withText(containsString("Enable ZeroTap accessibility controls first.")))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()))
+        }
+    }
+
+    @Test
+    fun installedAppRequestsNetworkButNeverMicrophone() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_PERMISSIONS
+        )
+        val requested = info.requestedPermissions.orEmpty().toSet()
+        assertTrue("Optional Groq API mode requires internet access", requested.contains(Manifest.permission.INTERNET))
+        assertTrue("Android 13+ persistent notification visibility requires this declaration", requested.contains("android.permission.POST_NOTIFICATIONS"))
+        assertFalse("ZeroTap must not request microphone access", requested.contains(Manifest.permission.RECORD_AUDIO))
+    }
+
+    @Test
+    fun accessibilityServiceIsRegistered() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_SERVICES
+        )
+        val serviceNames = info.services.orEmpty().map { it.name }
+        assertNotNull("Accessibility service declaration is missing", info.services)
+        assertTrue(
+            "ZeroTapAccessibilityService must be declared in the installed APK",
+            serviceNames.any { it.endsWith("ZeroTapAccessibilityService") }
+        )
+    }
+    @Test
+    fun autonomousActionGuardStopsOnlyAfterRepeatedActionWithoutProgress() {
+        val guard = AutonomousActionGuard()
+        assertFalse("First attempt must be allowed", guard.shouldStop("tap:Continue"))
+        assertFalse("First repeat must be allowed for recovery", guard.shouldStop("tap:Continue"))
+        assertFalse("Second repeat must be allowed for recovery", guard.shouldStop("tap:Continue"))
+        assertTrue("Third consecutive repeat must stop the loop", guard.shouldStop("tap:Continue"))
+    }
+
+    @Test
+    fun autonomousActionGuardResetsWhenPlannerChoosesDifferentAction() {
+        val guard = AutonomousActionGuard()
+        repeat(2) { assertFalse(guard.shouldStop("tap:Continue")) }
+        assertFalse("A different action resets the repeat counter", guard.shouldStop("open:Godot"))
+        // The explicit different-action call above is the first attempt.
+        // Only the next two retries are allowed; the third retry must stop.
+        repeat(2) { assertFalse(guard.shouldStop("open:Godot")) }
+        assertTrue(guard.shouldStop("open:Godot"))
+        guard.reset()
+        assertFalse("A new task starts with a clean guard", guard.shouldStop("open:Godot"))
+    }
+
+    @Test
+    fun samsungGestureAndGoodLockPackagesAreNotRememberedAsTaskTargets() {
+        val own = "com.originalstudio.zerotapai"
+        val assistants = setOf("com.openai.chatgpt", "com.google.android.apps.bard")
+        assertFalse(shouldRememberExternalPackage("com.samsung.android.sidegesturepad", own, assistants))
+        assertFalse(shouldRememberExternalPackage("com.samsung.android.goodlock", own, assistants))
+        assertFalse(shouldRememberExternalPackage("com.android.settings", own, assistants))
+        assertFalse(shouldRememberExternalPackage(own, own, assistants))
+        assertFalse(shouldRememberExternalPackage("com.openai.chatgpt", own, assistants))
+    }
+
+    @Test
+    fun normalAppsRemainEligibleAsTaskTargets() {
+        assertTrue(
+            shouldRememberExternalPackage(
+                "com.android.chrome",
+                "com.originalstudio.zerotapai",
+                setOf("com.openai.chatgpt", "com.google.android.apps.bard")
+            )
+        )
+    }
+
+    @Test
+    fun coordinatorUsesInstalledDropboxUiForFileTransfersWithoutRequiringAnApi() {
+        val instructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        assertTrue(instructions.contains("GPT is the technical lead"))
+        assertTrue(instructions.contains("Android document picker"))
+        assertTrue(instructions.contains("private/restricted file"))
+        assertTrue(instructions.contains("agent-handoffs/<short-task-name>/"))
+        assertTrue(instructions.contains("Never use main"))
+        assertTrue(instructions.contains("Do not delete data"))
+    }
+
+    @Test
+    fun coordinatorFallsBackFromDropboxToChromeAndConfiguredGithubBranch() {
+        val instructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        assertTrue(instructions.contains("Dropbox's installed app UI"))
+        assertTrue(instructions.contains("Chrome and GitHub UI as the fallback"))
+        assertTrue(instructions.contains("repoproject282/Gameproject branch zerotap-ai"))
+        assertTrue(instructions.contains("agent-handoffs/<short-task-name>/"))
+        assertTrue(instructions.contains("never upload credentials, tokens, personal documents"))
+        assertTrue(instructions.contains("Never use main"))
+    }
+
+    @Test
+    fun specialistAppNamesAlwaysSelectDedicatedHandoffActions() {
+        assertEquals("ask_chatgpt", specialistHandoffActionForAppLabel("ChatGPT"))
+        assertEquals("ask_chatgpt", specialistHandoffActionForAppLabel("OpenAI Chat GPT"))
+        assertEquals("ask_gemini", specialistHandoffActionForAppLabel("Google Gemini"))
+        assertEquals(null, specialistHandoffActionForAppLabel("Godot"))
+        assertEquals(null, specialistHandoffActionForAppLabel("Chrome"))
+    }
+
+    @Test
+    fun mistakenGenericLaunchForChatGptIsConvertedToHandoff() {
+        val output = """{"done":false,"reply":"Opening GPT","actions":[{"type":"open_app","app":"ChatGPT"}]}"""
+        val normalized = normalizeAssistantLaunchAction(output, "Send Continue to ChatGPT and follow its instructions.")
+        assertTrue(normalized.contains("\"type\":\"ask_chatgpt\""))
+        assertTrue(normalized.contains("Send Continue to ChatGPT and follow its instructions."))
+        assertFalse(normalized.contains("\"type\":\"open_app\""))
+    }
+
+    @Test
+    fun mistakenGenericLaunchForGeminiIsConvertedToHandoff() {
+        val output = """{"done":false,"reply":"Opening Gemini","actions":[{"type":"open_app","app":"Google Gemini"}]}"""
+        val normalized = normalizeAssistantLaunchAction(output, "Ask Gemini to review the proposed changes.")
+        assertTrue(normalized.contains("\"type\":\"ask_gemini\""))
+        assertTrue(normalized.contains("Ask Gemini to review the proposed changes."))
+        assertFalse(normalized.contains("\"type\":\"open_app\""))
+    }
+
+    @Test
+    fun normalAppLaunchPlanIsLeftUnchanged() {
+        val output = """{"done":false,"actions":[{"type":"open_app","app":"Godot"}]}"""
+        assertEquals(output, normalizeAssistantLaunchAction(output, "unused fallback"))
+    }
+
+    @Test
+    fun godotDevelopmentTaskAutomaticallyStartsWithChatGptLead() {
+        val directive = detectExplicitSpecialistDirective("Improve the Godot flight controller and add a boost mechanic.")
+        assertEquals("ask_chatgpt", directive?.actionType)
+        assertTrue(directive?.prompt?.contains("technical lead and reviewer") == true)
+    }
+
+    @Test
+    fun specialistGuidanceSurvivesIntermediateActionStatusUpdates() {
+        val guidance = "ChatGPT says edit res://scripts/flight.gd, add a boost cooldown, then test it."
+        val context = buildSpecialistGuidanceContext(guidance, "Opened res://scripts/flight.gd.")
+        assertTrue(context.contains(guidance))
+        assertTrue(context.contains("Opened res://scripts/flight.gd."))
+        assertTrue(context.contains("not a replacement for the specialist guidance"))
+    }
+
+    @Test
+    fun explicitContinueInstructionForcesChatGptOnFirstStep() {
+        val task = "Open GPT, tell it continue, then do as it says."
+        val directive = detectExplicitSpecialistDirective(task)
+        assertEquals("ask_chatgpt", directive?.actionType)
+        assertTrue(directive?.prompt?.contains("Continue the current task") == true)
+
+        val wrongPlan = """{"done":true,"actions":[{"type":"open_app","app":"Settings"}]}"""
+        val forced = enforceExplicitSpecialistHandoff(wrongPlan, task, 1)
+        assertTrue(forced.contains("\"done\":false"))
+        assertTrue(forced.contains("\"type\":\"ask_chatgpt\""))
+        assertFalse(forced.contains("\"type\":\"open_app\""))
+    }
+
+    @Test
+    fun explicitGptAndGodotCreationRequestStartsWithDetailedGptHandoff() {
+        val task = "Use GPT and Godot to make me a 3D custom holo foil skin effect for an unlockable skin."
+        val directive = detectExplicitSpecialistDirective(task)
+        assertEquals("ask_chatgpt", directive?.actionType)
+        assertTrue(directive?.prompt?.contains("technical lead for this Godot development task") == true)
+        assertTrue(directive?.prompt?.contains("3D custom holo foil skin effect") == true)
+
+        val forced = enforceExplicitSpecialistHandoff(
+            """{"done":true,"actions":[]}""",
+            task,
+            1
+        )
+        assertTrue(forced.contains("\"type\":\"ask_chatgpt\""))
+        assertTrue(forced.contains("staged plan"))
+    }
+
+    @Test
+    fun explicitGeminiReviewInstructionRoutesToGeminiOnFirstStep() {
+        val task = "Open Gemini and ask it to review these changes."
+        val directive = detectExplicitSpecialistDirective(task)
+        assertEquals("ask_gemini", directive?.actionType)
+        val forced = enforceExplicitSpecialistHandoff(
+            """{"done":false,"actions":[{"type":"respond","text":"wrong"}]}""",
+            task,
+            1
+        )
+        assertTrue(forced.contains("\"type\":\"ask_gemini\""))
+        assertTrue(forced.contains("Review the current task"))
+    }
+
+    @Test
+    fun explicitSpecialistHandoffIsNotForcedAgainAfterFirstStep() {
+        val task = "Open GPT, tell it continue, then do as it says."
+        val ordinaryNextStep = """{"done":false,"actions":[{"type":"open_app","app":"Godot"}]}"""
+        assertEquals(ordinaryNextStep, enforceExplicitSpecialistHandoff(ordinaryNextStep, task, 2))
+    }
+
+    @Test
+    fun godotIterationReviewPromptFeedsPreviousAdviceChangeAndObservedResultBackToGpt() {
+        val prompt = buildGodotIterationReviewPrompt(
+            task = "Improve flight controls and add a boost feature.",
+            fileName = "flight_controller.gd",
+            changeSummary = "Added boost input and acceleration curve.",
+            previousRecommendation = "Add a short boost burst and cooldown.",
+            observedScreen = "Godot editor shows flight_controller.gd; no visible parse error."
+        )
+        assertTrue(prompt.contains("Improve flight controls and add a boost feature."))
+        assertTrue(prompt.contains("flight_controller.gd"))
+        assertTrue(prompt.contains("Added boost input and acceleration curve."))
+        assertTrue(prompt.contains("Add a short boost burst and cooldown."))
+        assertTrue(prompt.contains("no visible parse error"))
+        assertTrue(prompt.contains("Do not assume the Godot runtime reloaded"))
+        assertTrue(prompt.contains("exactly one next concrete action"))
+        assertTrue(prompt.contains("implementation/verification instructions"))
+    }
+
+    @Test
+    fun merelyMentioningGptDoesNotForceAnAssistantHandoff() {
+        assertEquals(null, detectExplicitSpecialistDirective("Open the Godot project and inspect its GPT-related script."))
+        assertEquals(null, detectExplicitSpecialistDirective("Open ChatGPT."))
+    }
+
+
+
+    @Test
+    fun plannerPromptIsBoundedAndPreservesImportantContextEnds() {
+        val goal = "START " + "goal ".repeat(500) + "KEEP THIS FINAL REQUIREMENT"
+        val screen = "SCREEN_START " + "screen ".repeat(500) + "SCREEN_END"
+        val guidance = "GPT_START " + "guidance ".repeat(500) + "GPT_NEXT_ACTION"
+        val prompt = buildBoundedPlannerMessage(
+            task = goal,
+            screenDescription = screen,
+            latestAssistantReply = guidance,
+            stepNumber = 12,
+            openFileName = "agent_test_holofoil/holofoil_material.gdshader",
+            openFileContents = "SOURCE ".repeat(500),
+            projectFilesSummary = "PROJECT ".repeat(500)
+        )
+        assertTrue("Planner message must remain safely bounded", prompt.length < 8000)
+        assertTrue(prompt.contains("START"))
+        assertTrue(prompt.contains("KEEP THIS FINAL REQUIREMENT"))
+        assertTrue(prompt.contains("GPT_NEXT_ACTION"))
+        assertTrue(prompt.contains("agent_test_holofoil/holofoil_material.gdshader"))
+        assertTrue(prompt.contains("SHORT SOURCE PREVIEW"))
+        assertFalse(prompt.contains("SOURCE ".repeat(500)))
+    }
+
+    @Test
+    fun compactPlannerRetryFurtherReducesPromptWithoutDroppingTaskOrGptGuidance() {
+        val prompt = buildBoundedPlannerMessage(
+            task = "Create the holographic foil test material.",
+            screenDescription = "Visible editor error and open app context.",
+            latestAssistantReply = "GPT says inspect renderer, create isolated shader scene and run it.",
+            stepNumber = 4,
+            openFileName = "agent_test_holofoil/holofoil_material.gdshader",
+            openFileContents = "shader source".repeat(500),
+            projectFilesSummary = "res://agent_test_holofoil/holofoil_test.tscn",
+            compact = true
+        )
+        assertFalse(prompt.contains("SHORT SOURCE PREVIEW"))
+        assertTrue(prompt.contains("Create the holographic foil test material."))
+        assertTrue(prompt.contains("GPT says inspect renderer"))
+        assertTrue(prompt.contains("agent_test_holofoil/holofoil_test.tscn"))
+        assertTrue(prompt.length < 4000)
+    }
+
+    @Test
+    fun liteRtContextWindowExhaustionIsRecognizedThroughWrappedCause() {
+        val error = IllegalStateException(
+            "Planner call failed",
+            IllegalStateException("RESOURCE_EXHAUSTED: Not enough space left in the context window")
+        )
+        assertTrue(isLiteRtContextWindowExhaustion(error))
+        assertTrue(shouldPreserveAutonomousCheckpoint(error))
+        assertFalse(isLiteRtContextWindowExhaustion(IllegalStateException("GPU backend unavailable")))
+        assertFalse(shouldPreserveAutonomousCheckpoint(IllegalStateException("GPU backend unavailable")))
+    }
+
+
+
+    @Test
+    fun legacyUnderstandInputIsBoundedAndPreservesItsBeginningAndFinalInstruction() {
+        val request = "START " + "detail ".repeat(700) + "KEEP FINAL ACTION"
+        val prompt = buildBoundedUnderstandMessage(request, "agent_test_holofoil/holofoil_material.gdshader")
+        assertTrue(prompt.length < 3600)
+        assertTrue(prompt.contains("START"))
+        assertTrue(prompt.contains("KEEP FINAL ACTION"))
+        assertTrue(prompt.contains("agent_test_holofoil/holofoil_material.gdshader"))
+    }
+
+    @Test
+    fun wholeFileEditRejectsSourceThatCannotFitTheSmallModelContext() {
+        assertEquals(null, localEditSourceBlocker("x".repeat(MAX_LOCAL_EDIT_SOURCE_CHARS)))
+        val blocker = localEditSourceBlocker("x".repeat(MAX_LOCAL_EDIT_SOURCE_CHARS + 1))
+        assertTrue(blocker?.contains("Do not truncate or overwrite it") == true)
+        assertTrue(blocker?.contains("smaller isolated") == true)
+        assertTrue(MAX_LOCAL_EDIT_INSTRUCTION_CHARS <= 1200)
+    }
+
+
+
+    @Test
+    fun screenObservationFailuresAreDistinguishedFromNormalScreenText() {
+        assertTrue(isScreenObservationError("SCREEN_OBSERVATION_ERROR: context window exhausted"))
+        assertFalse(isScreenObservationError("Godot editor is open with no visible errors."))
+    }
+
+
+
+    @Test
+    fun boundedSpecialistContextKeepsGptsFinalNextStepAheadOfActionStatus() {
+        val guidance = "GPT REVIEW START " + "review detail ".repeat(220) +
+            "GPT FINAL NEXT ACTION: open the isolated holofoil shader and run its test scene."
+        val action = "The last screen observation was completed."
+        val context = buildSpecialistGuidanceContext(guidance, action)
+        val plannerPrompt = buildBoundedPlannerMessage(
+            task = "Create the holographic foil test.",
+            screenDescription = "Godot editor is open.",
+            latestAssistantReply = context,
+            stepNumber = 7
+        )
+        assertTrue(context.contains("GPT REVIEW START"))
+        assertTrue(context.contains("GPT FINAL NEXT ACTION"))
+        assertTrue(plannerPrompt.contains("GPT FINAL NEXT ACTION"))
+        assertTrue(plannerPrompt.contains("The last screen observation was completed."))
+    }
+
+
+
+    @Test
+    fun continuousRunUsesLongStepCounterAndMigratesExistingCheckpoint() {
+        assertEquals(9L, migrateAutonomousStep(9, null))
+        assertEquals(2_147_483_700L, migrateAutonomousStep(Int.MAX_VALUE, 2_147_483_700L))
+        assertEquals(0L, migrateAutonomousStep(-10, null))
+    }
+
+    @Test
+    fun recoveredAutonomousRunShowsStopButtonAndUserCanStopIt() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = context.getSharedPreferences("zerotap_autonomous_checkpoint", android.content.Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("task", "Keep the endless-run smoke test active until Stop is pressed.")
+            .putInt("step", 12)
+            .putString("last_specialist_reply", "Checkpoint restored.")
+            .putBoolean("in_progress", true)
+            .putBoolean("awaiting_save", false)
+            .putBoolean("needs_gpt_review", false)
+            .putLong("started_at", System.currentTimeMillis())
+            .commit()
+
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use {
+                onView(withText("Stop running")).perform(scrollTo()).check(matches(isDisplayed())).perform(click())
+                onView(withText(containsString("Stopped by you"))).perform(scrollTo()).check(matches(isDisplayed()))
+                assertFalse("Explicit Stop must remove the active checkpoint", prefs.contains("in_progress"))
+            }
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun foregroundKeepAliveServiceIsRegisteredForAutonomousRuns() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val info = context.packageManager.getServiceInfo(
+            android.content.ComponentName(context, AutonomousRunService::class.java),
+            0
+        )
+        assertNotNull(info)
+        assertTrue(LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION.contains("Stop running"))
+    }
+
+
+
+    @Test
+    fun localGemmaKeepsTheEightKContextAndGivesPlanningMoreOutputRoomThanShortReplies() {
+        assertEquals(8192, LOCAL_MODEL_CONTEXT_TOKENS)
+        assertEquals(1, LOCAL_MODEL_MAX_IMAGES)
+        assertEquals(256, LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS)
+        assertEquals(512, LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS)
+        assertTrue(LOCAL_MODEL_PLANNER_MAX_OUTPUT_TOKENS > LOCAL_MODEL_SHORT_RESPONSE_MAX_OUTPUT_TOKENS)
+    }
+
+    @Test
+    fun coordinatorUsesTheReplaceableLocalAiEngineContract() {
+        assertTrue(LocalAiEngine::class.java.isAssignableFrom(LocalLanguageModel::class.java))
+        assertEquals(LocalAiEngine::class.java, MainActivity::class.java.getDeclaredField("localModel").type)
+        assertTrue(java.lang.reflect.Modifier.isPublic(LocalAiEngine::class.java.modifiers))
+        assertTrue(java.lang.reflect.Modifier.isPublic(LocalAiCapability::class.java.modifiers))
+    }
+
+    @Test
+    fun plannerSystemContractMatchesImplementedTapAndSwipeActions() {
+        val instructions = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        assertTrue(instructions.contains("describe_controls"))
+        assertTrue(instructions.contains("tap_at"))
+        assertTrue(instructions.contains("swipe"))
+        val prompt = buildBoundedPlannerMessage(
+            task = "Navigate the Godot editor and inspect the selected scene.",
+            screenDescription = "Godot editor is visible.",
+            latestAssistantReply = "Use the visible project dock.",
+            stepNumber = 3
+        )
+        assertTrue(prompt.contains("tap_at {x,y}"))
+        assertTrue(prompt.contains("swipe {start_x,start_y,end_x,end_y,duration_ms}"))
+        assertTrue(prompt.contains("describe_controls {}"))
+    }
+
+    @Test
+    fun localModelPrefersGpuAndFallsBackThroughCpuWithoutChangingModels() {
+        assertEquals(listOf("GPU+GPU", "CPU+GPU", "CPU+CPU"), localBackendPreferenceOrder())
+    }
+
+    @Test
+    fun plannerNeverEndsAnAutonomousRunWhenOneMilestoneIsComplete() {
+        val planner = LocalLanguageModel.PLANNING_SYSTEM_INSTRUCTION
+        assertTrue(planner.contains("NEVER set done=true"))
+        assertTrue(planner.contains("Stop running"))
+        assertTrue(planner.contains("one user goal across observe"))
+        assertTrue(planner.contains("Preserve the latest GPT recommendation and active task"))
+    }
+
+
+
+    @Test
+    fun foldableConfigurationChangesDoNotRecreateTheAutonomousCoordinator() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val info = context.packageManager.getActivityInfo(
+            android.content.ComponentName(context, MainActivity::class.java),
+            0
+        )
+        val required = android.content.pm.ActivityInfo.CONFIG_ORIENTATION or
+            android.content.pm.ActivityInfo.CONFIG_SCREEN_SIZE or
+            android.content.pm.ActivityInfo.CONFIG_SMALLEST_SCREEN_SIZE or
+            android.content.pm.ActivityInfo.CONFIG_SCREEN_LAYOUT
+        assertEquals("MainActivity should retain the active run across fold/unfold layout changes", required, info.configChanges and required)
+    }
+
+    @Test
+    fun fullScrolledChatGptReplyMarkerAndExpandedGuidanceReachCoordinator() {
+        val guidance = "CHATGPT_FULL_REPLY_CAPTURED: " +
+            "GPT opening instruction. " + "Implementation detail. ".repeat(100) +
+            "FINAL NEXT STEP: run the visual test."
+        val context = buildSpecialistGuidanceContext(guidance, "Screenshot review complete.")
+        assertTrue(context.contains("CHATGPT_FULL_REPLY_CAPTURED"))
+        assertTrue(context.length > 1250)
+        assertTrue(context.contains("FINAL NEXT STEP: run the visual test."))
+        assertTrue(context.contains("Screenshot review complete."))
+    }
+
+    @Test
+    fun incompleteScrolledChatGptReplyRequiresFullRestatement() {
+        val guidance = "CHATGPT_CONTEXT_INCOMPLETE: Only the visible tail was read."
+        val context = buildSpecialistGuidanceContext(guidance, "Do not edit yet.")
+        assertTrue(context.contains("not fully captured"))
+        assertTrue(context.contains("self-contained restatement"))
+        assertTrue(context.contains("CHATGPT_CONTEXT_INCOMPLETE"))
+    }
+
+    @Test
+    fun chatGptReplyPagesAreMergedInReadingOrderAndOnlyViewportOverlapIsRemoved() {
+        val prompt = "Continue the user goal and create the isolated holographic foil test."
+        val pagesBottomToTop = listOf(
+            listOf("GPT middle section", "GPT final instruction", "Copy"),
+            listOf("GPT opening section", "GPT middle section"),
+            listOf("Old unrelated chat history", prompt, "GPT opening section")
+        )
+        val merged = mergeChatGptReplyPages(pagesBottomToTop, prompt)
+        assertTrue(merged.promptBoundaryFound)
+        assertTrue(merged.text.indexOf("GPT opening section") < merged.text.indexOf("GPT middle section"))
+        assertTrue(merged.text.indexOf("GPT middle section") < merged.text.indexOf("GPT final instruction"))
+        assertFalse(merged.text.contains("Old unrelated chat history"))
+        assertEquals(1, Regex("GPT middle section").findAll(merged.text).count())
+    }
+
+    @Test
+    fun chatGptReplyReadinessIgnoresPromptAndKeepsShortCodeLines() {
+        val prompt = "Create the isolated holographic foil scene and test it."
+        val lines = listOf(
+            "Create the isolated holographic foil scene and test it.",
+            "extends Node3D",
+            "func _ready():",
+            "pass"
+        )
+        val reply = extractFreshChatGptReplyLines(lines, prompt)
+        assertEquals(listOf("extends Node3D", "func _ready():", "pass"), reply)
+    }
+
+    @Test
+    fun chatGptReplyReadinessFindsSplitPromptAndKeepsSameNodeTail() {
+        val prompt = "Create the full test scene now."
+        val lines = listOf(
+            "Create the full",
+            "test scene now. Assistant first sentence.",
+            "func _ready():",
+            "pass"
+        )
+        val reply = extractFreshChatGptReplyLines(lines, prompt)
+        assertEquals(listOf("Assistant first sentence.", "func _ready():", "pass"), reply)
+    }
+
+    @Test
+    fun chatGptReplyReadinessUsesPromptBoundaryAndPreservesRepeatedCodeLines() {
+        val prompt = "Please review the latest code."
+        val repeated = "extends Node3D"
+        val lines = listOf(
+            "Old assistant answer from before this handoff.",
+            prompt,
+            repeated,
+            "New assistant answer.",
+            repeated
+        )
+        val reply = extractFreshChatGptReplyLines(lines, prompt)
+        assertEquals(listOf(repeated, "New assistant answer.", repeated), reply)
+    }
+
+    @Test
+    fun chatGptPromptBoundaryCanBeSplitAcrossAccessibilityTextNodes() {
+        val prompt = "Continue the user goal and create the complete test scene."
+        val pagesBottomToTop = listOf(
+            listOf("Assistant middle paragraph.", "Assistant final action."),
+            listOf("Continue the user goal and create the", "complete test scene.", "Assistant opening paragraph.")
+        )
+        assertTrue(chatGptPromptIsVisible(pagesBottomToTop.last(), prompt))
+        val merged = mergeChatGptReplyPages(pagesBottomToTop, prompt)
+        assertTrue(merged.promptBoundaryFound)
+        assertTrue(merged.text.startsWith("Assistant opening paragraph."))
+        assertTrue(merged.text.contains("Assistant final action."))
+    }
+
+    @Test
+    fun chatGptLivePromptVisibilityUsesNormalisedTextAndRejectsOlderPages() {
+        assertTrue(
+            chatGptPromptIsVisible(
+                listOf("Continue the user goal and create the", "complete test scene."),
+                "Continue the user goal and create the complete test scene."
+            )
+        )
+        assertFalse(
+            chatGptPromptIsVisible(
+                listOf("Only an older conversation message is visible."),
+                "The new prompt that must be found."
+            )
+        )
+    }
+
+    @Test
+    fun chatGptReplyMergePreservesRepeatedInstructionsOutsideViewportOverlap() {
+        val prompt = "Review the implementation and provide exact next steps."
+        val repeated = "Important: preserve the original user task."
+        val pagesBottomToTop = listOf(
+            listOf(repeated, "Final next action."),
+            listOf("Older conversation", prompt, repeated, "Intermediate action.")
+        )
+        val merged = mergeChatGptReplyPages(pagesBottomToTop, prompt)
+        assertTrue(merged.promptBoundaryFound)
+        assertEquals(2, Regex("Important: preserve the original user task.").findAll(merged.text).count())
+        assertTrue(merged.text.indexOf(repeated) < merged.text.lastIndexOf(repeated))
+    }
+
+    @Test
+    fun chatGptPromptAndFirstReplyTextInSameAccessibilityNodeAreBothKept() {
+        val prompt = "Review the complete implementation and suggest the next improvement."
+        val merged = mergeChatGptReplyPages(
+            pagesBottomToTop = listOf(
+                listOf("Later answer section."),
+                listOf(prompt + " First assistant sentence in the same node.")
+            ),
+            promptAnchor = prompt
+        )
+        assertTrue(merged.promptBoundaryFound)
+        assertTrue(merged.text.startsWith("First assistant sentence in the same node."))
+        assertTrue(merged.text.contains("Later answer section."))
+    }
+
+    @Test
+    fun chatGptReplyPagesReportIncompleteWhenPromptBoundaryWasNotFound() {
+        val pages = listOf(
+            listOf("Only the currently visible tail of the answer."),
+            listOf("An older message from the conversation.")
+        )
+        val merged = mergeChatGptReplyPages(pages, "The unique new prompt anchor.")
+        assertFalse(merged.promptBoundaryFound)
+        assertTrue(merged.text.isEmpty())
+    }
+
+    @Test
+    fun chatGptReplyPageMergePreservesOpeningAndFinalInstructionsWhenBounded() {
+        val prompt = "Please review this complete project task."
+        val pages = listOf(
+            listOf("FINAL NEXT ACTION: verify on Fold 8."),
+            listOf(prompt, "Opening design instruction.", "Middle detail. ".repeat(80))
+        )
+        val merged = mergeChatGptReplyPages(pages, prompt, maxChars = 200)
+        assertTrue(merged.promptBoundaryFound)
+        assertTrue(merged.text.startsWith("Opening design instruction."))
+        assertTrue(merged.text.endsWith("FINAL NEXT ACTION: verify on Fold 8."))
+    }
+
+    @Test
+    fun longChatGptHandoffPreservesOriginalGoalAndFinalInstructions() {
+        val prompt = "ORIGINAL USER GOAL: build and visually test the holofoil material.\n" +
+            "SCREEN AND FILE MIDDLE: " + "temporary context ".repeat(3000) +
+            "\nFINAL REVIEW REQUEST: inspect the actual result and recommend the next improvement."
+        val bounded = compactPlannerText(prompt, 20000)
+        assertTrue(bounded.length <= 20000)
+        assertTrue(bounded.startsWith("ORIGINAL USER GOAL:"))
+        assertTrue(bounded.contains("FINAL REVIEW REQUEST: inspect the actual result"))
+        assertTrue(bounded.contains("middle context trimmed"))
+    }
+
+    @Test
+    fun turboScreenPerceptionUsesGemmaFallbackWhenTurboThrows() {
+        var gemmaCalls = 0
+        val result = describeScreenWithFallback(
+            turboDescribe = { throw IllegalStateException("Turbo context exhausted") },
+            gemmaDescribe = {
+                gemmaCalls += 1
+                "Godot editor is open."
+            }
+        )
+        assertTrue(result.usedGemmaFallback)
+        assertTrue(result.description.contains("Gemma fallback used"))
+        assertTrue(result.description.contains("Godot editor is open."))
+        assertEquals(1, gemmaCalls)
+    }
+
+    @Test
+    fun turboScreenPerceptionUsesGemmaFallbackWhenTurboReturnsBlank() {
+        var gemmaCalls = 0
+        val result = describeScreenWithFallback(
+            turboDescribe = { "   " },
+            gemmaDescribe = {
+                gemmaCalls += 1
+                "Dropbox file picker is visible."
+            }
+        )
+        assertTrue(result.usedGemmaFallback)
+        assertTrue(result.description.contains("Dropbox file picker is visible."))
+        assertEquals(1, gemmaCalls)
+    }
+
+    @Test
+    fun successfulTurboScreenPerceptionDoesNotCallGemma() {
+        var gemmaCalls = 0
+        val result = describeScreenWithFallback(
+            turboDescribe = { "Godot project manager is open." },
+            gemmaDescribe = {
+                gemmaCalls += 1
+                "Unexpected fallback."
+            }
+        )
+        assertFalse(result.usedGemmaFallback)
+        assertEquals("Godot project manager is open.", result.description)
+        assertEquals(0, gemmaCalls)
+    }
+
+    @Test
+    fun foregroundRunServiceIsNotConfiguredToStopWhenAppTaskIsRemoved() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val info = context.packageManager.getServiceInfo(
+            android.content.ComponentName(context, AutonomousRunService::class.java),
+            0
+        )
+        assertEquals(0, info.flags and android.content.pm.ServiceInfo.FLAG_STOP_WITH_TASK)
+    }
+
+
+}
