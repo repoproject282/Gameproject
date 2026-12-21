@@ -48,13 +48,18 @@ class GodotProjectProtocolTest {
     }
 
     @Test
-    fun basicPhoneCommandsDoNotOpenChatGptEvenWhenGemmaIsLoaded() {
-        assertFalse(shouldUseGptGodotHandoff("open Godot"))
-        assertFalse(shouldUseGptGodotHandoff("open Godot 4.8"))
-        assertFalse(shouldUseGptGodotHandoff("read screen"))
-        assertFalse(shouldUseGptGodotHandoff("tap Settings"))
-        assertTrue(shouldUseGptGodotHandoff("make the city bigger"))
-        assertTrue(shouldUseGptGodotHandoff("add more buildings and improve lighting"))
+    fun everyNonEmptyPhoneCommandRequiresGptFirstEvenWhenGemmaIsLoaded() {
+        listOf(
+            "open Godot",
+            "open Godot 4.8",
+            "read screen",
+            "tap Settings",
+            "make the city bigger",
+            "add more buildings and improve lighting"
+        ).forEach { command ->
+            assertTrue("Every non-empty command must reach GPT first: $command", shouldUseGptGodotHandoff(command))
+        }
+        assertFalse(shouldUseGptGodotHandoff("   "))
     }
 
     @Test
