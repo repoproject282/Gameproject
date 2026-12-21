@@ -1253,3 +1253,9 @@
 
 ## Cross-process screenshot receipt transport — 2026-12-21
 - Emulator diagnostics for run 50779367991 confirmed Android started the test receiver process but the instrumentation APK cache directory was unavailable. Replaced the receiver's file receipt with a package-scoped broadcast carrying ACTION_SEND metadata, image/ClipData URIs, read error and actual received JPEG bytes back to the test runner. The test registers a temporary exported receiver, launches the explicit test Activity using the production ACTION_SEND/FileProvider URI grant, and keeps exact payload/byte assertions. Emulator rerun pending; do not mark verified until CI passes.
+
+
+## General GPT-directed Blender build-plan schema — 2026-12-21
+- Expanding Blender Studio beyond its five fixed legacy templates. GPT's new data-only blueprint supports original characters, creatures, props, environments, modular scenes and static VFX using a bounded vocabulary of mesh primitives, transforms, material values and optional poly curves.
+- The Android parser validates material names/colours/physical values, object counts, primitive names, transforms, bevel limits and curve points before any trusted Blender runner is written. No GPT-supplied Python or shell commands are executed. Legacy five templates remain accepted for compatibility.
+- First milestone is the general blueprint parser and its Android instrumentation tests. Full character/VFX geometry and reference-image support remain separate work and need their own visual tests; static VFX are not animated effects.
