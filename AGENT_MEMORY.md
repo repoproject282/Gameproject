@@ -1256,4 +1256,4 @@
 
 
 ## Blender Studio image-limit fallback — 2026-12-21
-- V3 contact-sheet APK run 50807623517 passed 112 Android instrumentation tests. One-image reference/current-view handoff is available. Upload-quota fallback in source 54804be preserves the local reference description and effective ACTION_SEND prompt, retries once as text, and now checks the fresh reply early for short quota warnings. Detector excludes generic image-size advice, GPT message limits and Groq rate limits. Physical Fold/ChatGPT receipt remains unverified.
+- V3 contact-sheet APK run 50807623517 passed 112 Android instrumentation tests. One-image reference/current-view handoff is available. Upload-quota fallback preserves local reference text and retries once after explicit image quota rejection; the early detector only runs after ChatGPT stops generating. Generic image-size guidance, GPT message limits and Groq API limits do not trigger it. Physical Fold/ChatGPT receipt remains unverified.
