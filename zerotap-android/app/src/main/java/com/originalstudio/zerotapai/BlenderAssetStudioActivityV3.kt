@@ -21,6 +21,20 @@ import java.io.InputStream
 import org.json.JSONObject
 
 /**
+ * GPT may receive a real image attachment alongside the text observation.
+ * Require GPT to confirm attachment visibility before making visual claims.
+ */
+internal fun blenderScreenshotAttachmentGuidance(): String = """
+SCREENSHOT ATTACHMENT CONTRACT:
+ZeroTap has captured a fresh Blender screen. It may also send the corresponding screenshot as an image attachment with this GPT message.
+First check whether an image attachment is actually visible and available to inspect in this conversation.
+- If the image is present, inspect the actual pixels: geometry, silhouette, material response, colours, reflections, lighting, viewport state and visible errors. Compare with any supplied reference and give precise improvements.
+- If no image is visible, explicitly state that pixel-level visual review is unavailable. Use only the supplied text/accessibility/local-vision report, and do not claim to have seen colours, materials, geometry or render quality.
+- OCR_ONLY and TEXT_ONLY observations are text evidence, not images. A local vision description is also text, not the original pixels.
+- Never infer successful image delivery merely because ZeroTap opened an image-share intent. Never claim visual success without seeing the image.
+""".trimIndent()
+
+/**
  * GPT-guided general-purpose Blender asset workflow. GPT supplies validated
  * data-only blueprints; executable Python comes only from the bundled template.
  */
@@ -288,6 +302,7 @@ class BlenderAssetStudioActivityV3 : Activity() {
                     append("A reference was selected but not analysed. Do not pretend to have seen it; use the written brief only.\n\n")
                 }
                 append("Fresh Blender screen observation:\n").append(screen.take(6500)).append("\n\n")
+                append(blenderScreenshotAttachmentGuidance()).append("\n\n")
                 append("Choose exactly one asset_type from: character, creature, prop, environment, vfx, modular_scene.\n")
                 append("Return a complete data-only blueprint with 1-100 objects and 1-24 materials. Allowed primitives: cube, uv_sphere, ico_sphere, cylinder, cone, torus, plane and curve.\n")
                 append("Return exactly one schema block and no prose or code:\n---BLENDER_SPEC---\n")
@@ -392,9 +407,8 @@ class BlenderAssetStudioActivityV3 : Activity() {
                 }
                 append("Current observed Blender screen and controls:\n").append(screen.take(7000)).append("\n\n")
                 append("SCREEN-EVIDENCE RULES:\n")
-                append("- You receive a text report, never the screenshot image. If it contains OCR_ONLY or TEXT_ONLY, treat it as recognised text/accessibility evidence only. Otherwise it may be a local vision model's text description; rely only on details that description explicitly states.\n")
-                append("- For OCR_ONLY or TEXT_ONLY reports, you can use recognised text and accessible control labels only. You cannot see the pixels, icons, colours, 3D geometry, materials, lighting or viewport appearance.\n")
-                append("- Separate directly observed facts from inferences. Do not invent a control, file dialog, selection, or successful result. Prefer exact visible control labels.\n")
+                append(blenderScreenshotAttachmentGuidance()).append("\n")
+                append("- The screen report itself is text. OCR_ONLY and TEXT_ONLY reports provide recognised text/accessibility evidence only; a local vision description is also text rather than the source pixels.\\n")                append("- Separate directly observed facts from inferences. Do not invent a control, file dialog, selection, or successful result. Prefer exact visible control labels.\n")
                 append("- Never guess a coordinate. Use tap_at only when the target location is unambiguous from the current evidence; otherwise request another observation.\n")
                 append("Guide the Blender interface to open that Python file in Blender's Text Editor and run it. ")
                 append("Do not type or execute new code. The script was generated from ZeroTap's bundled trusted template. ")
@@ -551,16 +565,26 @@ class BlenderAssetStudioActivityV3 : Activity() {
             stopStudio("ZeroTap Accessibility disconnected during output verification.")
             return
         }
-        val prompt = "The previous completion claim is not accepted. " + missing +
-            " Current Blender screen: " + observedScreen.take(5000) +
-            ". Inspect the UI and choose the next safe step to finish or diagnose the export. " +
-            "Return one ---BLENDER_ACTION--- JSON block using the same allowed action types. " +
-            "If the current screen evidence is ambiguous, request reobserve rather than guessing a tap."
-        service.delegateToChatGpt(prompt) { reply ->
-            if (!running) return@delegateToChatGpt
-            val action = parseAction(reply)
-            if (action == null) stopStudio("GPT did not provide a valid follow-up action after the failed file check.")
-            else executeAction(action, observedScreen)
+        service.captureCurrentScreenDescription { freshScreen ->
+            if (!running) return@captureCurrentScreenDescription
+            if (freshScreen.startsWith("SCREEN_OBSERVATION_ERROR:")) {
+                stopStudio("Fresh Blender evidence could not be captured during export verification: " + freshScreen)
+                return@captureCurrentScreenDescription
+            }
+            val prompt = buildString {
+                append("The previous completion claim is not accepted. ").append(missing).append("\\n\\n")
+                append("FRESH BLENDER SCREEN OBSERVATION:\\n").append(freshScreen.take(7000)).append("\\n\\n")
+                append(blenderScreenshotAttachmentGuidance()).append("\\n\\n")
+                append("Inspect the current evidence and choose the next safe step to finish or diagnose the export. ")
+                append("Return one ---BLENDER_ACTION--- JSON block using the same allowed action types. ")
+                append("If the current screen evidence is ambiguous, request reobserve rather than guessing a tap.")
+            }
+            service.delegateToChatGpt(prompt) { reply ->
+                if (!running) return@delegateToChatGpt
+                val action = parseAction(reply)
+                if (action == null) stopStudio("GPT did not provide a valid follow-up action after the failed file check.")
+                else executeAction(action, freshScreen)
+            }
         }
     }
 

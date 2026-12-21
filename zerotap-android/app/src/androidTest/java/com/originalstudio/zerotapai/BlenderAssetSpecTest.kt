@@ -15,6 +15,16 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class BlenderAssetSpecTest {
     @Test
+    fun screenshotGuidanceRequiresActualAttachmentAndForbidsPretendVisualReview() {
+        val guidance = blenderScreenshotAttachmentGuidance()
+        assertTrue(guidance.contains("check whether an image attachment is actually visible"))
+        assertTrue(guidance.contains("inspect the actual pixels"))
+        assertTrue(guidance.contains("explicitly state that pixel-level visual review is unavailable"))
+        assertTrue(guidance.contains("Never claim visual success without seeing the image"))
+        assertTrue(guidance.contains("OCR_ONLY and TEXT_ONLY observations are text evidence"))
+    }
+
+    @Test
     fun acceptsLegacyDataOnlySpecification() {
         val reply = """
             ---BLENDER_SPEC---
