@@ -137,6 +137,20 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun visualAssetAndBuildingRequestsAttachGodotProjectContext() {
+        listOf(
+            "Make a holofoil texture for this building",
+            "Create a holographic shader material",
+            "Improve the materials on the city buildings",
+            "Generate a normal map for this game asset",
+            "Make a 3D model in Blender"
+        ).forEach { request ->
+            assertTrue("Visual asset task must include the selected project context: $request",
+                taskNeedsGodotProjectFolder(request))
+        }
+    }
+
+    @Test
     fun godotWriterParsesCompleteMultiFileBlocksAndPreservesContents() {
         val reply = """
             Here is the project.

@@ -179,7 +179,7 @@ internal fun taskNeedsGodotProjectFolder(task: String): Boolean {
         RegexOption.IGNORE_CASE
     ).containsMatchIn(text)
     val projectTarget = Regex(
-        """\b(godot|startercity|game|gameplay|flight|movement|character|hero|superhero|combat|city|world|enemy|boss|shader|scene|script|project|code)\b""",
+        """\b(godot|startercity|game|gameplay|flight|movement|character|hero|superhero|combat|city|world|enemy|boss|shader|scene|script|project|code|building|buildings|material|materials|texture|textures|holographic|holofoil|asset|assets|model|models|mesh|meshes|blender|prop|props)\b""",
         RegexOption.IGNORE_CASE
     ).containsMatchIn(text)
     return projectChangeIntent && projectTarget
