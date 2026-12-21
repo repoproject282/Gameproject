@@ -1255,13 +1255,7 @@
 - Emulator diagnostics for run 50779367991 confirmed Android started the test receiver process but the instrumentation APK cache directory was unavailable. Replaced the receiver's file receipt with a package-scoped broadcast carrying ACTION_SEND metadata, image/ClipData URIs, read error and actual received JPEG bytes back to the test runner. The test registers a temporary exported receiver, launches the explicit test Activity using the production ACTION_SEND/FileProvider URI grant, and keeps exact payload/byte assertions. Emulator rerun pending; do not mark verified until CI passes.
 
 
-## Blender Studio general asset pipeline — 2026-12-21
-- GPT now plans original characters, creatures, props, environments, modular scenes and static VFX through a validated data-only blueprint. The bundled Python runner supports bounded mesh primitives, curves, material values, transforms and GLB/.blend/preview/report export. Legacy five asset templates remain compatible.
-- Optional reference images are read locally and described by an available local vision model; GPT receives that text description plus the fresh Blender screenshot, not the raw reference file. Reference decoder has a dedicated bounds-only pass that intentionally ignores BitmapFactory's null return.
-- Static procedural blockouts only: no hand sculpting, character rig/skin weights/animation, dynamic particle systems or true shader VFX. Device Blender run and GPT visual iteration still need physical Fold verification.
-
-
-## Blender Studio V3 prompt and reference decoder regression — 2026-12-21
-- V3 launcher corrects the GPT JSON example to use one valid asset_type value instead of a pipe-separated enum placeholder; prompt now requests sufficient geometry for simple props and clear anatomical part breakdowns.
-- Added an instrumented regression test for the reference image bounds-only decode pass. The bounds decoder is intentionally nullable; the implementation now checks populated dimensions rather than treating its null Bitmap return as a failure.
-- V3 continues to pass a local vision description of the selected reference to GPT beside the fresh Blender screenshot. The original reference image pixels are not separately attached to ChatGPT in this build.
+## Blender Studio V3 and image-efficient GPT handoff — 2026-12-21
+- V3 CI run 50804218641 on source 08d27f40ae98ce2f3afd520642f116e627a1ae48 passed APK build and all 110 Android emulator tests (0 skipped/failed), including the reference image decoder regression. APK, ARM64 VisionPsy2 APK and emulator diagnostics artifacts uploaded. Physical Blender/Fold 8 use and actual ChatGPT visual receipt remain unverified.
+- GPT plans characters, creatures, props, environments, modular scenes and static VFX through validated data-only blueprints; bundled runner builds bounded procedural meshes/materials and exports .blend, GLB, preview and report. No rigging/animation or dynamic VFX yet.
+- Optional local reference images are described by on-device vision. Next improvement: composite reference + fresh Blender capture into one labelled JPEG attachment to reduce upload-slot use; keep local-description fallback whenever ChatGPT blocks uploads.
