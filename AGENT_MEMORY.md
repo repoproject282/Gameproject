@@ -1264,5 +1264,7 @@
 
 
 ## ZeroTap current checkpoint — 2026-12-21
-- Source: 2a4c800b adds GPT approval/backup/Undo and Groq read-only; b3806cdf bounds retries/fixes branch; 15af3a0 fixes approval-preview newlines; 82f5ef6 explicitly requires unwrapped Groq action-marker lines.
-- Tests: 9f8295cc and ab04c4f aligned protocol expectations; a39f198 removed a stale logging assertion. Android run 50867296382 built the APK but failed 1/123 tests: Groq prompt lacked the expected Markdown-fence instruction. Prompt now supplies it; rerun pending. Memory audit passed on retry. No tested ZeroTap APK or physical Fold 8 verification yet.
+- GPT-first enforcement source commits: 5b4e081, f45b998 and 0fd9957 on development. Every non-empty command entered in MainActivity now routes through startAutonomousTask/startGptGodotTask before execution; direct Groq routing is disabled. The checkpoint/recovery advance path now observes the active app and project inventory, then asks ChatGPT for the next action; it no longer calls Gemma's planNextStep. GPT replies use handleGptGodotReply, retaining existing safety gates and fresh-observation review.
+- Added emulator regression coverage for all-command GPT routing, disabled Groq bypass, and continuation-prompt context/safety requirements. Exact-HEAD ZeroTap CI run 50871806607 on 0fd9957 is in progress at checkpoint time; do not claim it passed until complete. Prior successful ZeroTap run 50868849957 built the APK and passed its emulator job; artifact 17467198060. No physical Fold 8 test.
+- Remaining proof: inspect exact-HEAD build/test result, exercise a task on the phone, then demonstrate GPT plans and iteratively reviews a real Godot holographic shader/material workflow. Image texture generation and Blender automation are not yet end-to-end verified.
+- Memory checkpoint base SHA: 0fd9957a94d9a4938fec09e0261463dbd4a1e7b1
