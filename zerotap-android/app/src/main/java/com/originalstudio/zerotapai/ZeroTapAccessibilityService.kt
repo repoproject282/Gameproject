@@ -36,6 +36,39 @@ internal data class ChatGptReplyMerge(
     val promptBoundaryFound: Boolean
 )
 
+internal fun formatAppScreenContext(
+    appLabel: String?,
+    packageName: String?,
+    windowTitle: String?,
+    windowType: String?,
+    rootClassName: String?,
+    isActive: Boolean,
+    isFocused: Boolean
+): String {
+    fun clean(value: String?): String =
+        value.orEmpty().replace('\n', ' ').replace('\r', ' ').replace(Regex("\\s+"), " ").trim()
+
+    val resolvedPackage = clean(packageName).ifBlank { "unavailable" }
+    val resolvedLabel = clean(appLabel).ifBlank { resolvedPackage }
+    return buildString {
+        append("CURRENT ANDROID APP CONTEXT\n")
+        append("App: ").append(resolvedLabel).append('\n')
+        append("Package: ").append(resolvedPackage).append('\n')
+        append("Active window: ").append(clean(windowTitle).ifBlank { "untitled" }).append('\n')
+        append("Window type: ").append(clean(windowType).ifBlank { "unknown" }).append('\n')
+        append("Root view: ").append(clean(rootClassName).ifBlank { "unknown" }).append('\n')
+        append("Window state: active=").append(isActive).append(", focused=").append(isFocused)
+    }
+}
+
+/** Prefixes successful observations without altering fail-closed safety errors. */
+internal fun includeAppScreenContext(context: String, observation: String): String {
+    if (observation.startsWith("SCREEN_OBSERVATION_ERROR:")) return observation
+    if (context.isBlank()) return observation
+    return context + "\n\nFRESH SCREEN OBSERVATION\n" + observation
+}
+
+
 /**
  * Accessibility exposes only the current ChatGPT viewport on some app versions.
  * Pages are supplied in bottom-to-top order; use the new user prompt as a hard
@@ -54,6 +87,20 @@ private fun textAfterNonWhitespaceCharacters(value: String, characterCount: Int)
 
 private fun normaliseChatGptAnchor(value: String): String =
     value.filterNot { it.isWhitespace() }.lowercase()
+
+/** A click is not proof of submission: require a cleared composer or visible generation. */
+internal fun chatGptSubmissionConfirmed(
+    composerFound: Boolean,
+    composerText: String,
+    generating: Boolean
+): Boolean =
+    (composerFound && composerText.isBlank()) || (!composerFound && generating)
+
+internal fun chatGptComposerStillContainsPrompt(composerText: String, prompt: String): Boolean {
+    val normalisedPrompt = normaliseChatGptAnchor(prompt)
+    return normalisedPrompt.isNotBlank() &&
+        normaliseChatGptAnchor(composerText).contains(normalisedPrompt)
+}
 
 internal fun chatGptPromptIsVisible(lines: List<String>, promptAnchor: String): Boolean {
     val normalisedAnchor = normaliseChatGptAnchor(promptAnchor)
@@ -253,6 +300,23 @@ internal class ZeroTapAutomationGate {
  * The accessibility overlay lets the user read and act on another app without
  * switching away from ChatGPT, Gemini, or Godot.
  */
+internal fun isExactVisibleControlLabelMatch(requestedLabel: String, candidateLabel: String?): Boolean {
+    val requested = requestedLabel.trim()
+    val candidate = candidateLabel?.trim().orEmpty()
+    return requested.isNotEmpty() && candidate.isNotEmpty() &&
+        requested.equals(candidate, ignoreCase = true)
+}
+
+internal fun uniqueVisibleControlTargetKey(candidateKeys: List<String>): String? =
+    candidateKeys.filter { it.isNotBlank() }.distinct().singleOrNull()
+
+internal fun isExpectedForegroundPackage(actualPackage: String?, expectedPackage: String?): Boolean {
+    val actual = actualPackage?.trim().orEmpty()
+    val expected = expectedPackage?.trim().orEmpty()
+    return actual.isNotEmpty() && expected.isNotEmpty() &&
+        actual.equals(expected, ignoreCase = true)
+}
+
 class ZeroTapAccessibilityService : AccessibilityService() {
     private var windowManager: WindowManager? = null
     private var bubble: LinearLayout? = null
@@ -293,6 +357,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptLastSnapshot = ""
     private var chatGptStablePolls = 0
     private var chatGptPolls = 0
+    private var chatGptAwaitingSubmission = false
+    private var chatGptSubmissionChecks = 0
+    private var chatGptSendAttempts = 0
     private var chatGptResultCallback: ((String) -> Unit)? = null
     private val chatGptReplyPages = mutableListOf<List<String>>()
     private var chatGptReplyScrollAttempts = 0
@@ -355,8 +422,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         cancelActiveAutomation()
     }
 
-    private fun isRestrictedScreenOrAction(root: AccessibilityNodeInfo?, actionLabel: String = ""): Boolean {
-        // ZeroTap's own UI is never a purchase surface, even if task text mentions payment terms.
+    private fun isRestrictedScreenOrAction(
+        root: AccessibilityNodeInfo?,
+        actionLabel: String = "",
+        assistantMessageSubmission: Boolean = false
+    ): Boolean {
+        // ChatGPT UI chrome can contain unrelated ad/payment wording. The
+        // policy helper scopes this exception to the active ChatGPT handoff only.
         if (root?.packageName?.toString()?.equals(packageName, ignoreCase = true) == true) return false
         if (ZeroTapSafetyPolicy.isRestrictedAction(actionLabel)) return true
         if (root == null) return false
@@ -376,7 +448,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
         }
         collect(root)
-        return ZeroTapSafetyPolicy.isRestrictedScreen(visibleText.toString())
+        return if (assistantMessageSubmission) {
+            ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
+                packageName = root.packageName?.toString(),
+                handoffPackageName = chatGptPackageName,
+                handoffActive = chatGptActive,
+                visibleScreenText = visibleText.toString()
+            )
+        } else {
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                packageName = root.packageName?.toString(),
+                handoffPackageName = chatGptPackageName,
+                handoffActive = chatGptActive,
+                visibleScreenText = visibleText.toString()
+            )
+        }
     }
 
     /**
@@ -385,6 +471,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      */
     private fun isForegroundScreenRestricted(): Boolean {
         val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        }?.root ?: windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }?.root ?: rootInActiveWindow
         if (root == null) {
@@ -966,7 +1054,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         val ok = tapAt(coordinates.groupValues[1].toFloat(), coordinates.groupValues[2].toFloat())
                         if (ok) "Coordinate tap dispatched." else "Coordinate tap rejected or failed."
                     } else {
-                        if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label."
+                        if (clickVisibleTextInCurrentApp(label)) "Accessibility accepted a tap on $label." else "Tap rejected: the current app could not be verified or the control was unavailable."
                     }
                 }
                 request.startsWith("swipe ", true) -> {
@@ -986,6 +1074,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             return
         }
+        // Bind any model-proposed control tap to the app visible when planning began.
+        // clickVisibleText re-checks this package immediately before dispatch.
+        val observedPackage = currentForegroundApplicationPackageName()
         visionBusy = true
         panelResult?.text = "Thinking on this phone…"
         visionExecutor.execute {
@@ -1027,7 +1118,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         }
                         "tap_control" -> {
                             val label = action.optString("label")
-                            results.add(if (clickVisibleText(label)) "Tapped $label." else "Couldn't find $label.")
+                            val expectedPackage = observedPackage
+                            val tapped = !expectedPackage.isNullOrBlank() &&
+                                clickVisibleText(label, expectedPackage)
+                            results.add(
+                                if (tapped) "Accessibility accepted a tap on $label."
+                                else "Tap rejected: the observed foreground app changed or could not be verified."
+                            )
                         }
                         "go_back" -> {
                             performGlobalAction(GLOBAL_ACTION_BACK)
@@ -1252,6 +1349,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptLastSnapshot = ""
         chatGptStablePolls = 0
         chatGptPolls = 0
+        chatGptAwaitingSubmission = false
+        chatGptSubmissionChecks = 0
+        chatGptSendAttempts = 0
         chatGptReplyPages.clear()
         chatGptReplyScrollAttempts = 0
         chatGptReplyReading = false
@@ -1499,8 +1599,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      * Pick the ChatGPT composer, not an unrelated editable control such as search.
      * The returned node is an owned copy; the caller must recycle it.
      */
-    private fun findEditableNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-        if (node == null || isRestrictedScreenOrAction(node)) return null
+    private fun findEditableNode(
+        node: AccessibilityNodeInfo?,
+        assistantMessageSubmission: Boolean = false
+    ): AccessibilityNodeInfo? {
+        if (node == null || isRestrictedScreenOrAction(node, assistantMessageSubmission = assistantMessageSubmission)) return null
         var best: AccessibilityNodeInfo? = null
         var bestScore = Int.MIN_VALUE
 
@@ -1513,6 +1616,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     current.contentDescription?.toString().orEmpty(),
                     current.viewIdResourceName.orEmpty()
                 ).joinToString(" ").lowercase()
+                val fieldIdentity = listOf(
+                    current.hintText?.toString().orEmpty(),
+                    current.contentDescription?.toString().orEmpty(),
+                    current.viewIdResourceName.orEmpty()
+                ).joinToString(" ").lowercase()
+                if (ZeroTapSafetyPolicy.isRestrictedField(fieldIdentity)) return
                 var score = 0
                 if (label.contains("message") || label.contains("ask anything") ||
                     label.contains("chatgpt") || label.contains("gemini") ||
@@ -1542,13 +1651,15 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     private fun findChatGptSendNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
         if (node == null) return null
-        val text = node.text?.toString().orEmpty()
-        val description = node.contentDescription?.toString().orEmpty()
+        val text = node.text?.toString().orEmpty().trim()
+        val description = node.contentDescription?.toString().orEmpty().trim()
         val resource = node.viewIdResourceName.orEmpty()
-        val label = "$text $description $resource".lowercase()
-        val sendLabel = label.contains("send") || label.contains("submit") ||
-            resource.contains("send", ignoreCase = true)
-        if (sendLabel && node.isEnabled && node.isVisibleToUser) {
+        val hasSendLabel = listOf(text, description).any { value ->
+            value.equals("send", true) || value.equals("send prompt", true) ||
+                value.equals("send message", true) ||
+                value.contains("send message", true) || value.contains("send prompt", true)
+        } || resource.contains("send", ignoreCase = true)
+        if (hasSendLabel && node.isEnabled && node.isVisibleToUser) {
             if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
                 return AccessibilityNodeInfo.obtain(node)
             }
@@ -1559,8 +1670,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 parent.recycle()
                 parent = next
             }
-            // Keep a copy even when Android exposes the Send icon but does not
-            // mark it clickable; the caller can tap its reported screen bounds.
             return AccessibilityNodeInfo.obtain(node)
         }
         for (index in 0 until node.childCount) {
@@ -1572,10 +1681,56 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return null
     }
 
+    /** Finds an unlabeled clickable Send sibling to the right of the populated composer. */
+    private fun findChatGptSendSibling(
+        root: AccessibilityNodeInfo,
+        assistantMessageSubmission: Boolean = false
+    ): AccessibilityNodeInfo? {
+        val editor = findEditableNode(root, assistantMessageSubmission = assistantMessageSubmission) ?: return null
+        if (editor.text.isNullOrBlank()) {
+            editor.recycle()
+            return null
+        }
+        val parent = editor.parent
+        val editorBounds = Rect()
+        editor.getBoundsInScreen(editorBounds)
+        editor.recycle()
+        if (parent == null) return null
+        try {
+            var best: AccessibilityNodeInfo? = null
+            var bestDistance = Int.MAX_VALUE
+            for (index in 0 until parent.childCount) {
+                val sibling = parent.getChild(index) ?: continue
+                try {
+                    if (!sibling.isClickable || !sibling.isEnabled || !sibling.isVisibleToUser) continue
+                    val bounds = Rect()
+                    sibling.getBoundsInScreen(bounds)
+                    if (bounds.isEmpty || bounds.centerX() <= editorBounds.centerX()) continue
+                    val verticalOverlap = minOf(bounds.bottom, editorBounds.bottom) - maxOf(bounds.top, editorBounds.top)
+                    if (verticalOverlap <= 0) continue
+                    val distance = bounds.centerX() - editorBounds.centerX()
+                    if (distance < bestDistance) {
+                        best?.recycle()
+                        best = AccessibilityNodeInfo.obtain(sibling)
+                        bestDistance = distance
+                    }
+                } finally {
+                    sibling.recycle()
+                }
+            }
+            return best
+        } finally {
+            parent.recycle()
+        }
+    }
+
     private fun collectChatGptLines(root: AccessibilityNodeInfo?): Set<String> {
         val lines = linkedSetOf<String>()
         fun collect(node: AccessibilityNodeInfo?) {
             if (node == null || lines.size >= 500) return
+            // Exclude the entire editable subtree: its text and descriptions are
+            // composer data, never assistant output or a reply-boundary source.
+            if (node.isEditable) return
             node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
             node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
             for (index in 0 until node.childCount) {
@@ -1660,13 +1815,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (isRestrictedScreenOrAction(root)) {
+        if (isRestrictedScreenOrAction(root, assistantMessageSubmission = true)) {
             root.recycle()
-            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No text was entered and no control was tapped.", generation)
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: A checkout or payment-entry screen was detected. No text was entered and no control was tapped.", generation)
             return
         }
 
-        val editor = findEditableNode(root)
+        val editor = findEditableNode(root, assistantMessageSubmission = true)
         if (editor == null) {
             root.recycle()
             if (attempt >= 24) {
@@ -1688,28 +1843,34 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Give Compose/WebView a moment to update its Send control after typing.
-        mainHandler.postDelayed({ submitChatGptPrompt(0, generation) }, 850)
+        // Let Compose/WebView commit the multi-line text, then query a fresh root.
+        mainHandler.postDelayed({ submitChatGptPrompt(0, generation) }, 450)
     }
 
     private fun submitChatGptPrompt(attempt: Int, generation: Long) {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
+        if (chatGptSendAttempts >= 5) {
+            finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not confirm the message after five Send attempts. The draft is left open; no reply was read and no project action was taken.", generation)
+            return
+        }
         val root = chatGptRoot()
         if (root == null) {
-            if (attempt >= 8) {
+            if (attempt >= 7) {
                 finishChatGptTask("ZEROTAP_ERROR: ChatGPT closed or changed screens before the message could be sent.", generation)
             } else mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
             return
         }
 
-        if (isRestrictedScreenOrAction(root)) {
+        if (isRestrictedScreenOrAction(root, assistantMessageSubmission = true)) {
             root.recycle()
-            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: Purchase or payment screen detected. No message was sent and no control was tapped.", generation)
+            finishChatGptTask("ZEROTAP_SAFETY_BLOCKED: A checkout or payment-entry screen was detected. No message was sent and no control was tapped.", generation)
             return
         }
 
+        // Count only real Send attempts after a safe, live ChatGPT window is available.
+        chatGptSendAttempts++
         var submitted = false
-        val send = findChatGptSendNode(root)
+        val send = findChatGptSendNode(root) ?: findChatGptSendSibling(root, assistantMessageSubmission = true)
         if (send != null) {
             submitted = send.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             if (!submitted) submitted = tapNodeCenter(send)
@@ -1739,8 +1900,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
         root.recycle()
 
-        if (!submitted && attempt < 7) {
-            mainHandler.postDelayed({ submitChatGptPrompt(attempt + 1, generation) }, 700)
+        if (!submitted && chatGptSendAttempts < 5) {
+            mainHandler.postDelayed({ submitChatGptPrompt(0, generation) }, 700)
             return
         }
         if (!submitted) {
@@ -1749,9 +1910,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
 
         chatGptStartedAt = System.currentTimeMillis()
+        chatGptAwaitingSubmission = true
+        chatGptSubmissionChecks = 0
         chatGptLastSnapshot = ""
         chatGptStablePolls = 0
-        mainHandler.postDelayed(chatGptPollRunnable, 1600)
+        mainHandler.postDelayed(chatGptPollRunnable, 500)
     }
 
     private val chatGptPollRunnable = object : Runnable {
@@ -1759,8 +1922,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val generation = chatGptSessionGeneration
             if (!chatGptActive || !isAutomationCurrent(generation) || chatGptReplyReading) return
             chatGptPolls++
-            if (chatGptPolls > 120 || System.currentTimeMillis() - chatGptStartedAt > 180_000L) {
-                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a readable response within three minutes. Its screen is left open.", generation)
+            if (System.currentTimeMillis() - chatGptStartedAt > 120_000L) {
+                finishChatGptTask("ZEROTAP_ERROR: ChatGPT did not produce a complete readable response within two minutes. Its screen is left open.", generation)
                 return
             }
 
@@ -1770,13 +1933,50 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 return
             }
             val lines = collectChatGptLines(root)
-            root.recycle()
-
             val snapshot = lines.joinToString("\n").take(18000)
             val lower = snapshot.lowercase()
-            val generating = lower.contains("stop generating") ||
-                lower.contains("stop response") || lower.contains("stop streaming") ||
-                lower.contains("cancel response")
+            val generating = lines.any { line ->
+                line.trim().equals("stop", true) ||
+                    line.trim().equals("stop generating", true) ||
+                    line.trim().equals("stop response", true) ||
+                    line.trim().equals("stop streaming", true) ||
+                    line.trim().equals("cancel response", true)
+            }
+            val composer = findEditableNode(root, assistantMessageSubmission = true)
+            val composerText = composer?.text?.toString().orEmpty()
+            composer?.recycle()
+            root.recycle()
+
+            if (chatGptAwaitingSubmission) {
+                if (chatGptSubmissionConfirmed(composer != null, composerText, generating)) {
+                    chatGptAwaitingSubmission = false
+                    chatGptStartedAt = System.currentTimeMillis()
+                    chatGptLastSnapshot = ""
+                    chatGptStablePolls = 0
+                    mainHandler.postDelayed(this, 500)
+                } else {
+                    chatGptSubmissionChecks++
+                    val composerStillHasPrompt =
+                        chatGptComposerStillContainsPrompt(composerText, chatGptPrompt)
+                    if (!generating && composerStillHasPrompt && chatGptSubmissionChecks >= 5) {
+                        if (chatGptSendAttempts < 5) {
+                            // Retry only when the complete original draft is still in the
+                            // composer and no generation indicator is present.
+                            chatGptSubmissionChecks = 0
+                            mainHandler.postDelayed({
+                                submitChatGptPrompt(0, generation)
+                            }, 250)
+                        } else {
+                            finishChatGptTask("ZEROTAP_ERROR: The original draft remained in ChatGPT after five Send attempts. No reply was read and no project action was taken.", generation)
+                        }
+                    } else if (chatGptSubmissionChecks >= 10) {
+                        finishChatGptTask("ZEROTAP_ERROR: ChatGPT submission could not be verified. The composer state was ambiguous, so ZeroTap stopped without reading a reply or taking project action.", generation)
+                    } else {
+                        mainHandler.postDelayed(this, 500)
+                    }
+                }
+                return
+            }
             val responseLines = extractFreshChatGptReplyLines(
                 currentLines = lines.toList(),
                 promptAnchor = chatGptReplyPromptAnchor.ifBlank { chatGptPrompt.take(40) }
@@ -1786,7 +1986,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
             if (!generating && elapsed >= 4500L && response.length >= 50) {
                 if (response == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
-                if (chatGptStablePolls >= 3) {
+                if (chatGptStablePolls >= 2) {
                     beginChatGptFullReplyRead(generation)
                     return
                 }
@@ -1795,7 +1995,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
 
             chatGptLastSnapshot = response
-            mainHandler.postDelayed(this, 1400)
+            mainHandler.postDelayed(this, 700)
         }
     }
 
@@ -2197,11 +2397,54 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         })
     }
 
-    /**
-     * Observe the current foreground app locally between autonomous actions.
-     * The screenshot remains in memory and is never shared with ChatGPT/Gemini.
-     */
+    /** Resolves the actual foreground app identity for every screen observation. */
+    private fun describeCurrentAppContext(): String {
+        return try {
+            val appWindow = windows.firstOrNull {
+                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+            } ?: windows.firstOrNull {
+                it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+            }
+            val activeWindow = windows.firstOrNull {
+                it.isActive && it.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+            } ?: appWindow
+            val root = appWindow?.root ?: rootInActiveWindow
+            try {
+                val packageName = root?.packageName?.toString()
+                val rootClassName = root?.className?.toString()
+                val appLabel = try {
+                    packageName?.let { packageManager.getApplicationInfo(it, 0) }
+                        ?.let { packageManager.getApplicationLabel(it).toString() }
+                } catch (_: Exception) {
+                    packageName
+                }
+                val windowType = when (activeWindow?.type) {
+                    android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION -> "APPLICATION"
+                    android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM -> "SYSTEM"
+                    android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD -> "INPUT_METHOD"
+                    else -> "OTHER"
+                }
+                val windowTitle = (activeWindow?.title ?: appWindow?.title)?.toString()
+                formatAppScreenContext(
+                    appLabel = appLabel,
+                    packageName = packageName,
+                    windowTitle = windowTitle,
+                    windowType = windowType,
+                    rootClassName = rootClassName,
+                    isActive = activeWindow?.isActive == true,
+                    isFocused = activeWindow?.isFocused == true
+                )
+            } finally {
+                root?.recycle()
+            }
+        } catch (error: Exception) {
+            formatAppScreenContext(null, null, null, null, null, false, false) +
+                "\nContext lookup warning: " + (error.localizedMessage ?: "unknown Android window error")
+        }
+    }
+
     fun captureCurrentScreenDescription(onComplete: (String) -> Unit) {
+        val appContext = describeCurrentAppContext()
         val model = LocalLanguageModel.active
         val hasLocalVision = model != null || VisionPsy2Model.active != null || TurboVisionModel.active != null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
@@ -2211,10 +2454,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 onComplete("SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected. No screen content was returned.")
             } else {
                 onComplete(
-                    "TEXT_ONLY_SCREEN_OBSERVATION (Android 10/API 29; screenshot API unavailable).\\n" +
-                        "VISIBLE ACCESSIBILITY TEXT:\\n" + visibleText.take(6000) +
-                        "\\n\\nVISIBLE CONTROLS:\\n" + controls.take(5000) +
-                        "\\n\\nLIMITATION: No screenshot or pixel-level visual confirmation is available on this Android version."
+                    includeAppScreenContext(
+                        appContext,
+                        "TEXT_ONLY_SCREEN_OBSERVATION (Android 10/API 29; screenshot API unavailable).\\n" +
+                            "VISIBLE ACCESSIBILITY TEXT:\\n" + visibleText.take(6000) +
+                            "\\n\\nVISIBLE CONTROLS:\\n" + controls.take(5000) +
+                            "\\n\\nLIMITATION: No screenshot or pixel-level visual confirmation is available on this Android version."
+                    )
                 )
             }
             return
@@ -2222,6 +2468,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (visionBusy) { onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running."); return }
         val generation = automationGate.currentGeneration()
         val applicationWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }
         val screenshotWindowId = if (Build.VERSION.SDK_INT >= 34) applicationWindow?.id else null
@@ -2307,6 +2555,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                     "SCREEN_OBSERVATION_ERROR: Purchase/payment screen detected during OCR. No screen content was returned."
                                 } else {
                                     buildString {
+                                        append(appContext).append("\\n\\n")
                                         append("OCR_ONLY_SCREEN_OBSERVATION (fresh screenshot captured and analysed locally; image was not sent to ChatGPT).\\n")
                                         append("OCR TEXT:\\n").append(ocr.text.take(7000)).append("\\n\\n")
                                         append("ACCESSIBILITY TEXT:\\n").append(visibleText.take(5000)).append("\\n\\n")
@@ -2358,7 +2607,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             }
                             visionBusy = false
                             restoreOverlay()
-                            onComplete(description.take(12000))
+                            onComplete(includeAppScreenContext(appContext, description.take(12000)))
                         }
                     }
                 } catch (error: Exception) {
@@ -2383,6 +2632,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             onComplete("SCREEN_OBSERVATION_ERROR: The active screen became restricted. No screen content was returned.")
                         } else {
                             onComplete(buildString {
+                                append(appContext).append("\\n\\n")
                                 append("TEXT_ONLY_SCREEN_OBSERVATION (not a screenshot; visual confirmation unavailable).\\n")
                                 append("Android screenshot capture failed (code ").append(errorCode).append(").\\n")
                                 append("VISIBLE ACCESSIBILITY TEXT:\\n").append(visibleText.take(6000)).append("\\n\\n")
@@ -2429,7 +2679,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun readVisibleText(): String {
-        val appWindow = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+        val appWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
         val root = appWindow?.root ?: rootInActiveWindow
             ?: return "No accessible screen content. Open the target app and try again."
         try {
@@ -2465,7 +2717,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             walk(root)
             return lines.joinToString("\n").ifBlank {
-                "No readable text exposed by this app. Godot canvas/editor areas will need the on-device OCR fallback."
+                "No readable text exposed by this app. Custom-rendered content may need local screenshot/OCR analysis."
             }
         } finally {
             root.recycle()
@@ -2478,6 +2730,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      */
     fun describeInteractiveControls(maxControls: Int = 80): String {
         val root = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        }?.root ?: windows.firstOrNull {
             it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
         }?.root ?: rootInActiveWindow
             ?: return "No accessible app screen."
@@ -2522,38 +2776,131 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    fun clickVisibleText(label: String): Boolean {
-        if (visualActionsStopped.get() || label.isBlank()) return false
-        val root = windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }?.root
-            ?: rootInActiveWindow ?: return false
-        if (isRestrictedScreenOrAction(root, label)) {
-            postActivity("Blocked: purchase and payment actions are not allowed")
-            root.recycle()
+    private fun clickVisibleTextInCurrentApp(label: String): Boolean {
+        val expectedPackage = currentForegroundApplicationPackageName() ?: return false
+        return clickVisibleText(label, expectedPackage)
+    }
+
+    fun clickVisibleText(label: String, expectedPackageName: String? = null): Boolean {
+        if (visualActionsStopped.get() || label.isBlank() || expectedPackageName.isNullOrBlank()) {
+            postActivity("Control tap rejected: expected foreground app was not identified")
             return false
         }
-        val matches = root.findAccessibilityNodeInfosByText(label)
-        val target = matches.firstOrNull { it.isClickable } ?: matches.firstOrNull()
-        val ancestorCopies = mutableListOf<AccessibilityNodeInfo>()
-        var node = target
+
+        // Never fall back to an arbitrary application or input-method window.
+        // The live foreground package must match the package seen by the planner.
+        val activeWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: run {
+            postActivity("Control tap rejected: no active application window")
+            return false
+        }
+        val root = activeWindow.root ?: return false
+        val targets = linkedMapOf<String, AccessibilityNodeInfo>()
         var clicked = false
+        var rejectionReason = "not found"
+
         try {
-            while (node != null) {
-                val current = node
-                if (current.isClickable && current.isEnabled && current.isVisibleToUser) {
-                    clicked = try { current.performAction(AccessibilityNodeInfo.ACTION_CLICK) } catch (_: Exception) { false }
-                    if (current !== target) ancestorCopies.add(current)
-                    break
+            val activePackage = root.packageName?.toString()
+            if (!isExpectedForegroundPackage(activePackage, expectedPackageName)) {
+                rejectionReason = "foreground app changed since observation"
+                postActivity("Control tap rejected: $rejectionReason")
+                return false
+            }
+            if (isZeroTapSelfRunControl(activePackage.orEmpty(), label)) {
+                rejectionReason = "ZeroTap self Run control is not a valid external target"
+                postActivity("Control tap rejected: $rejectionReason")
+                return false
+            }
+            if (isRestrictedScreenOrAction(root, label)) {
+                rejectionReason = "purchase or payment action is restricted"
+                postActivity("Blocked: purchase and payment actions are not allowed")
+                return false
+            }
+
+            fun clickableAncestor(start: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+                var current: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(start)
+                while (current != null) {
+                    if (current.isClickable && current.isEnabled && current.isVisibleToUser) {
+                        return current
+                    }
+                    val parent = current.parent
+                    current.recycle()
+                    current = parent
                 }
-                val parent = current.parent
-                if (current !== target) ancestorCopies.add(current)
-                node = parent
+                return null
+            }
+
+            var visited = 0
+            fun visit(node: AccessibilityNodeInfo?) {
+                if (node == null || visited >= 500 || !node.isVisibleToUser) return
+                visited++
+                val exactLabelFound =
+                    isExactVisibleControlLabelMatch(label, node.text?.toString()) ||
+                    isExactVisibleControlLabelMatch(label, node.contentDescription?.toString()) ||
+                    isExactVisibleControlLabelMatch(label, node.viewIdResourceName)
+
+                if (exactLabelFound) {
+                    val target = clickableAncestor(node)
+                    if (target != null) {
+                        val bounds = Rect()
+                        target.getBoundsInScreen(bounds)
+                        if (bounds.isEmpty || bounds.width() < 2 || bounds.height() < 2) {
+                            target.recycle()
+                        } else {
+                            // Descendant text and its clickable parent often expose the
+                            // same control. Collapse those copies, but keep separate
+                            // controls distinct so ambiguous labels fail closed.
+                            val key = listOf(
+                                target.packageName?.toString().orEmpty(),
+                                target.className?.toString().orEmpty(),
+                                target.viewIdResourceName.orEmpty(),
+                                bounds.left.toString(),
+                                bounds.top.toString(),
+                                bounds.right.toString(),
+                                bounds.bottom.toString()
+                            ).joinToString("|")
+                            if (targets.containsKey(key)) target.recycle() else targets[key] = target
+                        }
+                    }
+                }
+
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    try {
+                        visit(child)
+                    } finally {
+                        child.recycle()
+                    }
+                    if (visited >= 500) break
+                }
+            }
+
+            visit(root)
+            val selectedKey = uniqueVisibleControlTargetKey(targets.keys.toList())
+            if (selectedKey == null) {
+                rejectionReason = if (targets.isEmpty()) "no exact enabled visible control matched" else
+                    "more than one exact clickable control matched"
+                postActivity("Control tap rejected: $rejectionReason")
+                return false
+            }
+
+            val target = targets.remove(selectedKey) ?: return false
+            try {
+                clicked = try {
+                    target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                } catch (_: Exception) {
+                    false
+                }
+            } finally {
+                target.recycle()
             }
         } finally {
-            ancestorCopies.forEach { it.recycle() }
-            matches.forEach { it.recycle() }
+            targets.values.forEach { it.recycle() }
             root.recycle()
         }
-        postActivity(if (clicked) "Control tap completed" else "Control not found; no tap performed")
+
+        postActivity(if (clicked) "Exact control tap dispatched" else "Exact control activation failed; no successful tap claimed")
         return clicked
     }
     /**

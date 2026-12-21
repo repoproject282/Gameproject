@@ -59,7 +59,11 @@ class ZeroTapSafetyPolicyTest {
             "Here is a useful tip for your Godot project.",
             "Your subscription plan includes these features.",
             "The plan is to improve the game visuals.",
-            "ChatGPT says to add a tip about performance."
+            "ChatGPT says to add a tip about performance.",
+            "In order to finish the task, pay attention to the build output.",
+            "The word buy appears in this explanation, not on a purchase button.",
+            "The project order is scenes first, then scripts.",
+            "The checkout flow documentation explains how to navigate a sample app."
         ).forEach { screen ->
             assertFalse("Ordinary prose was blocked: $screen", ZeroTapSafetyPolicy.isRestrictedScreen(screen))
         }
@@ -98,6 +102,78 @@ class ZeroTapSafetyPolicyTest {
         ).forEach { field ->
             assertTrue("Expected to block banking field: $field", ZeroTapSafetyPolicy.isRestrictedField(field))
         }
+    }
+
+    @Test
+    fun paymentAndPurchaseTextIsNeverAllowlistedDuringChatGptHandoff() {
+        val adLikeText = "Subscribe now • Payment method • Buy premium"
+        assertTrue(
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                "com.openai.chatgpt", "com.openai.chatgpt", true, adLikeText
+            )
+        )
+        assertTrue(
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                "com.example.shopping", "com.openai.chatgpt", true, adLikeText
+            )
+        )
+        assertTrue(
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                "com.openai.chatgpt", "com.openai.chatgpt", false, adLikeText
+            )
+        )
+    }
+
+
+    @Test
+    fun chatAssistantAdCopyDoesNotBlockMessageSendButPurchaseActionsRemainBlocked() {
+        val adCopy = "Subscribe now • Payment method • Buy premium"
+
+        // General screen interaction remains fail-closed on this marketing screen.
+        assertTrue(
+            ZeroTapSafetyPolicy.isRestrictedScreenForPackage(
+                "com.openai.chatgpt", "com.openai.chatgpt", true, adCopy
+            )
+        )
+        // The narrow exception permits only the existing message-composition/send path.
+        assertFalse(
+            ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
+                "com.openai.chatgpt", "com.openai.chatgpt", true, adCopy
+            )
+        )
+        // If ChatGPT asks ZeroTap to activate an advert CTA, the target label is still refused.
+        assertTrue(ZeroTapSafetyPolicy.isRestrictedAction("Subscribe now"))
+        assertTrue(ZeroTapSafetyPolicy.isRestrictedAction("Buy premium"))
+        assertTrue(ZeroTapSafetyPolicy.isRestrictedAction("Payment method"))
+    }
+
+    @Test
+    fun chatAssistantMessageSendStillBlocksCheckoutAndPaymentEntryScreens() {
+        listOf(
+            "Checkout\nPayment method\nContinue",
+            "Payment method\nCard number\nExpiry date\nSecurity code",
+            "Payment method\nBilling address\nConfirm payment",
+            "Total due\nPlace order",
+            "Bank transfer\nContinue",
+            "CVV\nContinue"
+        ).forEach { screen ->
+            assertTrue(
+                "Expected ChatGPT message submission to stop on transaction screen: $screen",
+                ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
+                    "com.openai.chatgpt", "com.openai.chatgpt", true, screen
+                )
+            )
+        }
+        assertTrue(
+            ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
+                "com.example.shopping", "com.openai.chatgpt", true, "Buy now\nContinue"
+            )
+        )
+        assertTrue(
+            ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
+                "com.openai.chatgpt", "com.openai.chatgpt", false, "Buy now\nContinue"
+            )
+        )
     }
 
     @Test

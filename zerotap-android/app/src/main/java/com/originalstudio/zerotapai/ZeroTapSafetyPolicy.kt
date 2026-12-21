@@ -11,7 +11,7 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\bpay\b""", RegexOption.IGNORE_CASE),
         Regex("""\bdonate\b""", RegexOption.IGNORE_CASE),
         Regex("""\bpurchase\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
+        Regex("""(?im)^\s*checkout\s*$""", RegexOption.IGNORE_CASE),
         Regex("""\bpayment[\s_-]+(method|details|information)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bbilling[\s_-]+(address|postcode|zip|details)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(subscribe\s+now|start\s+(a\s+)?subscription|confirm\s+subscription)\b""", RegexOption.IGNORE_CASE),
@@ -52,9 +52,9 @@ internal object ZeroTapSafetyPolicy {
 
     private val restrictedScreenPatterns = listOf(
         // Coordinate taps have no target label, so standalone purchase buttons must block the whole screen.
-        Regex("""\b(buy|purchase|subscribe|pay|order)\b""", RegexOption.IGNORE_CASE),
+        Regex("""(?im)^\s*(buy|purchase|subscribe|pay|order)\s*$""", RegexOption.IGNORE_CASE),
         Regex("""\b(order\s+now|book\s+now|reserve\s+now)\b""", RegexOption.IGNORE_CASE),
-        Regex("""\bcheckout\b""", RegexOption.IGNORE_CASE),
+        Regex("""(?im)^\s*checkout\s*$""", RegexOption.IGNORE_CASE),
         Regex("""\b(buy|purchase)\s+now\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(subscribe\s+now|free\s+trial)\b""", RegexOption.IGNORE_CASE),
         Regex("""\bdonate\s+now\b""", RegexOption.IGNORE_CASE),
@@ -82,11 +82,73 @@ internal object ZeroTapSafetyPolicy {
         Regex("""\bdonate\s+now\b|\bmake\s+a\s+donation\b""", RegexOption.IGNORE_CASE)
     )
 
+
+    // During a ChatGPT/Gemini message handoff, marketing copy can mention
+    // subscriptions or payment methods without making the composer a checkout.
+    // Only hard transaction/form indicators block the narrowly scoped Send path.
+    private val assistantMessageSubmissionRestrictedPatterns = listOf(
+        Regex("""(?im)^\s*checkout\s*$""", RegexOption.IGNORE_CASE),
+        Regex("""\b(proceed\s+to\s+checkout|continue\s+to\s+payment|pay\s+now|submit\s+payment|confirm\s+payment)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(place\s+order|confirm\s+order|complete\s+(purchase|order)|confirm\s+purchase|total\s+due)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(credit[\s_-]+)?card[\s_-]+number\b|\bsecurity[\s_-]+code\b|\bcvv\b|\bcvc\b|\bexpiry[\s_-]+date\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(bank|wire)\s+transfer\b|\b(send|transfer|wire)\s+(money|funds|cash|payment)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(withdraw(al)?|cash\s+out)\b|\b(add|deposit)\s+(money|funds|cash)\b|\b(top[\s-]?up|reload\s+(wallet|balance)|recharge\s+(wallet|account|balance))\b""", RegexOption.IGNORE_CASE)
+    )
+    private val assistantPaymentSectionPatterns = listOf(
+        Regex("""\bpayment[\s_-]+(method|details|information)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bbilling[\s_-]+(address|postcode|zip|details)\b""", RegexOption.IGNORE_CASE)
+    )
+    private val assistantPaymentCommitPatterns = listOf(
+        Regex("""\b(submit|confirm)\s+payment\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(place|confirm)\s+order\b""", RegexOption.IGNORE_CASE),
+        Regex("""\b(proceed\s+to\s+checkout|continue\s+to\s+payment)\b""", RegexOption.IGNORE_CASE)
+    )
+
     fun isRestrictedAction(actionLabel: String): Boolean =
         restrictedPatterns.any { it.containsMatchIn(actionLabel) }
 
     fun isRestrictedScreen(visibleScreenText: String): Boolean =
         restrictedScreenPatterns.any { it.containsMatchIn(visibleScreenText) }
+
+    /**
+     * Package identity never disables purchase protection. A handoff is not
+     * permission to interact with checkout, payment, subscription, or banking UI.
+     */
+
+    /**
+     * Narrow exception for sending a user-requested message in the active assistant
+     * conversation. Generic advert CTAs do not block Send, but checkout, payment
+     * submission, banking and payment-entry forms still fail closed. All other
+     * screen interactions continue to use isRestrictedScreenForPackage().
+     */
+    fun isRestrictedScreenForAssistantMessageSubmission(
+        packageName: String?,
+        handoffPackageName: String?,
+        handoffActive: Boolean,
+        visibleScreenText: String
+    ): Boolean {
+        val isCurrentAssistantHandoff = handoffActive &&
+            !packageName.isNullOrBlank() &&
+            packageName.equals(handoffPackageName, ignoreCase = true)
+        if (!isCurrentAssistantHandoff) {
+            return isRestrictedScreenForPackage(
+                packageName, handoffPackageName, handoffActive, visibleScreenText
+            )
+        }
+
+        val hardTransactionSignal =
+            assistantMessageSubmissionRestrictedPatterns.any { it.containsMatchIn(visibleScreenText) }
+        val paymentSection = assistantPaymentSectionPatterns.any { it.containsMatchIn(visibleScreenText) }
+        val paymentCommit = assistantPaymentCommitPatterns.any { it.containsMatchIn(visibleScreenText) }
+        return hardTransactionSignal || (paymentSection && paymentCommit)
+    }
+
+    fun isRestrictedScreenForPackage(
+        packageName: String?,
+        handoffPackageName: String?,
+        handoffActive: Boolean,
+        visibleScreenText: String
+    ): Boolean = isRestrictedScreen(visibleScreenText)
 
     fun isRestrictedField(fieldDescription: String): Boolean =
         isRestrictedAction(fieldDescription)

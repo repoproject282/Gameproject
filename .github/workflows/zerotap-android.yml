@@ -1,6 +1,12 @@
 name: ZeroTap Android APK
 
 on:
+  pull_request:
+    branches:
+      - zerotap-ai
+    paths:
+      - "zerotap-android/**"
+      - ".github/workflows/zerotap-android.yml"
   push:
     branches:
       - zerotap-ai
