@@ -1233,3 +1233,8 @@
 - CI run 50739829521: Godot Android ARM64 debug APK build/import/export completed successfully. This is unrelated to the ZeroTap APK and does not establish Fold 8 installation.
 - Follow-up commit adds explicit freshness/package/size validation for the Blender screenshot handoff and tests the ACTION_SEND payload and temporary URI read grant. The inherited foreground-app fixture is corrected without weakening its safety assertions.
 - Next: rerun ZeroTap emulator tests, then visually confirm ChatGPT receives and displays the image on the physical Fold 8. Do not claim ChatGPT image receipt or Fold 8 operation before that test.
+
+## Automated Blender screenshot-share receiver test — 2026-12-21
+- GitHub Actions already runs `connectedStandardDebugAndroidTest` on an API 30 x86_64 Android emulator; no workflow change is needed.
+- Added an `androidTest`-only fake image-receiver activity and an end-to-end test that creates a synthetic JPEG in the app-private `zerotap-shares` cache, obtains the real production FileProvider URI, launches the production `BlenderScreenshotHandoff` ACTION_SEND intent into the test APK, and asserts the receiver reads the exact image bytes and receives the prompt, MIME type, stream URI and ClipData URI through Android's URI-grant mechanism.
+- This proves Android's app-to-app image handoff contract in CI. It does not prove the external ChatGPT app accepts the image, nor that GPT visually reviews it; those still require a separate integration/device test.
