@@ -1,9 +1,14 @@
 package com.originalstudio.zerotapai
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -73,6 +78,30 @@ class BlenderAssetSpecTest {
         assertNotNull(spec)
         assertEquals("vfx", spec?.assetType)
         assertEquals("curve", spec?.toJson()?.getJSONArray("objects")?.getJSONObject(1)?.getString("primitive"))
+    }
+
+
+    @Test
+    fun referenceImageBoundsPassProducesACompressedJpeg() {
+        val source = Bitmap.createBitmap(96, 64, Bitmap.Config.ARGB_8888)
+        val originalBytes = try {
+            source.eraseColor(android.graphics.Color.rgb(35, 110, 190))
+            ByteArrayOutputStream().use { output ->
+                assertTrue(source.compress(Bitmap.CompressFormat.JPEG, 92, output))
+                output.toByteArray()
+            }
+        } finally {
+            source.recycle()
+        }
+
+        val prepared = BlenderAssetStudioActivityV3.BlenderReferenceImageCodec.prepare {
+            ByteArrayInputStream(originalBytes)
+        }
+        assertTrue(prepared.isNotEmpty())
+        assertTrue(prepared.size <= 6 * 1024 * 1024)
+        val decoded = BitmapFactory.decodeByteArray(prepared, 0, prepared.size)
+        assertNotNull(decoded)
+        decoded?.recycle()
     }
 
     @Test

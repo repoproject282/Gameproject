@@ -28,7 +28,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".BlenderAssetStudioActivityV2"
+            android:name=".BlenderAssetStudioActivityV3"
             android:exported="true"
             android:label="ZeroTap Blender Studio"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">

@@ -1259,3 +1259,9 @@
 - GPT now plans original characters, creatures, props, environments, modular scenes and static VFX through a validated data-only blueprint. The bundled Python runner supports bounded mesh primitives, curves, material values, transforms and GLB/.blend/preview/report export. Legacy five asset templates remain compatible.
 - Optional reference images are read locally and described by an available local vision model; GPT receives that text description plus the fresh Blender screenshot, not the raw reference file. Reference decoder has a dedicated bounds-only pass that intentionally ignores BitmapFactory's null return.
 - Static procedural blockouts only: no hand sculpting, character rig/skin weights/animation, dynamic particle systems or true shader VFX. Device Blender run and GPT visual iteration still need physical Fold verification.
+
+
+## Blender Studio V3 prompt and reference decoder regression — 2026-12-21
+- V3 launcher corrects the GPT JSON example to use one valid asset_type value instead of a pipe-separated enum placeholder; prompt now requests sufficient geometry for simple props and clear anatomical part breakdowns.
+- Added an instrumented regression test for the reference image bounds-only decode pass. The bounds decoder is intentionally nullable; the implementation now checks populated dimensions rather than treating its null Bitmap return as a failure.
+- V3 continues to pass a local vision description of the selected reference to GPT beside the fresh Blender screenshot. The original reference image pixels are not separately attached to ChatGPT in this build.
