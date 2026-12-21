@@ -1220,3 +1220,9 @@
 - First Blender Studio CI run (50729988753) installed Blender 4.0.2 and passed Python syntax validation, then exited 134 because the runner lacked `libEGL.so.1` while Blender created its render context.
 - Updated the Blender runner dependencies to include EGL/Mesa/Xvfb and now launch the headless render under `xvfb-run` with software OpenGL enabled.
 - The retry must confirm the render, GLB re-import validation, ZIP packaging and artifact upload; no successful generated model is claimed until the complete job passes.
+
+
+## Blender glTF exporter dependency fix — 2026-12-21
+- Blender Studio run 50730161636 passed Blender installation, Python syntax, model scene creation, editable `.blend` save and PNG render. GLB export failed because the distro Blender Python could not import `numpy` (`ModuleNotFoundError`).
+- Updated runner setup to install `python3-numpy`, add Ubuntu's system dist-packages directory to `PYTHONPATH`, and explicitly verify NumPy import inside Blender before generation.
+- GLB export, re-import, archive packaging and artifact upload remain unverified until the next run passes.
