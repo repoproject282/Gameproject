@@ -47,6 +47,6 @@ class ChatGptImageLimitFallbackTest {
         assertFalse(fallback.contains("actual screenshot image attached"))
         assertFalse(fallback.contains("ATTACHED IMAGE LAYOUT"))
         assertFalse(fallback.contains("fresh JPEG screenshot captured from Blender is attached"))
-        assertTrue(fallback.contains("original pixels were not received"))
+        assertTrue(fallback.contains("current Blender pixels were not received"))
     }
 }
