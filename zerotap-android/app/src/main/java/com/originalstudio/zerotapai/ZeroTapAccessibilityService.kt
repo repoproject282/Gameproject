@@ -2,7 +2,6 @@ package com.originalstudio.zerotapai
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
@@ -1266,11 +1265,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     fun delegateToChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
         val foregroundPackage = currentForegroundApplicationPackageName()
         val capturedPackage = pendingBlenderScreenshotPackageName
-        val ageMs = System.currentTimeMillis() - pendingBlenderScreenshotCapturedAtMillis
-        val screenshotJpeg = pendingBlenderScreenshotJpeg?.takeIf {
-            ageMs in 0..45000L &&
-                isBlenderPackage(foregroundPackage) &&
-                isExpectedForegroundPackage(foregroundPackage, capturedPackage)
+        val screenshotJpeg = pendingBlenderScreenshotJpeg?.takeIf { jpeg ->
+            isBlenderPackage(foregroundPackage) &&
+                isBlenderPackage(capturedPackage) &&
+                BlenderScreenshotHandoff.isFreshForSameForegroundApp(
+                    capturedPackageName = capturedPackage,
+                    foregroundPackageName = foregroundPackage,
+                    capturedAtMillis = pendingBlenderScreenshotCapturedAtMillis,
+                    nowMillis = System.currentTimeMillis(),
+                    imageSizeBytes = jpeg.size
+                )
         }
         clearPendingBlenderScreenshot()
         if (screenshotJpeg != null && !foregroundPackage.isNullOrBlank()) {
@@ -1419,16 +1423,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         try {
             if (sharedScreenshot != null) {
                 try {
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "image/jpeg"
-                        putExtra(Intent.EXTRA_STREAM, sharedScreenshot.uri)
-                        putExtra(Intent.EXTRA_TEXT, chatGptPrompt)
-                        clipData = ClipData.newUri(contentResolver, "ZeroTap Blender screenshot", sharedScreenshot.uri)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        setPackage(app.packageName)
-                    }
+                    val shareIntent = BlenderScreenshotHandoff.createShareIntent(
+                        chatGptPackageName = app.packageName,
+                        imageUri = sharedScreenshot.uri,
+                        prompt = chatGptPrompt
+                    )
                     startActivity(shareIntent)
-                    postActivity("Fresh Blender screenshot handed to the installed ChatGPT app for visual review.")
+                    postActivity("Blender screenshot share intent opened in ChatGPT; image receipt still needs visual confirmation.")
                 } catch (_: Exception) {
                     // Fall back without claiming an image was attached.
                     clearChatGptSharedScreenshot()

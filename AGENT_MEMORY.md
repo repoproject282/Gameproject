@@ -1226,3 +1226,10 @@
 - Blender Studio run 50730161636 passed Blender installation, Python syntax, model scene creation, editable `.blend` save and PNG render. GLB export failed because the distro Blender Python could not import `numpy` (`ModuleNotFoundError`).
 - Updated runner setup to install `python3-numpy`, add Ubuntu's system dist-packages directory to `PYTHONPATH`, and explicitly verify NumPy import inside Blender before generation.
 - GLB export, re-import, archive packaging and artifact upload remain unverified until the next run passes.
+
+## Blender screenshot-to-GPT handoff — 2026-12-21
+- Commit ce89ba3 added an Android FileProvider-backed ACTION_SEND image/jpeg handoff from a fresh Blender screen capture to the installed ChatGPT app. Screenshot bytes are held in memory for the immediate handoff, staged in app cache, and the URI grant/cache file is cleared at GPT task completion or service teardown.
+- CI run 50739829539: ZeroTap APK compilation succeeded. Emulator instrumentation reported 103/104 tests passed; the sole failure was an inherited test fixture in ChatGptHandoffStateTest that used literal escaped \\n sequences rather than actual line breaks. The test file blob SHA was unchanged from parent c6794ae, confirming this failure predated the screenshot feature.
+- CI run 50739829521: Godot Android ARM64 debug APK build/import/export completed successfully. This is unrelated to the ZeroTap APK and does not establish Fold 8 installation.
+- Follow-up commit adds explicit freshness/package/size validation for the Blender screenshot handoff and tests the ACTION_SEND payload and temporary URI read grant. The inherited foreground-app fixture is corrected without weakening its safety assertions.
+- Next: rerun ZeroTap emulator tests, then visually confirm ChatGPT receives and displays the image on the physical Fold 8. Do not claim ChatGPT image receipt or Fold 8 operation before that test.

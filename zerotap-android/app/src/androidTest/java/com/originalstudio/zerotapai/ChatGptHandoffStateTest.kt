@@ -178,13 +178,13 @@ class ChatGptHandoffStateTest {
     @Test
     fun normalTaskTapRequiresTheSameFreshlyObservedForegroundApp() {
         val godotScreen =
-            "App: Godot\\nPackage: org.godotengine.editor\\nActive window: Project Manager"
+            "App: Godot\nPackage: org.godotengine.editor\nActive window: Project Manager"
         val changedToZeroTap =
-            "App: ZeroTap AI\\nPackage: com.originalstudio.zerotapai\\nActive window: ZeroTap AI"
+            "App: ZeroTap AI\nPackage: com.originalstudio.zerotapai\nActive window: ZeroTap AI"
         val changedToSettings =
-            "App: Settings\\nPackage: com.android.settings\\nActive window: App info"
+            "App: Settings\nPackage: com.android.settings\nActive window: App info"
         val unknownPackage =
-            "App: Unknown\\nPackage: unavailable\\nActive window: untitled"
+            "App: Unknown\nPackage: unavailable\nActive window: untitled"
 
         assertTrue(canDispatchControlFromObservedApp(godotScreen, godotScreen, "Run"))
         assertFalse(canDispatchControlFromObservedApp(godotScreen, changedToZeroTap, "Run"))
@@ -206,4 +206,59 @@ class ChatGptHandoffStateTest {
             )
         )
     }
+    @Test
+    fun blenderScreenshotHandoffRejectsStaleMismatchedOrOversizedFrames() {
+        val capturedAt = 10_000L
+        assertTrue(
+            BlenderScreenshotHandoff.isFreshForSameForegroundApp(
+                "com.blender.android", "com.blender.android", capturedAt, capturedAt + 20_000L, 2048
+            )
+        )
+        assertFalse(
+            BlenderScreenshotHandoff.isFreshForSameForegroundApp(
+                "com.blender.android", "com.android.settings", capturedAt, capturedAt + 100L, 2048
+            )
+        )
+        assertFalse(
+            BlenderScreenshotHandoff.isFreshForSameForegroundApp(
+                "com.blender.android", "com.blender.android", capturedAt, capturedAt + 45_001L, 2048
+            )
+        )
+        assertFalse(
+            BlenderScreenshotHandoff.isFreshForSameForegroundApp(
+                "com.blender.android", "com.blender.android", capturedAt, capturedAt - 1L, 2048
+            )
+        )
+        assertFalse(
+            BlenderScreenshotHandoff.isFreshForSameForegroundApp(
+                "com.blender.android", "com.blender.android", capturedAt, capturedAt + 100L,
+                BlenderScreenshotHandoff.MAX_SCREENSHOT_BYTES + 1
+            )
+        )
+        assertFalse(
+            BlenderScreenshotHandoff.isFreshForSameForegroundApp(
+                " ", "com.blender.android", capturedAt, capturedAt + 100L, 2048
+            )
+        )
+    }
+
+    @Test
+    fun blenderScreenshotShareIntentIncludesImageTextAndTemporaryReadGrant() {
+        val imageUri = android.net.Uri.parse("content://com.originalstudio.zerotapai.fileprovider/zerotap-shares/frame.jpg")
+        val prompt = "Review this Blender screenshot visually."
+        val intent = BlenderScreenshotHandoff.createShareIntent(
+            chatGptPackageName = "com.openai.chatgpt",
+            imageUri = imageUri,
+            prompt = prompt
+        )
+        assertEquals(android.content.Intent.ACTION_SEND, intent.action)
+        assertEquals("image/jpeg", intent.type)
+        assertEquals("com.openai.chatgpt", intent.getPackage())
+        assertEquals(imageUri, intent.getParcelableExtra(android.content.Intent.EXTRA_STREAM))
+        assertEquals(prompt, intent.getStringExtra(android.content.Intent.EXTRA_TEXT))
+        assertEquals(imageUri, intent.clipData?.getItemAt(0)?.uri)
+        assertTrue(intent.flags and android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertTrue(intent.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
 }
