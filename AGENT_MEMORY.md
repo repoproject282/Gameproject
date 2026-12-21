@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 39f06ae823580d4ca20017750f8e11d46fd33bfc
+- Memory checkpoint base SHA: f4ea57e51b06fa3f6cf235648f524bf0fd2d5f25
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1254,3 +1254,8 @@
 - ZeroTap run 50765953559 passed APK assembly and emulator startup, then failed the new image-share integration test. Logcat still showed `NoClassDefFoundError: kotlin.jvm.internal.Intrinsics` while Android instantiated the fake receiver Activity. The explicit androidTest Kotlin stdlib dependency did not resolve the Activity's process-classloader issue.
 - Replaced the test-only receiver Activity and receipt holder with plain Java and updated the Kotlin instrumentation test to read its Java static receipt/getter properties. The receiver continues to validate ACTION_SEND, MIME type, prompt, EXTRA_STREAM, ClipData and actual FileProvider URI bytes. This changes only androidTest code; the production ZeroTap handoff implementation is untouched.
 - Re-run the Android emulator suite before marking the receiver contract verified. A passing CI receiver test still does not prove that the external ChatGPT app accepted the image or that GPT visually reviewed it.
+
+
+## Blender screenshot-share emulator receipt fix — 2026-12-21
+- Emulator run 50774688275 showed Android successfully launched the Java test receiver Activity, but the receiver and instrumentation runner ran in separate processes. A static in-memory latch/receipt therefore could not cross the process boundary; this was a test-harness defect, not an ACTION_SEND launch failure.
+- Replaced the static receipt with an atomic binary file in the instrumentation APK's private cache. The test now waits for and reads that cross-process receipt, then checks the ACTION_SEND payload, prompt, MIME, stream/ClipData URIs, URI read result and exact JPEG bytes. External ChatGPT acceptance and GPT visual understanding remain unverified.

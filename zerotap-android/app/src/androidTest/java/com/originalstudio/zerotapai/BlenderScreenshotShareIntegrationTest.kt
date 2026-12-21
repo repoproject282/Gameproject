@@ -3,16 +3,16 @@ package com.originalstudio.zerotapai
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.originalstudio.zerotapai.test.FakeChatGptImageReceiverActivity
 import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
 import java.io.File
-import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,6 +25,16 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class BlenderScreenshotShareIntegrationTest {
+    private data class ShareReceipt(
+        val action: String,
+        val mimeType: String,
+        val prompt: String,
+        val imageUri: String,
+        val clipDataUri: String,
+        val readError: String,
+        val imageBytes: ByteArray?
+    )
+
     @Test
     fun androidDeliversBlenderJpegAndTaskPromptToReceivingApp() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -35,17 +45,17 @@ class BlenderScreenshotShareIntegrationTest {
         val shareDirectory = File(targetContext.cacheDir, "zerotap-shares")
         assertTrue("Could not create the app-private screenshot cache directory.", shareDirectory.mkdirs() || shareDirectory.isDirectory)
         val screenshotFile = File.createTempFile("ci-blender-frame-", ".jpg", shareDirectory)
+        val receiptFile = File(receiverContext.cacheDir, FakeChatGptImageReceiverActivity.RECEIPT_FILE_NAME)
         var screenshotUri: Uri? = null
 
         try {
+            assertTrue("Could not clear the previous receiver receipt.", !receiptFile.exists() || receiptFile.delete())
             screenshotFile.writeBytes(jpegBytes)
             screenshotUri = FileProvider.getUriForFile(
                 targetContext,
                 "${targetContext.packageName}.fileprovider",
                 screenshotFile
             )
-            FakeChatGptImageReceiverActivity.reset()
-
             val shareIntent = BlenderScreenshotHandoff.createShareIntent(
                 chatGptPackageName = receiverContext.packageName,
                 imageUri = screenshotUri,
@@ -57,29 +67,57 @@ class BlenderScreenshotShareIntegrationTest {
             assertTrue(shareIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
             assertEquals(screenshotUri, shareIntent.clipData?.getItemAt(0)?.uri)
 
-            // Launching the explicit-package share intent causes Android to issue
-            // the temporary URI read grant to the receiving test APK.
+            // Android starts the receiver in the test APK process. Its receipt is
+            // written to that APK's cache because static fields are process-local.
             targetContext.startActivity(shareIntent)
             assertTrue(
-                "The receiving app was not launched by Android's ACTION_SEND resolver.",
-                FakeChatGptImageReceiverActivity.await(10, TimeUnit.SECONDS)
+                "Android did not deliver ACTION_SEND to the test receiver.",
+                awaitReceipt(receiptFile, timeoutMillis = 10_000L)
             )
 
-            val receipt = FakeChatGptImageReceiverActivity.latest
-            assertNotNull("The fake receiving app produced no receipt.", receipt)
-            requireNotNull(receipt)
+            val receipt = readReceipt(receiptFile)
             assertEquals(Intent.ACTION_SEND, receipt.action)
             assertEquals("image/jpeg", receipt.mimeType)
             assertEquals(prompt, receipt.prompt)
-            assertEquals(screenshotUri, receipt.imageUri)
-            assertEquals(screenshotUri, receipt.clipDataUri)
-            assertNull("The receiving app could not read the shared URI: ${receipt.readError}", receipt.readError)
+            assertEquals(screenshotUri, Uri.parse(receipt.imageUri))
+            assertEquals(screenshotUri, Uri.parse(receipt.clipDataUri))
+            assertNull(
+                "The receiving app could not read the shared URI: ${receipt.readError}",
+                receipt.readError.takeIf { it.isNotBlank() }
+            )
             assertArrayEquals("The receiving app did not receive the exact JPEG bytes.", jpegBytes, receipt.imageBytes)
         } finally {
             screenshotUri?.let { uri ->
                 targetContext.revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             screenshotFile.delete()
+            receiptFile.delete()
+        }
+    }
+
+    private fun awaitReceipt(file: File, timeoutMillis: Long): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMillis
+        while (!file.isFile && SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(50L)
+        }
+        return file.isFile && file.length() > 0L
+    }
+
+    private fun readReceipt(file: File): ShareReceipt {
+        DataInputStream(file.inputStream().buffered()).use { input ->
+            val action = input.readUTF()
+            val mimeType = input.readUTF()
+            val prompt = input.readUTF()
+            val imageUri = input.readUTF()
+            val clipDataUri = input.readUTF()
+            val readError = input.readUTF()
+            val imageLength = input.readInt()
+            val imageBytes = if (imageLength >= 0) {
+                ByteArray(imageLength).also(input::readFully)
+            } else {
+                null
+            }
+            return ShareReceipt(action, mimeType, prompt, imageUri, clipDataUri, readError, imageBytes)
         }
     }
 

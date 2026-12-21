@@ -7,65 +7,20 @@ import android.os.Build;
 import android.os.Bundle;
 
 import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 /**
  * Test-APK-only stand-in for ChatGPT's Android image share receiver.
  *
- * This Activity deliberately uses Java only: Android loads it as an Activity
- * from the instrumentation APK's process classloader, which does not reliably
- * share the Kotlin runtime used by the instrumentation runner.
+ * The Activity is started in the test APK's process, separate from the
+ * instrumentation runner. It publishes its receipt to the test APK's private
+ * cache so the runner can verify delivery across that process boundary.
  */
 public final class FakeChatGptImageReceiverActivity extends Activity {
-    public static final class Receipt {
-        private final String action;
-        private final String mimeType;
-        private final String prompt;
-        private final Uri imageUri;
-        private final Uri clipDataUri;
-        private final byte[] imageBytes;
-        private final String readError;
-
-        Receipt(
-                String action,
-                String mimeType,
-                String prompt,
-                Uri imageUri,
-                Uri clipDataUri,
-                byte[] imageBytes,
-                String readError
-        ) {
-            this.action = action;
-            this.mimeType = mimeType;
-            this.prompt = prompt;
-            this.imageUri = imageUri;
-            this.clipDataUri = clipDataUri;
-            this.imageBytes = imageBytes;
-            this.readError = readError;
-        }
-
-        public String getAction() { return action; }
-        public String getMimeType() { return mimeType; }
-        public String getPrompt() { return prompt; }
-        public Uri getImageUri() { return imageUri; }
-        public Uri getClipDataUri() { return clipDataUri; }
-        public byte[] getImageBytes() { return imageBytes; }
-        public String getReadError() { return readError; }
-    }
-
-    public static volatile Receipt latest;
-    private static volatile CountDownLatch receivedLatch = new CountDownLatch(1);
-
-    public static void reset() {
-        latest = null;
-        receivedLatch = new CountDownLatch(1);
-    }
-
-    public static boolean await(long timeout, TimeUnit unit) throws InterruptedException {
-        return receivedLatch.await(timeout, unit);
-    }
+    public static final String RECEIPT_FILE_NAME = "zerotap-share-receipt.bin";
 
     @SuppressWarnings("deprecation")
     @Override
@@ -111,21 +66,58 @@ public final class FakeChatGptImageReceiverActivity extends Activity {
                 try {
                     input.close();
                 } catch (Exception ignored) {
-                    // The receiver reports the primary read error, if any.
+                    // Preserve the primary image-read error.
                 }
             }
         }
 
-        latest = new Receipt(
-                shareIntent.getAction(),
-                shareIntent.getType(),
-                shareIntent.getStringExtra(Intent.EXTRA_TEXT),
-                imageUri,
-                clipUri,
-                imageBytes,
-                readError
-        );
-        receivedLatch.countDown();
+        try {
+            publishReceipt(
+                    shareIntent.getAction(),
+                    shareIntent.getType(),
+                    shareIntent.getStringExtra(Intent.EXTRA_TEXT),
+                    imageUri,
+                    clipUri,
+                    imageBytes,
+                    readError
+            );
+        } catch (Exception error) {
+            throw new IllegalStateException("Could not publish the ACTION_SEND receipt.", error);
+        }
         finish();
+    }
+
+    private void publishReceipt(
+            String action,
+            String mimeType,
+            String prompt,
+            Uri imageUri,
+            Uri clipDataUri,
+            byte[] imageBytes,
+            String readError
+    ) throws Exception {
+        File receiptFile = new File(getCacheDir(), RECEIPT_FILE_NAME);
+        File temporaryFile = new File(getCacheDir(), RECEIPT_FILE_NAME + ".tmp");
+
+        try (DataOutputStream output = new DataOutputStream(new FileOutputStream(temporaryFile))) {
+            output.writeUTF(action == null ? "" : action);
+            output.writeUTF(mimeType == null ? "" : mimeType);
+            output.writeUTF(prompt == null ? "" : prompt);
+            output.writeUTF(imageUri == null ? "" : imageUri.toString());
+            output.writeUTF(clipDataUri == null ? "" : clipDataUri.toString());
+            output.writeUTF(readError == null ? "" : readError);
+            output.writeInt(imageBytes == null ? -1 : imageBytes.length);
+            if (imageBytes != null) output.write(imageBytes);
+            output.flush();
+        }
+
+        if (receiptFile.exists() && !receiptFile.delete()) {
+            temporaryFile.delete();
+            throw new IllegalStateException("Could not replace the previous screenshot receipt.");
+        }
+        if (!temporaryFile.renameTo(receiptFile)) {
+            temporaryFile.delete();
+            throw new IllegalStateException("Could not atomically publish the screenshot receipt.");
+        }
     }
 }
