@@ -65,7 +65,7 @@ internal object ChatGptImageLimitFallback {
             "IMAGE UPLOAD FALLBACK: The combined reference-and-Blender image was not accepted. No original pixels were received. Use the preserved local reference description and screen report only."
         )
         result = result.replace(
-            Regex("VISUAL EVIDENCE:.*$", RegexOption.IGNORE_CASE or RegexOption.DOT_MATCHES_ALL),
+            Regex("VISUAL EVIDENCE:[^\\r\\n]*", RegexOption.IGNORE_CASE),
             "IMAGE UPLOAD FALLBACK: ChatGPT rejected the image. Use text reports and local vision analysis only; do not claim visual inspection."
         )
         return result.trimEnd() +

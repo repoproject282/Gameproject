@@ -1255,6 +1255,5 @@
 - Emulator diagnostics for run 50779367991 confirmed Android started the test receiver process but the instrumentation APK cache directory was unavailable. Replaced the receiver's file receipt with a package-scoped broadcast carrying ACTION_SEND metadata, image/ClipData URIs, read error and actual received JPEG bytes back to the test runner. The test registers a temporary exported receiver, launches the explicit test Activity using the production ACTION_SEND/FileProvider URI grant, and keeps exact payload/byte assertions. Emulator rerun pending; do not mark verified until CI passes.
 
 
-## Blender Studio image handoff — 2026-12-21
-- ZeroTap CI 50807623517 on source 5c5a73a3fb5940c0d1482e3cb8e26d62326b2d08 passed APK build and all 112 instrumentation tests; debug APK, VisionPsy2 ARM64 APK and diagnostics uploaded. Physical Fold/ChatGPT receipt remains unverified.
-- Optional reference + Blender view are sent as one labelled contact sheet. The service now uses the effective ACTION_SEND text (including local reference analysis) in the composer. On an explicit image/file-upload quota reply only, it can retry the same prompt once as text; it never claims the pixels were received.
+## Blender Studio image-limit fallback — 2026-12-21
+- Contact-sheet APK run 50807623517 passed build and all 112 emulator tests; artifacts uploaded. Source 54804be adds a one-shot retry as text only for explicit image/file-upload quota replies and now types the exact ACTION_SEND prompt (including local reference analysis) into ChatGPT. The retry helper's line-scoped cleanup preserves the local reference description. Fold 8/real ChatGPT receipt still unverified.
