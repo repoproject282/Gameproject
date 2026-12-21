@@ -1262,3 +1262,10 @@
 - 2026-12-21 ZeroTap short-reply capture fix: commit 80a1b4672c6a69ed17856af3ecd9b9a31a42c01b changes `ZeroTapAccessibilityService.kt` so any nonblank assistant reply fragment that is no longer generating, has remained stable for two polls, and has passed the 4.5-second settle delay enters the existing full scroll/page capture. This removes the former 50-character minimum that left short first-viewport fragments (including `---DEVICE_ACTION---`) stuck in polling. Complete block parsing and fail-closed malformed-block retry remain unchanged.
 - Added `ChatGptHandoffStateTest.shortStableCompletedReplyEntersFullCaptureInsteadOfWaitingForFiftyCharacters` to cover short-fragment acceptance plus generating, settle-delay, stability, and empty-response rejection. Android CI/emulator and physical Fold 8 validation were not yet confirmed at this checkpoint.
 - Memory checkpoint base SHA: 80a1b4672c6a69ed17856af3ecd9b9a31a42c01b
+
+## ZeroTap GPT-first app-launch verification — 2026-12-21
+- A non-empty ChatGPT REPORT previously marked an explicit `open <app>` or `switch to <app>` task complete without independently confirming the requested app was shown by the latest screen observation.
+- The report-completion path now resolves the requested installed app label and compares its package with the package captured in the latest fresh screen observation before setting Task complete. Missing app resolution or a package mismatch leaves the task stopped for review.
+- Non-launch REPORT tasks retain their existing completion path. This is a narrow fail-closed repair, not proof that the complete phone-only GPT/Godot workflow is finished.
+- Validation required: ZeroTap Android CI tests/build, then a fresh physical-device app-launch test on the Fold 8. Do not reuse the previously installed APK as evidence for this repair.
+

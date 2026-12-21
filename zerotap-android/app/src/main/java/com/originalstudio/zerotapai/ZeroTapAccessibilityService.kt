@@ -1358,6 +1358,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return partialMatches.singleOrNull()
     }
 
+    /** Resolve an installed app label to the package used by fresh screen observations. */
+    fun installedAppPackageForLabel(label: String): String? =
+        findInstalledAppByLabel(label)?.packageName
+
     /** Verify an app really became the foreground application before planning its next action. */
     fun isAppInForeground(label: String): Boolean {
         val expected = findInstalledAppByLabel(label)?.packageName ?: return false

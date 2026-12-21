@@ -2306,6 +2306,26 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
             if (reports.size != 1 || reports.single().contents.isBlank()) {
                 finishGptGodotTask("ChatGPT returned an empty or ambiguous REPORT block. No project files were changed.")
             } else {
+                // For explicit app-launch commands, a GPT report is not enough:
+                // the most recent pre-handoff screen observation must identify
+                // the requested installed app as the foreground application.
+                val requestedApp = extractAppLabelFromCommand(autonomousTask)
+                if (requestedApp != null) {
+                    val expectedPackage = ZeroTapAccessibilityService.instance
+                        ?.installedAppPackageForLabel(requestedApp)
+                    if (!isExplicitAppLaunchReportVerified(
+                            autonomousTask,
+                            expectedPackage,
+                            gptGodotObservedPackage
+                        )
+                    ) {
+                        finishGptGodotTask(
+                            "ChatGPT returned a REPORT, but the latest fresh screen observation did not verify '$requestedApp' as the foreground app. The app-open task is not marked complete. " +
+                                reports.single().contents.take(1200)
+                        )
+                        return
+                    }
+                }
                 finishGptGodotTask(reports.single().contents.take(6000), completed = true)
             }
             return

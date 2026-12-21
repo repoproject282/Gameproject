@@ -163,4 +163,45 @@ func _ready():
         assertTrue(GodotProjectWriter.hasIncompleteFileBlock(reply))
     }
 
+
+    @Test
+    fun explicitAppLaunchReportRequiresMatchingFreshForegroundPackage() {
+        assertTrue(
+            isExplicitAppLaunchReportVerified(
+                "Open Calculator",
+                "com.sec.android.app.popupcalculator",
+                "com.sec.android.app.popupcalculator"
+            )
+        )
+        assertTrue(
+            isExplicitAppLaunchReportVerified(
+                "Switch to ChatGPT",
+                "com.openai.chatgpt",
+                "com.openai.chatgpt"
+            )
+        )
+        assertFalse(
+            isExplicitAppLaunchReportVerified(
+                "Open Calculator",
+                "com.sec.android.app.popupcalculator",
+                "com.openai.chatgpt"
+            )
+        )
+        assertFalse(
+            isExplicitAppLaunchReportVerified(
+                "Open Calculator",
+                null,
+                "com.sec.android.app.popupcalculator"
+            )
+        )
+        assertFalse(
+            isExplicitAppLaunchReportVerified(
+                "Open Calculator",
+                "com.sec.android.app.popupcalculator",
+                null
+            )
+        )
+        assertTrue(isExplicitAppLaunchReportVerified("read screen", null, null))
+    }
+
 }

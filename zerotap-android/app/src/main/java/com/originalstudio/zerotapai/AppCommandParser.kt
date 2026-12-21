@@ -10,3 +10,19 @@ internal fun extractAppLabelFromCommand(raw: String): String? {
     }
     return text.substring(prefixLength).trim().takeIf { it.isNotEmpty() }
 }
+
+/**
+ * Explicit app-launch tasks may only be marked complete when a fresh screen
+ * observation reports the package resolved from the requested installed app.
+ * Non-launch tasks retain their normal REPORT completion path.
+ */
+internal fun isExplicitAppLaunchReportVerified(
+    rawTask: String,
+    expectedPackageName: String?,
+    observedPackageName: String?
+): Boolean {
+    if (extractAppLabelFromCommand(rawTask) == null) return true
+    return !expectedPackageName.isNullOrBlank() &&
+        !observedPackageName.isNullOrBlank() &&
+        expectedPackageName.equals(observedPackageName, ignoreCase = true)
+}
