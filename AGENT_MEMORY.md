@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 344d53ee6b17c5f5e891c5cb9f411297c2486687
+- Memory checkpoint base SHA: 0c6029fc90e89c3b875a361d93085450eaad91a7
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1243,3 +1243,8 @@
 ## Blender screenshot receiver CI repair — 2026-12-21
 - GitHub Actions run 50752147629 built the ZeroTap debug APK, then failed one new emulator integration test. Logcat confirmed Android launched the test-only receiving Activity, which crashed on a missing `kotlin.io.CloseableKt` reference while reading the FileProvider image stream. The test's generic timeout message initially obscured that receiver-side crash.
 - Reworked the fake receiver to use direct `java.io` stream reads and explicit close/finally, avoiding Kotlin I/O extension runtime linkage in the test Activity. This is a test-harness correction; it does not establish a production screenshot-share failure or success. A fresh emulator CI run must pass before the Android delivery contract is marked verified.
+
+
+## Instrumentation APK Kotlin runtime fix — 2026-12-21
+- The follow-up ZeroTap emulator run 50764132687 built both APK variants and started 107 instrumentation tests, but the test-only receiver Activity crashed when Kotlin-generated code called `kotlin.jvm.internal.Intrinsics`; logcat showed the instrumentation APK lacked Kotlin stdlib. The direct Java I/O stream-read fix removed the earlier `kotlin.io.CloseableKt` crash but could not remove Kotlin runtime references from Kotlin-compiled receiver code.
+- Added Kotlin stdlib 2.4.0 as an explicit `androidTestImplementation`, matching the Android module's Kotlin Gradle plugin version, so the standalone test APK contains the runtime needed by its Kotlin instrumentation classes. Emulator CI must pass before the screenshot handoff contract is marked verified.
