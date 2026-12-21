@@ -12,6 +12,7 @@
         <package android:name="org.godotengine.editor" />
     </queries>
     <application
+        android:name=".ZeroTapDiagnosticsApplication"
         android:allowBackup="false"
         android:label="ZeroTap AI"
         android:theme="@android:style/Theme.Material.NoActionBar"
@@ -21,6 +22,16 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".DiagnosticsActivity"
+            android:exported="true"
+            android:label="ZeroTap Diagnostics"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
