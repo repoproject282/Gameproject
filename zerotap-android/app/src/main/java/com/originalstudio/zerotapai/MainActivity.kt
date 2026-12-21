@@ -2198,7 +2198,7 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                 }
                 status.text = "Sending the live Android app screen to ChatGPT"
                 output.text = "ZeroTap captured the current Android screen and visible controls. ChatGPT is choosing the next safe action from that evidence."
-                service.delegateToChatGpt(observedPrompt) { reply ->
+                service.delegateToChatGpt(observedPrompt, startNewConversation = true) { reply ->
                     handleGptGodotReply(reply, tree, "Initial GPT analysis")
                 }
             }

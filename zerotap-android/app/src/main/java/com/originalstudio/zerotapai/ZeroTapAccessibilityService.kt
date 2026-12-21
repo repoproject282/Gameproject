@@ -51,7 +51,11 @@ internal data class ChatGptReplyMerge(
     val promptBoundaryFound: Boolean
 )
 
-internal data class ChatGptPromptBoundary(val prompt: String, val anchor: String)
+internal data class ChatGptPromptBoundary(
+    val prompt: String,
+    val anchor: String,
+    val startAnchor: String
+)
 
 /**
  * Appends a per-handoff sentinel after the complete user prompt. The reader must
@@ -61,12 +65,15 @@ internal data class ChatGptPromptBoundary(val prompt: String, val anchor: String
 internal fun buildChatGptPromptBoundary(prompt: String, token: String): ChatGptPromptBoundary {
     val safeToken = token.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
     require(safeToken.isNotBlank()) { "A non-empty handoff token is required." }
+    val startAnchor = "[[ZERO_TAP_PROMPT_START:$safeToken]]"
     val anchor = "[[ZERO_TAP_REPLY_BOUNDARY:$safeToken]]"
+    val prefix = "$startAnchor\n"
     val suffix = "\n\nThe final line is a technical reply-capture boundary; do not repeat it in your reply.\n$anchor"
-    val bodyLength = (20000 - suffix.length).coerceAtLeast(0)
+    val bodyLength = (20000 - prefix.length - suffix.length).coerceAtLeast(0)
     return ChatGptPromptBoundary(
-        prompt = prompt.take(bodyLength).trimEnd() + suffix,
-        anchor = anchor
+        prompt = prefix + prompt.take(bodyLength).trimEnd() + suffix,
+        anchor = anchor,
+        startAnchor = startAnchor
     )
 }
 
@@ -121,6 +128,41 @@ private fun textAfterNonWhitespaceCharacters(value: String, characterCount: Int)
 
 private fun normaliseChatGptAnchor(value: String): String =
     value.filterNot { it.isWhitespace() }.lowercase()
+
+internal fun isChatGptNewConversationControl(
+    text: String?,
+    contentDescription: String?,
+    resourceId: String?
+): Boolean {
+    fun normalise(value: String?): String =
+        value.orEmpty().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+    return listOf(text, contentDescription, resourceId).any { raw ->
+        val value = normalise(raw)
+        value == "new chat" || value.startsWith("new chat ") || value.endsWith(" new chat") ||
+            value == "new conversation" || value.startsWith("new conversation ") || value.endsWith(" new conversation")
+    }
+}
+
+internal fun isChatGptExpandPromptControl(
+    text: String?,
+    contentDescription: String?,
+    resourceId: String?
+): Boolean {
+    fun normalise(value: String?): String =
+        value.orEmpty().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+    return listOf(text, contentDescription, resourceId).any { raw ->
+        val value = normalise(raw)
+        value == "show more" || value.startsWith("show more ") || value.endsWith(" show more") ||
+            value == "expand message"
+    }
+}
+
+internal fun shouldExpandChatGptPrompt(
+    promptStartVisible: Boolean,
+    promptEndVisible: Boolean,
+    expandControlVisible: Boolean,
+    expansionAttempts: Int
+): Boolean = promptStartVisible && !promptEndVisible && expandControlVisible && expansionAttempts < 2
 
 /** A click is not proof of submission: require a cleared composer or visible generation. */
 internal fun chatGptSubmissionConfirmed(
@@ -418,6 +460,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptReplyLastPage: List<String>? = null
     private var chatGptReplyRepeatedPages = 0
     private var chatGptReplyPromptAnchor = ""
+    private var chatGptReplyPromptStartAnchor = ""
+    private var chatGptPromptExpandAttempts = 0
+    private var chatGptPromptExpansionLogged = false
     private var chatGptReplyRootRetries = 0
     @Volatile private var lastExternalPackageName: String? = null
     // Keep only the latest fresh Blender frame for the immediate, user-started GPT handoff.
@@ -684,6 +729,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyLastPage = null
         chatGptReplyRepeatedPages = 0
         chatGptReplyPromptAnchor = ""
+        chatGptReplyPromptStartAnchor = ""
+        chatGptPromptExpandAttempts = 0
+        chatGptPromptExpansionLogged = false
         chatGptResultCallback = null
         visionBusy = false
         VisionPsy2Model.active?.cancelCurrentInference()
@@ -1321,6 +1369,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     fun delegateToChatGpt(prompt: String, onComplete: ((String) -> Unit)? = null) {
+        delegateToChatGpt(prompt, startNewConversation = false, onComplete = onComplete)
+    }
+
+    fun delegateToChatGpt(
+        prompt: String,
+        startNewConversation: Boolean,
+        onComplete: ((String) -> Unit)? = null
+    ) {
         val foregroundPackage = currentForegroundApplicationPackageName()
         val capturedPackage = pendingBlenderScreenshotPackageName
         val screenshotJpeg = pendingBlenderScreenshotJpeg?.takeIf { jpeg ->
@@ -1339,7 +1395,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             // The observed Blender app, not a previously remembered unrelated app, is the handoff source.
             lastExternalPackageName = foregroundPackage
         }
-        delegateToAssistant("ChatGPT", prompt, onComplete, screenshotJpeg)
+        delegateToAssistant("ChatGPT", prompt, onComplete, screenshotJpeg, startNewConversation)
     }
 
     fun delegateToGemini(prompt: String, onComplete: ((String) -> Unit)? = null) {
@@ -1350,11 +1406,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         appLabel: String,
         prompt: String,
         onComplete: ((String) -> Unit)? = null,
-        screenshotJpeg: ByteArray? = null
+        screenshotJpeg: ByteArray? = null,
+        startNewConversation: Boolean = false
     ) {
         val generation = automationGate.currentGeneration()
         mainHandler.post {
             if (!isAutomationCurrent(generation)) return@post
+            if (startNewConversation) {
+                // MainActivity already captured and supplied the fresh app observation.
+                // Do not reopen the previous target or append a new task to an old GPT thread.
+                startAssistantTask(
+                    appLabel, prompt, onComplete, generation, screenshotJpeg,
+                    startNewConversation = true
+                )
+                return@post
+            }
             val previousPackage = lastExternalPackageName?.takeIf {
                 shouldRememberExternalPackage(it, packageName, knownAssistantPackages)
             }
@@ -1419,7 +1485,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         prompt: String,
         onComplete: ((String) -> Unit)? = null,
         generation: Long = automationGate.currentGeneration(),
-        screenshotJpeg: ByteArray? = null
+        screenshotJpeg: ByteArray? = null,
+        startNewConversation: Boolean = false
     ) {
         if (!isAutomationCurrent(generation)) return
         if (chatGptActive) {
@@ -1466,6 +1533,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyLastPage = null
         chatGptReplyRepeatedPages = 0
         chatGptReplyPromptAnchor = ""
+        chatGptReplyPromptStartAnchor = ""
+        chatGptPromptExpandAttempts = 0
+        chatGptPromptExpansionLogged = false
         chatGptReplyRootRetries = 0
 
         panel?.let { safeRemoveView(it) }
@@ -1531,7 +1601,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     )
                     chatGptPrompt = promptBoundary.prompt
                     chatGptReplyPromptAnchor = promptBoundary.anchor
-                    enterChatGptPrompt(0, generation)
+                    chatGptReplyPromptStartAnchor = promptBoundary.startAnchor
+                    if (startNewConversation) {
+                        prepareNewChatGptConversation(0, generation)
+                    } else {
+                        enterChatGptPrompt(0, generation)
+                    }
                 }
             }, 1800)
         } catch (error: Exception) {
@@ -1957,6 +2032,149 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         return dispatchGesture(gesture, null, null)
     }
 
+    private fun findChatGptControlNode(
+        node: AccessibilityNodeInfo?,
+        matches: (String?, String?, String?) -> Boolean
+    ): AccessibilityNodeInfo? {
+        if (node == null) return null
+        val text = node.text?.toString()
+        val description = node.contentDescription?.toString()
+        val resource = node.viewIdResourceName
+        if (matches(text, description, resource) && node.isEnabled && node.isVisibleToUser) {
+            if (node.isClickable || node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }) {
+                return AccessibilityNodeInfo.obtain(node)
+            }
+            var parent = node.parent
+            var depth = 0
+            while (parent != null && depth++ < 4) {
+                val next = parent.parent
+                if (parent.isClickable && parent.isEnabled && parent.isVisibleToUser) {
+                    next?.recycle()
+                    return parent
+                }
+                parent.recycle()
+                parent = next
+            }
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findChatGptControlNode(child, matches)
+            child.recycle()
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun findChatGptAnchorNode(node: AccessibilityNodeInfo?, anchor: String): AccessibilityNodeInfo? {
+        if (node == null || anchor.isBlank()) return null
+        val normalisedAnchor = normaliseChatGptAnchor(anchor)
+        val nodeText = listOf(
+            node.text?.toString().orEmpty(),
+            node.contentDescription?.toString().orEmpty()
+        ).joinToString(" ")
+        if (normaliseChatGptAnchor(nodeText).contains(normalisedAnchor)) {
+            return AccessibilityNodeInfo.obtain(node)
+        }
+        for (index in 0 until node.childCount) {
+            val child = node.getChild(index) ?: continue
+            val found = findChatGptAnchorNode(child, anchor)
+            child.recycle()
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun findChatGptPromptExpandNode(
+        root: AccessibilityNodeInfo,
+        promptStartAnchor: String
+    ): AccessibilityNodeInfo? {
+        var container = findChatGptAnchorNode(root, promptStartAnchor) ?: return null
+        try {
+            repeat(10) {
+                val expand = findChatGptControlNode(container, ::isChatGptExpandPromptControl)
+                if (expand != null) return expand
+                val parent = container.parent ?: return null
+                container.recycle()
+                container = parent
+            }
+            return null
+        } finally {
+            container.recycle()
+        }
+    }
+
+    private fun prepareNewChatGptConversation(attempt: Int, generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
+        val root = chatGptRoot()
+        if (root == null) {
+            if (attempt >= 10) {
+                finishChatGptTask(
+                    "ZEROTAP_ERROR: ChatGPT did not expose its chat screen while preparing a fresh conversation. No task prompt was submitted.",
+                    generation
+                )
+            } else {
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation) }, 650)
+            }
+            return
+        }
+        if (isRestrictedScreenOrAction(root, assistantMessageSubmission = true)) {
+            root.recycle()
+            finishChatGptTask(
+                "ZEROTAP_SAFETY_BLOCKED: ChatGPT showed a checkout or payment-entry screen. No new conversation was opened and no task prompt was submitted.",
+                generation
+            )
+            return
+        }
+        val newChat = findChatGptControlNode(root, ::isChatGptNewConversationControl)
+        root.recycle()
+        if (newChat == null) {
+            if (attempt >= 10) {
+                finishChatGptTask(
+                    "ZEROTAP_ERROR: ChatGPT did not expose an accessible New chat control. ZeroTap refused to reuse the existing conversation; no task prompt was submitted.",
+                    generation
+                )
+            } else {
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation) }, 650)
+            }
+            return
+        }
+        val clicked = try {
+            newChat.performAction(AccessibilityNodeInfo.ACTION_CLICK) || tapNodeCenter(newChat)
+        } finally {
+            newChat.recycle()
+        }
+        if (!clicked) {
+            if (attempt >= 3) {
+                finishChatGptTask(
+                    "ZEROTAP_ERROR: ChatGPT exposed New chat, but Android did not accept the control. No task prompt was submitted.",
+                    generation
+                )
+            } else {
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation) }, 700)
+            }
+            return
+        }
+        postActivity("Selected ChatGPT's explicit New chat control for this ZeroTap task; waiting for the new composer before sending.")
+        mainHandler.postDelayed({
+            if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return@postDelayed
+            val freshRoot = chatGptRoot()
+            if (freshRoot == null) {
+                prepareNewChatGptConversation(attempt + 1, generation)
+                return@postDelayed
+            }
+            val composer = findEditableNode(freshRoot, assistantMessageSubmission = true)
+            val composerReady = composer != null
+            composer?.recycle()
+            freshRoot.recycle()
+            if (composerReady) {
+                postActivity("ChatGPT's composer is available after the New chat selection; submitting this task in the separate thread.")
+                enterChatGptPrompt(0, generation)
+            } else {
+                prepareNewChatGptConversation(attempt + 1, generation)
+            }
+        }, 700)
+    }
+
     private fun enterChatGptPrompt(attempt: Int, generation: Long) {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
         val root = chatGptRoot()
@@ -2099,7 +2317,39 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val composer = findEditableNode(root, assistantMessageSubmission = true)
             val composerText = composer?.text?.toString().orEmpty()
             composer?.recycle()
+            val promptStartVisible = chatGptPromptIsVisible(lines.toList(), chatGptReplyPromptStartAnchor)
+            val promptEndVisible = chatGptPromptIsVisible(lines.toList(), chatGptReplyPromptAnchor)
+            val expandControlVisible = lines.any { line ->
+                isChatGptExpandPromptControl(line, null, null)
+            }
+            val shouldTryPromptExpansion = !chatGptAwaitingSubmission && shouldExpandChatGptPrompt(
+                promptStartVisible,
+                promptEndVisible,
+                expandControlVisible,
+                chatGptPromptExpandAttempts
+            )
+            val expandNode = if (shouldTryPromptExpansion) {
+                findChatGptPromptExpandNode(root, chatGptReplyPromptStartAnchor)
+            } else null
+            val promptExpanded = if (expandNode != null) {
+                try {
+                    expandNode.performAction(AccessibilityNodeInfo.ACTION_CLICK) || tapNodeCenter(expandNode)
+                } finally {
+                    expandNode.recycle()
+                }
+            } else false
             root.recycle()
+
+            if (promptStartVisible && !promptEndVisible && !chatGptPromptExpansionLogged) {
+                chatGptPromptExpansionLogged = true
+                postActivity("ChatGPT's ZeroTap prompt is collapsed: its start marker is visible but its end-of-prompt boundary is hidden.")
+            }
+            if (promptExpanded) {
+                chatGptPromptExpandAttempts++
+                postActivity("Expanded the current ZeroTap task prompt in ChatGPT to expose its reply-capture boundary.")
+                mainHandler.postDelayed(this, 500)
+                return
+            }
 
             if (chatGptAwaitingSubmission) {
                 if (chatGptSubmissionConfirmed(composer != null, composerText, generating)) {
@@ -2379,6 +2629,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         )
         chatGptPrompt = promptBoundary.prompt
         chatGptReplyPromptAnchor = promptBoundary.anchor
+        chatGptReplyPromptStartAnchor = promptBoundary.startAnchor
+        chatGptPromptExpandAttempts = 0
+        chatGptPromptExpansionLogged = false
         clearChatGptSharedScreenshot()
         chatGptStartedAt = System.currentTimeMillis()
         chatGptLastSnapshot = ""

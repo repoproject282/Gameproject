@@ -176,8 +176,30 @@ extends Node
 
         assertEquals(assistantReply, captured)
         assertFalse(hasDeviceActionMarker(captured.joinToString("\n")))
+        assertTrue(boundary.prompt.startsWith(boundary.startAnchor))
         assertTrue(boundary.prompt.endsWith(boundary.anchor))
         assertTrue(boundary.prompt.length <= 20000)
+    }
+
+    @Test
+    fun chatGptFreshChatAndCollapsedPromptControlsAreRecognisedPrecisely() {
+        assertTrue(isChatGptNewConversationControl("New chat", null, null))
+        assertTrue(isChatGptNewConversationControl(null, "New chat button", null))
+        assertTrue(isChatGptNewConversationControl(null, null, "com.openai.chatgpt:id/new_chat"))
+        assertFalse(isChatGptNewConversationControl("Chat history", null, null))
+        assertFalse(isChatGptNewConversationControl("New conversation history", null, null))
+
+        assertTrue(isChatGptExpandPromptControl("Show more", null, null))
+        assertTrue(isChatGptExpandPromptControl(null, "Show more content", null))
+        assertFalse(isChatGptExpandPromptControl("More", null, null))
+        assertFalse(isChatGptExpandPromptControl("Show less", null, null))
+
+        assertTrue(shouldExpandChatGptPrompt(true, false, true, 0))
+        assertTrue(shouldExpandChatGptPrompt(true, false, true, 1))
+        assertFalse(shouldExpandChatGptPrompt(false, false, true, 0))
+        assertFalse(shouldExpandChatGptPrompt(true, true, true, 0))
+        assertFalse(shouldExpandChatGptPrompt(true, false, false, 0))
+        assertFalse(shouldExpandChatGptPrompt(true, false, true, 2))
     }
 
     @Test
