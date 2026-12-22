@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 94aa915e3c70b54f25281cc4767c34c42421d2a2
+- Memory checkpoint base SHA: 71d013b6b343956e9d2eb39b905fa329b87e6266
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1353,3 +1353,9 @@
 - Before every bounded GPT recovery handoff, ZeroTap now attempts a fresh screen capture and obtains current visible controls. If the second capture also fails, both the original failure observation and latest capture error are sent to GPT; controls are marked unavailable rather than guessed.
 - A newly detected safety-protected screen during this refresh remains a hard stop. No action is dispatched by the recovery coordinator; GPT receives the refreshed evidence and may choose one independently validated next step.
 - Added regression coverage for missing screen evidence and the no-action-without-trustworthy-controls instruction. Fold 8 runtime remains unverified.
+
+
+## ZeroTap recovery re-observation target — 2026-12-22
+- Before GPT recovery, ZeroTap returns from ChatGPT to the last external user app when possible, waits for the foreground transition and then captures the fresh screen and controls. This avoids treating ChatGPT's own conversation screen as the failed app's state.
+- If the fresh capture fails, previous control labels are explicitly marked stale and non-actionable; GPT is told not to dispatch taps or coordinates from them.
+- Added regression coverage for stale controls in the recovery prompt. Latest exact-head CI remains pending.

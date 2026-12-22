@@ -178,6 +178,22 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun recoveryPromptMarksPriorControlsAsStaleWhenFreshCaptureFails() {
+        val prompt = buildGptDeviceRecoveryPrompt(
+            task = "Open Calculator",
+            phase = "post-action observation",
+            recoveryRound = 1,
+            failure = "The fresh screen capture failed.",
+            previousActionResult = "Launch request accepted but not verified.",
+            latestScreenObservation = "SCREEN_OBSERVATION_ERROR: accessibility root missing",
+            latestVisibleControls = "Previously observed Calculator icon bounds (stale; not safe to dispatch)"
+        )
+        assertTrue(prompt.contains("SCREEN_OBSERVATION_ERROR: accessibility root missing"))
+        assertTrue(prompt.contains("Previously observed Calculator icon bounds"))
+        assertTrue(prompt.contains("do not issue a tap/type/swipe action"))
+    }
+
+    @Test
     fun gptRecoveryPromptIncludesExplicitNoActionOnMissingEvidenceRule() {
         val prompt = buildGptDeviceRecoveryPrompt(
             task = "Open Calculator",

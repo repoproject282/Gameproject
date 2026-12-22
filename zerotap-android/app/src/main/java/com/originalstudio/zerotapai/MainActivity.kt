@@ -2338,58 +2338,70 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         status.text = "Refreshing evidence for GPT recovery • $gptGodotRecoveryRound/$MAX_GPT_DEVICE_RECOVERY_ROUNDS"
         output.text = "ZeroTap is capturing the screen and visible controls again so GPT can diagnose the failure from current evidence."
         logZeroTapActivity("Refreshing evidence before GPT recovery: $phase (round $gptGodotRecoveryRound)")
-        service.captureCurrentScreenDescription(
-            preferAccessibilityFastPath = tree == Uri.EMPTY
-        ) { refreshedScreen ->
-            if (!autonomousInProgress) return@captureCurrentScreenDescription
-            val captureError = isScreenObservationError(refreshedScreen)
-            val recoveryScreen = when {
-                !captureError -> refreshedScreen
-                screenObservation.isNotBlank() ->
-                    screenObservation + "\n\nSECOND OBSERVATION ATTEMPT ALSO FAILED:\n" +
-                        refreshedScreen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim()
-                else -> refreshedScreen
-            }
-            val controls = if (captureError) {
-                visibleControls.ifBlank { "No interactive controls could be verified because screen capture failed." }
-            } else {
-                service.describeInteractiveControls().let { current ->
-                    if (current.startsWith("SAFETY_BLOCKED:")) {
-                        finishGptGodotTask(
-                            "The latest screen is protected by ZeroTap's safety policy. No further action was attempted."
-                        )
-                        return@captureCurrentScreenDescription
+        // GPT has usually become the foreground app after replying. Return to the
+        // original user app before taking evidence for the recovery decision.
+        val returnedToObservedApp = service.returnToLastExternalApp()
+        mainHandler.postDelayed({
+            if (!autonomousInProgress) return@postDelayed
+            service.captureCurrentScreenDescription(
+                preferAccessibilityFastPath = tree == Uri.EMPTY
+            ) { refreshedScreen ->
+                if (!autonomousInProgress) return@captureCurrentScreenDescription
+                val captureError = isScreenObservationError(refreshedScreen)
+                val recoveryScreen = when {
+                    !captureError -> refreshedScreen
+                    screenObservation.isNotBlank() ->
+                        screenObservation + "\n\nSECOND OBSERVATION ATTEMPT ALSO FAILED:\n" +
+                            refreshedScreen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim()
+                    else -> refreshedScreen
+                }
+                val controls = if (captureError) {
+                    buildString {
+                        append("No controls are verified in the latest screen capture. Do not act on stale labels or coordinates.")
+                        if (visibleControls.isNotBlank()) {
+                            append("\nPREVIOUSLY OBSERVED CONTROLS (stale; not safe to dispatch):\n")
+                            append(visibleControls.take(6000))
+                        }
                     }
-                    current
+                } else {
+                    service.describeInteractiveControls().let { current ->
+                        if (current.startsWith("SAFETY_BLOCKED:")) {
+                            finishGptGodotTask(
+                                "The latest screen is protected by ZeroTap's safety policy. No further action was attempted."
+                            )
+                            return@captureCurrentScreenDescription
+                        }
+                        current
+                    }
+                }
+                val recoveryPrompt = buildGptDeviceRecoveryPrompt(
+                    task = autonomousTask,
+                    phase = phase,
+                    recoveryRound = gptGodotRecoveryRound,
+                    failure = failure,
+                    previousActionResult = previousActionResult,
+                    latestScreenObservation = recoveryScreen,
+                    latestVisibleControls = controls
+                )
+                val recoveryCallback: (String) -> Unit = { recoveryReply ->
+                    handleGptGodotReply(
+                        recoveryReply, tree,
+                        "GPT-guided recovery $gptGodotRecoveryRound after $phase"
+                    )
+                }
+                if (gptGodotConversationEstablished) {
+                    service.delegateToChatGpt(recoveryPrompt, onComplete = recoveryCallback)
+                } else {
+                    // A failed first handoff has not established the task's dedicated thread.
+                    // Retry through the fresh-chat guard; never append this task to an old chat.
+                    service.delegateToChatGpt(
+                        recoveryPrompt,
+                        startNewConversation = true,
+                        onComplete = recoveryCallback
+                    )
                 }
             }
-            val recoveryPrompt = buildGptDeviceRecoveryPrompt(
-                task = autonomousTask,
-                phase = phase,
-                recoveryRound = gptGodotRecoveryRound,
-                failure = failure,
-                previousActionResult = previousActionResult,
-                latestScreenObservation = recoveryScreen,
-                latestVisibleControls = controls
-            )
-            val recoveryCallback: (String) -> Unit = { recoveryReply ->
-                handleGptGodotReply(
-                    recoveryReply, tree,
-                    "GPT-guided recovery $gptGodotRecoveryRound after $phase"
-                )
-            }
-            if (gptGodotConversationEstablished) {
-                service.delegateToChatGpt(recoveryPrompt, onComplete = recoveryCallback)
-            } else {
-                // A failed first handoff has not established the task's dedicated thread.
-                // Retry through the fresh-chat guard; never append this task to an old chat.
-                service.delegateToChatGpt(
-                    recoveryPrompt,
-                    startNewConversation = true,
-                    onComplete = recoveryCallback
-                )
-            }
-        }
+        }, if (returnedToObservedApp) 1000L else 250L)
     }
 
     private fun handleGptGodotReply(reply: String, tree: Uri, phase: String) {
