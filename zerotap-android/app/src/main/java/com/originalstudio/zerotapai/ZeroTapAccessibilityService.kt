@@ -170,7 +170,8 @@ internal fun isVerifiedBlankChatGptConversation(
     visibleLines: Collection<String>,
     composerText: String?,
     composerIdentity: String?,
-    composerAvailable: Boolean
+    composerAvailable: Boolean,
+    allowImageAttachmentMetadata: Boolean = false
 ): Boolean {
     if (!composerAvailable || !composerText.isNullOrBlank()) return false
     fun normalise(value: String?): String =
@@ -184,8 +185,6 @@ internal fun isVerifiedBlankChatGptConversation(
         "message chatgpt", "where should we begin", "what are you working on",
         "start a new chat"
     )
-    if (lines.none { line -> welcomePhrases.any(line::contains) }) return false
-    // Any unrecognised visible text could be prior conversation content.
     val knownChrome = setOf(
         "chatgpt", "new chat", "new conversation", "search", "explore gpts",
         "gpts", "library", "settings", "upgrade plan", "temporary chat",
@@ -198,10 +197,22 @@ internal fun isVerifiedBlankChatGptConversation(
         "get advice", "analyze data", "analyse data", "study and learn",
         "write anything", "research"
     )
+    val knownImageMetadata = setOf(
+        "image", "images", "photo", "photos", "picture", "pictures",
+        "image preview", "photo preview", "remove image", "remove photo",
+        "1 image", "1 photo", "attached image", "attached photo"
+    )
+    val hasWelcome = lines.any { line ->
+        welcomePhrases.any(line::contains) ||
+            (allowImageAttachmentMetadata && line in setOf("new chat", "new conversation"))
+    }
+    if (!hasWelcome) return false
+    // Any unrecognised visible text could be prior conversation content.
     return lines.all { line ->
         line in knownChrome || line in knownSuggestions ||
             welcomePhrases.any(line::contains) ||
-            Regex("^(good morning|good afternoon|good evening|hello|hi)(?: .*)?$").matches(line)
+            Regex("^(good morning|good afternoon|good evening|hello|hi)(?: .*)?$").matches(line) ||
+            (allowImageAttachmentMetadata && line in knownImageMetadata)
     }
 }
 
@@ -1497,13 +1508,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (startNewConversation) {
                 // MainActivity already captured and supplied the fresh app observation.
                 // Do not reopen the previous target or append a new task to an old GPT thread.
-                val openSeparateConversation = startNewConversation && screenshotJpeg == null
                 if (startNewConversation && screenshotJpeg != null) {
-                    postActivity("Keeping the ChatGPT image-share composer open so its screenshot attachment is not discarded by a second New chat action.")
+                    postActivity("Keeping the ChatGPT image-share composer; verifying its fresh blank conversation without clicking New chat or discarding the attachment.")
                 }
                 startAssistantTask(
                     appLabel, prompt, onComplete, generation, screenshotJpeg,
-                    startNewConversation = openSeparateConversation
+                    startNewConversation = startNewConversation
                 )
                 return@post
             }
@@ -1691,7 +1701,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     chatGptReplyPromptAnchor = promptBoundary.anchor
                     chatGptReplyPromptStartAnchor = promptBoundary.startAnchor
                     if (startNewConversation) {
-                        prepareNewChatGptConversation(0, generation)
+                        prepareNewChatGptConversation(
+                            attempt = 0,
+                            generation = generation,
+                            allowNewChatButton = !chatGptImageHandoffPending
+                        )
                     } else {
                         enterChatGptPrompt(0, generation)
                     }
@@ -2204,7 +2218,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun prepareNewChatGptConversation(attempt: Int, generation: Long) {
+    private fun prepareNewChatGptConversation(
+        attempt: Int,
+        generation: Long,
+        allowNewChatButton: Boolean = true
+    ) {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
         val root = chatGptRoot()
         if (root == null) {
@@ -2214,7 +2232,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     generation
                 )
             } else {
-                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation) }, 650)
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, 650)
             }
             return
         }
@@ -2238,7 +2256,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 visibleLines = collectChatGptLines(root),
                 composerText = composerText,
                 composerIdentity = identity,
-                composerAvailable = composer.isEnabled && composer.isVisibleToUser
+                composerAvailable = composer.isEnabled && composer.isVisibleToUser,
+                allowImageAttachmentMetadata = chatGptImageHandoffPending
             )
             composer.recycle()
             return verified
@@ -2249,17 +2268,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             enterChatGptPrompt(0, generation)
             return
         }
-        val newChat = if (chatGptNewChatClicked) null
+        val newChat = if (chatGptNewChatClicked || !allowNewChatButton) null
             else findChatGptControlNode(root, ::isChatGptNewConversationControl)
         root.recycle()
-        if (chatGptNewChatClicked) {
+        if (chatGptNewChatClicked || !allowNewChatButton) {
             if (attempt >= 20) {
                 finishChatGptTask(
-                    "ZEROTAP_ERROR: ChatGPT's New chat selection did not produce a verifiable blank conversation. The existing thread was not reused and no task prompt was submitted.",
+                    if (chatGptNewChatClicked) {
+                        "ZEROTAP_ERROR: ChatGPT's New chat selection did not produce a verifiable blank conversation. The existing thread was not reused and no task prompt was submitted."
+                    } else {
+                        "ZEROTAP_ERROR: ChatGPT's image-share screen did not expose a verifiable blank conversation. ZeroTap left the composer untouched and did not submit into an existing thread."
+                    },
                     generation
                 )
             } else {
-                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation) }, 650)
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, 650)
             }
             return
         }
@@ -2270,7 +2293,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     generation
                 )
             } else {
-                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation) }, 650)
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, 650)
             }
             return
         }
@@ -2286,15 +2309,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     generation
                 )
             } else {
-                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation) }, 700)
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, 700)
             }
             return
         }
         chatGptNewChatClicked = true
-        postActivity("Selected ChatGPT's explicit New chat control; waiting for positive proof of a blank conversation before sending.")
+        postActivity(
+            if (allowNewChatButton) {
+                "Selected ChatGPT's explicit New chat control; waiting for positive proof of a blank conversation before sending."
+            } else {
+                "Waiting for the image-share intent to expose a fresh blank ChatGPT composer; no prompt will be submitted to an existing thread."
+            }
+        )
         mainHandler.postDelayed({
             if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return@postDelayed
-            prepareNewChatGptConversation(attempt + 1, generation)
+            prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton)
         }, 700)
     }
 

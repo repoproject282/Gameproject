@@ -112,6 +112,27 @@ class ZeroTapSmokeTest {
     fun chatGptBlankConversationRequiresEmptyComposerAndRecognisedFreshScreen() {
         val welcomeScreen = listOf("ChatGPT", "What can I help with?", "Create an image", "Summarize text", "New chat")
         assertTrue(isVerifiedBlankChatGptConversation(welcomeScreen, "", "Message ChatGPT android:id/message", true))
+        assertTrue(
+            "A share sheet may expose a known attached-image chip on a verified fresh chat",
+            isVerifiedBlankChatGptConversation(
+                listOf("ChatGPT", "New chat", "1 image", "Remove image", "Add photos and files"),
+                "", "Message ChatGPT", true, allowImageAttachmentMetadata = true
+            )
+        )
+        assertFalse(
+            "Image metadata must not allow a previous conversation to pass the fresh-chat guard",
+            isVerifiedBlankChatGptConversation(
+                listOf("ChatGPT", "New chat", "1 image", "Earlier message from this chat"),
+                "", "Message ChatGPT", true, allowImageAttachmentMetadata = true
+            )
+        )
+        assertFalse(
+            "Image share metadata alone cannot prove a new thread without the explicit opt-in",
+            isVerifiedBlankChatGptConversation(
+                listOf("ChatGPT", "New chat", "1 image"),
+                "", "Message ChatGPT", true
+            )
+        )
         assertFalse(
             "A previous user or assistant message means this is not a blank conversation",
             isVerifiedBlankChatGptConversation(welcomeScreen + "Earlier conversation: help me plan a trip", "", "Message ChatGPT", true)

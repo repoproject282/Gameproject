@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 569983d787c2f091025149d42af8a7361a8a6f85
+- Memory checkpoint base SHA: 02e20f25d6a77b3f17c30044c534caca9fe45079
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1334,3 +1334,10 @@
 - GPT action payload problems that can be safely corrected now return to the GPT recovery prompt: malformed JSON, unsupported action type, unavailable foreground identity, malformed control labels, empty/oversized text payloads, invalid swipe coordinates and ungrounded Blender tap coordinates.
 - Restricted purchase/payment labels remain hard stops. Password/PIN/verification-code/secret-sensitive failures, recursive ZeroTap control actions and missing accessibility service remain non-recoverable.
 - The GPT recovery counter remains capped at MAX_GPT_DEVICE_RECOVERY_ROUNDS for each task. No malformed action is executed or treated as successful. Exact-head CI and physical-device verification remain pending.
+
+
+## ZeroTap screenshot-share fresh-chat isolation — 2026-12-22
+- Blender screenshot-share handoff now also uses the positive blank-new-chat verifier before submitting the task prompt. It no longer bypasses the new-chat guard simply to preserve the attachment.
+- When the image-share intent is active, ZeroTap does not click the New chat button (which could discard the pending image). It waits for a verifiable fresh composer and accepts only explicitly recognised image-attachment metadata alongside the known welcome/new-chat UI. It never accepts arbitrary attachment names or any unrecognised conversation text.
+- If the share UI cannot prove a blank fresh thread within the bounded wait, ZeroTap stops without sending the task prompt; an existing conversation is left untouched.
+- Added tests for accepted known image metadata, rejected old-thread content, and rejected metadata without explicit opt-in. Fold 8 image-share behaviour remains unverified on-device.
