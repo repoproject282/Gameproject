@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 71d013b6b343956e9d2eb39b905fa329b87e6266
+- Memory checkpoint base SHA: `b42cf2f31467cb64761a2b54b62db97683918c9c`.
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1368,3 +1368,9 @@
 - The accessibility activity-history ring buffer grows from 60 to 1,000 entries, giving the periodic diagnostics collector a substantially larger window to capture rapid sequences of ZeroTap actions, status changes, retries and recovery events.
 - Existing redaction, local-only JSONL storage, bounded rolling log size, GPT-first task planning and safety guards are preserved. No purchase/payment actions or secret-entry permissions are introduced.
 - Exact-head Android build, instrumentation/emulator tests and physical Galaxy Z Fold 8 verification are pending for this source change.
+
+
+## ZeroTap memory-audit checkpoint alignment — 2026-12-22
+- Memory checkpoint base SHA: `b42cf2f31467cb64761a2b54b62db97683918c9c`.
+- Updated the first canonical memory checkpoint marker to match the immediate parent of this follow-up commit. The preceding ZeroTap diagnostics implementation commit remains `b42cf2f31467cb64761a2b54b62db97683918c9c`; its new diagnostic-history entry and all previous project notes remain preserved.
+- This change only repairs checkpoint continuity metadata; it does not alter application source, task behaviour, GPT-first routing, safety policy or diagnostic implementation.
