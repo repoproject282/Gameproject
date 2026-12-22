@@ -225,6 +225,60 @@ extends Node
     }
 
     @Test
+    fun explicitlySelectedNewChatCanUseTitleOnlyEmptyHomeScreen() {
+        assertTrue(
+            chatGptBlankConversationBlockReason(
+                visibleLines = listOf("New chat", "ChatGPT", "Attach files", "Settings"),
+                composerText = "",
+                composerIdentity = "",
+                composerAvailable = true,
+                allowExplicitNewChatTitle = true
+            ).isBlank()
+        )
+        assertTrue(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = listOf("New conversation", "ChatGPT", "Voice"),
+                composerText = null,
+                composerIdentity = "android.widget.EditText",
+                composerAvailable = true,
+                allowExplicitNewChatTitle = true
+            )
+        )
+    }
+
+    @Test
+    fun titleOnlyNewChatStillRejectsVisibleConversationTextOrDrafts() {
+        val labels = listOf("New chat", "ChatGPT", "Attach files", "Settings")
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = labels + "A previous assistant answer",
+                composerText = "",
+                composerIdentity = "message composer",
+                composerAvailable = true,
+                allowExplicitNewChatTitle = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = labels,
+                composerText = "unfinished draft",
+                composerIdentity = "message composer",
+                composerAvailable = true,
+                allowExplicitNewChatTitle = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = labels,
+                composerText = "",
+                composerIdentity = "Search chats",
+                composerAvailable = true,
+                allowExplicitNewChatTitle = true
+            )
+        )
+    }
+
+    @Test
     fun chatGptFreshChatAndCollapsedPromptControlsAreRecognisedPrecisely() {
         assertTrue(isChatGptNewConversationControl("New chat", null, null))
         assertTrue(isChatGptNewConversationControl(null, "New chat button", null))

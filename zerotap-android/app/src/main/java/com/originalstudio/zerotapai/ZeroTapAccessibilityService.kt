@@ -166,24 +166,34 @@ private fun textAfterNonWhitespaceCharacters(value: String, characterCount: Int)
 private fun normaliseChatGptAnchor(value: String): String =
     value.filterNot { it.isWhitespace() }.lowercase()
 
-internal fun isVerifiedBlankChatGptConversation(
+internal fun chatGptBlankConversationBlockReason(
     visibleLines: Collection<String>,
     composerText: String?,
     composerIdentity: String?,
     composerAvailable: Boolean,
-    allowImageAttachmentMetadata: Boolean = false
-): Boolean {
-    if (!composerAvailable || !composerText.isNullOrBlank()) return false
+    allowImageAttachmentMetadata: Boolean = false,
+    allowExplicitNewChatTitle: Boolean = false
+): String {
+    if (!composerAvailable) return "ChatGPT did not expose an enabled, visible editable composer."
+    if (!composerText.isNullOrBlank()) return "The composer is not empty (${composerText.length} characters); no prompt was sent."
+
     fun normalise(value: String?): String =
         value.orEmpty().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
     val identity = normalise(composerIdentity)
-    if (identity.isBlank() || identity.contains("search") || identity.contains("rename")) return false
-    if (listOf("message", "ask anything", "chatgpt", "prompt").none(identity::contains)) return false
+    if (identity.contains("search") || identity.contains("rename")) {
+        return "The editable field looks like search or rename, not the message composer."
+    }
+    val hasComposerIdentity = listOf("message", "ask anything", "chatgpt", "prompt").any(identity::contains)
+    if (!hasComposerIdentity && !allowExplicitNewChatTitle) {
+        return "The editable field has no recognised message-composer label."
+    }
+
     val lines = visibleLines.map(::normalise).filter { it.isNotBlank() }
     val welcomePhrases = listOf(
         "what can i help with", "how can i help", "ask anything",
         "message chatgpt", "where should we begin", "what are you working on",
-        "start a new chat"
+        "start a new chat", "what s on your mind", "what is on your mind",
+        "what would you like to do", "start a conversation"
     )
     val knownChrome = setOf(
         "chatgpt", "new chat", "new conversation", "search", "explore gpts",
@@ -202,19 +212,44 @@ internal fun isVerifiedBlankChatGptConversation(
         "image preview", "photo preview", "remove image", "remove photo",
         "1 image", "1 photo", "attached image", "attached photo"
     )
-    val hasWelcome = lines.any { line ->
-        welcomePhrases.any(line::contains) ||
-            (allowImageAttachmentMetadata && line in setOf("new chat", "new conversation"))
+    val hasExplicitNewChatTitle = allowExplicitNewChatTitle &&
+        lines.any { it == "new chat" || it == "new conversation" }
+    val hasWelcome = lines.any { line -> welcomePhrases.any(line::contains) } ||
+        (allowImageAttachmentMetadata && lines.any { it in setOf("new chat", "new conversation") }) ||
+        hasExplicitNewChatTitle
+    if (!hasWelcome) {
+        return "No recognised new-chat welcome or title was exposed by ChatGPT."
     }
-    if (!hasWelcome) return false
-    // Any unrecognised visible text could be prior conversation content.
-    return lines.all { line ->
-        line in knownChrome || line in knownSuggestions ||
-            welcomePhrases.any(line::contains) ||
-            Regex("^(good morning|good afternoon|good evening|hello|hi)(?: .*)?$").matches(line) ||
-            (allowImageAttachmentMetadata && line in knownImageMetadata)
+
+    // The explicit New chat selection permits ChatGPT's current title-only empty
+    // home screen, but any unexplained visible text still blocks submission.
+    val unrecognisedCount = lines.count { line ->
+        line !in knownChrome && line !in knownSuggestions &&
+            !welcomePhrases.any(line::contains) &&
+            !Regex("^(good morning|good afternoon|good evening|hello|hi)(?: .*)?$").matches(line) &&
+            !(allowImageAttachmentMetadata && line in knownImageMetadata)
     }
+    if (unrecognisedCount > 0) {
+        return "ChatGPT still exposes $unrecognisedCount unrecognised text item(s); this could be existing conversation content."
+    }
+    return ""
 }
+
+internal fun isVerifiedBlankChatGptConversation(
+    visibleLines: Collection<String>,
+    composerText: String?,
+    composerIdentity: String?,
+    composerAvailable: Boolean,
+    allowImageAttachmentMetadata: Boolean = false,
+    allowExplicitNewChatTitle: Boolean = false
+): Boolean = chatGptBlankConversationBlockReason(
+    visibleLines = visibleLines,
+    composerText = composerText,
+    composerIdentity = composerIdentity,
+    composerAvailable = composerAvailable,
+    allowImageAttachmentMetadata = allowImageAttachmentMetadata,
+    allowExplicitNewChatTitle = allowExplicitNewChatTitle
+).isBlank()
 
 internal fun isChatGptNewConversationControl(
     text: String?,
@@ -2248,22 +2283,26 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
         fun verifiedBlankComposer(): Boolean {
-            val composer = findEditableNode(root, assistantMessageSubmission = true) ?: return false
-            val composerText = composer.text?.toString()
+            val composer = findEditableNode(root, assistantMessageSubmission = true)
+            val composerText = composer?.text?.toString()
             val identity = listOf(
-                composer.hintText?.toString().orEmpty(),
-                composer.contentDescription?.toString().orEmpty(),
-                composer.viewIdResourceName.orEmpty()
+                composer?.hintText?.toString().orEmpty(),
+                composer?.contentDescription?.toString().orEmpty(),
+                composer?.viewIdResourceName.orEmpty()
             ).joinToString(" ")
-            val verified = isVerifiedBlankChatGptConversation(
+            val blockReason = chatGptBlankConversationBlockReason(
                 visibleLines = collectChatGptLines(root),
                 composerText = composerText,
                 composerIdentity = identity,
-                composerAvailable = composer.isEnabled && composer.isVisibleToUser,
-                allowImageAttachmentMetadata = chatGptImageHandoffPending
+                composerAvailable = composer?.let { it.isEnabled && it.isVisibleToUser } == true,
+                allowImageAttachmentMetadata = chatGptImageHandoffPending,
+                allowExplicitNewChatTitle = chatGptNewChatClicked
             )
-            composer.recycle()
-            return verified
+            composer?.recycle()
+            if (blockReason.isNotBlank() && attempt in setOf(0, 1, 5, 10, 15)) {
+                postActivity("ChatGPT blank-chat verification blocked: " + blockReason.take(180))
+            }
+            return blockReason.isBlank()
         }
         if (verifiedBlankComposer()) {
             root.recycle()
