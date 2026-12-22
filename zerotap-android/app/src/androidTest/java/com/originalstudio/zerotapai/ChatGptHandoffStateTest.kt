@@ -127,15 +127,13 @@ extends Node
     }
 
     @Test
-    fun submissionRequiresComposerToClearOrGeneratingStateWithoutVisibleDraft() {
-        assertFalse(chatGptSubmissionConfirmed(true, "read city_map.tscn", generating = false))
-        assertFalse(chatGptSubmissionConfirmed(false, "", generating = false))
-        assertTrue(chatGptSubmissionConfirmed(true, "", generating = false))
-        assertTrue(chatGptSubmissionConfirmed(false, "", generating = true))
-        assertFalse(
-            "A visible draft must not be accepted as sent, even if a generation label is present",
-            chatGptSubmissionConfirmed(true, "draft still visible", generating = true)
-        )
+    fun submissionRequiresVisibleTaskMessageAndClearedComposerOrGeneration() {
+        assertFalse(chatGptSubmissionConfirmed(true, "", generating = false, userMessageVisible = false))
+        assertFalse(chatGptSubmissionConfirmed(false, "", generating = true, userMessageVisible = false))
+        assertFalse(chatGptSubmissionConfirmed(true, "read city_map.tscn", generating = false, userMessageVisible = true))
+        assertFalse(chatGptSubmissionConfirmed(true, "draft still visible", generating = true, userMessageVisible = true))
+        assertTrue(chatGptSubmissionConfirmed(true, "", generating = false, userMessageVisible = true))
+        assertTrue(chatGptSubmissionConfirmed(false, "", generating = true, userMessageVisible = true))
     }
 
     @Test

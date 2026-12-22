@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: c4fcc08ee0fff4937524527a9f469c9a309af5ab
+- Memory checkpoint base SHA: 24f26ec23ddd394567f50e34521b912eaafd6267
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1615,3 +1615,12 @@
 - Added instrumentation coverage for mismatched, missing and matching foreground packages plus non-launch report compatibility. The reply-capture architecture findings remain: live accessibility-tree isolation and full scroll-page merge need more direct fixtures and physical-device evidence.
 - This is a source hardening change; it does not yet prove the ChatGPT Android handoff works on the Fold 8. The latest 0.2.6 APK workflow must be rerun and the on-device diagnostic checked after installing its passing ARM64 artifact.
 - Development only; main untouched. No device settings, app data, purchases, payment actions, secrets or Godot project files changed.
+
+## ZeroTap handoff submission proof hardening — 2026-12-22
+- Memory checkpoint base SHA: 24f26ec23ddd394567f50e34521b912eaafd6267
+- ChatGPT send-action acceptance is now separate from message receipt: a successful Android click/IME dispatch sets only the action-accepted state, not submission completion.
+- Submission confirmation now requires the unique per-handoff task-start marker to be present in non-editable visible ChatGPT content, together with an empty composer or an active generation state. A cleared composer alone is insufficient.
+- The ChatGPT accessibility text collector now excludes non-visible nodes from its content snapshot while still traversing children; editable composer content remains excluded from assistant/user-message parsing.
+- Instrumentation tests cover empty composer without a posted task marker, generation without a marker, visible marker with an uncleared draft, and valid posted-message confirmation.
+- This change improves the handoff proof but does not yet establish reliable assistant-message isolation or full-reply page merging. Fold 8 verification is still required after installing the passing ARM64 APK.
+- Development only; main untouched. No settings, app data, purchases, payment actions, secrets or Godot project files changed.

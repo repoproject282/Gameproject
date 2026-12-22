@@ -346,13 +346,14 @@ internal fun shouldExpandChatGptPrompt(
     expansionAttempts: Int
 ): Boolean = promptStartVisible && !promptEndVisible && expandControlVisible && expansionAttempts < 2
 
-/** A click is not proof of submission: require a cleared composer or visible generation. */
+/** A send gesture is not proof: the unique task marker must be visible outside the composer. */
 internal fun chatGptSubmissionConfirmed(
     composerFound: Boolean,
     composerText: String,
-    generating: Boolean
-): Boolean =
-    (composerFound && composerText.isBlank()) || (!composerFound && generating)
+    generating: Boolean,
+    userMessageVisible: Boolean
+): Boolean = userMessageVisible &&
+    ((composerFound && composerText.isBlank()) || (!composerFound && generating))
 
 /**
  * A short visible assistant fragment can be the first viewport of a longer
@@ -636,6 +637,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptAwaitingSubmission = false
     private var chatGptSubmissionChecks = 0
     private var chatGptSendAttempts = 0
+    private var chatGptSendActionAccepted = false
+    private var chatGptUserMessageVisible = false
+    private var chatGptSubmissionVerified = false
     private var chatGptImageHandoffPending = false
     private var chatGptImageTextFallbackUsed = false
     private var chatGptImageNotAttached = false
@@ -1728,6 +1732,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptAwaitingSubmission = false
         chatGptSubmissionChecks = 0
         chatGptSendAttempts = 0
+        chatGptSendActionAccepted = false
+        chatGptUserMessageVisible = false
+        chatGptSubmissionVerified = false
         chatGptReplyPages.clear()
         chatGptReplyScrollAttempts = 0
         chatGptReplyReading = false
@@ -2169,8 +2176,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             // Exclude the entire editable subtree: its text and descriptions are
             // composer data, never assistant output or a reply-boundary source.
             if (node.isEditable) return
-            node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
-            node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            if (node.isVisibleToUser) {
+                node.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+                node.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { lines.add(it) }
+            }
             for (index in 0 until node.childCount) {
                 val child = node.getChild(index) ?: continue
                 collect(child)
@@ -2795,6 +2804,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
+        chatGptSendActionAccepted = true
+        postActivity("ChatGPT Send action accepted by Android; waiting for visible message receipt.")
         chatGptStartedAt = System.currentTimeMillis()
         chatGptAwaitingSubmission = true
         chatGptSubmissionChecks = 0
@@ -2829,10 +2840,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     line.trim().equals("cancel response", true)
             }
             val composer = findEditableNode(root, assistantMessageSubmission = true)
+            val composerFound = composer != null
             val composerText = composer?.text?.toString().orEmpty()
             composer?.recycle()
             val promptStartVisible = chatGptPromptIsVisible(lines.toList(), chatGptReplyPromptStartAnchor)
             val promptEndVisible = chatGptPromptIsVisible(lines.toList(), chatGptReplyPromptAnchor)
+            // collectChatGptLines excludes the editable subtree, so this unique marker
+            // can only confirm the posted message, not text still sitting in the composer.
+            chatGptUserMessageVisible = promptStartVisible && composerText.isBlank()
             val expandControlVisible = lines.any { line ->
                 isChatGptExpandPromptControl(line, null, null)
             }
@@ -2894,7 +2909,15 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
 
             if (chatGptAwaitingSubmission) {
-                if (chatGptSubmissionConfirmed(composer != null, composerText, generating)) {
+                if (chatGptSubmissionConfirmed(
+                        composerFound,
+                        composerText,
+                        generating,
+                        chatGptUserMessageVisible
+                    )
+                ) {
+                    chatGptSubmissionVerified = true
+                    postActivity("ChatGPT's unique task-message marker is visible and the composer is clear or generation has begun; submission confirmed.")
                     chatGptAwaitingSubmission = false
                     chatGptStartedAt = System.currentTimeMillis()
                     chatGptLastSnapshot = ""
@@ -3183,6 +3206,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptAwaitingSubmission = false
         chatGptSubmissionChecks = 0
         chatGptSendAttempts = 0
+        chatGptSendActionAccepted = false
+        chatGptUserMessageVisible = false
+        chatGptSubmissionVerified = false
         chatGptReplyPages.clear()
         chatGptReplyScrollAttempts = 0
         chatGptReplyReading = false
