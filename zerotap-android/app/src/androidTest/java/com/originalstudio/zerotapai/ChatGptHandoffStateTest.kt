@@ -217,12 +217,21 @@ extends Node
     }
 
     @Test
-    fun accessibilityFastPathSkipsOnlyWhenUsefulTextOrControlsAreAvailableOutsideVisualWorkspaces() {
+    fun accessibilityFastPathYieldsToLoadedLocalVisionEvenWhenTextAndControlsExist() {
         assertTrue(shouldUseAccessibilityFastPath(true, false, true, false))
         assertTrue(shouldUseAccessibilityFastPath(true, false, false, true))
         assertFalse(shouldUseAccessibilityFastPath(false, false, true, true))
         assertFalse(shouldUseAccessibilityFastPath(true, true, true, true))
         assertFalse(shouldUseAccessibilityFastPath(true, false, false, false))
+        assertFalse(
+            shouldUseAccessibilityFastPath(
+                preferred = true,
+                visualWorkspace = false,
+                hasUsefulText = true,
+                hasUsefulControls = true,
+                hasLocalVisionModel = true
+            )
+        )
     }
 
     @Test
@@ -251,6 +260,38 @@ extends Node
                 visibleLines = listOf("New conversation", "ChatGPT", "Voice"),
                 composerText = null,
                 composerIdentity = "android.widget.EditText",
+                composerAvailable = true,
+                allowExplicitNewChatTitle = true
+            )
+        )
+    }
+
+    @Test
+    fun selectedNewChatRecognisesTheCurrentTwoCardWelcomeScreen() {
+        val welcome = listOf("ChatGPT", "Create an image", "Write or edit")
+        assertTrue(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome,
+                composerText = "",
+                composerIdentity = "Ask ChatGPT",
+                composerAvailable = true,
+                allowExplicitNewChatTitle = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = listOf("ChatGPT", "Create an image"),
+                composerText = "",
+                composerIdentity = "Ask ChatGPT",
+                composerAvailable = true,
+                allowExplicitNewChatTitle = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome + "Previous assistant response",
+                composerText = "",
+                composerIdentity = "Ask ChatGPT",
                 composerAvailable = true,
                 allowExplicitNewChatTitle = true
             )

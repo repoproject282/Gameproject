@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 8f5fcf2c2e4cdd188b9dbd1de2795a1a6ddabf32
+- Memory checkpoint base SHA: 92778c48c685ca85fda15922c1638ad092861651
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1476,3 +1476,12 @@
 - Added instrumentation coverage for active ChatGPT window priority and the bounded retry cutoff. Existing fail-closed rules remain: no prompt submission until the composer is positively verified empty and visible conversation text is recognised; no Send action is attempted before that.
 - Changes are limited to the ChatGPT accessibility service, its Android instrumentation tests, and this memory checkpoint. Development branch only; main remains untouched. CI and a fresh physical Fold 8 run are required before claiming a successful app handoff.
 - No user-data deletion, uninstall, settings change, purchase, secret entry, or project-file mutation occurred.
+
+
+## ZeroTap local visual-observation fallback and ChatGPT welcome-screen recognition — 2026-12-22
+- Memory checkpoint base SHA: 92778c48c685ca85fda15922c1638ad092861651
+- App-only screen observations now prefer the existing loaded on-device vision stack (VisionPsy2 first, then FastVLM Turbo, then Gemma) over the text-only accessibility shortcut. The screenshot stays local; its factual description is combined with the pre-captured accessibility text and controls and supplied to ChatGPT as observation context. Local models remain perception-only; ChatGPT remains the only task planner.
+- The accessibility fast path remains available when no local vision model is loaded, and visual-workspace handling is unchanged. Purchase/payment screens continue to fail closed; cancellation and one-action-per-GPT-turn safeguards remain unchanged.
+- The physical Fold 8 recording showed the current ChatGPT fresh-home UI with “Create an image” and “Write or edit” welcome cards plus an empty “Ask ChatGPT” composer. Following explicit New chat selection, the verifier now accepts two known welcome suggestion cards only when an enabled visible editable composer is empty. Unrecognised conversation text, drafts, and search/rename fields still block submission.
+- Added instrumentation tests for local-vision precedence and the exact two-card welcome layout, including rejection when only one card or unrecognised conversation text is exposed. Local vision never sends the prompt or chooses device actions.
+- Source change only; fresh exact-head ARM64 APK build, emulator tests, and a new physical Fold 8 retest are required before claiming completion. Main remains untouched; no purchases, secret entry, app-data clearing, or uninstall.

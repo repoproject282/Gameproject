@@ -89,8 +89,10 @@ internal fun shouldUseAccessibilityFastPath(
     preferred: Boolean,
     visualWorkspace: Boolean,
     hasUsefulText: Boolean,
-    hasUsefulControls: Boolean
-): Boolean = preferred && !visualWorkspace && (hasUsefulText || hasUsefulControls)
+    hasUsefulControls: Boolean,
+    hasLocalVisionModel: Boolean = false
+): Boolean = preferred && !visualWorkspace && !hasLocalVisionModel &&
+    (hasUsefulText || hasUsefulControls)
 
 internal fun shouldFailCollapsedPromptCapture(
     promptStartVisible: Boolean,
@@ -210,7 +212,7 @@ internal fun chatGptBlankConversationBlockReason(
         "more", "close sidebar", "open sidebar", "menu"
     )
     val knownSuggestions = setOf(
-        "create an image", "summarize text", "help me write", "make a plan",
+        "create an image", "summarize text", "help me write", "write or edit", "make a plan",
         "brainstorm", "learn something new", "code", "explore ideas",
         "get advice", "analyze data", "analyse data", "study and learn",
         "write anything", "research"
@@ -222,7 +224,10 @@ internal fun chatGptBlankConversationBlockReason(
     )
     val hasExplicitNewChatTitle = allowExplicitNewChatTitle &&
         lines.any { it == "new chat" || it == "new conversation" }
+    val hasWelcomeSuggestions = allowExplicitNewChatTitle &&
+        lines.count { it in knownSuggestions } >= 2
     val hasWelcome = lines.any { line -> welcomePhrases.any(line::contains) } ||
+        hasWelcomeSuggestions ||
         (allowImageAttachmentMetadata && lines.any { it in setOf("new chat", "new conversation") }) ||
         hasExplicitNewChatTitle
     if (!hasWelcome) {
@@ -3204,6 +3209,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val observedPackageName = Regex("(?m)^Package:\\s*([A-Za-z0-9._]+)\\s*$")
             .find(appContext)?.groupValues?.getOrNull(1)
         val observedBlenderScreen = isBlenderPackage(observedPackageName)
+        val model = LocalLanguageModel.active
+        val hasLocalVision = model != null || VisionPsy2Model.active != null || TurboVisionModel.active != null
+        var preferredPathVisibleText: String? = null
+        var preferredPathControls: String? = null
         if (preferAccessibilityFastPath && visionBusy) {
             onComplete("SCREEN_OBSERVATION_ERROR: Another local screen analysis is already running.")
             return
@@ -3211,6 +3220,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (preferAccessibilityFastPath) {
             val visibleText = readVisibleText()
             val controls = describeInteractiveControls()
+            preferredPathVisibleText = visibleText
+            preferredPathControls = controls
             if (visibleText.startsWith("SAFETY_BLOCKED:") || controls.startsWith("SAFETY_BLOCKED:")) {
                 onComplete("SCREEN_OBSERVATION_ERROR: A purchase or payment screen was detected. No screen content was returned.")
                 return
@@ -3227,7 +3238,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     preferred = true,
                     visualWorkspace = visualWorkspace,
                     hasUsefulText = hasUsefulText,
-                    hasUsefulControls = hasUsefulControls
+                    hasUsefulControls = hasUsefulControls,
+                    hasLocalVisionModel = hasLocalVision
                 )
             ) {
                 onComplete(includeAppScreenContext(appContext, buildString {
@@ -3239,8 +3251,6 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 return
             }
         }
-        val model = LocalLanguageModel.active
-        val hasLocalVision = model != null || VisionPsy2Model.active != null || TurboVisionModel.active != null
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             val visibleText = readVisibleText()
             val controls = describeInteractiveControls()
@@ -3445,7 +3455,29 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             } else if (observedBlenderScreen) {
                                 rememberPendingBlenderScreenshot(bytes, observedPackageName, screenshotGrounding)
                             }
-                            onComplete(includeAppScreenContext(appContext, description.take(12000)))
+                            val accessibilityText = preferredPathVisibleText.orEmpty()
+                            val accessibilityControls = preferredPathControls.orEmpty()
+                            if (accessibilityText.startsWith("SAFETY_BLOCKED:") ||
+                                accessibilityControls.startsWith("SAFETY_BLOCKED:")
+                            ) {
+                                clearPendingBlenderScreenshot()
+                                onComplete("SCREEN_OBSERVATION_ERROR: A purchase or payment screen was detected during screen analysis. No screen content was returned.")
+                            } else {
+                                val combinedDescription = buildString {
+                                    append("LOCAL_VISION_SCREEN_OBSERVATION (fresh screenshot captured and processed on-device; the screenshot itself was not sent to ChatGPT).\\n")
+                                    append("Vision model fallback order: VisionPsy2, FastVLM Turbo, then Gemma when available. These models provide descriptive evidence only; ChatGPT remains the only task planner.\\n\\n")
+                                    append(description.take(7000))
+                                    if (accessibilityText.isNotBlank()) {
+                                        append("\\n\\nSUPPLEMENTARY ACCESSIBILITY TEXT:\\n")
+                                        append(accessibilityText.take(2500))
+                                    }
+                                    if (accessibilityControls.isNotBlank()) {
+                                        append("\\n\\nSUPPLEMENTARY VISIBLE CONTROLS:\\n")
+                                        append(accessibilityControls.take(2000))
+                                    }
+                                }
+                                onComplete(includeAppScreenContext(appContext, combinedDescription.take(12000)))
+                            }
                         }
                     }
                 } catch (error: Exception) {
