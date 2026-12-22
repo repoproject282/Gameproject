@@ -643,10 +643,57 @@ extends Node
         assertTrue(prompt.contains("""{"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}"""))
         assertTrue(prompt.contains("""{"type":"go_back"}"""))
         assertTrue(prompt.contains("""{"type":"wait","milliseconds":1000}"""))
-        assertEquals(1, prompt.split("---DEVICE_ACTION---").size - 1)
-        assertEquals(1, prompt.split("---ENDDEVICE_ACTION---").size - 1)
+        assertTrue(prompt.contains("""{"type":"report","text":"only what the fresh observation proves"}"""))
+        assertTrue(prompt.contains("one standalone JSON object"))
+        assertFalse(prompt.contains("---DEVICE_ACTION---"))
+        assertFalse(prompt.contains("---ENDDEVICE_ACTION---"))
+        assertFalse(prompt.contains("---REPORT---"))
         assertFalse(prompt.contains("---READ:"))
         assertFalse(prompt.contains("---FILE:"))
+    }
+
+    @Test
+    fun appOnlyJsonResponseAcceptsOneActionAndIgnoresChatGptAdChromeAfterCopyControls() {
+        val payload = """{"type":"open_app","app":"Calculator"}"""
+        val captured = """
+            show less
+            $payload
+            Copy
+            Good response
+            Bad response
+            Read aloud
+            Share
+            More actions
+            This might also interest you.
+            ShopForward
+            Ad
+            Ad options
+            Casio HS8VA calculator
+        """.trimIndent()
+
+        assertEquals(AppOnlyGptResponse.DeviceAction(payload), extractAppOnlyGptResponse(captured))
+    }
+
+    @Test
+    fun appOnlyJsonResponseAcceptsOnlyAnExactEvidenceBasedReportObject() {
+        val report = """{"type":"report","text":"The requested screen is already visible."}"""
+        assertEquals(
+            AppOnlyGptResponse.Report("The requested screen is already visible."),
+            extractAppOnlyGptResponse(report)
+        )
+        assertNull(extractAppOnlyGptResponse("""{"type":"report","text":" "}"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"report","text":"done","extra":true}"""))
+    }
+
+    @Test
+    fun appOnlyJsonResponseRejectsProseIncompleteAndUnsupportedPayloads() {
+        assertNull(extractAppOnlyGptResponse("""Use this action: {"type":"open_app","app":"Calculator"}"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"open_app","app":"Calculator"} trailing prose"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"open_app","app":"Calculator"}{"type":"go_back"}"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"unknown_action","app":"Calculator"}"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"open_app"}"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"open_app","app":"Calculator"}""".dropLast(1)))
+        assertNull(extractAppOnlyGptResponse("""{"type":"go_back","app":"Calculator"}"""))
     }
 
     @Test

@@ -1580,3 +1580,13 @@
 - Incremented the ZeroTap Android app to versionCode 7 / versionName 0.2.5 so the simplified ChatGPT handoff smoke-test build can be installed as an in-place update over 0.2.4-dev without uninstalling or clearing app data. Package IDs, model storage and signing identity are unchanged.
 - This commit contains build metadata plus this checkpoint only; the handoff verifier and instrumentation changes are in parent commit d997c3dce9d6da4446e1adff4bd4cb78c7b0a585. Exact-head CI and physical Fold 8 testing remain required before claiming success.
 - Main untouched; no settings change, uninstall/data clear, purchase/payment action, credential entry, or Godot project modification occurred.
+
+
+## ZeroTap app-only JSON response protocol — 2026-12-22
+- Memory checkpoint base SHA: dd118dddda54c55f20f270414f002669a6f05d6b
+- The Fold 8 0.2.5-dev diagnostic confirms that the fresh ChatGPT welcome screen was verified, the composer was cleared, and a prompt send was attempted. ChatGPT's visible response was not captured as a complete supported action block; ZeroTap rejected it and dispatched no Android action. The remaining issue is reply formatting/capture, not local model availability.
+- Changed app-only GPT turns to use a single standalone JSON object for a device action or report instead of marker-wrapped DEVICE_ACTION/REPORT blocks. Project-file tasks retain their existing READ/FILE/REPORT marker protocol.
+- Added a strict app-only JSON parser: exactly one top-level object, exact allowed keys for each action type, required values, and a non-empty report. It accepts ChatGPT's known Copy/feedback controls and subsequent ad chrome only after the JSON object; arbitrary prose, multiple objects, incomplete JSON, unsupported action names or extra JSON keys are rejected.
+- Applied the JSON response contract consistently to initial app-only prompts, action-verification turns, app-only recovery/continuation prompts and format retries. Existing independent foreground validation, one-action-at-a-time dispatch, payment refusal, sensitive-text refusal, and fresh-observation verification remain authoritative.
+- Added instrumentation coverage for JSON action/report parsing, ad/UI suffix handling, malformed/ambiguous response rejection and the simplified retry prompt. This is a source change only; it does not prove the Android handoff fix until the exact-head workflow and a new physical Fold 8 run pass.
+- Development branch only. Main remains untouched. No phone settings or app data changes, no purchases/payment actions, no secret entry, and no Godot project-file changes.
