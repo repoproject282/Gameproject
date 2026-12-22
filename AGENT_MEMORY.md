@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: ac01d6757984a2a9185b2088dff619990a54af84
+- Memory checkpoint base SHA: a3469e73fac85ed85408d14803a1e3d2c47a14c8
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1440,3 +1440,11 @@
 - The current user should wait for the next exact-head run to pass and confirm `actions/cache/save` successfully creates the signing cache before installing its APK. The prior artifact is deliberately not promoted as the stable update baseline.
 - CI emulator tests do not execute the QVAC ARM64 runtime and cannot prove actual Galaxy Z Fold 8 compatibility. Physical installation, permission flow, QVAC runtime loading and GPT-guided Open Calculator task remain to be verified on the user's device. Never claim ZeroTap fully working before that test.
 - No main-branch changes, user phone changes, uninstall, user-data deletion, purchases or secret entry occurred.
+
+
+## ZeroTap signing shell correction — 2026-12-22
+- Memory checkpoint base SHA: a3469e73fac85ed85408d14803a1e3d2c47a14c8
+- The first explicit persistent-signing-key workflow attempt (run 51124182413) failed before Gradle because the keytool command was emitted with doubled backslashes at line endings; keytool displayed usage and exited 1. No APK was built by that run.
+- Replaced the multi-line keytool invocation with single-line commands for both key generation and verification, avoiding shell continuation ambiguity. Cache restore/save steps and the one-APK upload configuration are unchanged.
+- The next run must demonstrate: keystore created or restored, cache save succeeds with a cache entry, app builds, Standard emulator tests report 148/148 with zero failures, and exactly one ARM64 APK is uploaded after package/ABI verification.
+- No user action or phone change is needed until that exact-head run passes. The previous verified 148-test/one-artifact APK remains available but is not the selected update baseline because its ephemeral signing key was not saved.
