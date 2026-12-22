@@ -369,6 +369,7 @@ extends Node
     @Test
     fun chatGptOcrEvidenceHelpersCountDistinctLabelsAndRedactText() {
         assertEquals(2, countChatGptWelcomeSuggestionEvidence(listOf("Create an image or sticker", "Write or edit", "Create an image or sticker")))
+        assertTrue(hasChatGptWelcomeSuggestionEvidence(listOf("Create an image or sticker", "Write or edit")))
         assertEquals(1, countChatGptWelcomeSuggestionEvidence(listOf("Create an image or sticker", "Create an image or sticker")))
         assertFalse(hasChatGptWelcomeSuggestionEvidence(listOf("Create an image or sticker")))
         assertTrue(hasChatGptComposerIdentity("Ask ChatGPT"))
