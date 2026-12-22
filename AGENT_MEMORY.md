@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 067adb4571b49206123c708ceb7d47b76159ac6b
+- Memory checkpoint base SHA: 2a17efa4788b86244b49b6b72989449ff0bad7dd
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1523,3 +1523,12 @@
 - Added an instrumentation regression test for the pre-conversation recovery boundary. Existing blank-chat, empty-composer, old-thread and payment safety checks remain unchanged.
 - Confirmed primary physical test environment from the user's Software information screen: Samsung Galaxy Z Fold 8 (SM-F971B), Snapdragon 8 Elite Gen 5, One UI 9.0, Android 17 / API 37, build F971BXXU3AZJ8 (baseband F971BOXM3AZJ8), security patch 5 October 2026. Use this only as a compatibility/test target; it does not establish physical runtime behaviour.
 - Development branch only; main untouched. No device settings changed, no data cleared, no purchases, no secret entry and no project-folder mutation.
+
+
+
+## ZeroTap One UI ChatGPT OCR evidence diagnostics — 2026-12-22
+- Memory checkpoint base SHA: 2a17efa4788b86244b49b6b72989449ff0bad7dd
+- Added content-free local diagnostics to the ChatGPT new-chat OCR fallback: selected application-window active/focused flags, captured frame dimensions, OCR completion/failure and recognised-line count, exact welcome-card evidence count, accessibility-line count, and booleans for editable-composer availability/emptiness/recognised semantic label plus whether New chat was selected. Raw OCR/accessibility text and composer content are not logged.
+- Added instrumentation tests for distinct welcome-label counting, semantic composer identity, and the diagnostic summary. Blank-conversation acceptance rules remain unchanged: an editable composer must be enabled and empty, and the fresh conversation must still have positive welcome evidence with no unexplained conversation text. Generic EditText class names alone are not accepted as composer proof.
+- This instrumentation is intended to distinguish Samsung/Android window-capture failure from missing OCR labels or accessibility composer metadata on the user's One UI 9.0 / Android 17 Fold 8. It does not prove a physical-device fix.
+- Main remains untouched; no changes to device settings, app data, project files, payment flows or credentials.

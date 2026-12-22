@@ -367,6 +367,19 @@ extends Node
     }
 
     @Test
+    fun chatGptOcrEvidenceHelpersCountDistinctLabelsAndRedactText() {
+        assertEquals(2, countChatGptWelcomeSuggestionEvidence(listOf("Create an image", "Write or edit", "Create an image")))
+        assertTrue(hasChatGptComposerIdentity("Ask ChatGPT"))
+        assertFalse(hasChatGptComposerIdentity("android.widget.EditText"))
+        assertFalse(hasChatGptComposerIdentity("Search chats"))
+        val summary = buildChatGptWelcomeOcrEvidenceSummary(10, 4, 0, 0, true, true, false, true, null, "windowActive=true; frame=1248x1814")
+        assertTrue(summary.contains("ocrLines=0"))
+        assertTrue(summary.contains("composerAvailable=true"))
+        assertFalse(summary.contains("Create an image"))
+        assertFalse(summary.contains("private draft"))
+    }
+
+    @Test
     fun chatGptWelcomeOcrIsLimitedToThreeSpacedChecks() {
         assertTrue(shouldCaptureChatGptWelcomeOcr(0))
         assertTrue(shouldCaptureChatGptWelcomeOcr(10))

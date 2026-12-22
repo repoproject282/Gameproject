@@ -80,8 +80,7 @@ internal fun shouldRetryChatGptNewChatVerification(attempt: Int): Boolean =
 internal fun shouldCaptureChatGptWelcomeOcr(attempt: Int): Boolean =
     attempt == 0 || attempt == 10 || attempt == 20
 
-/** Recognise two distinct welcome-card labels from a fresh, app-window-only OCR frame. */
-internal fun hasChatGptWelcomeSuggestionEvidence(visibleLines: Collection<String>): Boolean {
+internal fun countChatGptWelcomeSuggestionEvidence(visibleLines: Collection<String>): Int {
     val knownSuggestions = setOf(
         "create an image", "summarize text", "help me write", "write or edit", "make a plan",
         "brainstorm", "learn something new", "code", "explore ideas",
@@ -91,8 +90,27 @@ internal fun hasChatGptWelcomeSuggestionEvidence(visibleLines: Collection<String
     val normalisedLines = visibleLines.map {
         it.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
     }.toSet()
-    return knownSuggestions.count { it in normalisedLines } >= 2
+    return knownSuggestions.count { it in normalisedLines }
 }
+
+internal fun hasChatGptWelcomeSuggestionEvidence(visibleLines: Collection<String>): Boolean =
+    countChatGptWelcomeSuggestionEvidence(visibleLines) >= 2
+
+internal fun hasChatGptComposerIdentity(identity: String?): Boolean {
+    val normalised = identity.orEmpty().lowercase()
+    return listOf("message", "ask anything", "chatgpt", "prompt").any(normalised::contains)
+}
+
+
+internal fun buildChatGptWelcomeOcrEvidenceSummary(
+    attempt: Int, accessibilityLineCount: Int, ocrLineCount: Int, welcomeSuggestionCount: Int,
+    composerAvailable: Boolean, composerEmpty: Boolean, composerLabelRecognised: Boolean,
+    newChatSelected: Boolean, captureErrorCode: Int?, captureDetails: String
+): String = "check=" + (attempt + 1) + "; accessibilityLines=" + accessibilityLineCount.coerceAtLeast(0) +
+    "; ocrLines=" + ocrLineCount.coerceAtLeast(0) + "; welcomeCards=" + welcomeSuggestionCount.coerceAtLeast(0) +
+    "; composerAvailable=" + composerAvailable + "; composerEmpty=" + composerEmpty +
+    "; composerLabelRecognised=" + composerLabelRecognised + "; newChatSelected=" + newChatSelected +
+    "; captureError=" + (captureErrorCode ?: "none") + "; " + captureDetails
 
 internal fun classifyForegroundScreenBlock(
     hasVerifiableRoot: Boolean,
@@ -243,7 +261,7 @@ internal fun chatGptBlankConversationBlockReason(
         hasChatGptWelcomeSuggestionEvidence(visibleLines)
     val hasWelcomeSuggestions = (allowExplicitNewChatTitle &&
         lines.count { it in knownSuggestions } >= 2) || hasOcrVerifiedWelcomeSuggestions
-    val hasComposerIdentity = listOf("message", "ask anything", "chatgpt", "prompt").any(identity::contains)
+    val hasComposerIdentity = hasChatGptComposerIdentity(identity)
     if (!hasComposerIdentity && !allowExplicitNewChatTitle && !hasOcrVerifiedWelcomeSuggestions) {
         return "The editable field has no recognised message-composer label."
     }
@@ -2448,7 +2466,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      */
     private fun verifyChatGptBlankComposerWithOcr(attempt: Int, generation: Long) {
         chatGptWelcomeOcrInFlight = true
-        captureChatGptWelcomeOcr(generation) { ocrLines, errorCode ->
+        captureChatGptWelcomeOcr(generation) { ocrLines, errorCode, captureDetails ->
             if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) {
                 return@captureChatGptWelcomeOcr
             }
@@ -2480,14 +2498,27 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             composer?.contentDescription?.toString().orEmpty(),
                             composer?.viewIdResourceName.orEmpty()
                         ).joinToString(" ")
+                        val accessibilityLines = collectChatGptLines(root)
+                        val composerAvailable = composer?.let { it.isEnabled && it.isVisibleToUser } == true
+                        val composerEmpty = composerAvailable && composer?.text.isNullOrBlank()
+                        val composerLabelRecognised = hasChatGptComposerIdentity(identity)
+                        val welcomeSuggestionCount = countChatGptWelcomeSuggestionEvidence(ocrLines)
+                        postActivity(
+                            "ChatGPT new-chat evidence (content-free): " +
+                                buildChatGptWelcomeOcrEvidenceSummary(
+                                    attempt, accessibilityLines.size, ocrLines.size, welcomeSuggestionCount,
+                                    composerAvailable, composerEmpty, composerLabelRecognised,
+                                    chatGptNewChatClicked, errorCode, captureDetails
+                                )
+                        )
                         blockReason = chatGptBlankConversationBlockReason(
-                            visibleLines = collectChatGptLines(root) + ocrLines,
+                            visibleLines = accessibilityLines + ocrLines,
                             composerText = composer?.text?.toString(),
                             composerIdentity = identity,
-                            composerAvailable = composer?.let { it.isEnabled && it.isVisibleToUser } == true,
+                            composerAvailable = composerAvailable,
                             allowImageAttachmentMetadata = chatGptImageHandoffPending,
                             allowExplicitNewChatTitle = chatGptNewChatClicked,
-                            allowVerifiedWelcomeSuggestions = hasChatGptWelcomeSuggestionEvidence(ocrLines)
+                            allowVerifiedWelcomeSuggestions = welcomeSuggestionCount >= 2
                         )
                         verified = blockReason.isBlank()
                     } finally {
@@ -2498,6 +2529,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 }
             } else {
                 blockReason = "ChatGPT's application window is not currently accessible."
+                postActivity(
+                    "ChatGPT new-chat evidence (content-free): " +
+                        buildChatGptWelcomeOcrEvidenceSummary(
+                            attempt, 0, ocrLines.size, countChatGptWelcomeSuggestionEvidence(ocrLines),
+                            false, false, false, chatGptNewChatClicked, errorCode, captureDetails
+                        )
+                )
             }
 
             chatGptLastBlankChatBlockReason = if (verified) {
@@ -2525,20 +2563,22 @@ class ZeroTapAccessibilityService : AccessibilityService() {
      */
     private fun captureChatGptWelcomeOcr(
         generation: Long,
-        onComplete: (List<String>, Int?) -> Unit
+        onComplete: (List<String>, Int?, String) -> Unit
     ) {
         if (Build.VERSION.SDK_INT < 34) {
-            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED)
+            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED, "window_or_api_unavailable")
             return
         }
         val expectedPackage = chatGptPackageName ?: run {
-            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED)
+            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED, "window_or_api_unavailable")
             return
         }
         val applicationWindows = windows
             .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
             .sortedByDescending { chatGptWindowPriority(it.isActive, it.isFocused) }
         var chatGptWindowId: Int? = null
+        var chatGptWindowActive: Boolean? = null
+        var chatGptWindowFocused: Boolean? = null
         for (window in applicationWindows) {
             val candidate = window.root ?: continue
             val matches = try {
@@ -2548,12 +2588,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             if (matches) {
                 chatGptWindowId = window.id
+                chatGptWindowActive = window.isActive
+                chatGptWindowFocused = window.isFocused
                 break
             }
         }
         val windowId = chatGptWindowId
+        val windowDetails = if (windowId == null) "window=unavailable" else
+            "windowActive=" + chatGptWindowActive + "; windowFocused=" + chatGptWindowFocused
         if (windowId == null) {
-            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED)
+            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED, windowDetails)
             return
         }
 
@@ -2577,6 +2621,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     }
                     val source = sourceBitmap
                         ?: throw IllegalStateException("Could not prepare the ChatGPT window screenshot.")
+                    val frameDetails = windowDetails + "; frame=" + source.width + "x" + source.height
                     val scale = minOf(1f, 1600f / maxOf(source.width, source.height).toFloat())
                     val prepared = if (scale < 1f) {
                         Bitmap.createScaledBitmap(
@@ -2607,7 +2652,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 if (isAutomationCurrent(generation) && chatGptActive &&
                                     chatGptSessionGeneration == generation
                                 ) {
-                                    onComplete(recognisedLines, null)
+                                    onComplete(recognisedLines, if (task.isSuccessful) null else SCREEN_CAPTURE_BLOCK_UNVERIFIED, frameDetails + "; ocr=" + (if (task.isSuccessful) "complete" else "failed"))
                                 }
                             }
                         }
@@ -2620,7 +2665,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         if (isAutomationCurrent(generation) && chatGptActive &&
                             chatGptSessionGeneration == generation
                         ) {
-                            onComplete(emptyList(), null)
+                            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED, windowDetails + "; frame=prepare_failed")
                         }
                     }
                 }
@@ -2631,7 +2676,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     if (isAutomationCurrent(generation) && chatGptActive &&
                         chatGptSessionGeneration == generation
                     ) {
-                        onComplete(emptyList(), errorCode)
+                        onComplete(emptyList(), errorCode, windowDetails + "; capture=failed")
                     }
                 }
             }
