@@ -1359,3 +1359,12 @@
 - Before GPT recovery, ZeroTap returns from ChatGPT to the last external user app when possible, waits for the foreground transition and then captures the fresh screen and controls. This avoids treating ChatGPT's own conversation screen as the failed app's state.
 - If the fresh capture fails, previous control labels are explicitly marked stale and non-actionable; GPT is told not to dispatch taps or coordinates from them.
 - Added regression coverage for stale controls in the recovery prompt. Latest exact-head CI remains pending.
+
+
+## ZeroTap expanded diagnostic history and copy controls — 2026-12-22
+- Memory checkpoint base SHA: `8e2c3e08e5c2b648630fe711afdd1bef652be852`.
+- The Diagnostics screen now places a large, full-width `COPY FULL DIAGNOSTIC LOG` action directly below its title. Refresh and Clear remain separate, clearly labelled controls; the report description explains what is captured and that it remains local unless the user chooses to copy/share it.
+- Copy now marks the report as preparing, captures the current diagnostics state, copies the refreshed redacted report, updates the visible report and confirms the copied character count. The copy control is temporarily disabled during the operation to prevent duplicate taps.
+- The accessibility activity-history ring buffer grows from 60 to 1,000 entries, giving the periodic diagnostics collector a substantially larger window to capture rapid sequences of ZeroTap actions, status changes, retries and recovery events.
+- Existing redaction, local-only JSONL storage, bounded rolling log size, GPT-first task planning and safety guards are preserved. No purchase/payment actions or secret-entry permissions are introduced.
+- Exact-head Android build, instrumentation/emulator tests and physical Galaxy Z Fold 8 verification are pending for this source change.

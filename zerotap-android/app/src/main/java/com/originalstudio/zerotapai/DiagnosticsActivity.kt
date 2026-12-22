@@ -20,6 +20,7 @@ class DiagnosticsActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var reportView: TextView
     private lateinit var statusView: TextView
+    private lateinit var copyButton: Button
 
     private val refreshRunnable = object : Runnable {
         override fun run() {
@@ -34,7 +35,7 @@ class DiagnosticsActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.TOP
-            setPadding(18, 18, 18, 18)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
             setBackgroundColor(0xFF090B12.toInt())
         }
         root.addView(TextView(this).apply {
@@ -46,23 +47,34 @@ class DiagnosticsActivity : Activity() {
             text = "Local diagnostic trace • refreshes automatically"
             textSize = 12f
             setTextColor(0xFFB9C7DA.toInt())
-            setPadding(0, 6, 0, 10)
+            setPadding(0, dp(6), 0, dp(8))
         }
         root.addView(statusView)
+
+        // Keep the most useful action large, full-width and directly below the title.
+        copyButton = actionButton("COPY FULL DIAGNOSTIC LOG") { copyReport() }.apply {
+            textSize = 15f
+            minHeight = dp(60)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        root.addView(copyButton, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(60)
+        ))
 
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        buttons.addView(actionButton("Copy report") { copyReport() }, LinearLayout.LayoutParams(0, 48, 1f))
-        buttons.addView(actionButton("Refresh") { refreshReport() }, LinearLayout.LayoutParams(0, 48, 1f))
-        buttons.addView(actionButton("Clear") { confirmClear() }, LinearLayout.LayoutParams(0, 48, 1f))
-        root.addView(buttons)
+        buttons.addView(actionButton("Refresh log") { refreshReport() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        buttons.addView(actionButton("Clear history") { confirmClear() }, LinearLayout.LayoutParams(0, dp(48), 1f))
+        root.addView(buttons, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
+        ).apply { topMargin = dp(6) })
 
         val note = TextView(this).apply {
-            text = "The trace records visible GPT prompts/reply fragments, ZeroTap status, retries, parser state and action verification. It does not record private chain-of-thought or send data anywhere."
+            text = "Full report includes timestamped GPT handoff state, visible prompt/reply evidence, app state, activity events, retries and errors. It is redacted and stays on this device unless you choose to copy and share it. Private model reasoning is not recorded."
             textSize = 11f
             setTextColor(0xFF91A0B5.toInt())
-            setPadding(0, 8, 0, 10)
+            setPadding(0, dp(8), 0, dp(10))
         }
         root.addView(note)
 
@@ -96,6 +108,8 @@ class DiagnosticsActivity : Activity() {
         super.onPause()
     }
 
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
     private fun actionButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
             text = label
@@ -113,13 +127,25 @@ class DiagnosticsActivity : Activity() {
     }
 
     private fun copyReport() {
+        if (!copyButton.isEnabled) return
+        copyButton.isEnabled = false
+        statusView.text = "Preparing the latest full diagnostic log…"
         (application as? ZeroTapDiagnosticsApplication)?.captureNow()
         handler.postDelayed({
-            val report = ZeroTapDiagnosticsLog.buildReport(application)
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("ZeroTap diagnostic report", report))
-            Toast.makeText(this, "Diagnostic report copied", Toast.LENGTH_SHORT).show()
-        }, 220L)
+            try {
+                val report = ZeroTapDiagnosticsLog.buildReport(application)
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("ZeroTap full diagnostic log", report))
+                reportView.text = report
+                statusView.text = "Full diagnostic log copied • ${report.length} characters"
+                Toast.makeText(this, "Full diagnostic log copied", Toast.LENGTH_SHORT).show()
+            } catch (error: Exception) {
+                statusView.text = "Could not copy the diagnostic log: ${error.javaClass.simpleName}"
+                Toast.makeText(this, "Could not copy diagnostic log", Toast.LENGTH_SHORT).show()
+            } finally {
+                copyButton.isEnabled = true
+            }
+        }, 350L)
     }
 
     private fun confirmClear() {
