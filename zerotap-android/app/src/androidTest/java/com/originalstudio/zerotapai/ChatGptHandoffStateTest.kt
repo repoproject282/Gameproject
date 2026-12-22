@@ -305,7 +305,7 @@ extends Node
     }
 
     @Test
-    fun onDeviceOcrWelcomeCardsCanVerifyAnUnlabelledComposerButNotAnOldConversation() {
+    fun onDeviceOcrWelcomeCardsCanVerifyAnUnlabelledComposerDespiteExtraScreenText() {
         val welcome = listOf("ChatGPT", "Create an image", "Write or edit")
         assertTrue(hasChatGptWelcomeSuggestionEvidence(welcome))
         assertFalse(hasChatGptWelcomeSuggestionEvidence(listOf("ChatGPT", "Create an image")))
@@ -328,9 +328,11 @@ extends Node
                 allowVerifiedWelcomeSuggestions = true
             )
         )
-        assertFalse(
+        // The two-card OCR signal now unlocks the handoff smoke path even when
+        // ChatGPT exposes extra unclassified chrome/accessibility strings.
+        assertTrue(
             isVerifiedBlankChatGptConversation(
-                visibleLines = welcome + "Previous assistant response",
+                visibleLines = welcome + "Additional unclassified screen text",
                 composerText = "",
                 composerIdentity = "",
                 composerAvailable = true,
@@ -380,6 +382,39 @@ extends Node
         assertTrue(summary.contains("composerAvailable=true"))
         assertFalse(summary.contains("Create an image"))
         assertFalse(summary.contains("private draft"))
+    }
+
+    @Test
+    fun welcomeCardSmokePathStillRejectsDraftSearchAndMissingComposer() {
+        val welcome = listOf("ChatGPT", "Create an image or sticker", "Write or edit")
+        assertTrue(hasChatGptWelcomeSuggestionEvidence(welcome))
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome + "Additional unclassified screen text",
+                composerText = "typed but not sent",
+                composerIdentity = "Ask ChatGPT",
+                composerAvailable = true,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome,
+                composerText = "",
+                composerIdentity = "Search chats",
+                composerAvailable = true,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome,
+                composerText = "",
+                composerIdentity = "",
+                composerAvailable = false,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
     }
 
     @Test

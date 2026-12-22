@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: b680e996b53a401c7a7536c66db991d7c560bbbc
+- Memory checkpoint base SHA: d8fedeaf969681a221cc09e53864171d77860cf5
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1563,3 +1563,13 @@
 - Added a direct regression assertion that the exact pair shown on the Fold 8 screenshot ("Create an image or sticker" plus "Write or edit") satisfies the two-distinct-welcome-card evidence gate. The alias itself was added in the immediately preceding source commit.
 - This test-only follow-up ensures the versioned 0.2.4 development head triggers the dedicated ZeroTap workflow. No additional runtime behaviour changed.
 - Main untouched; no device changes, no app-data clearing, purchases, payment actions or credential entry.
+
+
+## ZeroTap simplified ChatGPT handoff smoke path — 2026-12-22
+- Memory checkpoint base SHA: d8fedeaf969681a221cc09e53864171d77860cf5
+- User requested a simpler end-to-end test: get the original app-only prompt into ChatGPT rather than continuing to block on strict welcome-screen text classification.
+- The ChatGPT handoff verifier now accepts a fresh ChatGPT application-window OCR result containing two distinct known welcome cards when the matched ChatGPT root exposes an enabled, visible editable composer that is empty and not labelled as search or rename. This skips the unrecognised-screen-text and composer-semantic-label vetoes that prevented the prompt from being entered. It does not skip the independent checkout/payment screen block or the checks that the composer exists, is enabled/visible, and is empty.
+- Explicit New chat without the two-card OCR evidence remains on the stricter prior validation path. A single card is insufficient. Added instrumentation coverage for unclassified extra screen text being allowed only with the two-card OCR signal, while drafts, search fields, and a missing composer remain rejected.
+- This deliberately relaxes old-conversation text classification for the limited smoke path; it is not a final robust blank-thread guarantee. The immediate test is whether a fresh prompt is visibly submitted and a new GPT reply is captured. No device action should be claimed until GPT's reply is parsed and a fresh observation verifies the action.
+- Changes are limited to `ZeroTapAccessibilityService.kt`, `ChatGptHandoffStateTest.kt`, and this memory checkpoint. Development branch only; main and workflow files remain untouched. Exact-head CI and another physical Fold 8 diagnostic are required.
+- No Android settings were changed; no uninstall/data clear, purchase/payment action, credential entry, or Godot project-file change occurred.

@@ -259,6 +259,12 @@ internal fun chatGptBlankConversationBlockReason(
         lines.any { it == "new chat" || it == "new conversation" }
     val hasOcrVerifiedWelcomeSuggestions = allowVerifiedWelcomeSuggestions &&
         hasChatGptWelcomeSuggestionEvidence(visibleLines)
+    // Handoff smoke-test path: a fresh ChatGPT-window OCR frame with two distinct
+    // welcome cards, plus an enabled empty non-search composer, is sufficient.
+    // Ignore unrelated accessibility/OCR chrome strings that were blocking the
+    // user's prompt from reaching GPT. Drafts, search/rename fields, and payment
+    // screens are still rejected by the checks above and the independent safety gate.
+    if (hasOcrVerifiedWelcomeSuggestions) return ""
     val hasWelcomeSuggestions = (allowExplicitNewChatTitle &&
         lines.count { it in knownSuggestions } >= 2) || hasOcrVerifiedWelcomeSuggestions
     val hasComposerIdentity = hasChatGptComposerIdentity(identity)
