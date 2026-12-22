@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 73be7bd289646ba0d930ba46755308033347c398
+- Memory checkpoint base SHA: e18246e9cd07fb3ba0e84b768a10e0bc2e9c1f67
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1639,3 +1639,13 @@
 - Kept the existing application IDs, signing configuration, and app-data locations unchanged. This is intended to update ZeroTap in place without clearing its local data.
 - The exact 0.2.7 ARM64 artifact is not available until the CI build for the resulting commit completes and its package/ABI verification passes.
 - Development only; main untouched. No protected workflow files, device settings, app data, purchases, payment actions, secrets or Godot project files changed.
+
+## ZeroTap explicit app-launch resolution and recovery — 2026-12-22
+- Memory checkpoint base SHA: e18246e9cd07fb3ba0e84b768a10e0bc2e9c1f67
+- Added natural-language parsing for explicit app launches such as `Open the Calculator app on my phone`, removing article, app/application, and device-location suffixes before matching.
+- App-only GPT prompts now include only Android PackageManager entries that have a launch intent and match the requested app label. A unique match directs GPT to issue one `open_app` action using the exact installed label; a missing or ambiguous match is reported without guessing.
+- GPT recovery prompts carry the same installed-app evidence. Control taps must use a label copied from exactly one numbered visible interactive control; a word appearing only in general page text is not an actionable target.
+- An unverified GPT report for an explicit app-open task now enters bounded GPT-guided recovery when a unique installed target exists, instead of ending the task immediately. The task still cannot complete until the fresh observed foreground package matches the requested app.
+- Instrumentation tests cover natural-language app-name extraction, exact-match preference, ambiguous partial matches, and the app-launch prompt context.
+- This addresses the observed Calculator failure mode; it does not fix general assistant-message subtree isolation or prove physical Fold 8 execution until the next APK is installed and retested. Safety checks, including purchase/payment blocks, remain unchanged.
+- Development only; main untouched. No workflow files, app data, device settings, purchases, payment actions, secrets or Godot project files changed.

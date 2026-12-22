@@ -127,6 +127,46 @@ extends Node
     }
 
     @Test
+    fun explicitAppLaunchParserRemovesNaturalLanguageDeviceSuffixes() {
+        assertEquals("calculator", extractRequestedAppLabel("Open calculator"))
+        assertEquals("Calculator", extractRequestedAppLabel("Open the Calculator app on my phone."))
+        assertEquals("Calculator", extractRequestedAppLabel("Switch to the Calculator application on this phone"))
+        assertNull(extractRequestedAppLabel("Read screen"))
+        assertNull(extractRequestedAppLabel("Open the app"))
+    }
+
+    @Test
+    fun installedAppCandidateMatchingPrefersExactLabelAndPreservesAmbiguity() {
+        val calculator = InstalledAppLabelCandidate("Calculator", "com.sec.android.app.popupcalculator")
+        val samsungCalculator = InstalledAppLabelCandidate("Samsung Calculator", "com.example.samsungcalc")
+        val calendar = InstalledAppLabelCandidate("Calendar", "com.example.calendar")
+        assertEquals(
+            listOf(calculator),
+            matchingInstalledAppLabelCandidates("calculator", listOf(samsungCalculator, calculator, calendar))
+        )
+        assertEquals(
+            listOf(calculator, samsungCalculator),
+            matchingInstalledAppLabelCandidates("calc", listOf(calculator, samsungCalculator))
+        )
+        assertEquals(
+            emptyList<InstalledAppLabelCandidate>(),
+            matchingInstalledAppLabelCandidates("missing", listOf(calendar))
+        )
+    }
+
+    @Test
+    fun appLaunchContextTellsGptToUseUniqueInstalledLabelInsteadOfSearch() {
+        val context = formatRequestedAppLaunchContext(
+            "Calculator",
+            listOf(InstalledAppLabelCandidate("Calculator", "com.sec.android.app.popupcalculator"))
+        )
+        assertTrue(context.contains("Unique installed launchable match"))
+        assertTrue(context.contains("open_app"))
+        assertTrue(context.contains("Calculator"))
+        assertTrue(context.contains("Do not tap a Search field"))
+    }
+
+    @Test
     fun submissionRequiresVisibleTaskMessageAndClearedComposerOrGeneration() {
         assertFalse(chatGptSubmissionConfirmed(true, "", generating = false, userMessageVisible = false))
         assertFalse(chatGptSubmissionConfirmed(false, "", generating = true, userMessageVisible = false))
@@ -643,6 +683,7 @@ extends Node
         assertTrue(prompt.contains("""{"type":"wait","milliseconds":1000}"""))
         assertTrue(prompt.contains("""{"type":"report","text":"only what the fresh observation proves"}"""))
         assertTrue(prompt.contains("one standalone JSON object"))
+        assertTrue(prompt.contains("one numbered visible interactive control"))
         assertFalse(prompt.contains("---DEVICE_ACTION---"))
         assertFalse(prompt.contains("---ENDDEVICE_ACTION---"))
         assertFalse(prompt.contains("---REPORT---"))
