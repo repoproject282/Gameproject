@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: cd9953178acc6a2d203e1c99076609d51aed7151
+- Memory checkpoint base SHA: f26f2c476e8118d05da7ef724dfaf5871abf76cd
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1288,6 +1288,7 @@
 - App-only format retries previously resent only the original task and a short list of action types. They omitted the current screen observation and visible controls, and the prompt did not provide exact JSON schemas for supported actions.
 - Retry now returns to the originally observed app, captures fresh screen/control evidence, verifies the foreground package still matches the planned package, preserves any prior accepted-action result, and sends exact action schemas plus the current evidence to ChatGPT. It fails closed if screen capture, package verification or screen safety checks fail.
 - Added an instrumentation regression that asserts the original request, current screen/package, visible controls, prior accepted action outcome, exact open_app/tap_control shapes, and absence of project READ/FILE requests.
+- Follow-up prompt-shape review separates the single DEVICE_ACTION wrapper from the seven supported JSON payload examples; regression assertions verify one start/end marker pair and all action schemas.
 - Exact-head ZeroTap Android emulator validation and physical-device retest remain required.
 
 

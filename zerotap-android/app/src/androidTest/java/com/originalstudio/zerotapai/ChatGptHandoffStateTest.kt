@@ -403,6 +403,13 @@ extends Node
         assertTrue(prompt.contains("do not repeat any earlier action"))
         assertTrue(prompt.contains("""{"type":"open_app","app":"exact installed app label"}"""))
         assertTrue(prompt.contains("""{"type":"tap_control","label":"exact visible control text"}"""))
+        assertTrue(prompt.contains("""{"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}"""))
+        assertTrue(prompt.contains("""{"type":"type_text","text":"ordinary non-sensitive text"}"""))
+        assertTrue(prompt.contains("""{"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}"""))
+        assertTrue(prompt.contains("""{"type":"go_back"}"""))
+        assertTrue(prompt.contains("""{"type":"wait","milliseconds":1000}"""))
+        assertEquals(1, prompt.split("---DEVICE_ACTION---").size - 1)
+        assertEquals(1, prompt.split("---ENDDEVICE_ACTION---").size - 1)
         assertFalse(prompt.contains("---READ:"))
         assertFalse(prompt.contains("---FILE:"))
     }
