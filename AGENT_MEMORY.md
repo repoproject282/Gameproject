@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 92778c48c685ca85fda15922c1638ad092861651
+- Memory checkpoint base SHA: 3802a029a2674d9adcd98904a44be41dbea70d3c
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1485,3 +1485,9 @@
 - The physical Fold 8 recording showed the current ChatGPT fresh-home UI with “Create an image” and “Write or edit” welcome cards plus an empty “Ask ChatGPT” composer. Following explicit New chat selection, the verifier now accepts two known welcome suggestion cards only when an enabled visible editable composer is empty. Unrecognised conversation text, drafts, and search/rename fields still block submission.
 - Added instrumentation tests for local-vision precedence and the exact two-card welcome layout, including rejection when only one card or unrecognised conversation text is exposed. Local vision never sends the prompt or chooses device actions.
 - Source change only; fresh exact-head ARM64 APK build, emulator tests, and a new physical Fold 8 retest are required before claiming completion. Main remains untouched; no purchases, secret entry, app-data clearing, or uninstall.
+
+
+## ZeroTap visual-perception APK version increment — 2026-12-22
+- Memory checkpoint base SHA: 3802a029a2674d9adcd98904a44be41dbea70d3c
+- Incremented the Android app from versionCode 2 / versionName 0.2.0 to versionCode 3 / versionName 0.2.1 so the visual-perception and ChatGPT welcome-screen changes install as a clearly newer APK.
+- This is build metadata only; no additional source behavior changed. Final APK is not considered ready until the exact final development commit completes Android unit/instrumentation tests, the ARM64 vision-runtime build, emulator smoke checks, and artifact verification.
