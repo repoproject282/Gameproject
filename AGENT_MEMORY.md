@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: fea1b13498af34a6f066aafa58e85334a7feb56f
+- Memory checkpoint base SHA: 8f5fcf2c2e4cdd188b9dbd1de2795a1a6ddabf32
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1465,3 +1465,14 @@
 - The ZeroTap Android workflow for commit fea1b13498af34a6f066aafa58e85334a7feb56f completed successfully: 150/150 emulator tests passed, including both newly added ChatGPT blank-chat regression tests; exactly one ARM64 APK was verified and uploaded.
 - The separate Godot CI workflow's read-only continuity audit correctly flagged that the first canonical `Memory checkpoint base SHA` line still referenced an older historical parent (a3469e73fac85ed85408d14803a1e3d2c47a14c8). Corrected that first canonical line to the immediate parent of this checkpoint commit (fea1b13498af34a6f066aafa58e85334a7feb56f); retained the historical checkpoint notes below it.
 - No Android source, Godot source, workflow, project asset, or APK output changed in this metadata-only correction. Main remains untouched.
+
+
+## ZeroTap ChatGPT active-window and handoff diagnostics hardening — 2026-12-22
+- Memory checkpoint base SHA: 8f5fcf2c2e4cdd188b9dbd1de2795a1a6ddabf32
+- Physical Galaxy Z Fold 8 retest on build 0.2.0-dev (2) successfully captured the Google foreground screen for the app-only task "Open calculator", but the ChatGPT handoff again failed after selecting New chat. The observable handoff counters remained at zero for Send attempts, stable reply polls, and reply reading; the user stopped the task during bounded recovery. No Calculator action was executed, no existing thread was reused, and no payment or project-file action occurred.
+- The previous blank-chat verifier's title-only regression tests passed, but runtime still did not positively verify a blank composer. The exact blocking predicate was not present in the final observable report, so the physical root cause remains unconfirmed; do not claim the handoff is fixed until the next Fold 8 test.
+- Hardened ChatGPT root selection to prefer active/focused application windows over inactive/stale matching windows, important when Android exposes multiple app/IME/split-screen roots.
+- Extended the blank-chat verification window from 20 to 30 bounded checks, without repeating the New chat tap. Added an explicit attempt counter and content-free last-blocker text; the terminal status now includes the actual reason (for example, inaccessible composer, non-empty draft, search/rename field, or unrecognised visible conversation content). No raw composer text is logged.
+- Added instrumentation coverage for active ChatGPT window priority and the bounded retry cutoff. Existing fail-closed rules remain: no prompt submission until the composer is positively verified empty and visible conversation text is recognised; no Send action is attempted before that.
+- Changes are limited to the ChatGPT accessibility service, its Android instrumentation tests, and this memory checkpoint. Development branch only; main remains untouched. CI and a fresh physical Fold 8 run are required before claiming a successful app handoff.
+- No user-data deletion, uninstall, settings change, purchase, secret entry, or project-file mutation occurred.

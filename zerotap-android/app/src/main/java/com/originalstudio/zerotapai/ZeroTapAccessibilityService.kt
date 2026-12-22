@@ -67,6 +67,14 @@ internal fun selectForegroundApplicationPackage(
 internal const val SCREEN_CAPTURE_BLOCK_PAYMENT = -2
 internal const val SCREEN_CAPTURE_BLOCK_UNVERIFIED = -4
 internal const val CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS = 15000L
+internal const val CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS = 30
+
+/** Prefer the active ChatGPT app window over an inactive split-screen or stale app window. */
+internal fun chatGptWindowPriority(isActive: Boolean, isFocused: Boolean): Int =
+    (if (isActive) 2 else 0) + (if (isFocused) 1 else 0)
+
+internal fun shouldRetryChatGptNewChatVerification(attempt: Int): Boolean =
+    attempt + 1 < CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS
 
 internal fun classifyForegroundScreenBlock(
     hasVerifiableRoot: Boolean,
@@ -561,6 +569,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private val visualGestureInFlight = AtomicBoolean(false)
     private var chatGptSessionGeneration = 0L
     private var chatGptNewChatClicked = false
+    private var chatGptBlankChatVerificationAttempts = 0
+    private var chatGptLastBlankChatBlockReason = ""
     private var chatGptActive = false
     private fun isAutomationCurrent(generation: Long): Boolean = automationGate.isCurrent(generation)
     private var chatGptPackageName: String? = null
@@ -1638,6 +1648,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         chatGptActive = true
         chatGptNewChatClicked = false
+        chatGptBlankChatVerificationAttempts = 0
+        chatGptLastBlankChatBlockReason = ""
         chatGptSessionGeneration = generation
         chatGptPackageName = app.packageName
         knownAssistantPackages.add(app.packageName)
@@ -1946,10 +1958,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     }
 
     private fun chatGptRoot(): AccessibilityNodeInfo? {
-        // The input method may temporarily become the active window while the
-        // keyboard is open. Prefer ChatGPT's application window explicitly.
-        for (window in windows) {
-            if (window.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) continue
+        // Prefer the active/focused ChatGPT application window. Android can expose
+        // stale or inactive application roots before the visible split-screen pane.
+        val applicationWindows = windows
+            .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .sortedByDescending { chatGptWindowPriority(it.isActive, it.isFocused) }
+        for (window in applicationWindows) {
             val candidate = window.root ?: continue
             if (candidate.packageName?.toString() == chatGptPackageName) return candidate
             candidate.recycle()
@@ -2262,14 +2276,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         allowNewChatButton: Boolean = true
     ) {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
+        chatGptBlankChatVerificationAttempts = attempt + 1
         val root = chatGptRoot()
         if (root == null) {
-            if (attempt >= 20) {
+            chatGptLastBlankChatBlockReason = "ChatGPT's application window is not currently accessible."
+            if (!shouldRetryChatGptNewChatVerification(attempt)) {
+                val reason = chatGptLastBlankChatBlockReason
+                postActivity("ChatGPT new-chat verification stopped after $chatGptBlankChatVerificationAttempts checks: $reason")
                 finishChatGptTask(
-                    "ZEROTAP_ERROR: ChatGPT did not expose a verifiable chat screen after bounded loading retries. No task prompt was submitted.",
+                    "ZEROTAP_ERROR: ChatGPT did not expose a verifiable application window after $chatGptBlankChatVerificationAttempts checks. Last blocker: $reason No task prompt was submitted.",
                     generation
                 )
             } else {
+                if (attempt in setOf(0, 1, 5, 10, 15, 20, 25)) {
+                    postActivity("ChatGPT new-chat verification is waiting for its application window (check $chatGptBlankChatVerificationAttempts/$CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS).")
+                }
                 mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, 650)
             }
             return
@@ -2299,8 +2320,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 allowExplicitNewChatTitle = chatGptNewChatClicked
             )
             composer?.recycle()
-            if (blockReason.isNotBlank() && attempt in setOf(0, 1, 5, 10, 15)) {
-                postActivity("ChatGPT blank-chat verification blocked: " + blockReason.take(180))
+            chatGptLastBlankChatBlockReason = if (blockReason.isBlank()) {
+                "Verified blank conversation: empty enabled composer and no unrecognised visible conversation text."
+            } else {
+                blockReason
+            }
+            if (blockReason.isNotBlank() && attempt in setOf(0, 1, 5, 10, 15, 20, 25)) {
+                postActivity("ChatGPT blank-chat verification blocked (check ${attempt + 1}): " + blockReason.take(180))
             }
             return blockReason.isBlank()
         }
@@ -2314,12 +2340,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             else findChatGptControlNode(root, ::isChatGptNewConversationControl)
         root.recycle()
         if (chatGptNewChatClicked || !allowNewChatButton) {
-            if (attempt >= 20) {
+            if (!shouldRetryChatGptNewChatVerification(attempt)) {
+                val reason = chatGptLastBlankChatBlockReason.ifBlank {
+                    "ChatGPT did not expose a recognised blank-conversation state."
+                }
+                postActivity("ChatGPT new-chat verification stopped after $chatGptBlankChatVerificationAttempts checks. Last blocker: " + reason.take(180))
                 finishChatGptTask(
                     if (chatGptNewChatClicked) {
-                        "ZEROTAP_ERROR: ChatGPT's New chat selection did not produce a verifiable blank conversation. The existing thread was not reused and no task prompt was submitted."
+                        "ZEROTAP_ERROR: ChatGPT's New chat selection did not produce a verifiable blank conversation after $chatGptBlankChatVerificationAttempts checks. Last blocker: $reason The existing thread was not reused and no task prompt was submitted."
                     } else {
-                        "ZEROTAP_ERROR: ChatGPT's image-share screen did not expose a verifiable blank conversation. ZeroTap left the composer untouched and did not submit into an existing thread."
+                        "ZEROTAP_ERROR: ChatGPT's image-share screen did not expose a verifiable blank conversation after $chatGptBlankChatVerificationAttempts checks. Last blocker: $reason ZeroTap left the composer untouched and did not submit into an existing thread."
                     },
                     generation
                 )
@@ -2329,9 +2359,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
         if (newChat == null) {
-            if (attempt >= 20) {
+            chatGptLastBlankChatBlockReason = "No recognised blank-conversation screen or accessible New chat control is visible."
+            if (!shouldRetryChatGptNewChatVerification(attempt)) {
+                postActivity("ChatGPT exposed no safe new-chat target after $chatGptBlankChatVerificationAttempts checks.")
                 finishChatGptTask(
-                    "ZEROTAP_ERROR: ChatGPT exposed neither a verifiable blank new-chat screen nor an accessible New chat control. ZeroTap refused to reuse the existing conversation; no task prompt was submitted.",
+                    "ZEROTAP_ERROR: ChatGPT exposed neither a verifiable blank new-chat screen nor an accessible New chat control after $chatGptBlankChatVerificationAttempts checks. The existing conversation was not reused; no task prompt was submitted.",
                     generation
                 )
             } else {

@@ -110,6 +110,17 @@ extends Node
     }
 
     @Test
+    fun activeChatGptApplicationWindowOutranksInactiveFocusedWindow() {
+        assertTrue(chatGptWindowPriority(isActive = true, isFocused = false) >
+            chatGptWindowPriority(isActive = false, isFocused = true))
+        assertTrue(chatGptWindowPriority(isActive = true, isFocused = true) >
+            chatGptWindowPriority(isActive = true, isFocused = false))
+        assertTrue(shouldRetryChatGptNewChatVerification(0))
+        assertTrue(shouldRetryChatGptNewChatVerification(CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS - 2))
+        assertFalse(shouldRetryChatGptNewChatVerification(CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS - 1))
+    }
+
+    @Test
     fun submissionRequiresComposerToClearOrGeneratingStateWithoutVisibleDraft() {
         assertFalse(chatGptSubmissionConfirmed(true, "read city_map.tscn", generating = false))
         assertFalse(chatGptSubmissionConfirmed(false, "", generating = false))
