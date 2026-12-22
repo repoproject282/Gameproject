@@ -2533,12 +2533,19 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
             return
         }
         val action = try { JSONObject(payload) } catch (_: Exception) {
-            finishGptGodotTask("ChatGPT's DEVICE_ACTION JSON was invalid. No screen action was attempted.")
+            returnRecoverableFailureToGpt(
+                tree, "$phase (invalid DEVICE_ACTION JSON)",
+                "ChatGPT returned malformed DEVICE_ACTION JSON. No screen action was attempted. Re-evaluate the current evidence and return one valid supported action or a REPORT.",
+                screenObservation = "The previous GPT action payload could not be parsed."
+            )
             return
         }
         val type = action.optString("type").trim()
         if (!isSupportedZeroTapDeviceAction(type)) {
-            finishGptGodotTask("ZeroTap rejected the unsupported device action '$type'. No action was attempted.")
+            returnRecoverableFailureToGpt(
+                tree, "$phase (unsupported action type)",
+                "ZeroTap rejected GPT's unsupported device action type '$type'. No action was attempted. Choose one of the documented supported action types or return a REPORT."
+            )
             return
         }
 
@@ -2549,7 +2556,10 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         }
         val expectedPackage = gptGodotObservedPackage
         if (expectedPackage.isNullOrBlank() || expectedPackage.equals("unavailable", true)) {
-            finishGptGodotTask("ZeroTap has no trustworthy foreground-app identity from the screen sent to ChatGPT. No device action was attempted.")
+            returnRecoverableFailureToGpt(
+                tree, "$phase (foreground identity unavailable)",
+                "ZeroTap has no trustworthy foreground-app identity from the screen sent to ChatGPT. No device action was attempted; GPT must not guess the target app."
+            )
             return
         }
 
@@ -2568,17 +2578,31 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         val waitMs = action.optLong("milliseconds", 1000L).coerceIn(300L, 5000L)
 
         when (type) {
-            "tap_control" -> if (label.isBlank() || label.length > 120 || label.contains('\n') ||
-                ZeroTapSafetyPolicy.isRestrictedAction(label)) {
-                finishGptGodotTask("ZeroTap rejected the requested control label as empty, malformed, or purchase/payment-related. No tap was attempted.")
-                return
+            "tap_control" -> {
+                if (ZeroTapSafetyPolicy.isRestrictedAction(label)) {
+                    finishGptGodotTask("ZeroTap rejected the requested control because it is purchase/payment-related. No tap was attempted.")
+                    return
+                }
+                if (label.isBlank() || label.length > 120 || label.contains('\n')) {
+                    returnRecoverableFailureToGpt(
+                        tree, "$phase (invalid control label)",
+                        "ZeroTap rejected the malformed or empty control label. No tap was attempted. Select an exact visible control label from the current observation."
+                    )
+                    return
+                }
             }
             "type_text" -> if (textValue.isBlank() || textValue.length > 2000) {
-                finishGptGodotTask("ZeroTap rejected empty or oversized text entry. No text was entered.")
+                returnRecoverableFailureToGpt(
+                    tree, "$phase (invalid text-entry payload)",
+                    "ZeroTap rejected GPT's empty or oversized text-entry payload. No text was entered. Choose a safe, bounded alternative or report the blocker."
+                )
                 return
             }
             "swipe" -> if (!listOf(startX, startY, endX, endY).all { it.isFinite() }) {
-                finishGptGodotTask("ZeroTap rejected swipe coordinates that were missing or invalid. No gesture was attempted.")
+                returnRecoverableFailureToGpt(
+                    tree, "$phase (invalid swipe coordinates)",
+                    "ZeroTap rejected the swipe because its coordinates were missing or invalid. No gesture was attempted. Re-observe the app and use grounded coordinates or another supported action."
+                )
                 return
             }
             "tap_at" -> {
@@ -2591,7 +2615,10 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                     !frame.isFreshForForegroundApp(expectedPackage, System.currentTimeMillis()) ||
                     !frame.packageName.equals(expectedPackage, ignoreCase = true)
                 ) {
-                    finishGptGodotTask("ZeroTap rejected tap_at because it was not grounded in a fresh attached Blender screenshot of the 3D viewport. No tap was attempted.")
+                    returnRecoverableFailureToGpt(
+                        tree, "$phase (tap_at not grounded)",
+                        "ZeroTap rejected tap_at because it was not grounded in a fresh attached Blender screenshot of the 3D viewport. No tap was attempted. Replan using exact visible semantic controls unless a new screenshot-grounded viewport target is available."
+                    )
                     return
                 }
             }

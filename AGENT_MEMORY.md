@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 228d9f0cf33812a91d2521c5a0b965a3d687e6d8
+- Memory checkpoint base SHA: 569983d787c2f091025149d42af8a7361a8a6f85
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1328,3 +1328,9 @@
 - Corrected recovery prompt newline separators to actual newline characters and added an assertion that the original user request appears in its own prompt section.
 - A screenshot-not-attached wrapper no longer marks the dedicated ChatGPT task thread established. Only a non-error assistant reply after wrapper unwrapping sets that flag, so a pre-reply retry continues to use the verified fresh-chat gate.
 - Exact-head CI remains pending; physical Android handoff and recovery testing on the Galaxy Z Fold 8 has not yet been performed.
+
+
+## ZeroTap GPT action self-correction — 2026-12-22
+- GPT action payload problems that can be safely corrected now return to the GPT recovery prompt: malformed JSON, unsupported action type, unavailable foreground identity, malformed control labels, empty/oversized text payloads, invalid swipe coordinates and ungrounded Blender tap coordinates.
+- Restricted purchase/payment labels remain hard stops. Password/PIN/verification-code/secret-sensitive failures, recursive ZeroTap control actions and missing accessibility service remain non-recoverable.
+- The GPT recovery counter remains capped at MAX_GPT_DEVICE_RECOVERY_ROUNDS for each task. No malformed action is executed or treated as successful. Exact-head CI and physical-device verification remain pending.

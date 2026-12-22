@@ -157,6 +157,16 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun invalidGptActionPayloadsAreRecoverableButSafetyFailuresRemainHardStops() {
+        assertFalse(isNonRecoverableGptRecoveryFailure("Unsupported device action type: open_settings"))
+        assertFalse(isNonRecoverableGptRecoveryFailure("Malformed control label; no tap was attempted."))
+        assertFalse(isNonRecoverableGptRecoveryFailure("Swipe coordinates were missing."))
+        assertFalse(isNonRecoverableGptRecoveryFailure("tap_at was not grounded in a fresh screenshot."))
+        assertTrue(isNonRecoverableGptRecoveryFailure("Requested tap label contains a payment button."))
+        assertTrue(isNonRecoverableGptRecoveryFailure("Password-protected field detected."))
+    }
+
+    @Test
     fun initialHandoffRecoveryPromptCarriesFailureWithoutAuthorisingUnobservedActions() {
         val prompt = buildGptDeviceRecoveryPrompt(
             task = "Open Calculator",
