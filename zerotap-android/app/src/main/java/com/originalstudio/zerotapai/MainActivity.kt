@@ -3501,7 +3501,7 @@ class AutonomousRunService : android.app.Service() {
     }
 }
 
-private const val ZERO_TAP_APP_PACKAGE = "com.originalstudio.zerotapai"
+private val ZERO_TAP_APP_PACKAGE: String = BuildConfig.APPLICATION_ID
 
 internal fun isSupportedZeroTapDeviceAction(type: String): Boolean =
     type in setOf("tap_control", "tap_at", "type_text", "swipe", "go_back", "open_app", "wait")

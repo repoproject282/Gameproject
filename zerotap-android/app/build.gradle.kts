@@ -18,9 +18,15 @@ android {
 
     flavorDimensions += "vision-runtime"
     productFlavors {
-        create("standard") { dimension = "vision-runtime" }
+        create("standard") {
+            dimension = "vision-runtime"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+        }
         create("visionPsy2") {
             dimension = "vision-runtime"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
             ndk { abiFilters += "arm64-v8a" }
         }
     }

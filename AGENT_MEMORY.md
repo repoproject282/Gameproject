@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 573ab8a8805717fe87b0ab5f4a14dad937467282
+- Memory checkpoint base SHA: e7ff51ebcfcffd4e1ba0e15f13b082e130429a0a
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1405,3 +1405,14 @@
 - Updated the setup-panel smoke test to require the current GPT-FIRST TASK CONTROL heading and ChatGPT-only planner explanation, and to assert that the obsolete Groq key/toggle controls are absent. Kept the model-import, screen-read, Godot folder/file and screen-control assertions.
 - Updated the INTERNET permission assertion message to describe ChatGPT handoff and model downloads rather than the removed optional Groq task mode.
 - No app runtime code or user settings were changed in this correction. The next exact-HEAD ZeroTap workflow must pass all 148 emulator tests before an APK is marked tested; physical Galaxy Z Fold 8 validation remains separate.
+
+
+## ZeroTap isolated development APK correction — 2026-12-22
+- Memory checkpoint base SHA: e7ff51ebcfcffd4e1ba0e15f13b082e130429a0a
+- Confirmed the ZeroTap Android workflow completed on e7ff51ebcfcffd4e1ba0e15f13b082e130429a0a: Gradle assembled both Standard and ARM64 VisionPsy2 variants; the Standard x86_64 emulator suite completed 148/148 tests with zero skips and zero failures.
+- Clarified the test boundary: those 148 instrumentation tests exercise the Standard flavor. The ARM64 VisionPsy2 APK was separately compiled and uploaded, but its QVAC native vision runtime was not executed by the x86_64 emulator and remains subject to physical Galaxy Z Fold 8 verification.
+- Compared APK v2 signing-certificate SHA-256 fingerprints from the prior successful Standard CI artifact (c6ebab0ad6f1ad88c2c2ec996e097130a39f7f833f09f069a7960f92848972ba) and the current Standard/VisionPsy2 artifacts (a64e653975e991b1cf34e02a546eb213bfe113f5f9372238cb4f76feaff42870); the CI debug signing identity changed between those runs. This proves those two CI artifacts are not update-compatible with each other, but does not reveal the certificate on the user's currently installed phone app.
+- To protect the existing production-package install and its private data, both Standard and VisionPsy2 development flavors now use application ID suffix `.dev` and version name suffix `-dev`. The isolated test package is `com.originalstudio.zerotapai.dev`.
+- MainActivity self-package recognition now reads `BuildConfig.APPLICATION_ID`, preventing the isolated dev package from being mistaken for another app when ZeroTap checks the foreground package.
+- No production app package, user data, preferences, workflows or stable main branch were changed. The current workflow debug signing key remains CI-generated; a persistent private Actions signing secret cannot be created through the connected GitHub tools. Do not claim future dev APKs are update-compatible until signing continuity is separately configured or verified.
+- The next exact-head CI run must rebuild both dev variants and rerun all 148 Standard emulator tests. ARM64 QVAC runtime and GPT handoff remain unverified until the dev APK is installed and exercised on the physical Fold 8.
