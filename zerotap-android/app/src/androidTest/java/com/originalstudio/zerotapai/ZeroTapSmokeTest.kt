@@ -135,6 +135,46 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun recoverableFailuresReturnToGptWithEvidenceAndOneStepContract() {
+        val prompt = buildGptDeviceRecoveryPrompt(
+            task = "Open Calculator and verify it appears",
+            phase = "pre-action foreground check",
+            recoveryRound = 2,
+            failure = "Android accepted the app launch but Calculator was not observed.",
+            previousActionResult = "Launch request accepted; foreground is not verified.",
+            latestScreenObservation = "Foreground app: launcher. Recent apps visible.",
+            latestVisibleControls = "Calculator app icon bounds: 20,30,80,90"
+        )
+        assertTrue(prompt.contains("ONLY task planner"))
+        assertTrue(prompt.contains("ORIGINAL USER REQUEST"))
+        assertTrue(prompt.contains("Open Calculator and verify it appears"))
+        assertTrue(prompt.contains("Android accepted the app launch"))
+        assertTrue(prompt.contains("Foreground app: launcher"))
+        assertTrue(prompt.contains("Calculator app icon bounds"))
+        assertTrue(prompt.contains("exactly one complete ---DEVICE_ACTION---"))
+        assertTrue(prompt.contains("ZeroTap executes only one GPT-directed action"))
+        assertTrue(prompt.contains("Never buy, pay, subscribe"))
+    }
+
+    @Test
+    fun paymentAndSecretFailuresNeverEnterGptRecovery() {
+        listOf(
+            "ZEROTAP_SAFETY_BLOCKED: A checkout screen was detected.",
+            "Payment-entry UI was detected; no action was attempted.",
+            "The focused field is password-protected.",
+            "The app showed a one-time verification code prompt.",
+            "Recursive ZeroTap self-tap was blocked."
+        ).forEach { failure ->
+            assertTrue(
+                "Safety-sensitive failure must not be recoverable: $failure",
+                isNonRecoverableGptRecoveryFailure(failure)
+            )
+        }
+        assertFalse(isNonRecoverableGptRecoveryFailure("Calculator did not become foreground app."))
+        assertFalse(isNonRecoverableGptRecoveryFailure("A temporary screen capture error occurred."))
+    }
+
+    @Test
     fun basicDeviceCommandsAreRecognizedButStillRequireGptFirst() {
         listOf("read screen", "tap Settings", "swipe 10 20 30 40", "back", "open Godot").forEach {
             assertTrue(isRecognizedBasicZeroTapCommand(it))

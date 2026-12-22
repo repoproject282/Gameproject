@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 1cc940322396584ae416ae7262ec6de972a5f7b1
+- Memory checkpoint base SHA: 3809e0f75ba5df8afd26ae83dbc807bd64697779
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1309,3 +1309,10 @@
 - If a New chat control is clicked, ZeroTap waits for the same positive blank-screen proof before typing. It will not treat the old conversation's existing composer as proof that navigation completed, and it will not repeatedly click New chat while waiting for the fresh state.
 - Loading checks are bounded to 20 polls. If the UI cannot prove a blank conversation, the task prompt is not submitted and the existing thread remains untouched. The check is intentionally conservative: unfamiliar ChatGPT layouts may stop safely rather than risk posting into a previous conversation.
 - Added instrumentation coverage for a verified welcome screen, previous conversation content, non-empty drafts, unrecognised screens, search fields and unavailable composers. Exact-head CI and physical Fold 8 handoff verification remain pending.
+
+
+## ZeroTap GPT-guided failure recovery — 2026-12-22
+- Added one bounded GPT recovery loop for recoverable Android coordinator failures. It resends the original user goal, phase, diagnostic, previous action outcome, latest screen and visible controls to GPT. GPT chooses the next permitted step; ZeroTap still independently validates the action and observes again before any further action.
+- Non-recoverable safety cases remain hard stops, including purchase/payment/checkout, financial activity, passwords, passcodes, PINs, verification codes, recovery phrases, secrets, restricted fields and recursive ZeroTap self-actions.
+- Post-action screen-capture/foreground-identification failures, pre-action app mismatch/capture errors, rejected actions and app-launch verification failures now return to GPT rather than immediately marking the task stopped. Recovery is bounded to MAX_GPT_DEVICE_RECOVERY_ROUNDS rounds and does not imply success.
+- GPT handoff errors and incomplete reply captures also re-enter the same bounded recovery path, while explicit safety blocks remain terminal. Exact-head CI and physical Fold 8 end-to-end validation remain required.
