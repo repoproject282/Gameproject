@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 02e20f25d6a77b3f17c30044c534caca9fe45079
+- Memory checkpoint base SHA: bb2cd8490de5eaeae30444b39a7d914883953f14
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1341,3 +1341,9 @@
 - When the image-share intent is active, ZeroTap does not click the New chat button (which could discard the pending image). It waits for a verifiable fresh composer and accepts only explicitly recognised image-attachment metadata alongside the known welcome/new-chat UI. It never accepts arbitrary attachment names or any unrecognised conversation text.
 - If the share UI cannot prove a blank fresh thread within the bounded wait, ZeroTap stops without sending the task prompt; an existing conversation is left untouched.
 - Added tests for accepted known image metadata, rejected old-thread content, and rejected metadata without explicit opt-in. Fold 8 image-share behaviour remains unverified on-device.
+
+
+## ZeroTap checkpoint-resume failure routing — 2026-12-22
+- A resumed task that cannot capture the current screen, identify the foreground package, or inventory the selected project now returns the diagnostic plus the original goal, previous action result and latest observation to GPT. GPT chooses a safe re-observation/recovery or reports the blocker.
+- Missing accessibility service and a missing project-folder permission remain genuine capability/input boundaries; these pause without guessing or touching the device/project.
+- Added a checkpoint recovery prompt regression test. Recovery remains bounded and before the first valid GPT response will establish its own conversation through the fresh-chat guard.

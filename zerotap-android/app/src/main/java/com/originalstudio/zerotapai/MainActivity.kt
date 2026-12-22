@@ -1623,7 +1623,15 @@ class MainActivity : Activity() {
             service.captureCurrentScreenDescription { screen ->
                 if (!autonomousInProgress || autonomousAwaitingSave) return@captureCurrentScreenDescription
                 if (isScreenObservationError(screen)) {
-                    pauseAutonomousTask("I could not read the current app screen: ${screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim()}")
+                    returnRecoverableFailureToGpt(
+                        selectedGodotTreeUri() ?: Uri.EMPTY,
+                        "checkpoint/resume screen observation",
+                        "ZeroTap could not read the current app screen while resuming the existing task: " +
+                            screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim() +
+                            ". No action was attempted.",
+                        previousActionResult = autonomousLastSpecialistReply,
+                        screenObservation = screen
+                    )
                 } else {
                     val controls = service.describeInteractiveControls()
                     val touchContext = buildString {
@@ -1675,14 +1683,24 @@ class MainActivity : Activity() {
 
         val observedPackage = extractObservedAppPackage(screenDescription)
         if (observedPackage.isNullOrBlank() || observedPackage.equals("unavailable", true)) {
-            pauseAutonomousTask("The fresh screen observation did not identify the foreground app. No action was attempted.")
+            returnRecoverableFailureToGpt(
+                tree, "checkpoint/resume foreground identity",
+                "The fresh screen observation did not identify the foreground app. No action was attempted; do not guess the target package.",
+                previousActionResult = autonomousLastSpecialistReply,
+                screenObservation = screenDescription
+            )
             return
         }
         gptGodotObservedPackage = observedPackage
         gptGodotScreenshotGrounding = service.pendingBlenderScreenshotGroundingForCurrentApp()
         val inventory = if (tree != Uri.EMPTY) buildSelectedGodotProjectInventory(tree) else ""
         if (inventory.startsWith("PROJECT INVENTORY ERROR:")) {
-            pauseAutonomousTask(inventory)
+            returnRecoverableFailureToGpt(
+                tree, "checkpoint/resume project inventory",
+                inventory + " No project file was modified.",
+                previousActionResult = autonomousLastSpecialistReply,
+                screenObservation = screenDescription
+            )
             return
         }
 

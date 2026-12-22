@@ -178,6 +178,25 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun checkpointRecoveryUsesOriginalGoalAndFreshEvidenceWhenScreenCaptureFails() {
+        val prompt = buildGptDeviceRecoveryPrompt(
+            task = "Continue testing the ZeroTap calculator workflow",
+            phase = "checkpoint/resume screen observation",
+            recoveryRound = 1,
+            failure = "Accessibility tree was temporarily unavailable.",
+            previousActionResult = "The previous action attempted to open Calculator.",
+            latestScreenObservation = "SCREEN_OBSERVATION_ERROR: accessibility root not ready",
+            latestVisibleControls = "No controls were confirmed."
+        )
+        assertTrue(prompt.contains("Continue testing the ZeroTap calculator workflow"))
+        assertTrue(prompt.contains("checkpoint/resume screen observation"))
+        assertTrue(prompt.contains("accessibility root not ready"))
+        assertTrue(prompt.contains("The previous action attempted to open Calculator"))
+        assertTrue(prompt.contains("If current app identity or visible controls are not trustworthy"))
+        assertTrue(prompt.contains("do not issue a tap/type/swipe action"))
+    }
+
+    @Test
     fun invalidGptActionPayloadsAreRecoverableButSafetyFailuresRemainHardStops() {
         assertFalse(isNonRecoverableGptRecoveryFailure("Unsupported device action type: open_settings"))
         assertFalse(isNonRecoverableGptRecoveryFailure("Malformed control label; no tap was attempted."))
