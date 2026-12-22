@@ -2243,6 +2243,12 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
 
     private fun handleGptGodotReply(reply: String, tree: Uri, phase: String) {
         if (!autonomousInProgress) return
+        val replyWithoutCaptureStatus = stripChatGptFullReplyCaptureStatus(reply)
+        if (replyWithoutCaptureStatus != reply) {
+            logZeroTapActivity("Removed ZeroTap full-reply capture status before parsing the assistant response")
+            handleGptGodotReply(replyWithoutCaptureStatus, tree, "$phase (full reply capture)")
+            return
+        }
         if (reply.startsWith("CHATGPT_IMAGE_NOT_ATTACHED:")) {
             gptGodotScreenshotGrounding = null
             val bodyStart = reply.indexOf("\n\n")
@@ -3453,6 +3459,17 @@ private fun stripChatGptReplyEdgeUiLabels(reply: String): String {
     }
 
     return if (first > last) "" else lines.subList(first, last + 1).joinToString("\n")
+}
+
+/**
+ * Strip only ZeroTap's exact full-reply capture status line. This metadata is
+ * added after the prompt-boundary scroll succeeds; it is not part of GPT's
+ * response and must not be passed to the strict DEVICE_ACTION parser.
+ */
+internal fun stripChatGptFullReplyCaptureStatus(reply: String): String {
+    val status = "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary."
+    val envelope = "$status\n\n"
+    return if (reply.startsWith(envelope)) reply.substring(envelope.length) else reply
 }
 
 /**

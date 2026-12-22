@@ -1276,3 +1276,9 @@
 - Refined ChatGPT reply-edge cleanup to iterate after removing the exact feedback prompt and its Yes/No choices. This is required because doing so can expose preceding known controls such as More actions, Share, Copy and Read aloud at the captured tail.
 - Unknown surrounding text remains a hard rejection; the regression test uses the full captured ChatGPT control sequence and should exercise the entire loop.
 - Await exact-head ZeroTap Android instrumentation/build and physical Fold 8 confirmation.
+
+
+## ZeroTap full-reply envelope fix — 2026-12-22
+- Root cause: successful scroll capture prepended a CHATGPT_FULL_REPLY_CAPTURED status line; the strict parser treated it as text before DEVICE_ACTION and rejected valid payloads.
+- MainActivity now strips only that exact internal envelope. Added an emulator regression for the short-reply/full-capture Calculator action path, ChatGPT edge controls, and rejection of unknown envelopes.
+- Exact-head Android instrumentation/build and physical Fold 8 retest remain required; emulator success is not phone verification.

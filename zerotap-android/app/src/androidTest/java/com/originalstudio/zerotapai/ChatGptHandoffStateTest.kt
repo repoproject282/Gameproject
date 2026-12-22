@@ -345,6 +345,45 @@ extends Node
     }
 
     @Test
+    fun shortDeviceActionSurvivesTheFullReplyCaptureStatusEnvelope() {
+        val firstVisibleFragment = "---DEVICE_ACTION---"
+        assertTrue(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 2))
+
+        val payload = """{"type":"open_app","app":"Calculator"}"""
+        val capturedReply = """
+            CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary.
+
+            ---DEVICE_ACTION---
+            $payload
+            ---ENDDEVICE_ACTION---
+            Copy
+            Good response
+            Bad response
+            Read aloud
+            Share
+            More actions
+            Is this conversation helpful so far?
+            Yes
+            No
+        """.trimIndent()
+
+        assertEquals(
+            payload,
+            extractDeviceActionPayload(stripChatGptFullReplyCaptureStatus(capturedReply))
+        )
+    }
+
+    @Test
+    fun unknownReplyCaptureEnvelopeIsNotSilentlyRemoved() {
+        val payload = """{"type":"open_app","app":"Calculator"}"""
+        val unknown = "UNRECOGNISED_CAPTURE_STATUS: diagnostic\n\n" +
+            "---DEVICE_ACTION---\n$payload\n---ENDDEVICE_ACTION---"
+
+        assertEquals(unknown, stripChatGptFullReplyCaptureStatus(unknown))
+        assertNull(extractDeviceActionPayload(stripChatGptFullReplyCaptureStatus(unknown)))
+    }
+
+    @Test
     fun deviceActionParserAcceptsCanonicalAndLegacyEndMarkersButRejectsTypos() {
         val payload = """{"type":"tap_control","label":"Run"}"""
         val canonical = "---DEVICE_ACTION---\n$payload\n---ENDDEVICE_ACTION---"
