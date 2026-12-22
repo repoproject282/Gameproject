@@ -43,6 +43,12 @@ jobs:
           packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;29.0.14206865
           accept-android-sdk-licenses: true
 
+      - name: Restore ZeroTap debug signing identity
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: zerotap-debug-keystore-v1-${{ runner.os }}
+
       - name: Install verified QVAC Android vision runtime
         shell: bash
         run: |
@@ -106,20 +112,27 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Upload VisionPsy2 ARM64 APK
+      - name: Verify the single Galaxy Fold 8 APK
         if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: zerotap-visionpsy2-arm64-debug-apk
-          path: zerotap-android/app/build/outputs/apk/visionPsy2/debug/app-visionPsy2-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="zerotap-android/app/build/outputs/apk/visionPsy2/debug/app-visionPsy2-debug.apk"
+          test -s "$apk"
+          aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          app_id="$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+          if [ "$app_id" != "com.originalstudio.zerotapai.dev" ]; then
+            echo "Unexpected ZeroTap package: $app_id"
+            exit 1
+          fi
+          unzip -l "$apk" | grep -Eq 'lib/arm64-v8a/[^ ]+\.so'
+          echo "Verified the single distributable APK: $app_id (ARM64)."
 
-      - name: Upload tested installable APK
+      - name: Upload the single Galaxy Z Fold 8 APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: development-debug-apk
-          path: zerotap-android/app/build/outputs/apk/standard/debug/app-standard-debug.apk
+          name: zerotap-fold8-arm64-apk
+          path: zerotap-android/app/build/outputs/apk/visionPsy2/debug/app-visionPsy2-debug.apk
           if-no-files-found: error
           retention-days: 14

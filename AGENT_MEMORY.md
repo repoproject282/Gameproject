@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: e7ff51ebcfcffd4e1ba0e15f13b082e130429a0a
+- Memory checkpoint base SHA: 082e71c9504bac017c0361f0ba4222f46b4d5a16
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1416,3 +1416,15 @@
 - MainActivity self-package recognition now reads `BuildConfig.APPLICATION_ID`, preventing the isolated dev package from being mistaken for another app when ZeroTap checks the foreground package.
 - No production app package, user data, preferences, workflows or stable main branch were changed. The current workflow debug signing key remains CI-generated; a persistent private Actions signing secret cannot be created through the connected GitHub tools. Do not claim future dev APKs are update-compatible until signing continuity is separately configured or verified.
 - The next exact-head CI run must rebuild both dev variants and rerun all 148 Standard emulator tests. ARM64 QVAC runtime and GPT handoff remain unverified until the dev APK is installed and exercised on the physical Fold 8.
+
+
+## ZeroTap single Fold 8 APK pipeline correction — 2026-12-22
+- Memory checkpoint base SHA: 082e71c9504bac017c0361f0ba4222f46b4d5a16
+- Investigated ZeroTap workflow run 51114617866 on 082e71c9504bac017c0361f0ba4222f46b4d5a16. Both Standard and VisionPsy2 APK compilation succeeded. The Standard x86_64 Android emulator ran all 148 tests; 146 passed and two failed because ChatGptHandoffStateTest still hard-coded the production package ID after the isolated `.dev` application ID was introduced.
+- The two stale test expectations were in `recursiveRunTapIsBlockedOnlyWhenZeroTapItselfIsForeground` and `normalTaskTapRequiresTheSameFreshlyObservedForegroundApp`. Both now use `BuildConfig.APPLICATION_ID`, so assertions check the package actually built for the selected flavor rather than an obsolete production literal.
+- Consolidated the user-facing build output to exactly one APK: `zerotap-fold8-arm64-apk`, produced from the ARM64 `visionPsy2` flavor and containing the QVAC vision runtime for the Galaxy Z Fold 8. The Standard flavor remains solely as the x86_64 emulator-test target; its APK is no longer uploaded as a user-installable artifact.
+- Added an APK verification step that checks the single distributable's application ID is `com.originalstudio.zerotapai.dev` and that ARM64 native libraries are present before upload. Emulator diagnostics remain a separate non-APK artifact.
+- Added an Actions cache for the generated Android debug keystore so consecutive development builds retain the same signing identity while the cache is retained. This is a debug/test signing identity, not a production release key; long-term continuity beyond GitHub cache retention still requires a protected persistent signing secret.
+- The `.dev` package remains isolated to preserve the user's existing production-package install and its private data. Do not uninstall or replace the existing app as part of this test. The single APK will install alongside it; actual installation and update behaviour must still be confirmed on the Fold 8.
+- The 148-test suite validates the shared Standard app source on an x86_64 emulator. It does not execute the ARM64 QVAC native runtime. The distributable ARM64 APK must still be installed and exercised on the physical Fold 8 before claiming end-to-end success.
+- No main-branch changes, app data operations, purchases, or credential entry were performed.

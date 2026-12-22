@@ -494,13 +494,14 @@ extends Node
 
     @Test
     fun recursiveRunTapIsBlockedOnlyWhenZeroTapItselfIsForeground() {
-        val zeroTapScreen = "App: ZeroTap AI\nPackage: com.originalstudio.zerotapai\nActive window: ZeroTap AI"
+        val ownPackage = BuildConfig.APPLICATION_ID
+        val zeroTapScreen = "App: ZeroTap AI\nPackage: $ownPackage\nActive window: ZeroTap AI"
         val godotScreen = "App: Godot\nPackage: org.godotengine.editor\nActive window: Project Manager"
 
-        assertEquals("com.originalstudio.zerotapai", extractObservedAppPackage(zeroTapScreen))
-        assertTrue(isZeroTapSelfRunControl("com.originalstudio.zerotapai", "Run"))
+        assertEquals(ownPackage, extractObservedAppPackage(zeroTapScreen))
+        assertTrue(isZeroTapSelfRunControl(ownPackage, "Run"))
         assertFalse(isZeroTapSelfRunControl("org.godotengine.editor", "Run"))
-        assertFalse(isZeroTapSelfRunControl("com.originalstudio.zerotapai", "Open StarterCity"))
+        assertFalse(isZeroTapSelfRunControl(ownPackage, "Open StarterCity"))
         assertNull(extractObservedAppPackage("SCREEN_OBSERVATION_ERROR: unavailable"))
         assertFalse(isZeroTapSelfRunControl(extractObservedAppPackage(godotScreen).orEmpty(), "Run"))
     }
@@ -511,7 +512,7 @@ extends Node
         val godotScreen =
             "App: Godot\nPackage: org.godotengine.editor\nActive window: Project Manager"
         val changedToZeroTap =
-            "App: ZeroTap AI\nPackage: com.originalstudio.zerotapai\nActive window: ZeroTap AI"
+            "App: ZeroTap AI\nPackage: ${BuildConfig.APPLICATION_ID}\nActive window: ZeroTap AI"
         val changedToSettings =
             "App: Settings\nPackage: com.android.settings\nActive window: App info"
         val unknownPackage =
