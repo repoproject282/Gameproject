@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: d997c3dce9d6da4446e1adff4bd4cb78c7b0a585
+- Memory checkpoint base SHA: 5372fc6a89627e9e95ccef7092ff60f6337a7889
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1598,3 +1598,11 @@
 - The app-only JSON parser and output-contract changes are in parent commit da51ba2e41647e990e72804a8d54e346c88514e1; this commit changes only version metadata and this checkpoint.
 - The exact 0.2.6 head must pass the Android build, instrumentation suite, ARM64 package/signature/artifact checks before an APK is given to the user. Physical Fold 8 handoff behaviour remains unverified until a new on-device diagnostic is supplied.
 - Main remains untouched. No phone settings or app data changes, no purchases/payment actions, no secrets or credential entry, and no Godot project-file changes.
+
+
+## ZeroTap memory-audit canonical checkpoint pointer — 2026-12-22
+- Memory checkpoint base SHA: 5372fc6a89627e9e95ccef7092ff60f6337a7889
+- Updated the first canonical memory checkpoint line to the immediate parent of this repair commit, as required by the continuity auditor. The historical 0.2.5 version checkpoint below is preserved unchanged.
+- CI's memory report on 0.2.6 source verified memory size 251,062 bytes (under 300,000 bytes), required sections, historical commit references, active file references and credential safety. The sole failure was that the first canonical line still held the older d997c3d checkpoint, rather than this commit's immediate parent.
+- Exact 0.2.6 Android and ZeroTap build/test runs remain in progress; no success is claimed from queued or partial jobs.
+- Development only; main untouched. No app source, workflow, project or device files changed. No settings, app data, purchases, payment flows or credentials touched.
