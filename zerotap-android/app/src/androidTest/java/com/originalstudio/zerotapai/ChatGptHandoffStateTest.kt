@@ -384,6 +384,30 @@ extends Node
     }
 
     @Test
+    fun appOnlyFormatRetryPreservesFreshScreenControlsAndPreviousActionOutcome() {
+        val prompt = buildAppOnlyProtocolRetryPrompt(
+            originalRequest = "Open Calculator",
+            retryNumber = 1,
+            phase = "Initial GPT analysis (no supported action block)",
+            previousActionResult = "Android accepted a launch request for Settings.",
+            screenObservation = "App: Settings\nPackage: com.android.settings\nActive window: App info",
+            visibleControls = "Search\nBack\nScreen bounds: 0,0,1080,2400"
+        )
+
+        assertTrue(prompt.contains("ORIGINAL USER REQUEST:\nOpen Calculator"))
+        assertTrue(prompt.contains("FRESH ANDROID SCREEN OBSERVATION"))
+        assertTrue(prompt.contains("Package: com.android.settings"))
+        assertTrue(prompt.contains("VISIBLE INTERACTIVE CONTROLS"))
+        assertTrue(prompt.contains("Search"))
+        assertTrue(prompt.contains("Android accepted a launch request for Settings."))
+        assertTrue(prompt.contains("do not repeat any earlier action"))
+        assertTrue(prompt.contains("""{"type":"open_app","app":"exact installed app label"}"""))
+        assertTrue(prompt.contains("""{"type":"tap_control","label":"exact visible control text"}"""))
+        assertFalse(prompt.contains("---READ:"))
+        assertFalse(prompt.contains("---FILE:"))
+    }
+
+    @Test
     fun deviceActionParserAcceptsCanonicalAndLegacyEndMarkersButRejectsTypos() {
         val payload = """{"type":"tap_control","label":"Run"}"""
         val canonical = "---DEVICE_ACTION---\n$payload\n---ENDDEVICE_ACTION---"
