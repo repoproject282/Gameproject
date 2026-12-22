@@ -14,6 +14,7 @@ import org.junit.runner.RunWith
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withHint
@@ -428,11 +429,14 @@ class ZeroTapSmokeTest {
     }
 
     @Test
-    fun setupPanelShowsModelImportAndScreenControls() {
+    fun setupPanelShowsGptFirstModelImportAndScreenControls() {
         ActivityScenario.launch(MainActivity::class.java).use {
             onView(withText("Tools and setup  ▾")).perform(click())
-            onView(withHint("Groq API Key (gsk_...)")).perform(scrollTo()).check(matches(isDisplayed()))
-            onView(withText("Use Groq API instead of opening ChatGPT app")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText("GPT-FIRST TASK CONTROL")).perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withText(containsString("ChatGPT is the only task planner.")))
+                .perform(scrollTo()).check(matches(isDisplayed()))
+            onView(withHint("Groq API Key (gsk_...)")).check(doesNotExist())
+            onView(withText("Use Groq API instead of opening ChatGPT app")).check(doesNotExist())
             onView(withText("Import Gemma 4 (text + screen vision)")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Import FastVLM Turbo (GPU • ~0.9 GB)")).perform(scrollTo()).check(matches(isDisplayed()))
             onView(withText("Read screen")).perform(scrollTo()).check(matches(isDisplayed()))
@@ -459,7 +463,7 @@ class ZeroTapSmokeTest {
             PackageManager.GET_PERMISSIONS
         )
         val requested = info.requestedPermissions.orEmpty().toSet()
-        assertTrue("Optional Groq API mode requires internet access", requested.contains(Manifest.permission.INTERNET))
+        assertTrue("ChatGPT handoff and model downloads require internet access", requested.contains(Manifest.permission.INTERNET))
         assertTrue("Android 13+ persistent notification visibility requires this declaration", requested.contains("android.permission.POST_NOTIFICATIONS"))
         assertFalse("ZeroTap must not request microphone access", requested.contains(Manifest.permission.RECORD_AUDIO))
     }
