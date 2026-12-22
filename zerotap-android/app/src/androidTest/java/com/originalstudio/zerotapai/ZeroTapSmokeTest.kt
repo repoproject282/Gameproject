@@ -157,6 +157,25 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun initialHandoffRecoveryPromptCarriesFailureWithoutAuthorisingUnobservedActions() {
+        val prompt = buildGptDeviceRecoveryPrompt(
+            task = "Open Calculator",
+            phase = "initial screen observation",
+            recoveryRound = 1,
+            failure = "Screenshot capture returned an accessibility error.",
+            previousActionResult = "No action has been attempted yet.",
+            latestScreenObservation = "SCREEN_OBSERVATION_ERROR: foreground window unavailable",
+            latestVisibleControls = ""
+        )
+        assertTrue(prompt.contains("Open Calculator"))
+        assertTrue(prompt.contains("initial screen observation"))
+        assertTrue(prompt.contains("No action has been attempted yet"))
+        assertTrue(prompt.contains("foreground window unavailable"))
+        assertTrue(prompt.contains("If current app identity or visible controls are not trustworthy"))
+        assertTrue(prompt.contains("do not issue a tap/type/swipe action"))
+    }
+
+    @Test
     fun paymentAndSecretFailuresNeverEnterGptRecovery() {
         listOf(
             "ZEROTAP_SAFETY_BLOCKED: A checkout screen was detected.",

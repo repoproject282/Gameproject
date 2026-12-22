@@ -2095,6 +2095,7 @@ class MainActivity : Activity() {
     private var gptGodotProtocolRetryRound = 0
     private var gptGodotDeviceActionRound = 0
     private var gptGodotRecoveryRound = 0
+    private var gptGodotConversationEstablished = false
     private var gptGodotObservedPackage: String? = null
     private var gptGodotScreenshotGrounding: BlenderScreenshotGrounding? = null
 
@@ -2148,6 +2149,7 @@ class MainActivity : Activity() {
         gptGodotProtocolRetryRound = 0
         gptGodotDeviceActionRound = 0
         gptGodotRecoveryRound = 0
+        gptGodotConversationEstablished = false
         gptGodotObservedPackage = null
         gptGodotScreenshotGrounding = null
         autonomousActionGuard.reset()
@@ -2223,9 +2225,14 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
             ) { screen ->
                 if (!autonomousInProgress) return@captureCurrentScreenDescription
                 if (isScreenObservationError(screen)) {
-                    finishGptGodotTask("ZeroTap could not obtain a fresh Android app screen observation before asking ChatGPT to act: " +
-                        screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim() +
-                        ". No screen tap or project-file change was attempted.")
+                    returnRecoverableFailureToGpt(
+                        tree, "initial screen observation",
+                        "ZeroTap could not obtain a fresh Android app screen observation before the first GPT decision: " +
+                            screen.removePrefix("SCREEN_OBSERVATION_ERROR:").trim() +
+                            ". No screen tap or project-file change was attempted.",
+                        previousActionResult = "No action has been attempted yet.",
+                        screenObservation = screen
+                    )
                     return@captureCurrentScreenDescription
                 }
                 gptGodotObservedPackage = extractObservedAppPackage(screen)
@@ -2322,8 +2329,15 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         status.text = "Asking GPT to diagnose recovery • $gptGodotRecoveryRound/$MAX_GPT_DEVICE_RECOVERY_ROUNDS"
         output.text = "ZeroTap encountered a recoverable problem. It is sending the failure and latest available evidence back to GPT to choose the next safe step."
         logZeroTapActivity("Returning recoverable ZeroTap failure to GPT: $phase (round $gptGodotRecoveryRound)")
-        service.delegateToChatGpt(prompt) { recoveryReply ->
+        val recoveryCallback: (String) -> Unit = { recoveryReply ->
             handleGptGodotReply(recoveryReply, tree, "GPT-guided recovery $gptGodotRecoveryRound after $phase")
+        }
+        if (gptGodotConversationEstablished) {
+            service.delegateToChatGpt(prompt, onComplete = recoveryCallback)
+        } else {
+            // A failed first handoff has not established the task's dedicated thread.
+            // Retry through the fresh-chat guard; never append this task to an old chat.
+            service.delegateToChatGpt(prompt, startNewConversation = true, onComplete = recoveryCallback)
         }
     }
 
@@ -2334,6 +2348,11 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
             logZeroTapActivity("Removed ZeroTap full-reply capture status before parsing the assistant response")
             handleGptGodotReply(replyWithoutCaptureStatus, tree, "$phase (full reply capture)")
             return
+        }
+        if (!reply.startsWith("ZEROTAP_ERROR:") &&
+            !reply.startsWith("ZEROTAP_SAFETY_BLOCKED:") &&
+            !reply.startsWith("CHATGPT_CONTEXT_INCOMPLETE:")) {
+            gptGodotConversationEstablished = true
         }
         if (reply.startsWith("CHATGPT_IMAGE_NOT_ATTACHED:")) {
             gptGodotScreenshotGrounding = null
