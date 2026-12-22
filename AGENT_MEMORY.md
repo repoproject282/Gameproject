@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 201b641b6eccb22d0f4d184dfde5bec3f881c28a
+- Memory checkpoint base SHA: b9517fe1d37994d7439d1285d55af3878c9e1421
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1508,3 +1508,9 @@
 - Incremented the Android app to versionCode 4 / versionName 0.2.2 so the OCR-backed ChatGPT blank-chat verification fix can be installed as an update over 0.2.1-dev. Application ID and the ARM64 VisionPsy2 flavor remain unchanged to preserve the existing app's private model/data storage during an in-place update.
 - This commit contains build metadata and this checkpoint only; the app-window OCR fallback and regression tests are in parent source commit 201b641b6eccb22d0f4d184dfde5bec3f881c28a. A successful exact-head ZeroTap workflow must still validate compilation, unit/instrumentation tests, ARM64 QVAC build, emulator smoke checks, and single-APK artifact verification.
 - Physical Galaxy Z Fold 8 verification remains pending. Do not uninstall or clear app data. Main remains untouched; no purchase, payment action, credential entry or project-folder mutation occurred.
+
+
+## ZeroTap OCR composer-placeholder recognition — 2026-12-22
+- Memory checkpoint base SHA: b9517fe1d37994d7439d1285d55af3878c9e1421
+- Tightened the welcome-screen OCR allowlist to recognise the visible "Ask ChatGPT" composer placeholder as standard interface chrome. The two-card welcome fixture now includes this exact text so OCR cannot misclassify the empty composer hint as existing conversation content.
+- This is a narrow follow-up to the ChatGPT app-window OCR fallback; versionCode 4 / versionName 0.2.2 remains unchanged. Exact-head CI still needs to pass before sharing the APK. Physical Fold 8 verification remains pending; main untouched.

@@ -268,7 +268,7 @@ extends Node
 
     @Test
     fun selectedNewChatRecognisesTheCurrentTwoCardWelcomeScreen() {
-        val welcome = listOf("ChatGPT", "Create an image", "Write or edit")
+        val welcome = listOf("ChatGPT", "Create an image", "Write or edit", "Ask ChatGPT")
         assertTrue(
             isVerifiedBlankChatGptConversation(
                 visibleLines = welcome,

@@ -221,7 +221,7 @@ internal fun chatGptBlankConversationBlockReason(
         "what would you like to do", "start a conversation"
     )
     val knownChrome = setOf(
-        "chatgpt", "new chat", "new conversation", "search", "explore gpts",
+        "chatgpt", "ask chatgpt", "new chat", "new conversation", "search", "explore gpts",
         "gpts", "library", "settings", "upgrade plan", "temporary chat",
         "attach files", "add photos and files", "voice", "start voice",
         "more", "close sidebar", "open sidebar", "menu"
