@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: a3469e73fac85ed85408d14803a1e3d2c47a14c8
+- Memory checkpoint base SHA: fea1b13498af34a6f066aafa58e85334a7feb56f
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1458,3 +1458,10 @@
 - Added precise, content-free block-reason logging at bounded checkpoints (composer missing, non-empty draft, search/rename field, missing welcome/title, or count of unrecognised visible text). It does not log user message contents or credentials.
 - Added Android instrumentation tests for title-only blank new-chat acceptance and rejection of visible prior-conversation content, a draft, and search fields. These tests are part of CI but do not replace a new physical Fold 8 handoff test.
 - Patch prepared against development base 940cafd7ad06bd55b33689aa05b346c5556c228c; main was not touched. APK still requires a successful exact-head CI run and a fresh physical-device test before claiming GPT handoff works. Never ask the user to uninstall, clear app data, or enter secrets. Never send a task unless a blank conversation is positively verified.
+
+
+## ZeroTap memory-audit checkpoint correction — 2026-12-22
+- Memory checkpoint base SHA: fea1b13498af34a6f066aafa58e85334a7feb56f
+- The ZeroTap Android workflow for commit fea1b13498af34a6f066aafa58e85334a7feb56f completed successfully: 150/150 emulator tests passed, including both newly added ChatGPT blank-chat regression tests; exactly one ARM64 APK was verified and uploaded.
+- The separate Godot CI workflow's read-only continuity audit correctly flagged that the first canonical `Memory checkpoint base SHA` line still referenced an older historical parent (a3469e73fac85ed85408d14803a1e3d2c47a14c8). Corrected that first canonical line to the immediate parent of this checkpoint commit (fea1b13498af34a6f066aafa58e85334a7feb56f); retained the historical checkpoint notes below it.
+- No Android source, Godot source, workflow, project asset, or APK output changed in this metadata-only correction. Main remains untouched.
