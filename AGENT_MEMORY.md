@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: e18246e9cd07fb3ba0e84b768a10e0bc2e9c1f67
+- Memory checkpoint base SHA: fe0b02c796f5fbdb6e7688896db213496a0a4992
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1648,4 +1648,11 @@
 - An unverified GPT report for an explicit app-open task now enters bounded GPT-guided recovery when a unique installed target exists, instead of ending the task immediately. The task still cannot complete until the fresh observed foreground package matches the requested app.
 - Instrumentation tests cover natural-language app-name extraction, exact-match preference, ambiguous partial matches, and the app-launch prompt context.
 - This addresses the observed Calculator failure mode; it does not fix general assistant-message subtree isolation or prove physical Fold 8 execution until the next APK is installed and retested. Safety checks, including purchase/payment blocks, remain unchanged.
+- Development only; main untouched. No workflow files, app data, device settings, purchases, payment actions, secrets or Godot project files changed.
+
+## ZeroTap 0.2.8 forward-update version — 2026-12-22
+- Memory checkpoint base SHA: fe0b02c796f5fbdb6e7688896db213496a0a4992
+- Set ZeroTap versionName to 0.2.8 and versionCode to 10 so the installed 0.2.7-dev / code 9 build can receive this next revision as a forward update.
+- Preserved the existing application IDs, signing configuration and app data location; no uninstall or data clear is part of this change.
+- The matching 0.2.8 APK must still pass emulator smoke tests, single-APK verification and ARM64 artifact upload before it is ready to install.
 - Development only; main untouched. No workflow files, app data, device settings, purchases, payment actions, secrets or Godot project files changed.
