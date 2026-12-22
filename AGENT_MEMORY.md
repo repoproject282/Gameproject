@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 082e71c9504bac017c0361f0ba4222f46b4d5a16
+- Memory checkpoint base SHA: ac01d6757984a2a9185b2088dff619990a54af84
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1428,3 +1428,15 @@
 - The `.dev` package remains isolated to preserve the user's existing production-package install and its private data. Do not uninstall or replace the existing app as part of this test. The single APK will install alongside it; actual installation and update behaviour must still be confirmed on the Fold 8.
 - The 148-test suite validates the shared Standard app source on an x86_64 emulator. It does not execute the ARM64 QVAC native runtime. The distributable ARM64 APK must still be installed and exercised on the physical Fold 8 before claiming end-to-end success.
 - No main-branch changes, app data operations, purchases, or credential entry were performed.
+
+
+## ZeroTap persistent debug signing correction — 2026-12-22
+- Memory checkpoint base SHA: ac01d6757984a2a9185b2088dff619990a54af84
+- Final validation of run 51122248427 on ac01d6757984a2a9185b2088dff619990a54af84: the exact Standard emulator XML reports 148 tests, 0 failures, 0 errors and 0 skipped. Both APK build variants compiled; the single distributable verification step confirmed package `com.originalstudio.zerotapai.dev` and ARM64 libraries; exactly one user-installable artifact `zerotap-fold8-arm64-apk` was uploaded.
+- Downloaded and inspected the sole APK artifact. It contains one APK (242,005,175 bytes), 48 `lib/arm64-v8a/*.so` libraries, six dex files, and a valid ZIP structure. SHA-256: `36981616a6658db54be200a7adeca484e7ff4e60212ebbee7ca923b69f2dc209`.
+- Identified that the first signing-cache implementation did not persist the generated `~/.android/debug.keystore`: the cache step reported a missing path at save time. Do not use that APK as the update baseline for subsequent dev APKs.
+- Replaced the combined cache step with explicit `actions/cache/restore@v4`, deterministic creation of the standard Android debug keystore when absent (default debug alias/passwords), and an `actions/cache/save@v4` step after tests. The save runs even when emulator tests fail, provided the keystore creation step succeeded. This should preserve one debug signing identity across consecutive development runs within GitHub cache retention.
+- Kept exactly one user-facing APK artifact, `zerotap-fold8-arm64-apk`; Standard remains an internal x86_64 test flavor only. The distributable remains isolated as `com.originalstudio.zerotapai.dev` so it does not overwrite the user's existing production-package app or its private data.
+- The current user should wait for the next exact-head run to pass and confirm `actions/cache/save` successfully creates the signing cache before installing its APK. The prior artifact is deliberately not promoted as the stable update baseline.
+- CI emulator tests do not execute the QVAC ARM64 runtime and cannot prove actual Galaxy Z Fold 8 compatibility. Physical installation, permission flow, QVAC runtime loading and GPT-guided Open Calculator task remain to be verified on the user's device. Never claim ZeroTap fully working before that test.
+- No main-branch changes, user phone changes, uninstall, user-data deletion, purchases or secret entry occurred.

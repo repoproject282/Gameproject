@@ -44,10 +44,29 @@ jobs:
           accept-android-sdk-licenses: true
 
       - name: Restore ZeroTap debug signing identity
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: zerotap-debug-keystore-v1-${{ runner.os }}
+
+      - name: Ensure ZeroTap debug signing identity exists
+        id: ensure-signing-key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \\
+              -keystore "$HOME/.android/debug.keystore" \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -keyalg RSA -keysize 2048 -validity 10000 \\
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          keytool -list -keystore "$HOME/.android/debug.keystore" \\
+            -storepass android -alias androiddebugkey
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Install verified QVAC Android vision runtime
         shell: bash
@@ -111,6 +130,13 @@ jobs:
             zerotap-android/app/build/outputs/androidTest-results/
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Persist ZeroTap debug signing identity
+        if: always() && steps.ensure-signing-key.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: zerotap-debug-keystore-v1-${{ runner.os }}
 
       - name: Verify the single Galaxy Fold 8 APK
         if: success()
