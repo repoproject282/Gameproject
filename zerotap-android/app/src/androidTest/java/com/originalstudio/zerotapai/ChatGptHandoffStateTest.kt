@@ -368,7 +368,9 @@ extends Node
 
     @Test
     fun chatGptOcrEvidenceHelpersCountDistinctLabelsAndRedactText() {
-        assertEquals(2, countChatGptWelcomeSuggestionEvidence(listOf("Create an image", "Write or edit", "Create an image")))
+        assertEquals(2, countChatGptWelcomeSuggestionEvidence(listOf("Create an image or sticker", "Write or edit", "Create an image or sticker")))
+        assertEquals(1, countChatGptWelcomeSuggestionEvidence(listOf("Create an image or sticker", "Create an image or sticker")))
+        assertFalse(hasChatGptWelcomeSuggestionEvidence(listOf("Create an image or sticker")))
         assertTrue(hasChatGptComposerIdentity("Ask ChatGPT"))
         assertFalse(hasChatGptComposerIdentity("android.widget.EditText"))
         assertFalse(hasChatGptComposerIdentity("Search chats"))

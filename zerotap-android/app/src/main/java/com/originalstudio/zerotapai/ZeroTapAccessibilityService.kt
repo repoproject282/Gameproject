@@ -82,7 +82,7 @@ internal fun shouldCaptureChatGptWelcomeOcr(attempt: Int): Boolean =
 
 internal fun countChatGptWelcomeSuggestionEvidence(visibleLines: Collection<String>): Int {
     val knownSuggestions = setOf(
-        "create an image", "summarize text", "help me write", "write or edit", "make a plan",
+        "create an image", "create an image or sticker", "summarize text", "help me write", "write or edit", "make a plan",
         "brainstorm", "learn something new", "code", "explore ideas",
         "get advice", "analyze data", "analyse data", "study and learn",
         "write anything", "research"
