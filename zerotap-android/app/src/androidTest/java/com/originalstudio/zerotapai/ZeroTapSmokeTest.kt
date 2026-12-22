@@ -109,6 +109,32 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun chatGptBlankConversationRequiresEmptyComposerAndRecognisedFreshScreen() {
+        val welcomeScreen = listOf("ChatGPT", "What can I help with?", "Create an image", "Summarize text", "New chat")
+        assertTrue(isVerifiedBlankChatGptConversation(welcomeScreen, "", "Message ChatGPT android:id/message", true))
+        assertFalse(
+            "A previous user or assistant message means this is not a blank conversation",
+            isVerifiedBlankChatGptConversation(welcomeScreen + "Earlier conversation: help me plan a trip", "", "Message ChatGPT", true)
+        )
+        assertFalse(
+            "A non-empty draft must not be treated as a fresh composer",
+            isVerifiedBlankChatGptConversation(welcomeScreen, "unfinished draft", "Message ChatGPT", true)
+        )
+        assertFalse(
+            "A composer alone is not proof of a new conversation",
+            isVerifiedBlankChatGptConversation(listOf("ChatGPT", "New chat"), "", "Message ChatGPT", true)
+        )
+        assertFalse(
+            "A search box is not the ChatGPT message composer",
+            isVerifiedBlankChatGptConversation(welcomeScreen, "", "Search ChatGPT", true)
+        )
+        assertFalse(
+            "An unavailable composer cannot be verified",
+            isVerifiedBlankChatGptConversation(welcomeScreen, "", "Message ChatGPT", false)
+        )
+    }
+
+    @Test
     fun basicDeviceCommandsAreRecognizedButStillRequireGptFirst() {
         listOf("read screen", "tap Settings", "swipe 10 20 30 40", "back", "open Godot").forEach {
             assertTrue(isRecognizedBasicZeroTapCommand(it))

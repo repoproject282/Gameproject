@@ -166,6 +166,45 @@ private fun textAfterNonWhitespaceCharacters(value: String, characterCount: Int)
 private fun normaliseChatGptAnchor(value: String): String =
     value.filterNot { it.isWhitespace() }.lowercase()
 
+internal fun isVerifiedBlankChatGptConversation(
+    visibleLines: Collection<String>,
+    composerText: String?,
+    composerIdentity: String?,
+    composerAvailable: Boolean
+): Boolean {
+    if (!composerAvailable || !composerText.isNullOrBlank()) return false
+    fun normalise(value: String?): String =
+        value.orEmpty().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+    val identity = normalise(composerIdentity)
+    if (identity.isBlank() || identity.contains("search") || identity.contains("rename")) return false
+    if (listOf("message", "ask anything", "chatgpt", "prompt").none(identity::contains)) return false
+    val lines = visibleLines.map(::normalise).filter { it.isNotBlank() }
+    val welcomePhrases = listOf(
+        "what can i help with", "how can i help", "ask anything",
+        "message chatgpt", "where should we begin", "what are you working on",
+        "start a new chat"
+    )
+    if (lines.none { line -> welcomePhrases.any(line::contains) }) return false
+    // Any unrecognised visible text could be prior conversation content.
+    val knownChrome = setOf(
+        "chatgpt", "new chat", "new conversation", "search", "explore gpts",
+        "gpts", "library", "settings", "upgrade plan", "temporary chat",
+        "attach files", "add photos and files", "voice", "start voice",
+        "more", "close sidebar", "open sidebar", "menu"
+    )
+    val knownSuggestions = setOf(
+        "create an image", "summarize text", "help me write", "make a plan",
+        "brainstorm", "learn something new", "code", "explore ideas",
+        "get advice", "analyze data", "analyse data", "study and learn",
+        "write anything", "research"
+    )
+    return lines.all { line ->
+        line in knownChrome || line in knownSuggestions ||
+            welcomePhrases.any(line::contains) ||
+            Regex("^(good morning|good afternoon|good evening|hello|hi)(?: .*)?$").matches(line)
+    }
+}
+
 internal fun isChatGptNewConversationControl(
     text: String?,
     contentDescription: String?,
@@ -475,6 +514,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     // Prevent overlapping device gestures; released only by Android's terminal callback.
     private val visualGestureInFlight = AtomicBoolean(false)
     private var chatGptSessionGeneration = 0L
+    private var chatGptNewChatClicked = false
     private var chatGptActive = false
     private fun isAutomationCurrent(generation: Long): Boolean = automationGate.isCurrent(generation)
     private var chatGptPackageName: String? = null
@@ -1549,6 +1589,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
 
         chatGptActive = true
+        chatGptNewChatClicked = false
         chatGptSessionGeneration = generation
         chatGptPackageName = app.packageName
         knownAssistantPackages.add(app.packageName)
@@ -2167,9 +2208,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return
         val root = chatGptRoot()
         if (root == null) {
-            if (attempt >= 10) {
+            if (attempt >= 20) {
                 finishChatGptTask(
-                    "ZEROTAP_ERROR: ChatGPT did not expose its chat screen while preparing a fresh conversation. No task prompt was submitted.",
+                    "ZEROTAP_ERROR: ChatGPT did not expose a verifiable chat screen after bounded loading retries. No task prompt was submitted.",
                     generation
                 )
             } else {
@@ -2185,12 +2226,47 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             )
             return
         }
-        val newChat = findChatGptControlNode(root, ::isChatGptNewConversationControl)
+        fun verifiedBlankComposer(): Boolean {
+            val composer = findEditableNode(root, assistantMessageSubmission = true) ?: return false
+            val composerText = composer.text?.toString()
+            val identity = listOf(
+                composer.hintText?.toString().orEmpty(),
+                composer.contentDescription?.toString().orEmpty(),
+                composer.viewIdResourceName.orEmpty()
+            ).joinToString(" ")
+            val verified = isVerifiedBlankChatGptConversation(
+                visibleLines = collectChatGptLines(root),
+                composerText = composerText,
+                composerIdentity = identity,
+                composerAvailable = composer.isEnabled && composer.isVisibleToUser
+            )
+            composer.recycle()
+            return verified
+        }
+        if (verifiedBlankComposer()) {
+            root.recycle()
+            postActivity("Verified ChatGPT is already on a blank new-chat screen; no existing conversation will be reused.")
+            enterChatGptPrompt(0, generation)
+            return
+        }
+        val newChat = if (chatGptNewChatClicked) null
+            else findChatGptControlNode(root, ::isChatGptNewConversationControl)
         root.recycle()
-        if (newChat == null) {
-            if (attempt >= 10) {
+        if (chatGptNewChatClicked) {
+            if (attempt >= 20) {
                 finishChatGptTask(
-                    "ZEROTAP_ERROR: ChatGPT did not expose an accessible New chat control. ZeroTap refused to reuse the existing conversation; no task prompt was submitted.",
+                    "ZEROTAP_ERROR: ChatGPT's New chat selection did not produce a verifiable blank conversation. The existing thread was not reused and no task prompt was submitted.",
+                    generation
+                )
+            } else {
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation) }, 650)
+            }
+            return
+        }
+        if (newChat == null) {
+            if (attempt >= 20) {
+                finishChatGptTask(
+                    "ZEROTAP_ERROR: ChatGPT exposed neither a verifiable blank new-chat screen nor an accessible New chat control. ZeroTap refused to reuse the existing conversation; no task prompt was submitted.",
                     generation
                 )
             } else {
@@ -2214,24 +2290,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             return
         }
-        postActivity("Selected ChatGPT's explicit New chat control for this ZeroTap task; waiting for the new composer before sending.")
+        chatGptNewChatClicked = true
+        postActivity("Selected ChatGPT's explicit New chat control; waiting for positive proof of a blank conversation before sending.")
         mainHandler.postDelayed({
             if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return@postDelayed
-            val freshRoot = chatGptRoot()
-            if (freshRoot == null) {
-                prepareNewChatGptConversation(attempt + 1, generation)
-                return@postDelayed
-            }
-            val composer = findEditableNode(freshRoot, assistantMessageSubmission = true)
-            val composerReady = composer != null
-            composer?.recycle()
-            freshRoot.recycle()
-            if (composerReady) {
-                postActivity("ChatGPT's composer is available after the New chat selection; submitting this task in the separate thread.")
-                enterChatGptPrompt(0, generation)
-            } else {
-                prepareNewChatGptConversation(attempt + 1, generation)
-            }
+            prepareNewChatGptConversation(attempt + 1, generation)
         }, 700)
     }
 

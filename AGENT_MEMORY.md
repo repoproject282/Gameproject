@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 861968a5fd13fc83157825c8d7af4c8be34be7b4
+- Memory checkpoint base SHA: 1cc940322396584ae416ae7262ec6de972a5f7b1
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1302,3 +1302,10 @@
 - Fixed the floating accessibility panel's alternate command path: after its explicit ChatGPT-directed-message handler, every other non-empty request now launches MainActivity's GPT-first coordinator. This covers screen reading and basic open/tap/type/swipe/back commands; local models no longer decide or dispatch panel task actions independently.
 - Regression coverage adds `open calculator` and `what is on my screen` to the all-nonempty-commands-must-use-GPT-first contract.
 - Exact parent/checkpoint base for this change: `861968a5fd13fc83157825c8d7af4c8be34be7b4`. CI must be checked on this exact new commit; physical Galaxy Z Fold 8 execution remains unverified.
+
+
+## ZeroTap blank-conversation handoff guard — 2026-12-22
+- ChatGPT handoff now accepts an already-open new-chat screen only when the composer is present, enabled, visibly identified as the message field, empty, and the visible accessibility text matches a recognised welcome/onboarding state with no unrecognised conversation content.
+- If a New chat control is clicked, ZeroTap waits for the same positive blank-screen proof before typing. It will not treat the old conversation's existing composer as proof that navigation completed, and it will not repeatedly click New chat while waiting for the fresh state.
+- Loading checks are bounded to 20 polls. If the UI cannot prove a blank conversation, the task prompt is not submitted and the existing thread remains untouched. The check is intentionally conservative: unfamiliar ChatGPT layouts may stop safely rather than risk posting into a previous conversation.
+- Added instrumentation coverage for a verified welcome screen, previous conversation content, non-empty drafts, unrecognised screens, search fields and unavailable composers. Exact-head CI and physical Fold 8 handoff verification remain pending.
