@@ -66,6 +66,10 @@ internal fun migrateAutonomousStep(legacyStep: Int, persistedLongStep: Long?): L
 internal const val MAX_GPT_DEVICE_ACTION_ROUNDS = 12
 internal const val MAX_GPT_DEVICE_RECOVERY_ROUNDS = 4
 
+/** GPT-guided recovery is valid only after the original task conversation has replied. */
+internal fun shouldRequestGptGuidedRecovery(conversationEstablished: Boolean): Boolean =
+    conversationEstablished
+
 internal fun isNonRecoverableGptRecoveryFailure(error: String): Boolean {
     val lower = error.lowercase()
     return lower.startsWith("zerotap_safety_blocked:") ||
@@ -2198,6 +2202,12 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
         if (!autonomousInProgress) return
         if (isNonRecoverableGptRecoveryFailure(failure)) {
             finishGptGodotTask("$failure\\nZeroTap stopped at the independent safety boundary. No further action was attempted.")
+            return
+        }
+        if (!shouldRequestGptGuidedRecovery(gptGodotConversationEstablished)) {
+            finishGptGodotTask(
+                "$failure\\nZeroTap stopped before a usable reply was received in the original ChatGPT task conversation. No GPT recovery prompt was sent, the original request was preserved, and no device action was attempted."
+            )
             return
         }
         gptGodotRecoveryRound++

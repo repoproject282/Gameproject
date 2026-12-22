@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: b9517fe1d37994d7439d1285d55af3878c9e1421
+- Memory checkpoint base SHA: 067adb4571b49206123c708ceb7d47b76159ac6b
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1514,3 +1514,12 @@
 - Memory checkpoint base SHA: b9517fe1d37994d7439d1285d55af3878c9e1421
 - Tightened the welcome-screen OCR allowlist to recognise the visible "Ask ChatGPT" composer placeholder as standard interface chrome. The two-card welcome fixture now includes this exact text so OCR cannot misclassify the empty composer hint as existing conversation content.
 - This is a narrow follow-up to the ChatGPT app-window OCR fallback; versionCode 4 / versionName 0.2.2 remains unchanged. Exact-head CI still needs to pass before sharing the APK. Physical Fold 8 verification remains pending; main untouched.
+
+
+## ZeroTap pre-conversation recovery guard and Fold 8 software target — 2026-12-22
+- Memory checkpoint base SHA: 067adb4571b49206123c708ceb7d47b76159ac6b
+- The Galaxy Z Fold 8 diagnostic on ZeroTap 0.2.2-dev (4) now confirms the accessibility service connected, the Google foreground screen was captured, ChatGPT opened, and the explicit New chat control was selected. The handoff then failed to recognise the editable composer/new-chat welcome after 30 checks; Send attempts remained zero and no Calculator action ran.
+- The report shows a circular recovery flaw: ZeroTap requested GPT-guided recovery even though the original GPT task conversation had never produced a usable reply. Recovery eligibility is now explicitly gated on the original conversation being established. Before that point, ZeroTap stops with a clear error instead of opening another new chat to ask ChatGPT how to recover from not reaching ChatGPT. The original user request is not replaced and no recovery prompt is sent.
+- Added an instrumentation regression test for the pre-conversation recovery boundary. Existing blank-chat, empty-composer, old-thread and payment safety checks remain unchanged.
+- Confirmed primary physical test environment from the user's Software information screen: Samsung Galaxy Z Fold 8 (SM-F971B), Snapdragon 8 Elite Gen 5, One UI 9.0, Android 17 / API 37, build F971BXXU3AZJ8 (baseband F971BOXM3AZJ8), security patch 5 October 2026. Use this only as a compatibility/test target; it does not establish physical runtime behaviour.
+- Development branch only; main untouched. No device settings changed, no data cleared, no purchases, no secret entry and no project-folder mutation.

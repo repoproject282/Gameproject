@@ -11,6 +11,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ChatGptHandoffStateTest {
     @Test
+    fun gptGuidedRecoveryRequiresAnEstablishedOriginalTaskConversation() {
+        assertTrue(shouldRequestGptGuidedRecovery(conversationEstablished = true))
+        assertFalse(shouldRequestGptGuidedRecovery(conversationEstablished = false))
+    }
+
+    @Test
     fun mainAgentAllowsOnlyTheNarrowVerifiedDeviceActionSet() {
         listOf("tap_control", "tap_at", "type_text", "swipe", "go_back", "open_app", "wait")
             .forEach { assertTrue("Expected supported action: $it", isSupportedZeroTapDeviceAction(it)) }
