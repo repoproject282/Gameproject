@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 289bc84252de53c3f50b1117e4abf15935257da6
+- Memory checkpoint base SHA: 73be7bd289646ba0d930ba46755308033347c398
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1632,3 +1632,10 @@
 - An accepted Android click/IME action is explicitly not reported as a delivered prompt; message visibility and submission confirmation are recorded only from the strengthened poll-state checks.
 - This diagnostic correction is source-level only. Physical Fold 8 handoff behavior remains unverified until the new APK is installed and a fresh diagnostic report is reviewed.
 - Development only; main untouched. No app data, device settings, purchases, payment actions, credentials or Godot project files changed.
+
+## ZeroTap installable update version — 2026-12-22
+- Memory checkpoint base SHA: 73be7bd289646ba0d930ba46755308033347c398
+- Bumped the ZeroTap Android app to versionName 0.2.7 and versionCode 9 so the next installer is a forward update over the earlier 0.2.6 / code 8 artifact.
+- Kept the existing application IDs, signing configuration, and app-data locations unchanged. This is intended to update ZeroTap in place without clearing its local data.
+- The exact 0.2.7 ARM64 artifact is not available until the CI build for the resulting commit completes and its package/ABI verification passes.
+- Development only; main untouched. No protected workflow files, device settings, app data, purchases, payment actions, secrets or Godot project files changed.
