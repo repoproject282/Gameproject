@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: f26f2c476e8118d05da7ef724dfaf5871abf76cd
+- Memory checkpoint base SHA: 861968a5fd13fc83157825c8d7af4c8be34be7b4
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1296,3 +1296,9 @@
 - Current Godot 4.8 renderer and rendered gameplay CI logs showed scripts/city_world.gd parse failures because _build_foreground_window_batch() and _queue_foreground_window() used _foreground_window_transforms and _foreground_window_colors without class-scope declarations.
 - Added typed Transform3D and Color arrays and clear them at the start of _build_city_blocks() so a rebuilt city cannot accumulate duplicate window instances.
 - Exact-head Godot import/headless QA and rendered capture workflows must validate the repair; no visual quality/performance claim is made from the source fix alone.
+
+
+## ZeroTap GPT-first panel routing — 2026-12-22
+- Fixed the floating accessibility panel's alternate command path: after its explicit ChatGPT-directed-message handler, every other non-empty request now launches MainActivity's GPT-first coordinator. This covers screen reading and basic open/tap/type/swipe/back commands; local models no longer decide or dispatch panel task actions independently.
+- Regression coverage adds `open calculator` and `what is on my screen` to the all-nonempty-commands-must-use-GPT-first contract.
+- Exact parent/checkpoint base for this change: `861968a5fd13fc83157825c8d7af4c8be34be7b4`. CI must be checked on this exact new commit; physical Galaxy Z Fold 8 execution remains unverified.

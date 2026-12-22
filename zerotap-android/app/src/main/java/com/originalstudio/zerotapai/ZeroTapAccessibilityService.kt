@@ -1161,39 +1161,16 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
 
-        val screenRequest = Regex(
-            ".*\\b(read|look at|describe|explain|what is on|what's on|analyse|analyze|understand)\\b.*\\b(screen|this|here|display)\\b.*",
-            RegexOption.IGNORE_CASE
-        ).matches(request) || request.equals("read screen", true) ||
-            request.equals("read this app", true) || request.equals("what is on my screen", true)
-
-        if (screenRequest) {
-            if (LocalLanguageModel.active != null) {
-                readScreenWithVision(preferGemma = true, requireActiveAutomation = true)
-            } else {
-                readScreenWithOcr()
-            }
+        // Every other non-empty panel request uses the same GPT-first coordinator.
+        // This includes read-screen requests and basic device commands such as open,
+        // tap, type, swipe and back; local models may observe screens but never plan
+        // or dispatch task actions independently.
+        if (shouldUseGptGodotHandoff(request)) {
+            panelResult?.text = "Handing your task to the GPT-first coordinator…"
+            postActivity("User task routed through the GPT-first Android coordinator")
+            launchTaskCoordinator(request)
             return
         }
-
-        // Route ordinary natural-language development requests into the
-        // ChatGPT-backed project workflow in MainActivity. Do not require a
-        // 2.5 GB local planner model just to understand "make city bigger".
-        if (!isRecognizedBasicZeroTapCommand(request)) {
-            try {
-                val intent = Intent(this, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    putExtra(MainActivity.EXTRA_AUTONOMOUS_TASK, request)
-                }
-                startActivity(intent)
-                panelResult?.text = "Handing your Godot request to ZeroTap's free ChatGPT workflow…"
-                postActivity("Natural-language Godot request handed to ChatGPT project workflow")
-            } catch (error: Exception) {
-                panelResult?.text = "Could not open the Godot task workflow: ${error.localizedMessage ?: "unknown error"}"
-            }
-            return
-        }
-
         val model = LocalLanguageModel.active
         if (model == null) {
             panelResult?.text = when {
