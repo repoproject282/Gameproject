@@ -76,6 +76,24 @@ internal fun chatGptWindowPriority(isActive: Boolean, isFocused: Boolean): Int =
 internal fun shouldRetryChatGptNewChatVerification(attempt: Int): Boolean =
     attempt + 1 < CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS
 
+/** Keep screenshot OCR bounded: one first-pass check and two spaced retries. */
+internal fun shouldCaptureChatGptWelcomeOcr(attempt: Int): Boolean =
+    attempt == 0 || attempt == 10 || attempt == 20
+
+/** Recognise two distinct welcome-card labels from a fresh, app-window-only OCR frame. */
+internal fun hasChatGptWelcomeSuggestionEvidence(visibleLines: Collection<String>): Boolean {
+    val knownSuggestions = setOf(
+        "create an image", "summarize text", "help me write", "write or edit", "make a plan",
+        "brainstorm", "learn something new", "code", "explore ideas",
+        "get advice", "analyze data", "analyse data", "study and learn",
+        "write anything", "research"
+    )
+    val normalisedLines = visibleLines.map {
+        it.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+    }.toSet()
+    return knownSuggestions.count { it in normalisedLines } >= 2
+}
+
 internal fun classifyForegroundScreenBlock(
     hasVerifiableRoot: Boolean,
     restricted: Boolean
@@ -182,7 +200,8 @@ internal fun chatGptBlankConversationBlockReason(
     composerIdentity: String?,
     composerAvailable: Boolean,
     allowImageAttachmentMetadata: Boolean = false,
-    allowExplicitNewChatTitle: Boolean = false
+    allowExplicitNewChatTitle: Boolean = false,
+    allowVerifiedWelcomeSuggestions: Boolean = false
 ): String {
     if (!composerAvailable) return "ChatGPT did not expose an enabled, visible editable composer."
     if (!composerText.isNullOrBlank()) return "The composer is not empty (${composerText.length} characters); no prompt was sent."
@@ -192,10 +211,6 @@ internal fun chatGptBlankConversationBlockReason(
     val identity = normalise(composerIdentity)
     if (identity.contains("search") || identity.contains("rename")) {
         return "The editable field looks like search or rename, not the message composer."
-    }
-    val hasComposerIdentity = listOf("message", "ask anything", "chatgpt", "prompt").any(identity::contains)
-    if (!hasComposerIdentity && !allowExplicitNewChatTitle) {
-        return "The editable field has no recognised message-composer label."
     }
 
     val lines = visibleLines.map(::normalise).filter { it.isNotBlank() }
@@ -224,8 +239,14 @@ internal fun chatGptBlankConversationBlockReason(
     )
     val hasExplicitNewChatTitle = allowExplicitNewChatTitle &&
         lines.any { it == "new chat" || it == "new conversation" }
-    val hasWelcomeSuggestions = allowExplicitNewChatTitle &&
-        lines.count { it in knownSuggestions } >= 2
+    val hasOcrVerifiedWelcomeSuggestions = allowVerifiedWelcomeSuggestions &&
+        hasChatGptWelcomeSuggestionEvidence(visibleLines)
+    val hasWelcomeSuggestions = (allowExplicitNewChatTitle &&
+        lines.count { it in knownSuggestions } >= 2) || hasOcrVerifiedWelcomeSuggestions
+    val hasComposerIdentity = listOf("message", "ask anything", "chatgpt", "prompt").any(identity::contains)
+    if (!hasComposerIdentity && !allowExplicitNewChatTitle && !hasOcrVerifiedWelcomeSuggestions) {
+        return "The editable field has no recognised message-composer label."
+    }
     val hasWelcome = lines.any { line -> welcomePhrases.any(line::contains) } ||
         hasWelcomeSuggestions ||
         (allowImageAttachmentMetadata && lines.any { it in setOf("new chat", "new conversation") }) ||
@@ -234,8 +255,8 @@ internal fun chatGptBlankConversationBlockReason(
         return "No recognised new-chat welcome or title was exposed by ChatGPT."
     }
 
-    // The explicit New chat selection permits ChatGPT's current title-only empty
-    // home screen, but any unexplained visible text still blocks submission.
+    // Explicit New chat selection or two distinct OCR-verified welcome cards can
+    // establish the current home screen. Any unexplained visible text still blocks.
     val unrecognisedCount = lines.count { line ->
         line !in knownChrome && line !in knownSuggestions &&
             !welcomePhrases.any(line::contains) &&
@@ -254,14 +275,16 @@ internal fun isVerifiedBlankChatGptConversation(
     composerIdentity: String?,
     composerAvailable: Boolean,
     allowImageAttachmentMetadata: Boolean = false,
-    allowExplicitNewChatTitle: Boolean = false
+    allowExplicitNewChatTitle: Boolean = false,
+    allowVerifiedWelcomeSuggestions: Boolean = false
 ): Boolean = chatGptBlankConversationBlockReason(
     visibleLines = visibleLines,
     composerText = composerText,
     composerIdentity = composerIdentity,
     composerAvailable = composerAvailable,
     allowImageAttachmentMetadata = allowImageAttachmentMetadata,
-    allowExplicitNewChatTitle = allowExplicitNewChatTitle
+    allowExplicitNewChatTitle = allowExplicitNewChatTitle,
+    allowVerifiedWelcomeSuggestions = allowVerifiedWelcomeSuggestions
 ).isBlank()
 
 internal fun isChatGptNewConversationControl(
@@ -576,6 +599,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptNewChatClicked = false
     private var chatGptBlankChatVerificationAttempts = 0
     private var chatGptLastBlankChatBlockReason = ""
+    private var chatGptWelcomeOcrInFlight = false
     private var chatGptActive = false
     private fun isAutomationCurrent(generation: Long): Boolean = automationGate.isCurrent(generation)
     private var chatGptPackageName: String? = null
@@ -1655,6 +1679,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptNewChatClicked = false
         chatGptBlankChatVerificationAttempts = 0
         chatGptLastBlankChatBlockReason = ""
+        chatGptWelcomeOcrInFlight = false
         chatGptSessionGeneration = generation
         chatGptPackageName = app.packageName
         knownAssistantPackages.add(app.packageName)
@@ -2341,6 +2366,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             enterChatGptPrompt(0, generation)
             return
         }
+        if (!chatGptImageHandoffPending &&
+            !chatGptWelcomeOcrInFlight &&
+            shouldCaptureChatGptWelcomeOcr(attempt)
+        ) {
+            root.recycle()
+            verifyChatGptBlankComposerWithOcr(attempt, generation)
+            return
+        }
         val newChat = if (chatGptNewChatClicked || !allowNewChatButton) null
             else findChatGptControlNode(root, ::isChatGptNewConversationControl)
         root.recycle()
@@ -2364,7 +2397,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return
         }
         if (newChat == null) {
-            chatGptLastBlankChatBlockReason = "No recognised blank-conversation screen or accessible New chat control is visible."
+            if (chatGptLastBlankChatBlockReason.isBlank()) {
+                chatGptLastBlankChatBlockReason = "No recognised blank-conversation screen or accessible New chat control is visible."
+            }
             if (!shouldRetryChatGptNewChatVerification(attempt)) {
                 postActivity("ChatGPT exposed no safe new-chat target after $chatGptBlankChatVerificationAttempts checks.")
                 finishChatGptTask(
@@ -2404,6 +2439,203 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return@postDelayed
             prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton)
         }, 700)
+    }
+
+    /**
+     * Re-checks the current ChatGPT window with local OCR when its Compose/accessibility
+     * tree omits welcome-card labels. OCR evidence is combined with a fresh accessibility
+     * root; the composer must still be enabled, editable and empty.
+     */
+    private fun verifyChatGptBlankComposerWithOcr(attempt: Int, generation: Long) {
+        chatGptWelcomeOcrInFlight = true
+        captureChatGptWelcomeOcr(generation) { ocrLines, errorCode ->
+            if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) {
+                return@captureChatGptWelcomeOcr
+            }
+            chatGptWelcomeOcrInFlight = false
+            if (errorCode == SCREEN_CAPTURE_BLOCK_PAYMENT) {
+                finishChatGptTask(
+                    "ZEROTAP_SAFETY_BLOCKED: A purchase or payment-entry screen was detected during ChatGPT verification. No message was sent and no control was tapped.",
+                    generation
+                )
+                return@captureChatGptWelcomeOcr
+            }
+
+            var blockReason = "The fresh app-window OCR did not confirm a recognised new-chat welcome."
+            var verified = false
+            val root = chatGptRoot()
+            if (root != null) {
+                try {
+                    if (isRestrictedScreenOrAction(root, assistantMessageSubmission = true)) {
+                        finishChatGptTask(
+                            "ZEROTAP_SAFETY_BLOCKED: ChatGPT showed a checkout or payment-entry screen. No new conversation was opened and no task prompt was submitted.",
+                            generation
+                        )
+                        return@captureChatGptWelcomeOcr
+                    }
+                    val composer = findEditableNode(root, assistantMessageSubmission = true)
+                    try {
+                        val identity = listOf(
+                            composer?.hintText?.toString().orEmpty(),
+                            composer?.contentDescription?.toString().orEmpty(),
+                            composer?.viewIdResourceName.orEmpty()
+                        ).joinToString(" ")
+                        blockReason = chatGptBlankConversationBlockReason(
+                            visibleLines = collectChatGptLines(root) + ocrLines,
+                            composerText = composer?.text?.toString(),
+                            composerIdentity = identity,
+                            composerAvailable = composer?.let { it.isEnabled && it.isVisibleToUser } == true,
+                            allowImageAttachmentMetadata = chatGptImageHandoffPending,
+                            allowExplicitNewChatTitle = chatGptNewChatClicked,
+                            allowVerifiedWelcomeSuggestions = hasChatGptWelcomeSuggestionEvidence(ocrLines)
+                        )
+                        verified = blockReason.isBlank()
+                    } finally {
+                        composer?.recycle()
+                    }
+                } finally {
+                    root.recycle()
+                }
+            } else {
+                blockReason = "ChatGPT's application window is not currently accessible."
+            }
+
+            chatGptLastBlankChatBlockReason = if (verified) {
+                "Verified blank conversation using a fresh ChatGPT-window OCR frame, recognised welcome evidence, and an empty enabled editable composer."
+            } else {
+                blockReason
+            }
+            if (verified) {
+                postActivity("On-device OCR confirmed ChatGPT's fresh welcome screen and an empty editable composer; no existing conversation will be reused.")
+                enterChatGptPrompt(0, generation)
+            } else {
+                postActivity("ChatGPT OCR blank-chat verification blocked (check ${attempt + 1}): " + blockReason.take(180))
+                mainHandler.postDelayed({
+                    if (chatGptActive && chatGptSessionGeneration == generation && isAutomationCurrent(generation)) {
+                        prepareNewChatGptConversation(attempt + 1, generation)
+                    }
+                }, 650)
+            }
+        }
+    }
+
+    /**
+     * Capture only the ChatGPT application window on Android 14+ and run ML Kit OCR
+     * locally. The screenshot and recognised text are not sent to ChatGPT or logged.
+     */
+    private fun captureChatGptWelcomeOcr(
+        generation: Long,
+        onComplete: (List<String>, Int?) -> Unit
+    ) {
+        if (Build.VERSION.SDK_INT < 34) {
+            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED)
+            return
+        }
+        val expectedPackage = chatGptPackageName ?: run {
+            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED)
+            return
+        }
+        val applicationWindows = windows
+            .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .sortedByDescending { chatGptWindowPriority(it.isActive, it.isFocused) }
+        var chatGptWindowId: Int? = null
+        for (window in applicationWindows) {
+            val candidate = window.root ?: continue
+            val matches = try {
+                candidate.packageName?.toString() == expectedPackage
+            } finally {
+                candidate.recycle()
+            }
+            if (matches) {
+                chatGptWindowId = window.id
+                break
+            }
+        }
+        val windowId = chatGptWindowId
+        if (windowId == null) {
+            onComplete(emptyList(), SCREEN_CAPTURE_BLOCK_UNVERIFIED)
+            return
+        }
+
+        requestScreenCapture(object : TakeScreenshotCallback {
+            override fun onSuccess(screenshot: ScreenshotResult) {
+                if (!isAutomationCurrent(generation)) {
+                    screenshot.hardwareBuffer.close()
+                    return
+                }
+                var sourceBitmap: Bitmap? = null
+                var preparedForCleanup: Bitmap? = null
+                var hardwareBufferClosed = false
+                try {
+                    val hardware = Bitmap.wrapHardwareBuffer(screenshot.hardwareBuffer, screenshot.colorSpace)
+                    try {
+                        sourceBitmap = hardware?.copy(Bitmap.Config.ARGB_8888, false)
+                    } finally {
+                        hardware?.recycle()
+                        screenshot.hardwareBuffer.close()
+                        hardwareBufferClosed = true
+                    }
+                    val source = sourceBitmap
+                        ?: throw IllegalStateException("Could not prepare the ChatGPT window screenshot.")
+                    val scale = minOf(1f, 1600f / maxOf(source.width, source.height).toFloat())
+                    val prepared = if (scale < 1f) {
+                        Bitmap.createScaledBitmap(
+                            source,
+                            (source.width * scale).toInt().coerceAtLeast(1),
+                            (source.height * scale).toInt().coerceAtLeast(1),
+                            true
+                        )
+                    } else {
+                        source
+                    }
+                    if (prepared !== source) source.recycle()
+                    sourceBitmap = null
+                    preparedForCleanup = prepared
+                    textRecognizer.process(InputImage.fromBitmap(prepared, 0))
+                        .addOnCompleteListener { task ->
+                            val recognisedLines = if (task.isSuccessful) {
+                                try {
+                                    task.result.textBlocks.flatMap { block -> block.lines.map { line -> line.text } }
+                                } catch (_: Exception) {
+                                    emptyList()
+                                }
+                            } else {
+                                emptyList()
+                            }
+                            mainHandler.post {
+                                prepared.recycle()
+                                if (isAutomationCurrent(generation) && chatGptActive &&
+                                    chatGptSessionGeneration == generation
+                                ) {
+                                    onComplete(recognisedLines, null)
+                                }
+                            }
+                        }
+                    preparedForCleanup = null
+                } catch (_: Exception) {
+                    preparedForCleanup?.recycle()
+                    sourceBitmap?.recycle()
+                    if (!hardwareBufferClosed) screenshot.hardwareBuffer.close()
+                    mainHandler.post {
+                        if (isAutomationCurrent(generation) && chatGptActive &&
+                            chatGptSessionGeneration == generation
+                        ) {
+                            onComplete(emptyList(), null)
+                        }
+                    }
+                }
+            }
+
+            override fun onFailure(errorCode: Int) {
+                mainHandler.post {
+                    if (isAutomationCurrent(generation) && chatGptActive &&
+                        chatGptSessionGeneration == generation
+                    ) {
+                        onComplete(emptyList(), errorCode)
+                    }
+                }
+            }
+        }, windowId)
     }
 
     private fun enterChatGptPrompt(attempt: Int, generation: Long) {

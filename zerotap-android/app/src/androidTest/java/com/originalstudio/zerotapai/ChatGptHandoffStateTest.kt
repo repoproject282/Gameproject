@@ -299,6 +299,78 @@ extends Node
     }
 
     @Test
+    fun onDeviceOcrWelcomeCardsCanVerifyAnUnlabelledComposerButNotAnOldConversation() {
+        val welcome = listOf("ChatGPT", "Create an image", "Write or edit")
+        assertTrue(hasChatGptWelcomeSuggestionEvidence(welcome))
+        assertFalse(hasChatGptWelcomeSuggestionEvidence(listOf("ChatGPT", "Create an image")))
+
+        assertTrue(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome,
+                composerText = "",
+                composerIdentity = "",
+                composerAvailable = true,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = listOf("ChatGPT", "Create an image"),
+                composerText = "",
+                composerIdentity = "",
+                composerAvailable = true,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome + "Previous assistant response",
+                composerText = "",
+                composerIdentity = "",
+                composerAvailable = true,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome,
+                composerText = "unfinished draft",
+                composerIdentity = "Ask ChatGPT",
+                composerAvailable = true,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome,
+                composerText = "",
+                composerIdentity = "Search chats",
+                composerAvailable = true,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
+        assertFalse(
+            isVerifiedBlankChatGptConversation(
+                visibleLines = welcome,
+                composerText = "",
+                composerIdentity = "",
+                composerAvailable = false,
+                allowVerifiedWelcomeSuggestions = true
+            )
+        )
+    }
+
+    @Test
+    fun chatGptWelcomeOcrIsLimitedToThreeSpacedChecks() {
+        assertTrue(shouldCaptureChatGptWelcomeOcr(0))
+        assertTrue(shouldCaptureChatGptWelcomeOcr(10))
+        assertTrue(shouldCaptureChatGptWelcomeOcr(20))
+        assertFalse(shouldCaptureChatGptWelcomeOcr(1))
+        assertFalse(shouldCaptureChatGptWelcomeOcr(9))
+        assertFalse(shouldCaptureChatGptWelcomeOcr(29))
+    }
+
+    @Test
     fun titleOnlyNewChatStillRejectsVisibleConversationTextOrDrafts() {
         val labels = listOf("New chat", "ChatGPT", "Attach files", "Settings")
         assertFalse(

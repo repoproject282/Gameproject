@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 3802a029a2674d9adcd98904a44be41dbea70d3c
+- Memory checkpoint base SHA: bb37f18afdaac70de2eb73fdded763562fda482c
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1491,3 +1491,13 @@
 - Memory checkpoint base SHA: 3802a029a2674d9adcd98904a44be41dbea70d3c
 - Incremented the Android app from versionCode 2 / versionName 0.2.0 to versionCode 3 / versionName 0.2.1 so the visual-perception and ChatGPT welcome-screen changes install as a clearly newer APK.
 - This is build metadata only; no additional source behavior changed. Final APK is not considered ready until the exact final development commit completes Android unit/instrumentation tests, the ARM64 vision-runtime build, emulator smoke checks, and artifact verification.
+
+
+## ZeroTap ChatGPT welcome-screen app-window OCR fallback — 2026-12-22
+- Memory checkpoint base SHA: bb37f18afdaac70de2eb73fdded763562fda482c
+- The Galaxy Z Fold 8 retest on ZeroTap 0.2.1-dev (3) still ended before a task prompt was sent: ChatGPT's accessibility tree exposed neither a positively verified blank new-chat screen nor an accessible New chat control. This is a handoff-perception failure, not evidence that VisionPsy2 failed during the initial app observation. The app correctly refused to reuse a possibly existing conversation.
+- Root-cause review found that the initial app observation can run VisionPsy2, but the later blank-chat verifier only inspected ChatGPT accessibility nodes. Welcome-card text visible on the rendered app screen can therefore be missed when Compose does not expose those cards or the New chat button through accessibility.
+- Added a bounded local OCR fallback at verification checks 1, 11 and 21. On Android 14+, it captures only the currently matched ChatGPT application window, runs the existing ML Kit text recognizer on-device, and keeps both screenshot and recognised text local; neither is sent to ChatGPT or written to activity logs.
+- OCR can contribute positive welcome evidence only when at least two known ChatGPT suggestion cards are recognised. ZeroTap still independently requires a fresh ChatGPT accessibility root and an enabled, visible editable composer with an empty value; search/rename fields, drafts, checkout/payment screens, and any unrecognised visible conversation text remain fail-closed. It does not click guessed controls or submit into an existing thread.
+- Added instrumentation tests for two-card OCR verification, rejection of a single card, old conversation text, drafts, search fields, missing composers, and the bounded OCR schedule. Emulator/CI results and a new physical Fold 8 retest remain pending; this change is not yet proven on-device.
+- Development branch only; main remains untouched. No uninstall, app-data clearing, purchase, payment action, or secret entry.
