@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 127e1c51d98bedc720a5398162c47e95e54fb121
+- Memory checkpoint base SHA: 6f99cf314c0494cdfc93a47c4c7a498a73195283
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1389,3 +1389,11 @@
 - The floating activity panel still retains a 1,000-entry in-memory tail for its recent-event view. The on-disk log remains local, automatically redacted and size-bounded.
 - GPT-first orchestration, safety checks, screen/credential protections, purchase restrictions and recovery behaviour are unchanged.
 - Build and Android emulator verification pending for this follow-up source change; physical Fold 8 validation remains separate.
+
+
+## ZeroTap GPT-only task routing — 2026-12-22
+- Removed the optional Groq task-execution toggle and key-entry UI from the active setup panel; existing private preferences are left untouched and are no longer consulted by autonomous task routing.
+- Removed the direct Groq execution branch and its unused direct-request entry point from MainActivity. A persisted Groq-enabled preference can no longer bypass ChatGPT.
+- Legacy Gemini-labelled continuation actions are routed through the ChatGPT handoff as well; the task planner and next-action decision remain GPT-only.
+- Updated the main status label and setup explanation to accurately state the GPT-first architecture. Local models remain optional perception/support assets and are not task planners.
+- Build, automated tests, and physical Fold 8 validation are pending for this commit; do not describe the route as runtime-verified until CI and a real device test pass.
