@@ -2372,11 +2372,31 @@ Use only exact visible control labels and grounded coordinates. tap_at is allowe
                     return
                 }
                 is AppOnlyGptResponse.Report -> {
+                    val requestedApp = extractAppLabelFromCommand(autonomousTask)
+                    if (requestedApp != null) {
+                        val expectedPackage = ZeroTapAccessibilityService.instance
+                            ?.installedAppPackageForLabel(requestedApp)
+                        if (!isExplicitAppLaunchReportVerified(
+                                autonomousTask,
+                                expectedPackage,
+                                gptGodotObservedPackage
+                            )
+                        ) {
+                            finishGptGodotTask(
+                                "ChatGPT returned a report, but the latest fresh screen observation did not verify '$requestedApp' as the foreground app. The app-open task is not marked complete. " +
+                                    appResponse.text.take(1200)
+                            )
+                            return
+                        }
+                    }
                     gptGodotProtocolRetryRound = 0
                     finishGptGodotTask(appResponse.text, completed = true)
                     return
                 }
-                null -> Unit
+                null -> {
+                    retryGptGodotActionProtocol(tree, "$phase (invalid app-only JSON response)")
+                    return
+                }
             }
         }
 

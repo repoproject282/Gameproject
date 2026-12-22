@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 5372fc6a89627e9e95ccef7092ff60f6337a7889
+- Memory checkpoint base SHA: c4fcc08ee0fff4937524527a9f469c9a309af5ab
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1606,3 +1606,12 @@
 - CI's memory report on 0.2.6 source verified memory size 251,062 bytes (under 300,000 bytes), required sections, historical commit references, active file references and credential safety. The sole failure was that the first canonical line still held the older d997c3d checkpoint, rather than this commit's immediate parent.
 - Exact 0.2.6 Android and ZeroTap build/test runs remain in progress; no success is claimed from queued or partial jobs.
 - Development only; main untouched. No app source, workflow, project or device files changed. No settings, app data, purchases, payment flows or credentials touched.
+
+
+## ZeroTap app-only completion verification hardening — 2026-12-22
+- Memory checkpoint base SHA: c4fcc08ee0fff4937524527a9f469c9a309af5ab
+- App-only GPT replies are now strictly required to match the standalone JSON response schema. A missing, malformed, marker-wrapped or otherwise unsupported response goes through the bounded app-only format retry instead of falling through to the legacy DEVICE_ACTION block parser.
+- A JSON report no longer automatically completes an explicit `open <app>` or `switch to <app>` task. ZeroTap resolves the installed app package and checks that the most recent fresh screen observation identifies that package as foreground, using the same verification rule as the existing project/report path.
+- Added instrumentation coverage for mismatched, missing and matching foreground packages plus non-launch report compatibility. The reply-capture architecture findings remain: live accessibility-tree isolation and full scroll-page merge need more direct fixtures and physical-device evidence.
+- This is a source hardening change; it does not yet prove the ChatGPT Android handoff works on the Fold 8. The latest 0.2.6 APK workflow must be rerun and the on-device diagnostic checked after installing its passing ARM64 artifact.
+- Development only; main untouched. No device settings, app data, purchases, payment actions, secrets or Godot project files changed.

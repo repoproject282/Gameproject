@@ -675,6 +675,27 @@ extends Node
     }
 
     @Test
+    fun explicitAppLaunchReportRequiresTheRequestedAppInTheFreshForegroundObservation() {
+        assertFalse(
+            isExplicitAppLaunchReportVerified(
+                "Open calculator",
+                "com.android.calculator2",
+                "com.android.googlequicksearchbox"
+            )
+        )
+        assertFalse(isExplicitAppLaunchReportVerified("Open calculator", null, "com.android.calculator2"))
+        assertFalse(isExplicitAppLaunchReportVerified("Open calculator", "com.android.calculator2", null))
+        assertTrue(
+            isExplicitAppLaunchReportVerified(
+                "Open calculator",
+                "com.android.calculator2",
+                "com.android.calculator2"
+            )
+        )
+        assertTrue(isExplicitAppLaunchReportVerified("Read screen", null, null))
+    }
+
+    @Test
     fun appOnlyJsonResponseAcceptsOnlyAnExactEvidenceBasedReportObject() {
         val report = """{"type":"report","text":"The requested screen is already visible."}"""
         assertEquals(
