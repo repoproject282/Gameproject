@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: ea33e7a957a8ddf6c5233271c1e9329238ebd1db
+- Memory checkpoint base SHA: 4a0a65bb75633dd6ecab41779b6d653187b60d60
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1549,3 +1549,10 @@
 - All previous hard safety gates remain intact: a fresh ChatGPT accessibility root, enabled/visible/editable empty composer, no unexplained visible conversation text, and checkout/payment rejection. No broader substring or guessed-screen acceptance was introduced.
 - The 0.2.3 GPT recovery guard behaved as intended in the supplied error: the task was stopped before any recovery prompt or device action. A separate in-place APK update is required for this OCR wording fix.
 - Main remains untouched; no device settings or app data changes, no purchases/payment actions, and no secret entry.
+
+
+## ZeroTap 0.2.4 update version — 2026-12-22
+- Memory checkpoint base SHA: 4a0a65bb75633dd6ecab41779b6d653187b60d60
+- Incremented ZeroTap Android versionCode from 5 to 6 and versionName from 0.2.3 to 0.2.4 so the exact ChatGPT "Create an image or sticker" OCR alias can be installed over 0.2.3-dev without uninstalling or clearing app data. Application IDs, signing identity, flavour IDs and ARM64-only VisionPsy2 ABI filter are unchanged.
+- Exact-head build, instrumentation, emulator smoke tests, one-APK ARM64 verification, signature and artifact checks must pass before giving the user the APK.
+- Main untouched; no phone settings or data changed, no purchases/payment actions and no secret entry.
