@@ -168,6 +168,7 @@ class ZeroTapSmokeTest {
             latestVisibleControls = ""
         )
         assertTrue(prompt.contains("Open Calculator"))
+        assertTrue(prompt.contains("ORIGINAL USER REQUEST:\nOpen Calculator"))
         assertTrue(prompt.contains("initial screen observation"))
         assertTrue(prompt.contains("No action has been attempted yet"))
         assertTrue(prompt.contains("foreground window unavailable"))

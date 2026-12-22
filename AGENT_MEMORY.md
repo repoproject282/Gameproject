@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 5d9f6cac0b9ce7d62618a42fc0fea8f614c7fe0f
+- Memory checkpoint base SHA: 228d9f0cf33812a91d2521c5a0b965a3d687e6d8
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1322,3 +1322,9 @@
 - Initial screen-observation failures are now sent to GPT as recovery evidence instead of ending before the first GPT decision. The recovery prompt explicitly forbids device actions when the foreground app or controls are not trustworthy.
 - A task records whether a valid assistant response has established its dedicated ChatGPT conversation. Recovery before that point retries through the verified fresh-chat gate (startNewConversation=true); only after an actual GPT response may later recovery continue in the same task conversation. This prevents a failed first handoff from appending a task or diagnostic to an unrelated old thread.
 - Corrected newline escaping in the new GPT recovery prompt so its task, error and observation sections are properly separated. Exact-head Android CI and Fold 8 runtime checks remain pending.
+
+
+## ZeroTap recovery handoff sequencing check — 2026-12-22
+- Corrected recovery prompt newline separators to actual newline characters and added an assertion that the original user request appears in its own prompt section.
+- A screenshot-not-attached wrapper no longer marks the dedicated ChatGPT task thread established. Only a non-error assistant reply after wrapper unwrapping sets that flag, so a pre-reply retry continues to use the verified fresh-chat gate.
+- Exact-head CI remains pending; physical Android handoff and recovery testing on the Galaxy Z Fold 8 has not yet been performed.
