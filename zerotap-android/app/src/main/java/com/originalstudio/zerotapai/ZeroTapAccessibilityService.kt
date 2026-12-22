@@ -762,8 +762,10 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 else -> "Ready"
             }
             val stamp = android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis())
-            activityHistory.add("$stamp  $safeMessage")
-            // Keep enough history for the periodic diagnostics collector to capture bursts.
+            val activityEvent = "$stamp  $safeMessage"
+            activityHistory.add(activityEvent)
+            // Persist events immediately; retain a larger in-memory tail for the floating activity panel.
+            (application as? ZeroTapDiagnosticsApplication)?.recordActivityEvent(activityEvent)
             while (activityHistory.size > 1000) activityHistory.removeAt(0)
             refreshRunSummaryViews()
             refreshFloatingAssistant()

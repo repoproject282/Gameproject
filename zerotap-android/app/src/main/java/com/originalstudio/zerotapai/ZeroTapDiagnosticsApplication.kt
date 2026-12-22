@@ -21,7 +21,6 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
     private val writer = Executors.newSingleThreadExecutor()
     private var mainActivity = WeakReference<MainActivity>(null)
     private val lastValues = mutableMapOf<String, String>()
-    private val seenActivityEntries = linkedSetOf<String>()
     private var initialObservationStartedAtMs = 0L
     private var initialObservationTimeoutReported = false
 
@@ -46,6 +45,11 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
         } else {
             handler.post { captureDiagnostics() }
         }
+    }
+
+    /** Persist each already-redacted accessibility activity event immediately. */
+    fun recordActivityEvent(details: String) {
+        enqueue("ZEROTAP_ACTIVITY", details)
     }
 
     private fun enqueue(kind: String, details: String) {
@@ -95,18 +99,6 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
                     recordWhenChanged("GPT_CAPTURED_REPLY_PAGES", visibleReply)
                 }
 
-                val history = readField(service, "activityHistory") as? Iterable<*>
-                history?.forEach { entry ->
-                    val line = entry?.toString()?.takeIf { it.isNotBlank() } ?: return@forEach
-                    if (seenActivityEntries.add(line)) enqueue("ZEROTAP_ACTIVITY", line)
-                }
-                while (seenActivityEntries.size > MAX_SEEN_ACTIVITY_ENTRIES) {
-                    val iterator = seenActivityEntries.iterator()
-                    if (iterator.hasNext()) {
-                        iterator.next()
-                        iterator.remove()
-                    }
-                }
                 recordWhenChanged(
                     "FOREGROUND_APP",
                     runCatching { service.activeVisualPackage() }.getOrNull()
@@ -254,7 +246,6 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
         private const val POLL_INTERVAL_MS = 2500L
         private const val INITIAL_SCREEN_OBSERVATION_TIMEOUT_MS = 30000L
         private const val INITIAL_SCREEN_OBSERVATION_STATUS = "Asking ChatGPT • free app handoff"
-        private const val MAX_SEEN_ACTIVITY_ENTRIES = 3000
     }
 }
 
