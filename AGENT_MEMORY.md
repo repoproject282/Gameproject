@@ -1590,3 +1590,11 @@
 - Applied the JSON response contract consistently to initial app-only prompts, action-verification turns, app-only recovery/continuation prompts and format retries. Existing independent foreground validation, one-action-at-a-time dispatch, payment refusal, sensitive-text refusal, and fresh-observation verification remain authoritative.
 - Added instrumentation coverage for JSON action/report parsing, ad/UI suffix handling, malformed/ambiguous response rejection and the simplified retry prompt. This is a source change only; it does not prove the Android handoff fix until the exact-head workflow and a new physical Fold 8 run pass.
 - Development branch only. Main remains untouched. No phone settings or app data changes, no purchases/payment actions, no secret entry, and no Godot project-file changes.
+
+
+## ZeroTap 0.2.6 app-only JSON handoff update — 2026-12-22
+- Memory checkpoint base SHA: da51ba2e41647e990e72804a8d54e346c88514e1
+- Incremented Android versionCode from 7 to 8 and versionName from 0.2.5 to 0.2.6 so the app-only plain-JSON response protocol can be installed in place over 0.2.5-dev without uninstalling or clearing app data. Package IDs, signing identity, flavour suffix, model storage and ARM64-only model ABI filters are unchanged.
+- The app-only JSON parser and output-contract changes are in parent commit da51ba2e41647e990e72804a8d54e346c88514e1; this commit changes only version metadata and this checkpoint.
+- The exact 0.2.6 head must pass the Android build, instrumentation suite, ARM64 package/signature/artifact checks before an APK is given to the user. Physical Fold 8 handoff behaviour remains unverified until a new on-device diagnostic is supplied.
+- Main remains untouched. No phone settings or app data changes, no purchases/payment actions, no secrets or credential entry, and no Godot project-file changes.
