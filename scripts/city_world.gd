@@ -37,6 +37,8 @@ var credits := 0
 var completed_missions := 0
 var mission_phase := "idle"
 var mission_hostiles: Array[Node3D] = []
+var _foreground_window_transforms: Array[Transform3D] = []
+var _foreground_window_colors: Array[Color] = []
 var map_layer: CanvasLayer
 var map_label: Label
 
@@ -575,6 +577,8 @@ func _build_pedestrian_details() -> void:
 		_add_box("Crosswalk_East_%02d" % stripe, Vector3(1.1, 0.035, 0.82), Vector3(5.65, 0.12, offset), crosswalk_material, false)
 
 func _build_city_blocks() -> void:
+	_foreground_window_transforms.clear()
+	_foreground_window_colors.clear()
 	# One shared prop/material set, with more architectural variety in the skyline.
 	var rooftop_shell := _material(Color(0.075, 0.105, 0.16), false, "metal")
 	var rooftop_vent := _material(Color(0.28, 0.34, 0.42), false, "metal")
