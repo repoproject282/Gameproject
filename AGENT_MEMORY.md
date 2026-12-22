@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 2a17efa4788b86244b49b6b72989449ff0bad7dd
+- Memory checkpoint base SHA: f581dbd15391ce83758d070533373f2824f00cfa
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1532,3 +1532,11 @@
 - Added instrumentation tests for distinct welcome-label counting, semantic composer identity, and the diagnostic summary. Blank-conversation acceptance rules remain unchanged: an editable composer must be enabled and empty, and the fresh conversation must still have positive welcome evidence with no unexplained conversation text. Generic EditText class names alone are not accepted as composer proof.
 - This instrumentation is intended to distinguish Samsung/Android window-capture failure from missing OCR labels or accessibility composer metadata on the user's One UI 9.0 / Android 17 Fold 8. It does not prove a physical-device fix.
 - Main remains untouched; no changes to device settings, app data, project files, payment flows or credentials.
+
+
+
+## ZeroTap 0.2.3 installable update version — 2026-12-22
+- Memory checkpoint base SHA: f581dbd15391ce83758d070533373f2824f00cfa
+- Incremented Android versionCode from 4 to 5 and versionName from 0.2.2 to 0.2.3 so the GPT recovery guard and private OCR diagnostics can be installed as an in-place update over 0.2.2-dev. Application IDs, flavor IDs, ARM64-only VisionPsy2 ABI filter, model storage and app data layout remain unchanged.
+- The change is build metadata only. The final build still requires exact-head compilation, Android instrumentation, ARM64 QVAC build, emulator smoke tests, and APK manifest/ABI/signature/artifact verification. Physical Fold 8 OCR behaviour remains unverified until a new device diagnostic.
+- Main untouched; no uninstall, app-data clear, purchase, payment action, credential entry or device-settings change.
