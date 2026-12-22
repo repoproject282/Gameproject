@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: d8fedeaf969681a221cc09e53864171d77860cf5
+- Memory checkpoint base SHA: d997c3dce9d6da4446e1adff4bd4cb78c7b0a585
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1573,3 +1573,10 @@
 - This deliberately relaxes old-conversation text classification for the limited smoke path; it is not a final robust blank-thread guarantee. The immediate test is whether a fresh prompt is visibly submitted and a new GPT reply is captured. No device action should be claimed until GPT's reply is parsed and a fresh observation verifies the action.
 - Changes are limited to `ZeroTapAccessibilityService.kt`, `ChatGptHandoffStateTest.kt`, and this memory checkpoint. Development branch only; main and workflow files remain untouched. Exact-head CI and another physical Fold 8 diagnostic are required.
 - No Android settings were changed; no uninstall/data clear, purchase/payment action, credential entry, or Godot project-file change occurred.
+
+
+## ZeroTap 0.2.5 smoke-test update version — 2026-12-22
+- Memory checkpoint base SHA: d997c3dce9d6da4446e1adff4bd4cb78c7b0a585
+- Incremented the ZeroTap Android app to versionCode 7 / versionName 0.2.5 so the simplified ChatGPT handoff smoke-test build can be installed as an in-place update over 0.2.4-dev without uninstalling or clearing app data. Package IDs, model storage and signing identity are unchanged.
+- This commit contains build metadata plus this checkpoint only; the handoff verifier and instrumentation changes are in parent commit d997c3dce9d6da4446e1adff4bd4cb78c7b0a585. Exact-head CI and physical Fold 8 testing remain required before claiming success.
+- Main untouched; no settings change, uninstall/data clear, purchase/payment action, credential entry, or Godot project modification occurred.
