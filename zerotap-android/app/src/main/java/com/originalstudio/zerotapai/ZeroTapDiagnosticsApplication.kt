@@ -79,6 +79,9 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
                     "chatGptAwaitingSubmission",
                     "chatGptSubmissionChecks",
                     "chatGptSendAttempts",
+                    "chatGptSendActionAccepted",
+                    "chatGptUserMessageVisible",
+                    "chatGptSubmissionVerified",
                     "chatGptReplyReading",
                     "chatGptReplyScrollAttempts",
                     "chatGptReplyRepeatedPages",
@@ -88,7 +91,10 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
                     "$name = ${readField(service, name) ?: "[not available]"}"
                 }
                 recordWhenChanged("GPT_HANDOFF_STATE", state)
-                recordWhenChanged("GPT_PROMPT_SENT", readField(service, "chatGptPrompt")?.toString())
+                recordWhenChanged("GPT_PROMPT_PREPARED", readField(service, "chatGptPrompt")?.toString())
+                recordWhenChanged("GPT_SEND_ACTION_ACCEPTED", readField(service, "chatGptSendActionAccepted")?.toString())
+                recordWhenChanged("GPT_USER_MESSAGE_VISIBLE", readField(service, "chatGptUserMessageVisible")?.toString())
+                recordWhenChanged("GPT_SUBMISSION_CONFIRMED", readField(service, "chatGptSubmissionVerified")?.toString())
                 recordWhenChanged("GPT_VISIBLE_REPLY_FRAGMENT", readField(service, "chatGptLastSnapshot")?.toString())
 
                 val pages = readField(service, "chatGptReplyPages") as? List<*>

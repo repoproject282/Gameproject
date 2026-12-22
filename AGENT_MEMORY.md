@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 24f26ec23ddd394567f50e34521b912eaafd6267
+- Memory checkpoint base SHA: 289bc84252de53c3f50b1117e4abf15935257da6
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1624,3 +1624,11 @@
 - Instrumentation tests cover empty composer without a posted task marker, generation without a marker, visible marker with an uncleared draft, and valid posted-message confirmation.
 - This change improves the handoff proof but does not yet establish reliable assistant-message isolation or full-reply page merging. Fold 8 verification is still required after installing the passing ARM64 APK.
 - Development only; main untouched. No settings, app data, purchases, payment actions, secrets or Godot project files changed.
+
+## ZeroTap handoff diagnostic label correction — 2026-12-22
+- Memory checkpoint base SHA: 289bc84252de53c3f50b1117e4abf15935257da6
+- Removed the misleading `GPT_PROMPT_SENT` field, which had exposed the prepared prompt buffer and therefore did not prove delivery.
+- Diagnostics now report separate states: `GPT_PROMPT_PREPARED`, `GPT_SEND_ACTION_ACCEPTED`, `GPT_USER_MESSAGE_VISIBLE`, and `GPT_SUBMISSION_CONFIRMED`. The corresponding booleans are included in the handoff state snapshot.
+- An accepted Android click/IME action is explicitly not reported as a delivered prompt; message visibility and submission confirmation are recorded only from the strengthened poll-state checks.
+- This diagnostic correction is source-level only. Physical Fold 8 handoff behavior remains unverified until the new APK is installed and a fresh diagnostic report is reviewed.
+- Development only; main untouched. No app data, device settings, purchases, payment actions, credentials or Godot project files changed.
