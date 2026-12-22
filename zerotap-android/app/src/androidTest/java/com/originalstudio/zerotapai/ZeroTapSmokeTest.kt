@@ -178,6 +178,24 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun gptRecoveryPromptIncludesExplicitNoActionOnMissingEvidenceRule() {
+        val prompt = buildGptDeviceRecoveryPrompt(
+            task = "Open Calculator",
+            phase = "tap retry",
+            recoveryRound = 1,
+            failure = "The tap was rejected.",
+            previousActionResult = "No tap was dispatched.",
+            latestScreenObservation = "SCREEN_OBSERVATION_ERROR: window not ready",
+            latestVisibleControls = "No interactive controls could be verified."
+        )
+        assertTrue(prompt.contains("LATEST SCREEN OBSERVATION"))
+        assertTrue(prompt.contains("SCREEN_OBSERVATION_ERROR: window not ready"))
+        assertTrue(prompt.contains("LATEST VISIBLE CONTROLS"))
+        assertTrue(prompt.contains("No interactive controls could be verified"))
+        assertTrue(prompt.contains("do not issue a tap/type/swipe action"))
+    }
+
+    @Test
     fun checkpointRecoveryUsesOriginalGoalAndFreshEvidenceWhenScreenCaptureFails() {
         val prompt = buildGptDeviceRecoveryPrompt(
             task = "Continue testing the ZeroTap calculator workflow",
