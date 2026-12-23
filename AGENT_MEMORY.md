@@ -1,5 +1,7 @@
 # INVINCIBLE — Agent Continuity Memory
 
+- Memory checkpoint base SHA: 48b30e67b01f1ad04c8fb5269383a017f946746f
+
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
 
@@ -1705,3 +1707,13 @@
 - Updated the retry-prompt instrumentation assertion to require the current contract: choose control_id from exactly one visible interactive-control row. No prompt behavior or action dispatch was weakened.
 - The next exact-head CI run must pass all Android instrumentation tests, single APK verification and artifact upload before an installable ZeroTap APK is considered available. Physical Galaxy Z Fold 8 execution remains unverified.
 - Development only. Main untouched; no workflow files, Groq routing, API keys, purchases, payment actions, app data, device settings, credentials or Godot project files changed.
+
+
+## ZeroTap standalone Blender task routing — 2026-12-23
+- Memory checkpoint base SHA: 48b30e67b01f1ad04c8fb5269383a017f946746f
+- Standalone tasks that explicitly name Blender now use the GPT-directed Android app-control path without requiring the user to select a Godot project folder. This allows Blender-only modelling and saving a native .blend file to proceed as an app task.
+- Explicit Godot or StarterCity destinations still require the selected Godot project folder. Explicit project-file paths and source-file inspection retain their existing requirements.
+- Added instrumentation regression coverage for standalone Blender character/prop creation, Blender work for a generic game, and Blender outputs explicitly destined for StarterCity/Godot.
+- Existing screenshot-grounded Blender viewport tap restrictions, fresh-frame checks, foreground-package validation, independent purchase/payment restrictions, GPT-only planning and one-action/re-observe loop are unchanged.
+- Exact-head Android emulator tests and APK verification are required before this routing repair is considered installable. Physical Galaxy Z Fold 8 Blender execution remains unverified.
+- Development only. Main and workflow files untouched; no Groq routing, purchases, payment actions, credential entry, device settings or Godot project assets changed.

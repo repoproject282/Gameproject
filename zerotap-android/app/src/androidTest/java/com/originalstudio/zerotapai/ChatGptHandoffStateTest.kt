@@ -600,6 +600,35 @@ extends Node
     }
 
     @Test
+    fun standaloneBlenderCreationDoesNotRequireAGodotProjectFolder() {
+        assertFalse(
+            taskNeedsGodotProjectFolder(
+                "Open Blender and create a detailed superhero character model."
+            )
+        )
+        assertFalse(
+            taskNeedsGodotProjectFolder(
+                "Use Blender to design and render a sci-fi prop."
+            )
+        )
+        assertFalse(
+            taskNeedsGodotProjectFolder(
+                "Create a Blender model for my game and save the .blend file."
+            )
+        )
+        assertTrue(
+            taskNeedsGodotProjectFolder(
+                "Create a Blender model for the StarterCity Godot game."
+            )
+        )
+        assertTrue(
+            taskNeedsGodotProjectFolder(
+                "Export the Blender model into my Godot project."
+            )
+        )
+    }
+
+    @Test
     fun shortStableCompletedReplyEntersFullCaptureInsteadOfWaitingForFiftyCharacters() {
         val firstVisibleFragment = "---DEVICE_ACTION---"
         assertTrue(firstVisibleFragment.length < 50)
