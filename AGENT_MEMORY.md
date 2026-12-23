@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 0eb86a8896d4310f480942ac74fc799e29852dde
+- Memory checkpoint base SHA: 15207d21a9afb3bc104efdbf315e3d7d2df86a1e
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1808,3 +1808,10 @@
 - Updated both assertions to check the shared `GPT_NO_FINANCIAL_ACTIVITY_GUIDANCE` constant. This preserves the new wording that no longer contains detector-triggering transaction phrases. No production implementation or transaction policy was weakened.
 - The control-snapshot regression test and ZeroTap safety policy tests passed in the same emulator run; full emulator rerun is required.
 - Development only; main and frozen backup untouched. No workflow files, Groq routing, app data, device settings, credentials or Godot files changed.
+
+
+## ZeroTap continuity audit follow-up — 2026-12-23
+- Memory checkpoint base SHA: 15207d21a9afb3bc104efdbf315e3d7d2df86a1e
+- The Godot CI run for 15207d21a9afb3bc104efdbf315e3d7d2df86a1e identified that the top-level continuity marker still pointed to an older checkpoint; its immediate parent was d1d0dec32a7db065bf837a2d1b01559a658bcdf8.
+- Corrected only the top-level marker to this commit's immediate parent. Historical checkpoint references elsewhere in this file were retained.
+- The ZeroTap Android APK workflow and the separate Android ARM64 APK workflow both passed on 15207d21a9afb3bc104efdbf315e3d7d2df86a1e; the single Fold 8 APK artifact is available from run 51384177305.
