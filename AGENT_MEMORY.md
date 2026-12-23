@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 5b56b048ba1c8f8201d8dca3b14cf4489b973f1a
+- Memory checkpoint base SHA: 4e711480b99e0a7acbe4f8c82065dd3abdf7d89c
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1883,3 +1883,12 @@
 - Added emulator regression coverage for Calculator recovery excluding tap_at and screenshot-grounded Blender recovery including it. Post-action and format-retry prompt paths are being updated separately. Runtime validators are unchanged.
 - Exact-head CI, emulator tests and the single APK verification remain pending; physical Fold 8 behavior is unverified.
 - Development only; main/frozen backup untouched. No workflow files, financial safety, credentials, Groq/API planner, device settings, user data or Godot project sources changed.
+
+
+## ZeroTap post-action and format-retry Blender prompt scoping — 2026-12-23
+- Memory checkpoint base SHA: 4e711480b99e0a7acbe4f8c82065dd3abdf7d89c
+- App-only post-action verification now omits tap_at from its supported action types and skips Blender screenshot-coordinate guidance unless the current fresh observation carries a Blender screenshot.
+- App-only format-retry prompts now omit the tap_at JSON sample and viewport instructions by default. The retry caller opts in only when the just-captured screen has a fresh attached Blender screenshot.
+- Added emulator tests for both generic Calculator and screenshot-grounded Blender format retries. Existing runtime tap_at validation remains authoritative and unchanged.
+- Exact-head Android CI, emulator tests and single Fold 8 APK verification remain pending. Physical device behavior unverified.
+- Development only; main/frozen backup untouched. No workflow files, payment/credential safeguards, Groq/API planner, user data, device settings or Godot project files changed.

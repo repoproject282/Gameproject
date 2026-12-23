@@ -412,6 +412,30 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun appOnlyFormatRetryIncludesTapAtOnlyWhenBlenderScreenshotIsAttached() {
+        val generic = buildAppOnlyProtocolRetryPrompt(
+            originalRequest = "Open Calculator",
+            retryNumber = 1,
+            phase = "action format retry",
+            previousActionResult = "No action dispatched.",
+            screenObservation = "Foreground: Calculator",
+            visibleControls = "1. Display"
+        )
+        assertFalse(generic.contains("tap_at"))
+
+        val blender = buildAppOnlyProtocolRetryPrompt(
+            originalRequest = "Select a mesh in Blender",
+            retryNumber = 1,
+            phase = "action format retry",
+            previousActionResult = "No action dispatched.",
+            screenObservation = "Foreground: Blender",
+            visibleControls = "3. 3D viewport",
+            allowTapAt = true
+        )
+        assertTrue(blender.contains("tap_at"))
+    }
+
+    @Test
     fun appOnlyRecoveryIncludesTapAtOnlyWhenBlenderScreenshotIsAttached() {
         val generic = buildGptDeviceRecoveryPrompt(
             task = "Open Calculator and do 5+5",
