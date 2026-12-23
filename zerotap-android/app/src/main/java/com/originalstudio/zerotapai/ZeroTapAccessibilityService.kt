@@ -3531,6 +3531,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
     fun captureCurrentScreenDescription(
         preferAccessibilityFastPath: Boolean = false,
+        includeControlsInObservation: Boolean = true,
         onComplete: (String) -> Unit
     ) {
         clearPendingBlenderScreenshot()
@@ -3550,7 +3551,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val visibleText = readVisibleText()
             val controls = describeInteractiveControls()
             preferredPathVisibleText = visibleText
-            preferredPathControls = controls
+            preferredPathControls = if (includeControlsInObservation) controls else ""
             if (visibleText.startsWith("SAFETY_BLOCKED:") || controls.startsWith("SAFETY_BLOCKED:")) {
                 onComplete("SCREEN_OBSERVATION_ERROR: A purchase or payment screen was detected. No screen content was returned.")
                 return
@@ -3574,7 +3575,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 onComplete(includeAppScreenContext(appContext, buildString {
                     append("TEXT_ONLY_SCREEN_OBSERVATION (fast accessibility path; no screenshot or local vision inference was used).\n")
                     append("VISIBLE ACCESSIBILITY TEXT:\n").append(visibleText.take(7000)).append("\n\n")
-                    append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\n").append(controls.take(6000)).append("\n\n")
+                    if (includeControlsInObservation) {
+                        append("VISIBLE INTERACTIVE CONTROLS AND BOUNDS:\n").append(controls.take(6000)).append("\n\n")
+                    }
                     append("LIMITATION: Controls or content not exposed by Android accessibility are omitted. This is not a screenshot or pixel-level visual analysis.")
                 }))
                 return
@@ -3591,7 +3594,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         appContext,
                         "TEXT_ONLY_SCREEN_OBSERVATION (Android 10/API 29; screenshot API unavailable).\\n" +
                             "VISIBLE ACCESSIBILITY TEXT:\\n" + visibleText.take(6000) +
-                            "\\n\\nVISIBLE CONTROLS:\\n" + controls.take(5000) +
+                            (if (includeControlsInObservation) "\\n\\nVISIBLE CONTROLS:\\n" + controls.take(5000) else "") +
                             "\\n\\nLIMITATION: No screenshot or pixel-level visual confirmation is available on this Android version."
                     )
                 )
@@ -3727,7 +3730,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                         append("OCR_ONLY_SCREEN_OBSERVATION (fresh screenshot captured; this text report was produced by local OCR).\\n")
                                         append("OCR TEXT:\\n").append(ocr.text.take(7000)).append("\\n\\n")
                                         append("ACCESSIBILITY TEXT:\\n").append(visibleText.take(5000)).append("\\n\\n")
-                                        append("VISIBLE CONTROLS:\\n").append(controls.take(4000)).append("\\n\\n")
+                                        if (includeControlsInObservation) {
+                                            append("VISIBLE CONTROLS:\\n").append(controls.take(4000)).append("\\n\\n")
+                                        }
                                         append("LIMITATION: OCR is not pixel-level visual understanding. It cannot verify 3D geometry, material appearance, colours, lighting, shader output, or whether the city looks larger. Do not claim visual success from this report.")
                                     }
                                 }

@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 4ab8f7079ee45faa3b42c605900403f067cb9a34
+- Memory checkpoint base SHA: 8e47608ffa3482f0089a5010ffe6194a27fcc9ae
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1865,3 +1865,12 @@
 - Corrected the prompt wording so it does not claim the app was opened when the explicit target was already in the foreground; it now states only that the target remained foreground through the fresh capture.
 - The exact-head Android workflow must still complete compilation, emulator tests and one-APK verification. No installable result or physical-device success is claimed.
 - Development only; main/frozen backup untouched. No workflow, safety-policy, purchase, credentials, Groq/API planner, user settings, app data or Godot sources changed.
+
+
+## ZeroTap app-only duplicate screen/control payload removal — 2026-12-23
+- Memory checkpoint base SHA: 8e47608ffa3482f0089a5010ffe6194a27fcc9ae
+- Added an optional screen-capture setting to omit the interactive-control block from the screen-text observation. App-only initial, post-action, recovery and format-retry turns now append the current numbered controls once as a separate section instead of duplicating them inside the screen report and again as control rows.
+- Controls are still collected in the service for payment/safety detection, tap/typing validation and fresh control IDs. The default behavior for unrelated callers is unchanged.
+- The duplicate suppression also covers the API 29 text-only and on-device OCR fallback paths and avoids reintroducing the omitted list as supplementary controls after local vision.
+- Exact-head Android build/emulator validation and the one-APK gate remain pending; physical Fold 8 behavior is unverified.
+- Development only; main/frozen backup untouched. No workflow, payment/credential safety, Groq/API planner, user data, device settings or Godot project sources changed.

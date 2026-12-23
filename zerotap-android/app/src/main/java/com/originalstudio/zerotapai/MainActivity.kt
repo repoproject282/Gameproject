@@ -2317,7 +2317,8 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                 return
             }
             service.captureCurrentScreenDescription(
-                preferAccessibilityFastPath = !projectContextAvailable
+                preferAccessibilityFastPath = !projectContextAvailable,
+                includeControlsInObservation = projectContextAvailable
             ) { screen ->
                 if (!autonomousInProgress) return@captureCurrentScreenDescription
                 if (prelaunchedApp != null && !service.isAppInForeground(prelaunchedApp.label)) {
@@ -2456,7 +2457,8 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         mainHandler.postDelayed({
             if (!autonomousInProgress) return@postDelayed
             service.captureCurrentScreenDescription(
-                preferAccessibilityFastPath = tree == Uri.EMPTY
+                preferAccessibilityFastPath = tree == Uri.EMPTY,
+                includeControlsInObservation = tree != Uri.EMPTY
             ) { refreshedScreen ->
                 if (!autonomousInProgress) return@captureCurrentScreenDescription
                 val captureError = isScreenObservationError(refreshedScreen)
@@ -3094,7 +3096,8 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         mainHandler.postDelayed({
             if (!autonomousInProgress) return@postDelayed
             service.captureCurrentScreenDescription(
-                preferAccessibilityFastPath = tree == Uri.EMPTY
+                preferAccessibilityFastPath = tree == Uri.EMPTY,
+                includeControlsInObservation = tree != Uri.EMPTY
             ) { screen ->
                 if (!autonomousInProgress) return@captureCurrentScreenDescription
                 if (isScreenObservationError(screen)) {
@@ -3272,7 +3275,10 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
             val returnedToTargetApp = service.returnToLastExternalApp()
             mainHandler.postDelayed({
                 if (!autonomousInProgress) return@postDelayed
-                service.captureCurrentScreenDescription(preferAccessibilityFastPath = true) { screen ->
+                service.captureCurrentScreenDescription(
+                    preferAccessibilityFastPath = true,
+                    includeControlsInObservation = false
+                ) { screen ->
                     if (!autonomousInProgress) return@captureCurrentScreenDescription
                     if (isScreenObservationError(screen)) {
                         finishGptGodotTask(
