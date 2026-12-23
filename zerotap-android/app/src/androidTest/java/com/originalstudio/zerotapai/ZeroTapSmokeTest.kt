@@ -175,7 +175,7 @@ class ZeroTapSmokeTest {
         assertTrue(prompt.contains("Calculator app icon bounds"))
         assertTrue(prompt.contains("exactly one complete ---DEVICE_ACTION---"))
         assertTrue(prompt.contains("ZeroTap executes only one GPT-directed action"))
-        assertTrue(prompt.contains("Never buy, pay, subscribe"))
+        assertTrue(prompt.contains(GPT_NO_FINANCIAL_ACTIVITY_GUIDANCE))
     }
 
     @Test
@@ -306,7 +306,7 @@ class ZeroTapSmokeTest {
         assertTrue(prompt.contains("shaders/building.gdshader"))
         assertTrue(prompt.contains("Do not return a local-model plan"))
         assertTrue(prompt.contains("ZeroTap must wait for GPT's instruction"))
-        assertTrue(prompt.contains("Never purchase, pay, subscribe"))
+        assertTrue(prompt.contains(GPT_NO_FINANCIAL_ACTIVITY_GUIDANCE))
     }
 
     @Test

@@ -1800,3 +1800,11 @@
 - Memory checkpoint base SHA: 0eb86a8896d4310f480942ac74fc799e29852dde
 - Exact-head Godot CI identified that the top-level continuity marker still referenced an older checkpoint. Updated it to the immediate parent of this commit, as required by the existing read-only memory audit.
 - No source code, workflow, project configuration or safety policy changed in this metadata-only correction.
+
+
+## ZeroTap 0.2.10 emulator assertion repair — 2026-12-23
+- Memory checkpoint base SHA: d1d0dec32a7db065bf837a2d1b01559a658bcdf8
+- CI confirmed the Android APK compiled successfully. The emulator suite ran 173 tests and exposed exactly two stale ZeroTapSmokeTest assertions: recovery/continuation prompts were expected to contain the previous literal prohibition strings.
+- Updated both assertions to check the shared `GPT_NO_FINANCIAL_ACTIVITY_GUIDANCE` constant. This preserves the new wording that no longer contains detector-triggering transaction phrases. No production implementation or transaction policy was weakened.
+- The control-snapshot regression test and ZeroTap safety policy tests passed in the same emulator run; full emulator rerun is required.
+- Development only; main and frozen backup untouched. No workflow files, Groq routing, app data, device settings, credentials or Godot files changed.
