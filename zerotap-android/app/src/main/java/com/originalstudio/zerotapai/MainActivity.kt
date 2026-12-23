@@ -66,6 +66,10 @@ internal fun migrateAutonomousStep(legacyStep: Int, persistedLongStep: Long?): L
 internal const val MAX_GPT_DEVICE_ACTION_ROUNDS = 12
 internal const val MAX_GPT_DEVICE_RECOVERY_ROUNDS = 4
 
+internal const val APP_ONLY_INPUT_FOCUS_GUIDANCE =
+    "INPUT FOCUS RULE: edit=true means a control can accept text, not that it currently has input focus. The live numbered control rows include focused=true/false. Before type_text, require a fresh numbered row for the intended field with edit=true, focused=true and enabled=true. If it is editable but not focused (or focus is not reported), first tap that field's numbered control_id when click=true, then wait for a fresh screen/control observation. Do not type in the same response as the focus tap. If no safe clickable editable field is exposed, report the limitation instead of guessing."
+
+
 /** GPT-guided recovery is valid only after the original task conversation has replied. */
 internal fun shouldRequestGptGuidedRecovery(conversationEstablished: Boolean): Boolean =
     conversationEstablished
@@ -91,6 +95,14 @@ internal fun extractRequestedAppLabel(rawTask: String): String? {
         text.startsWith("switch to ", ignoreCase = true) -> text.substring("switch to ".length)
         else -> return null
     }.trim()
+    // Keep the installed-app lookup limited to the launch clause, not a later UI task.
+    // Example: "Open Google and search for cat" must resolve the app as "Google".
+    val continuation = Regex(
+        """(?i)(?:\s+(?:and\s+then|and|then)\s+|[,;]\s*)(?=(?:search|look\s+up|find|navigate|scroll|tap|click|type|enter|swipe|go|play|watch|open|switch|launch)\b)"""
+    ).find(requested)
+    if (continuation != null) {
+        requested = requested.substring(0, continuation.range.first).trim()
+    }
     requested = requested
         .replace(Regex("""(?i)\s+please$"""), "")
         .replace(Regex("""(?i)\s+on\s+(?:my|this)\s+phone$"""), "")
@@ -176,6 +188,7 @@ internal fun buildGptDeviceRecoveryPrompt(
         .append("\n\n")
     if (appOnly) {
         if (appLaunchContext.isNotBlank()) append(appLaunchContext).append("\n\n")
+        append(APP_ONLY_INPUT_FOCUS_GUIDANCE).append("\n\n")
         append("Diagnose what failed and choose one next step. For an explicit open/switch app request with one unique installed candidate above, use open_app; the target not being visible is not a reason to report the task blocked. Do not use a generic Search control to locate an installed app. For tap_control, return {\"type\":\"tap_control\",\"control_id\":1} using the integer ID printed at the beginning of exactly one numbered visible-interactive-control row. Never infer IDs from labels; do not tap if the row is missing or ambiguous. For a UI action, return exactly one standalone JSON object (no marker wrappers, code fences or prose), using one supported action type: tap_control, tap_at, type_text, swipe, go_back, open_app or wait. For a completed task or a safe blocker, return exactly {\"type\":\"report\",\"text\":\"evidence-based result\"}.\n\n")
     } else {
         append("Diagnose what likely failed and choose one next step. If current app identity or visible controls are not trustworthy, do not issue a tap/type/swipe action; choose a bounded wait or report the exact blocker. If evidence supports another step, return exactly one complete ---DEVICE_ACTION--- JSON block with one supported action and ---ENDDEVICE_ACTION---. If the goal is verified complete or cannot safely continue, return one complete ---REPORT--- block and ---ENDREPORT---.\n\n")
@@ -248,6 +261,7 @@ internal fun buildGptFirstContinuationPrompt(
         append("No Godot project folder is attached. Do not invent project files or request project-file changes.\n\n")
     }
     append("FRESH CURRENT SCREEN AND VISIBLE CONTROLS:\n").append(screenObservation).append("\n\n")
+    if (projectInventory.isBlank()) append(APP_ONLY_INPUT_FOCUS_GUIDANCE).append("\n\n")
     append("MANDATORY OUTPUT: GPT must now choose the next safe action. Return exactly one complete supported response. ")
     if (projectInventory.isNotBlank()) {
         append("For a UI action, return one ---DEVICE_ACTION--- JSON block with exactly one action and ---ENDDEVICE_ACTION---. ")
@@ -2272,6 +2286,9 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     append(screen.take(10000))
                     append("\n\nVISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
                     append(controls)
+                    if (!projectContextAvailable) {
+                        append("\n\n").append(APP_ONLY_INPUT_FOCUS_GUIDANCE)
+                    }
                     append("\n\nChoose a tap only from these currently visible controls. The foreground app identity in the screen report is authoritative. Do not invent coordinates or labels.\n\n")
                     append(buildBlenderScreenshotTapGuidance(gptGodotScreenshotGrounding))
                 }
@@ -2281,7 +2298,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     handleGptGodotReply(reply, tree, "Initial GPT analysis")
                 }
             }
-        }, if (returnedToProjectApp) 1000L else 300L)
+        }, if (returnedToProjectApp) 600L else 300L)
     }
 
     private fun buildSelectedGodotProjectInventory(tree: Uri): String {
@@ -2741,12 +2758,26 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     }
                 }
             }
-            "type_text" -> if (textValue.isBlank() || textValue.length > 2000) {
-                returnRecoverableFailureToGpt(
-                    tree, "$phase (invalid text-entry payload)",
-                    "ZeroTap rejected GPT's empty or oversized text-entry payload. No text was entered. Choose a safe, bounded alternative or report the blocker."
-                )
-                return
+            "type_text" -> {
+                if (textValue.isBlank() || textValue.length > 2000) {
+                    returnRecoverableFailureToGpt(
+                        tree, "$phase (invalid text-entry payload)",
+                        "ZeroTap rejected GPT's empty or oversized text-entry payload. No text was entered. Choose a safe, bounded alternative or report the blocker."
+                    )
+                    return
+                }
+                if (tree == Uri.EMPTY &&
+                    !hasFocusedEditableControlInSnapshot(observedControlSnapshot)
+                ) {
+                    returnRecoverableFailureToGpt(
+                        tree, "$phase (input field not verified as focused)",
+                        "ZeroTap blocked app-only text entry because the exact latest numbered-control snapshot does not show an enabled editable field with focused=true. No text was entered. First tap the intended visible editable control using its current control_id when click=true, then wait for a fresh observation. Only return type_text after that new numbered row shows edit=true, focused=true and enabled=true. Do not combine the focus tap and typing in one response.",
+                        previousActionResult = "No text was entered because input focus was not verified.",
+                        screenObservation = "The latest observed numbered controls did not prove that an enabled editable field had input focus.",
+                        visibleControls = observedControlSnapshot
+                    )
+                    return
+                }
             }
             "swipe" -> if (!listOf(startX, startY, endX, endY).all { it.isFinite() }) {
                 returnRecoverableFailureToGpt(
@@ -2830,7 +2861,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     } else {
                         "Tap on $targetDescription was refused or failed. The current control list may have changed; no successful tap is being claimed."
                     }
-                    delayAfterAction = 1200L
+                    delayAfterAction = 700L
                 }
                 "tap_at" -> {
                     val previousFrame = gptGodotScreenshotGrounding
@@ -2864,7 +2895,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     } else {
                         "ZeroTap's guarded coordinate tap was rejected by the active-window, Stop or purchase/payment safety gate."
                     }
-                    delayAfterAction = 1000L
+                    delayAfterAction = 650L
                 }
                 "type_text" -> {
                     status.text = "Entering text into the focused field"
@@ -2874,7 +2905,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     } else {
                         "ZeroTap refused or could not enter text. The field may be unfocused, sensitive, password-protected, or in a different app."
                     }
-                    delayAfterAction = 700L
+                    delayAfterAction = 450L
                 }
                 "swipe" -> {
                     status.text = "Performing one bounded swipe"
@@ -2884,19 +2915,19 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     } else {
                         "ZeroTap rejected the swipe because its path was outside the active app window or the gesture could not be dispatched."
                     }
-                    delayAfterAction = 900L
+                    delayAfterAction = 600L
                 }
                 "go_back" -> {
                     status.text = "Going back • verifying result"
                     actionAccepted = service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                     actionSummary = if (actionAccepted) "Android accepted one Back action." else "Android did not accept the Back action."
-                    delayAfterAction = 700L
+                    delayAfterAction = 500L
                 }
                 "open_app" -> {
                     status.text = "Opening app • verifying foreground"
                     actionAccepted = service.openAppByLabel(appLabel)
                     actionSummary = if (actionAccepted) "Android accepted a launch request for '$appLabel'." else "ZeroTap could not find one unambiguous installed app matching '$appLabel'."
-                    delayAfterAction = 900L
+                    delayAfterAction = 600L
                 }
                 "wait" -> {
                     status.text = "Waiting for the current app"
@@ -2956,7 +2987,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                 )
             }
             }
-        }, if (returnedToTargetApp) 900L else 200L)
+        }, if (returnedToTargetApp) 550L else 200L)
     }
 
     private fun requestGptReviewAfterDeviceAction(
@@ -3011,6 +3042,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     if (tree == Uri.EMPTY) {
                         append("For tap_control, use the numeric control_id printed on the exact visible interactive-control row; ZeroTap refuses IDs from changed control snapshots.\n")
                         append("OUTPUT: Return exactly one standalone JSON object and no marker blocks, Markdown fences or prose. For one UI action use one supported object with type tap_control, tap_at, type_text, swipe, go_back, open_app or wait. If the task is complete or blocked, return {\"type\":\"report\",\"text\":\"evidence-based result\"}. ")
+                        append(APP_ONLY_INPUT_FOCUS_GUIDANCE).append("\n")
                     } else {
                         append("If the requested state is now visible, return one complete ---REPORT--- block describing only what this observation proves. If another step is genuinely required, return exactly one complete ---DEVICE_ACTION--- block with one supported action: tap_control using the numbered control_id from the current visible-control list; tap_at only when a fresh attached Blender screenshot and unchanged viewport are available, using normalized 0..1000 coordinates inside the 3D viewport panel; type_text for ordinary non-sensitive text in a verified focused field; swipe with coordinates grounded in this observation; go_back; open_app using an exact installed app label; or wait. Coordinates are Android screen pixels. Never guess. Never type passwords, passcodes, PINs, one-time codes, recovery phrases, payment details or secrets. Do not repeat a successful action. Do not edit project files or change app/Android settings unless the original request explicitly requires it. Never buy, pay, subscribe, checkout, order, donate, transfer money or enter financial details.\\n")
                     }
@@ -3193,7 +3225,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                         handleGptGodotReply(retryReply, tree, "Action format retry $retryNumber")
                     }
                 }
-            }, if (returnedToTargetApp) 900L else 200L)
+            }, if (returnedToTargetApp) 550L else 200L)
             return
         }
 
@@ -3746,6 +3778,15 @@ internal fun hasVisibleControlIdInSnapshot(controlSnapshot: String?, controlId: 
     return controlSnapshot.lineSequence().any { it.startsWith(prefix) }
 }
 
+/** Require proof from the exact latest numbered-control snapshot before app-only text entry. */
+internal fun hasFocusedEditableControlInSnapshot(controlSnapshot: String?): Boolean {
+    if (controlSnapshot.isNullOrBlank()) return false
+    val focusedEditableRow = Regex(
+        """^\d+\. .*\bedit=true\b.*\bfocused=true\b.*\benabled=true\b"""
+    )
+    return controlSnapshot.lineSequence().any(focusedEditableRow::containsMatchIn)
+}
+
 internal fun buildBlenderScreenshotTapGuidance(frame: BlenderScreenshotGrounding?): String {
     if (frame == null) {
         return "SCREENSHOT COORDINATE LIMITATION: No fresh Blender screenshot is attached to this GPT turn. Do not return tap_at. Use accessible exact control labels or report that visual coordinates are unavailable."
@@ -3869,6 +3910,7 @@ internal fun buildAppOnlyProtocolRetryPrompt(
         append("VISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
             .append(visibleControls).append("\n\n")
         append("For tap_control, choose the numbered control_id from exactly one visible interactive-control row above. IDs are valid only for this fresh screen. Do not tap using a label or words found only in general screen text, advertisements, toolbar text or menus.\n")
+        append(APP_ONLY_INPUT_FOCUS_GUIDANCE).append("\n")
         append("OUTPUT CONTRACT: Return exactly one standalone JSON object, with no marker wrappers, Markdown fences or prose. ")
         append("For a UI action choose exactly one supported object: ")
         append("""{"type":"tap_control","control_id":1}""").append("; ")

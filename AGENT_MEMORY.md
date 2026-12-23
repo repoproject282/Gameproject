@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 6446b519eca159744eb5f7cec554845531096855
+- Memory checkpoint base SHA: 6d98e7aa4d91903051d1c9b0d9856ea0eaf62f26
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1743,3 +1743,15 @@
 - Exact-head ZeroTap Android workflow 51366076847 (source 847601b5) compiled the debug APK but emulator tests reported 1 failure in 168 tests: an outdated assertion still expected a standalone Blender task to require Godot project context. The ARM64 debug workflow succeeded; no installable ZeroTap APK was uploaded because the emulator-test gate failed. Physical Fold 8 execution remains unverified.
 - Updated instrumentation coverage distinguishes Godot-bound asset tasks from standalone Blender tasks and ordinary Android app tasks. The next exact-head workflow must pass the complete emulator suite before the APK is considered ready.
 - Development only; main untouched. No workflow files, production task dispatch, payment/purchase safeguards, app data, device settings, credentials, or Godot project assets changed.
+
+
+## ZeroTap compound app/action parsing, focused input and responsiveness — 2026-12-23
+- Memory checkpoint base SHA: 6d98e7aa4d91903051d1c9b0d9856ea0eaf62f26
+- Corrected explicit app-name extraction for compound instructions: `Open Google and search for cat` resolves the launch target as `Google`, while the original search request remains intact for GPT's UI task.
+- Accessibility control snapshots now expose each control's live `focused=true/false` input-focus state without exposing editable-field contents.
+- App-only GPT prompts explicitly distinguish `edit=true` (editable) from `focused=true` (currently focused). GPT must tap the intended editable control first and wait for a fresh observation before typing.
+- App-only `type_text` dispatch now has an independent preflight against the exact numbered-control snapshot. It requires an enabled editable row with `focused=true`; otherwise it returns to GPT for a focus action and no text is entered. The accessibility service's live focused-field, sensitive-field and package checks remain authoritative.
+- Reduced avoidable ChatGPT handoff delays: new-chat retries are 450ms with 24 bounded attempts, welcome OCR checks occur at attempts 0/6/12, accessibility-event polling is 350ms, reply polling is 450ms, and missing-root retry is 650ms. Shortened post-action waits while preserving a fresh observation and GPT review after every action.
+- No blank-chat proof, reply-boundary verification, Stop handling, foreground identity checks, stale-control checks or independent purchase/credential safety checks were removed.
+- Exact-head emulator instrumentation, one-APK verification and ARM64 artifact workflow must pass before installation. Physical Fold 8 behaviour remains unverified.
+- Development only; main and frozen backup untouched. No workflow files, purchases, payment actions, credentials, app data, device settings or Godot project files changed.

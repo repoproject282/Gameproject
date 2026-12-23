@@ -67,7 +67,11 @@ internal fun selectForegroundApplicationPackage(
 internal const val SCREEN_CAPTURE_BLOCK_PAYMENT = -2
 internal const val SCREEN_CAPTURE_BLOCK_UNVERIFIED = -4
 internal const val CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS = 15000L
-internal const val CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS = 30
+internal const val CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS = 24
+internal const val CHATGPT_ACCESSIBILITY_EVENT_POLL_DELAY_MS = 350L
+internal const val CHATGPT_NEW_CHAT_VERIFY_RETRY_DELAY_MS = 450L
+internal const val CHATGPT_REPLY_POLL_DELAY_MS = 450L
+internal const val CHATGPT_ROOT_RETRY_DELAY_MS = 650L
 
 /** Prefer the active ChatGPT app window over an inactive split-screen or stale app window. */
 internal fun chatGptWindowPriority(isActive: Boolean, isFocused: Boolean): Int =
@@ -78,7 +82,7 @@ internal fun shouldRetryChatGptNewChatVerification(attempt: Int): Boolean =
 
 /** Keep screenshot OCR bounded: one first-pass check and two spaced retries. */
 internal fun shouldCaptureChatGptWelcomeOcr(attempt: Int): Boolean =
-    attempt == 0 || attempt == 10 || attempt == 20
+    attempt == 0 || attempt == 6 || attempt == 12
 
 internal fun countChatGptWelcomeSuggestionEvidence(visibleLines: Collection<String>): Int {
     val knownSuggestions = setOf(
@@ -692,7 +696,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         // Read ChatGPT only while a user-started delegation is active.
         if (chatGptActive && eventPackage == chatGptPackageName) {
             mainHandler.removeCallbacks(chatGptPollRunnable)
-            mainHandler.postDelayed(chatGptPollRunnable, 900)
+            mainHandler.postDelayed(chatGptPollRunnable, CHATGPT_ACCESSIBILITY_EVENT_POLL_DELAY_MS)
             return
         }
 
@@ -2354,7 +2358,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 if (attempt in setOf(0, 1, 5, 10, 15, 20, 25)) {
                     postActivity("ChatGPT new-chat verification is waiting for its application window (check $chatGptBlankChatVerificationAttempts/$CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS).")
                 }
-                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, 650)
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, CHATGPT_NEW_CHAT_VERIFY_RETRY_DELAY_MS)
             }
             return
         }
@@ -2425,7 +2429,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     generation
                 )
             } else {
-                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, 650)
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, CHATGPT_NEW_CHAT_VERIFY_RETRY_DELAY_MS)
             }
             return
         }
@@ -2440,7 +2444,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     generation
                 )
             } else {
-                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, 650)
+                mainHandler.postDelayed({ prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton) }, CHATGPT_NEW_CHAT_VERIFY_RETRY_DELAY_MS)
             }
             return
         }
@@ -2471,7 +2475,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         mainHandler.postDelayed({
             if (!chatGptActive || chatGptSessionGeneration != generation || !isAutomationCurrent(generation)) return@postDelayed
             prepareNewChatGptConversation(attempt + 1, generation, allowNewChatButton)
-        }, 700)
+        }, CHATGPT_NEW_CHAT_VERIFY_RETRY_DELAY_MS)
     }
 
     /**
@@ -2567,7 +2571,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     if (chatGptActive && chatGptSessionGeneration == generation && isAutomationCurrent(generation)) {
                         prepareNewChatGptConversation(attempt + 1, generation)
                     }
-                }, 650)
+                }, CHATGPT_NEW_CHAT_VERIFY_RETRY_DELAY_MS)
             }
         }
     }
@@ -2826,7 +2830,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
             val root = chatGptRoot()
             if (root == null) {
-                mainHandler.postDelayed(this, 1200)
+                mainHandler.postDelayed(this, CHATGPT_ROOT_RETRY_DELAY_MS)
                 return
             }
             val lines = collectChatGptLines(root)
@@ -2967,7 +2971,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
 
             chatGptLastSnapshot = response
-            mainHandler.postDelayed(this, 700)
+            mainHandler.postDelayed(this, CHATGPT_REPLY_POLL_DELAY_MS)
         }
     }
 
@@ -4067,7 +4071,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         "${controls.size + 1}. ${safeOverlayText(label, 64)} " +
                             "bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom} " +
                             "click=${node.isClickable} scroll=${node.isScrollable} " +
-                            "edit=${node.isEditable} enabled=${node.isEnabled}"
+                            "edit=${node.isEditable} focused=${node.isFocused} enabled=${node.isEnabled}"
                     )
                 }
             }
