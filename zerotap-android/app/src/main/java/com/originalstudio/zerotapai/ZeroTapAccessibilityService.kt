@@ -289,10 +289,10 @@ internal fun chatGptBlankConversationBlockReason(
     if (hasOcrVerifiedWelcomeSuggestions) return ""
     val hasWelcomeSuggestions = (allowExplicitNewChatTitle &&
         lines.count { it in knownSuggestions } >= 2) || hasOcrVerifiedWelcomeSuggestions
-    val hasComposerIdentity = hasChatGptComposerIdentity(identity)
-    if (!hasComposerIdentity && !allowExplicitNewChatTitle && !hasOcrVerifiedWelcomeSuggestions) {
-        return "The editable field has no recognised message-composer label."
-    }
+    // The caller found this enabled, visible, editable, empty node inside
+    // chatGptRoot(), so the ChatGPT package is already established. Accessibility
+    // labels are optional; new-chat welcome/title and no-old-message evidence below
+    // are still required, and search/rename fields were rejected above.
     val hasWelcome = lines.any { line -> welcomePhrases.any(line::contains) } ||
         hasWelcomeSuggestions ||
         (allowImageAttachmentMetadata && lines.any { it in setOf("new chat", "new conversation") }) ||

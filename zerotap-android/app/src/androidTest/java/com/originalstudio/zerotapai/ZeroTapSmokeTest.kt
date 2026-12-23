@@ -209,6 +209,10 @@ class ZeroTapSmokeTest {
         val welcomeScreen = listOf("ChatGPT", "What can I help with?", "Create an image", "Summarize text", "New chat")
         assertTrue(isVerifiedBlankChatGptConversation(welcomeScreen, "", "Message ChatGPT android:id/message", true))
         assertTrue(
+            "An editable, empty composer with an unknown accessibility label is valid when the ChatGPT new-chat welcome is independently verified.",
+            isVerifiedBlankChatGptConversation(welcomeScreen, "", "", true)
+        )
+        assertTrue(
             "A share sheet may expose a known attached-image chip on a verified fresh chat",
             isVerifiedBlankChatGptConversation(
                 listOf("ChatGPT", "New chat", "1 image", "Remove image", "Add photos and files"),

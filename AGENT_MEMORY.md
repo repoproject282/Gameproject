@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: bea3d488a980c030b19aa8451d52140a0d15ba18
+- Memory checkpoint base SHA: 53ed2f53952554fc7799038c1f3a5c8a5d554fed
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1910,3 +1910,12 @@
 - Assistant reply extraction and backwards page merge continue to use only the exact end-of-prompt boundary token. That preserves isolation from older conversation messages and prevents content after the start marker (inside the user's own long prompt) from being mistaken for an assistant reply.
 - Added emulator coverage for start-only, end-only, and unrelated/older content. Exact-head CI and the one-APK verification remain pending; physical Fold 8 behavior unverified.
 - Development only; main/frozen backup untouched. No workflow files, safety policy, Groq/API planner, secrets, user data, device settings or Godot project files changed.
+
+
+## ZeroTap ChatGPT composer label fallback — 2026-12-23
+- Memory checkpoint base SHA: 53ed2f53952554fc7799038c1f3a5c8a5d554fed
+- Blank-new-chat verification no longer requires the editable composer accessibility label/resource ID to contain "message", "ask anything", "ChatGPT" or "prompt". An enabled, visible, editable, empty node discovered inside the ChatGPT application root is sufficient for the composer portion.
+- A blank composer alone still cannot pass: recognised new-chat welcome/title evidence and zero unexplained conversation text remain required. Search/rename fields, non-empty drafts, unavailable composers, checkout/payment screens and independent safety checks remain rejected.
+- Added emulator regression coverage for an unknown/empty composer label with an independently verified blank new-chat welcome.
+- Exact-head Android build, emulator tests and one-APK verification remain pending; physical Fold 8 behavior unverified.
+- Development only; main/frozen backup untouched. No workflow, financial/credential safety, Groq/API planner, user data, device settings or Godot project sources changed.
