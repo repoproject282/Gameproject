@@ -3988,8 +3988,11 @@ internal fun isBlenderDestructiveScreenshotTarget(
     if (!normalizedX.isFinite() || !normalizedY.isFinite() ||
         normalizedX !in 0.0..1000.0 || normalizedY !in 0.0..1000.0
     ) return true
+    // Without a successful OCR pass, a coordinate tap cannot prove it avoids destructive controls.
+    val verifiedOcr = ocrSnapshot ?: return true
+    if (!verifiedOcr.status.startsWith("complete", ignoreCase = true)) return true
     val destructiveControl = Regex("""\b(delete|remove|overwrite|replace|trash|discard)\b""", RegexOption.IGNORE_CASE)
-    return ocrSnapshot?.lines.orEmpty().any { line ->
+    return verifiedOcr.lines.any { line ->
         destructiveControl.containsMatchIn(line.text) &&
             kotlin.math.abs(line.centerX - normalizedX.toInt()) <= 80 &&
             kotlin.math.abs(line.centerY - normalizedY.toInt()) <= 80
