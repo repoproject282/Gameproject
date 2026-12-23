@@ -721,7 +721,7 @@ extends Node
         assertTrue(prompt.contains("do not repeat any earlier action"))
         assertTrue(prompt.contains("""{"type":"open_app","app":"exact installed app label"}"""))
         assertTrue(prompt.contains("""{"type":"tap_control","control_id":1}"""))
-        assertFalse(prompt.contains('"type":"tap_at"'))
+        assertFalse(prompt.contains("\"type\":\"tap_at\""))
         assertTrue(prompt.contains("""{"type":"type_text","text":"ordinary non-sensitive text"}"""))
         assertTrue(prompt.contains("""{"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}"""))
         assertTrue(prompt.contains("""{"type":"go_back"}"""))
@@ -839,7 +839,7 @@ extends Node
             visibleControls = "1. Calculator icon",
             allowTapAt = false
         )
-        assertFalse(ordinaryPrompt.contains('"type":"tap_at"'))
+        assertFalse(ordinaryPrompt.contains("\"type\":\"tap_at\""))
 
         val blenderPrompt = buildAppOnlyProtocolRetryPrompt(
             originalRequest = "Create a red cube in Blender",

@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: fa5e63ebb5cd7c0abe6857ab8693bfbf6f9b838d
+- Memory checkpoint base SHA: 77a7c6675d039067b91bed7e4861a53ade0c3936
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1950,3 +1950,8 @@
 - Updated regression tests to enforce screenshot-gated tap_at in both directions and exact app-label casing. No production task routing, file-writing, Blender or Godot code was changed in this repair.
 - The project memory audit failed at the preceding source because AGENT_MEMORY.md exceeded the 300,000-byte limit and its checkpoint marker did not equal the immediate parent SHA. This checkpoint compacts an obsolete historical Unity slice and sets the marker to the exact parent commit. Rerun Android tests, Godot CI, and memory audit before declaring the repair validated.
 - Development branch only. Main and frozen backup untouched; protected workflows, Gradle dependencies, permissions, project content, financial/credential safety and GPT-only planning rules unchanged.
+
+## ZeroTap screenshot-gated retry test literal correction — 2026-12-23
+- Memory checkpoint base SHA: 77a7c6675d039067b91bed7e4861a53ade0c3936
+- Corrected the new regression test's Kotlin string literal so the app-only prompt test checks the JSON property as a String. The intended behaviour remains: ordinary app-only prompts omit `tap_at`; the explicit screenshot-gated retry includes the documented Blender coordinate action.
+- No production source changed. All development-only and protected-file restrictions remain in force; main and frozen backup untouched. CI must validate the corrected head.
