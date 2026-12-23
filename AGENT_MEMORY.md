@@ -1733,3 +1733,13 @@
 - Standalone Blender modelling still remains app-only and does not require the Godot SAF folder. Explicit Godot integration remains project-aware.
 - Existing screenshot-grounded viewport actions, fresh-frame checks, foreground validation, GPT-only planning and independent no-purchase controls remain unchanged.
 - Exact-head CI is required; physical Fold 8 execution remains unverified. Development only; main/workflows untouched.
+
+## ZeroTap general-purpose Android agent scope reaffirmed — 2026-12-23
+- Memory checkpoint base SHA: 847601b5d3055b57f4636eeae02acef2a215a8a5
+- User reaffirmed that the existing ZeroTap main Android app is the product being developed; do not restart or replace it. Its primary purpose is a general-purpose GPT-controlled phone agent that can navigate ordinary apps and perform requested tasks from natural language (for example, open Calculator, search Google, navigate Calendar to February 2027, or scroll a TikTok feed an exact number of times).
+- GPT/ChatGPT remains the sole task planner. Local models may provide on-device screen perception only. Continue the existing observe → GPT decision → one safe action → fresh verification → GPT decision loop.
+- Blender is one supported app/use case, not the primary product or a reason to divert implementation into its specialist workflow. Godot project-folder selection remains necessary only when a task explicitly reads or modifies the selected Godot project.
+- Preserve the existing app, task flow, checkpoints, detailed diagnostics, one-action-at-a-time verification, Stop control, foreground checks, and independent safety gates. Never purchase, pay, subscribe, checkout, order, donate, transfer money, enter financial details, or authorize transactions; never enter passwords, PINs, verification codes, recovery phrases or secrets.
+- Exact-head ZeroTap Android workflow 51366076847 (source 847601b5) compiled the debug APK but emulator tests reported 1 failure in 168 tests: an outdated assertion still expected a standalone Blender task to require Godot project context. The ARM64 debug workflow succeeded; no installable ZeroTap APK was uploaded because the emulator-test gate failed. Physical Fold 8 execution remains unverified.
+- Updated instrumentation coverage distinguishes Godot-bound asset tasks from standalone Blender tasks and ordinary Android app tasks. The next exact-head workflow must pass the complete emulator suite before the APK is considered ready.
+- Development only; main untouched. No workflow files, production task dispatch, payment/purchase safeguards, app data, device settings, credentials, or Godot project assets changed.

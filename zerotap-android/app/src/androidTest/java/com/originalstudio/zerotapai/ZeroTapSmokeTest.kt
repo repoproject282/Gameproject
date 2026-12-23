@@ -310,15 +310,30 @@ class ZeroTapSmokeTest {
     }
 
     @Test
-    fun visualAssetAndBuildingRequestsAttachGodotProjectContext() {
+    fun godotAssetAndBuildingRequestsAttachGodotProjectContext() {
         listOf(
             "Make a holofoil texture for this building",
             "Create a holographic shader material",
             "Improve the materials on the city buildings",
             "Generate a normal map for this game asset",
-            "Make a 3D model in Blender"
+            "Export the Blender model into my Godot project",
+            "Create a Blender model for StarterCity"
         ).forEach { request ->
-            assertTrue("Visual asset task must include the selected project context: $request",
+            assertTrue("Godot-bound asset task must include the selected project context: $request",
+                taskNeedsGodotProjectFolder(request))
+        }
+    }
+
+    @Test
+    fun standaloneBlenderAndOrdinaryPhoneTasksRemainAppOnly() {
+        listOf(
+            "Make a 3D model in Blender",
+            "Open Calculator",
+            "Open Google and search for cat",
+            "Go to February 2027 in Calendar",
+            "Open TikTok and scroll through the feed five times"
+        ).forEach { request ->
+            assertFalse("This Android app task must not require a Godot project folder: $request",
                 taskNeedsGodotProjectFolder(request))
         }
     }
