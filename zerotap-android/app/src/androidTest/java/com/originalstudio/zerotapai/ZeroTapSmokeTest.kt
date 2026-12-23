@@ -488,6 +488,38 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun explicitInitialAppTargetUsesOnlyItsExactLabelInsteadOfWholeInventory() {
+        val apps = listOf(
+            InstalledAppLabelCandidate("Calculator", "com.samsung.android.calculator"),
+            InstalledAppLabelCandidate("YouTube", "com.google.android.youtube"),
+            InstalledAppLabelCandidate("Google Maps", "com.google.android.apps.maps")
+        )
+        val explicit = apps.first()
+        val compact = buildInitialInstalledAppLaunchContext(
+            projectContextAvailable = false,
+            explicitAppTarget = explicit,
+            installedApps = apps
+        )
+        assertTrue(compact.contains("Calculator"))
+        assertFalse(compact.contains("YouTube"))
+        assertFalse(compact.contains("Google Maps"))
+
+        val general = buildInitialInstalledAppLaunchContext(
+            projectContextAvailable = false,
+            explicitAppTarget = null,
+            installedApps = apps
+        )
+        assertTrue(general.contains("YouTube"))
+        assertTrue(
+            buildInitialInstalledAppLaunchContext(
+                projectContextAvailable = true,
+                explicitAppTarget = explicit,
+                installedApps = apps
+            ).isEmpty()
+        )
+    }
+
+    @Test
     fun universalTaskGuidanceAndFormatRetryRetainGptPlanningContext() {
         assertTrue(APP_ONLY_TASK_UNDERSTANDING_GUIDANCE.contains("complete original user request"))
         assertTrue(APP_ONLY_TASK_UNDERSTANDING_GUIDANCE.contains("fixed command grammar"))

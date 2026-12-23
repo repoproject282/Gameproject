@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 53ed2f53952554fc7799038c1f3a5c8a5d554fed
+- Memory checkpoint base SHA: dcedb5309640fde76d8df8fa2fed38f3986beaa6
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1919,3 +1919,12 @@
 - Added emulator regression coverage for an unknown/empty composer label with an independently verified blank new-chat welcome.
 - Exact-head Android build, emulator tests and one-APK verification remain pending; physical Fold 8 behavior unverified.
 - Development only; main/frozen backup untouched. No workflow, financial/credential safety, Groq/API planner, user data, device settings or Godot project sources changed.
+
+
+## ZeroTap explicit-target prompt inventory compaction — 2026-12-23
+- Memory checkpoint base SHA: dcedb5309640fde76d8df8fa2fed38f3986beaa6
+- The initial app-only GPT turn now receives only the single exact installed-app label when ZeroTap has resolved an explicit open/launch/switch target locally. This preserves an exact fallback label if the direct launch fails while avoiding the full app inventory for a task whose target is already known.
+- Tasks without an explicit app target continue to receive the cached launchable-app inventory so GPT can select an app from live task context. Godot project turns receive no Android app inventory.
+- Added prompt-builder regression tests for single-target compaction, normal implicit-app inventory, and Godot context omission.
+- Exact-head build/emulator/one-APK verification remains pending; physical Fold 8 behavior unverified.
+- Development only; main/frozen backup untouched. No workflow files, safety policy, Groq/API planner, secrets, user data, device settings or Godot project sources changed.

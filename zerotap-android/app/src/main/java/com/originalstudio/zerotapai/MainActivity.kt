@@ -156,6 +156,19 @@ internal fun extractRequestedAppLabel(rawTask: String): String? {
 }
 
 /** Expose exact launchable app labels to GPT without parsing the user's sentence locally. */
+internal fun buildInitialInstalledAppLaunchContext(
+    projectContextAvailable: Boolean,
+    explicitAppTarget: InstalledAppLabelCandidate?,
+    installedApps: Collection<InstalledAppLabelCandidate>
+): String {
+    if (projectContextAvailable) return ""
+    // A locally resolved explicit launch target is already the only app GPT
+    // needs for this turn. Retain that one exact label as fallback context rather
+    // than transmitting the full installed-app inventory.
+    val relevantApps = explicitAppTarget?.let(::listOf) ?: installedApps
+    return formatInstalledAppLaunchContext(relevantApps)
+}
+
 internal fun formatInstalledAppLaunchContext(installedApps: Collection<InstalledAppLabelCandidate>): String {
     val uniqueApps = installedApps.mapNotNull { candidate ->
         val label = candidate.label.replace(Regex("\\s+"), " ").trim().take(80)
@@ -2216,8 +2229,11 @@ class MainActivity : Activity() {
         } else {
             "No Godot project folder is attached to this app-only task."
         }
-        val installedAppContext = if (projectContextAvailable) "" else
-            formatInstalledAppLaunchContext(installedAppCandidates)
+        val installedAppContext = buildInitialInstalledAppLaunchContext(
+            projectContextAvailable = projectContextAvailable,
+            explicitAppTarget = explicitAppTarget,
+            installedApps = installedAppCandidates
+        )
         val prompt = buildString {
             append("You are ZeroTap's Android app and task agent. Work across the currently visible Android apps, not only Godot. ")
             append("Identify the actual foreground app from each fresh screen observation; never assume that the current screen belongs to Godot, ChatGPT, or ZeroTap. ")
