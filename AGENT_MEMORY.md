@@ -1966,3 +1966,4 @@
 - Development branch only; main and frozen backup untouched. Exact-head Android tests and APK workflow remain required validation gates.
 
 - Additional runtime guard: screenshot-coordinate taps are refused when OCR is missing/failed or the target is near recognised Save, Export, Delete, Remove, Overwrite, Replace, Trash or Discard text. Semantic-control risky-label checks also cover save/export/delete/replace/discard operations. Saving/exporting was not part of the cube request.
+- Pass every positioned ML Kit OCR line in Blender tap guidance without line-count or text-length truncation; the smoke test includes a long OCR line to guard this.
