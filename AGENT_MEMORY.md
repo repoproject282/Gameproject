@@ -1779,3 +1779,11 @@
 - Added instrumentation tests for an ordinary clickable Google search control row and a focused editable field row.
 - Control IDs still fail closed if the live snapshot differs; foreground package verification and independent purchase/payment/credential protections remain unchanged.
 - Development only; main and the frozen 0.2.8 backup untouched. No workflows, Groq routing, app data, device settings, credentials or Godot project files changed.
+
+
+## ZeroTap GPT safety-instruction false-positive correction — 2026-12-23
+- Memory checkpoint base SHA: 67228e171dd2a3dd606999927557ec5e254f142f
+- The task prompts previously contained the literal phrase `transfer funds` / `transfer money`, which is also a hard transaction signal in the active-assistant submission screen policy. The prompts now use a semantically equivalent prohibition on initiating financial activity without embedding the exact UI phrases used by the detector.
+- Added an instrumentation regression test proving the new ZeroTap security guidance does not classify an ordinary active ChatGPT message screen as a transaction screen. Existing tests that block genuine checkout, payment-entry, card and banking screens are unchanged.
+- No transaction regexes, restricted action labels, package checks, or safety exceptions were weakened.
+- Development only; main and frozen backup untouched. No workflow files, Groq routing, app data, credentials, device settings or Godot project files changed.

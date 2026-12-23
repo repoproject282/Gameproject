@@ -148,6 +148,18 @@ class ZeroTapSafetyPolicyTest {
     }
 
     @Test
+    fun zeroTapSafetyInstructionsDoNotLookLikeTransactionScreenDuringChatSubmission() {
+        assertFalse(
+            ZeroTapSafetyPolicy.isRestrictedScreenForAssistantMessageSubmission(
+                "com.openai.chatgpt",
+                "com.openai.chatgpt",
+                true,
+                GPT_NO_FINANCIAL_ACTIVITY_GUIDANCE
+            )
+        )
+    }
+
+    @Test
     fun chatAssistantMessageSendStillBlocksCheckoutAndPaymentEntryScreens() {
         listOf(
             "Checkout\nPayment method\nContinue",
