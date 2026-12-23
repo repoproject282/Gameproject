@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: d1f49fa6b8b3f6123a25ba754ec2ae64fb789bff
+- Memory checkpoint base SHA: 0eb86a8896d4310f480942ac74fc799e29852dde
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1794,3 +1794,9 @@
 - Bumped the Android app from versionName 0.2.9 / versionCode 11 to versionName 0.2.10 / versionCode 12 so the corrected build can update the installed 0.2.9-dev (11) package without uninstalling or clearing app data.
 - Standard and VisionPsy2 flavors retain their existing application IDs and `-dev` suffix. Exact-head CI and APK verification must pass before this is treated as installable.
 - Development only; main and the frozen 0.2.8 backup remain unchanged. No workflow files, app data, device settings, purchase/payment safeguards, credentials or Godot project files changed.
+
+
+## ZeroTap continuity marker correction — 2026-12-23
+- Memory checkpoint base SHA: 0eb86a8896d4310f480942ac74fc799e29852dde
+- Exact-head Godot CI identified that the top-level continuity marker still referenced an older checkpoint. Updated it to the immediate parent of this commit, as required by the existing read-only memory audit.
+- No source code, workflow, project configuration or safety policy changed in this metadata-only correction.
