@@ -296,9 +296,9 @@ internal fun taskNeedsGodotProjectFolder(task: String): Boolean {
     // Standalone Blender modelling is an Android app task, not a Godot project edit.
     // Require a Godot folder only when the Blender request explicitly names Godot
     // or StarterCity. Explicit project paths and source-file requests were handled above.
-    val namesBlender = Regex("""\\bblender\\b""", RegexOption.IGNORE_CASE)
+    val namesBlender = Regex("""\bblender\b""", RegexOption.IGNORE_CASE)
         .containsMatchIn(text)
-    val namesGodotProject = Regex("""\\b(?:godot|startercity)\\b""", RegexOption.IGNORE_CASE)
+    val namesGodotProject = Regex("""\b(?:godot|startercity)\b""", RegexOption.IGNORE_CASE)
         .containsMatchIn(text)
     if (namesBlender && !namesGodotProject) return false
 

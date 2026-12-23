@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 48b30e67b01f1ad04c8fb5269383a017f946746f
+- Memory checkpoint base SHA: 452a7a5a7094159c8d379b74bc64fc84feda5744
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1717,3 +1717,11 @@
 - Existing screenshot-grounded Blender viewport tap restrictions, fresh-frame checks, foreground-package validation, independent purchase/payment restrictions, GPT-only planning and one-action/re-observe loop are unchanged.
 - Exact-head Android emulator tests and APK verification are required before this routing repair is considered installable. Physical Galaxy Z Fold 8 Blender execution remains unverified.
 - Development only. Main and workflow files untouched; no Groq routing, purchases, payment actions, credential entry, device settings or Godot project assets changed.
+
+
+## ZeroTap Blender routing regex correction — 2026-12-23
+- Memory checkpoint base SHA: 452a7a5a7094159c8d379b74bc64fc84feda5744
+- Corrected the Kotlin raw-string word-boundary regexes in the standalone Blender task classifier. The regexes now match the word Blender and the explicit Godot/StarterCity destination tokens rather than literal backslash sequences.
+- Existing classifier behavior, screenshot-grounded viewport checks, GPT-only planning and purchase/payment safety gates are unchanged.
+- The standalone Blender routing regression tests and exact-head Android CI must pass before this build is considered ready. Physical Galaxy Z Fold 8 execution remains unverified.
+- Development only; main and workflow files untouched.
