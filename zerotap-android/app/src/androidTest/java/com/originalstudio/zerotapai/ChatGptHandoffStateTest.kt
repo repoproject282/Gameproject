@@ -695,6 +695,16 @@ extends Node
     }
 
     @Test
+    fun fullReplyCaptureStatusEnvelopeIsStrippedBeforeStrictResponseParsing() {
+        val status = "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary."
+        val payload = """{"type":"open_app","app":"Godot"}"""
+        val captured = status + "\\n\\n---DEVICE_ACTION---\\n" +
+            payload + "\\n---ENDDEVICE_ACTION---"
+        assertEquals("---DEVICE_ACTION---\\n" + payload + "\\n---ENDDEVICE_ACTION---",
+            stripChatGptFullReplyCaptureStatus(captured))
+    }
+
+    @Test
     fun replyExtractionDoesNotAcceptAReplyWhenPromptBoundaryIsMissing() {
         assertTrue(
             extractFreshChatGptReplyLines(

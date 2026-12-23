@@ -1957,7 +1957,7 @@
 - No production source changed. All development-only and protected-file restrictions remain in force; main and frozen backup untouched. CI must validate the corrected head.
 
 ## ZeroTap reply-capture and selected-project isolation repair — 2026-12-23
-- Memory checkpoint base SHA: e0ecaa92bfb90fd32b40f5d2d7c03aab36f23414
+- Memory checkpoint base SHA: e037e1b1eb033311a641a5b330dc2a01f576b2d9
 - Godot/app launch navigation remains app-only unless project files or code changes are explicit. Selected-project prompts use only the active SAF inventory; never inject StarterCity paths, renderer, scenes or assets as assumptions.
 - App-only parsing accepts complete, isolated DEVICE_ACTION envelopes while rejecting partial markers and unexplained text. ChatGPT capture settles at the latest viewport, tolerates transient unchanged pages, and records content-free capture diagnostics.
-- Preserve GPT-only planning, one action per fresh verification, independent safety gates, approved transactional edits/rollback/Undo, no payments or secret entry, and isolated opt-in Blender behaviour. Development only; main and frozen backup untouched. CI pending.
+- Preserve GPT-only planning, one action per fresh verification, independent safety gates, approved transactional edits/rollback/Undo, no payments or secret entry, and isolated opt-in Blender behaviour. Build target: 0.2.11-dev (13). Development only; main and frozen backup untouched; CI pending.

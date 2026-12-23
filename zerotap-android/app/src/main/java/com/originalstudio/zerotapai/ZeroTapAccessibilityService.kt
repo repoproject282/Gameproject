@@ -3443,8 +3443,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 "deviceActionStart=$hasActionStart; deviceActionEnd=$hasActionEnd."
         )
         val result = if (merged.promptBoundaryFound && merged.text.isNotBlank()) {
-            "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap captured the new reply through its unique user-prompt boundary. " +
-                "Captured reply length: $replyLength characters.\n\n" + merged.text
+            "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary.\n\n" +
+                merged.text
         } else {
             "CHATGPT_CONTEXT_INCOMPLETE: ZeroTap could not locate the latest user prompt while scrolling. " +
                 "Only the visible reply portion is available; do not assume missing GPT instructions were read.\n\n" +
