@@ -71,7 +71,8 @@ internal const val APP_ONLY_INPUT_FOCUS_GUIDANCE =
 
 
 internal const val APP_ONLY_TASK_UNDERSTANDING_GUIDANCE =
-    "UNIVERSAL APP-ONLY TASK UNDERSTANDING: ChatGPT is the only task planner. Interpret the complete original user request in ordinary natural language, including implicit app targets and every requested follow-on step. Do not require the user to separate an app name from its task, begin with a particular verb, or follow a fixed command grammar. Use the fresh foreground-app evidence first: when the current app can safely perform the requested task, continue there; otherwise choose the single best-fitting app from the installed-app inventory. Use open_app only with an exact, unambiguous label from that inventory. Never invent an app name or use Search to discover installed apps. If multiple apps are equally plausible or no suitable installed app exists, ask one concise clarification or report the concrete blocker rather than guessing. Carry out the whole multi-step request iteratively: issue one supported action, let ZeroTap validate it, inspect the fresh result, then replan against the same original goal until completion is verified. Never delegate task planning to a local model or Groq."
+    "UNIVERSAL APP-ONLY TASK UNDERSTANDING: ChatGPT is the only task planner. Interpret the complete original user request in ordinary natural language, including implicit app targets and every requested follow-on step. Do not require the user to separate an app name from its task, begin with a particular verb, or follow a fixed command grammar. Use fresh foreground-app evidence first: if the current app can perform the remaining task, continue there. When an installed-app inventory is supplied, choose only an exact, unambiguous label from it for open_app; never invent a label or use Search to discover installed apps. If no inventory is supplied, do not guess an app label. If multiple apps are equally plausible or no suitable installed app exists, ask one concise clarification or report the concrete blocker. Carry out the whole multi-step request iteratively: issue one supported action, let ZeroTap validate it, inspect the fresh result, then replan against the same original goal until completion is verified. Never delegate task planning to a local model or Groq."
+
 
 internal const val GPT_NO_FINANCIAL_ACTIVITY_GUIDANCE =
     "Never initiate purchases, subscriptions, donations, financial activity, or spending. Never enter financial details or secrets."
@@ -92,6 +93,38 @@ internal fun isNonRecoverableGptRecoveryFailure(error: String): Boolean {
 }
 
 internal data class InstalledAppLabelCandidate(val label: String, val packageName: String)
+
+/**
+ * Resolve an explicit launch request against launchable app labels only.
+ * The longest whole-label prefix wins; follow-on task text remains untouched.
+ */
+internal fun resolveExplicitAppLaunchTarget(
+    rawTask: String,
+    installedApps: Collection<InstalledAppLabelCandidate>
+): InstalledAppLabelCandidate? {
+    val command = Regex("""(?i)^(?:please\s+)?(?:open|launch|switch\s+to)\s+(.+)$""")
+        .matchEntire(rawTask.trim()) ?: return null
+    val requested = command.groupValues[1]
+        .replace(Regex("\\s+"), " ")
+        .trim()
+        .replace(Regex("""(?i)^the\s+"""), "")
+    if (requested.isBlank()) return null
+
+    val matches = installedApps
+        .distinctBy { it.packageName.trim().lowercase(Locale.ROOT) }
+        .mapNotNull { candidate ->
+            val label = candidate.label.replace(Regex("\\s+"), " ").trim()
+            val packageName = candidate.packageName.trim()
+            if (label.isBlank() || packageName.isBlank()) return@mapNotNull null
+            val isWholeLabelPrefix = requested.startsWith(label, ignoreCase = true) &&
+                (requested.length == label.length ||
+                    requested[label.length].isWhitespace() ||
+                    requested[label.length] in ".,;:!?\"'")
+            if (isWholeLabelPrefix) InstalledAppLabelCandidate(label, packageName) else null
+        }
+    val longestLength = matches.maxOfOrNull { it.label.length } ?: return null
+    return matches.filter { it.label.length == longestLength }.singleOrNull()
+}
 
 /** Parse natural-language app launch requests without treating the phone suffix as part of the app name. */
 internal fun extractRequestedAppLabel(rawTask: String): String? {
@@ -2088,20 +2121,8 @@ class MainActivity : Activity() {
     private var gptGodotObservedControls: String? = null
     private var gptGodotScreenshotGrounding: BlenderScreenshotGrounding? = null
 
-    private fun buildInstalledAppLaunchContext(): String {
-        val launchableApps = runCatching {
-            packageManager.getInstalledApplications(0).mapNotNull { app ->
-                if (packageManager.getLaunchIntentForPackage(app.packageName) == null) return@mapNotNull null
-                val label = runCatching { packageManager.getApplicationLabel(app).toString() }
-                    .getOrDefault("")
-                    .replace(Regex("\\s+"), " ")
-                    .trim()
-                    .take(80)
-                if (label.isBlank()) null else InstalledAppLabelCandidate(label, app.packageName)
-            }
-        }.getOrDefault(emptyList())
-        return formatInstalledAppLaunchContext(launchableApps)
-    }
+    private fun buildInstalledAppLaunchContext(): String =
+        formatInstalledAppLaunchContext(InstalledAppLaunchCatalog.get(this))
 
     private fun startGptGodotTask(task: String) {
         if (autonomousInProgress) {
@@ -2138,6 +2159,16 @@ class MainActivity : Activity() {
             status.text = "Accessibility permission required"
             output.text = "Enable ZeroTap's accessibility service first. No project files have been changed."
             return
+        }
+        val installedAppCandidates = if (projectContextAvailable) {
+            emptyList()
+        } else {
+            InstalledAppLaunchCatalog.get(this)
+        }
+        val explicitAppTarget = if (projectContextAvailable) {
+            null
+        } else {
+            resolveExplicitAppLaunchTarget(task, installedAppCandidates)
         }
 
         autonomousTask = task
@@ -2176,7 +2207,8 @@ class MainActivity : Activity() {
         } else {
             "No Godot project folder is attached to this app-only task."
         }
-        val installedAppContext = if (projectContextAvailable) "" else buildInstalledAppLaunchContext()
+        val installedAppContext = if (projectContextAvailable) "" else
+            formatInstalledAppLaunchContext(installedAppCandidates)
         val prompt = buildString {
             append("You are ZeroTap's Android app and task agent. Work across the currently visible Android apps, not only Godot. ")
             append("Identify the actual foreground app from each fresh screen observation; never assume that the current screen belongs to Godot, ChatGPT, or ZeroTap. ")
@@ -2245,17 +2277,60 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
 {"type":"open_app","app":"exact installed app label"}
 {"type":"wait","milliseconds":1000}
 For a report or safe blocker, return exactly {"type":"report","text":"evidence-based result"}.
-For tap_control, return {"type":"tap_control","control_id":1} using the integer ID printed at the beginning of exactly one row in the numbered visible-interactive-control list. For tap_and_type, use {"type":"tap_and_type","control_id":6,"text":"cat","submit":true} only when the exact row is click=true and enabled=true and clearly identifies the intended field or its opener. This is one GPT-directed operation: ZeroTap taps the verified control after the handoff, then independently checks the live focused editable target before typing. Set submit=true only when the original task asks to search, calculate/execute or submit that value; the optional IME Enter action is also focus- and safety-checked. Never infer the ID from a label or list order after the observation; do not tap if the row is missing or ambiguous. For any task that requires a different Android app, select its exact, unambiguous label from the installed-app inventory above, even when the app is implied rather than named with "open" or "switch". Use open_app for that label; never invent an app name or use Search to discover installed apps. Use only numbered control IDs from the current visible-interactive-control list and screenshot-grounded coordinates. tap_at is allowed only for a clearly identified target inside Blender's 3D viewport in a fresh attached Blender screenshot, with normalized 0..1000 coordinates relative to that image panel. Swipe coordinates are Android screen pixels grounded in the current observation. Never invent controls, coordinates, app labels or text. Do not enter passwords, PINs, one-time codes, payment details or secrets. Do not change settings unless explicitly requested. Never buy, pay, subscribe, checkout, order, transfer, donate or perform any financial transaction. ZeroTap validates the foreground app and independent safety gates before each action, then captures a fresh screen and asks GPT again before another action. Do not repeat a successful action.
+For tap_control, return {"type":"tap_control","control_id":1} using the integer ID printed at the beginning of exactly one row in the numbered visible-interactive-control list. For tap_and_type, use {"type":"tap_and_type","control_id":6,"text":"cat","submit":true} only when the exact row is click=true and enabled=true and clearly identifies the intended field or its opener. This is one GPT-directed operation: ZeroTap taps the verified control after the handoff, then independently checks the live focused editable target before typing. Set submit=true only when the original task asks to search, calculate/execute or submit that value; the optional IME Enter action is also focus- and safety-checked. Never infer the ID from a label or list order after the observation; do not tap if the row is missing or ambiguous. When an installed-app inventory is supplied, choose only its exact, unambiguous labels for open_app, including for implied app targets. If no inventory is supplied, do not invent an app label; continue in the current app or report the blocker. Never use Search to discover installed apps. Use only numbered control IDs from the current visible-interactive-control list and screenshot-grounded coordinates. tap_at is allowed only for a clearly identified target inside Blender's 3D viewport in a fresh attached Blender screenshot, with normalized 0..1000 coordinates relative to that image panel. Swipe coordinates are Android screen pixels grounded in the current observation. Never invent controls, coordinates, app labels or text. Do not enter passwords, PINs, one-time codes, payment details or secrets. Do not change settings unless explicitly requested. Never buy, pay, subscribe, checkout, order, transfer, donate or perform any financial transaction. ZeroTap validates the foreground app and independent safety gates before each action, then captures a fresh screen and asks GPT again before another action. Do not repeat a successful action.
 """)
             }
         }
-        val returnedToProjectApp = service.returnToLastExternalApp()
-        mainHandler.postDelayed({
-            if (!autonomousInProgress) return@postDelayed
+        val prelaunchedApp = explicitAppTarget?.takeIf { target ->
+            val wasAlreadyForeground = service.isAppInForeground(target.label)
+            val launchAccepted = wasAlreadyForeground || service.openAppByLabel(target.label)
+            if (launchAccepted) {
+                logZeroTapActivity(
+                    if (wasAlreadyForeground) {
+                        "Explicit app target already foreground: ${target.label}"
+                    } else {
+                        "Directly launched explicit app target before ChatGPT handoff: ${target.label}"
+                    }
+                )
+            } else {
+                logZeroTapActivity("Could not directly launch explicit app target; GPT will inspect the live screen: ${target.label}")
+            }
+            launchAccepted
+        }
+        if (prelaunchedApp != null) {
+            status.text = "Opening ${prelaunchedApp.label} • verifying foreground"
+            output.text = "ZeroTap has requested the named app directly. It will verify the foreground app and capture a fresh screen before asking ChatGPT to handle the remaining task."
+        }
+        val returnedToProjectApp = if (prelaunchedApp == null) service.returnToLastExternalApp() else false
+
+        fun captureInitialScreen(attempt: Int) {
+            if (!autonomousInProgress) return
+            if (prelaunchedApp != null && !service.isAppInForeground(prelaunchedApp.label)) {
+                if (attempt < 8) {
+                    mainHandler.postDelayed({ captureInitialScreen(attempt + 1) }, 250L)
+                } else {
+                    finishGptGodotTask(
+                        "Android accepted the launch request for ${prelaunchedApp.label}, but ZeroTap could not verify that it became the foreground app. No follow-on action was sent.",
+                        completed = false
+                    )
+                }
+                return
+            }
             service.captureCurrentScreenDescription(
                 preferAccessibilityFastPath = !projectContextAvailable
             ) { screen ->
                 if (!autonomousInProgress) return@captureCurrentScreenDescription
+                if (prelaunchedApp != null && !service.isAppInForeground(prelaunchedApp.label)) {
+                    if (attempt < 8) {
+                        mainHandler.postDelayed({ captureInitialScreen(attempt + 1) }, 250L)
+                    } else {
+                        finishGptGodotTask(
+                            "The foreground app changed while ZeroTap was capturing ${prelaunchedApp.label}. The fresh screen was not trusted and no follow-on action was sent.",
+                            completed = false
+                        )
+                    }
+                    return@captureCurrentScreenDescription
+                }
                 if (isScreenObservationError(screen)) {
                     returnRecoverableFailureToGpt(
                         tree, "initial screen observation",
@@ -2273,6 +2348,11 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                 gptGodotObservedControls = controls
                 val observedPrompt = buildString {
                     append(prompt)
+                    if (prelaunchedApp != null) {
+                        append("\n\nDIRECT APP LAUNCH ALREADY VERIFIED: ZeroTap opened ")
+                            .append(prelaunchedApp.label)
+                            .append(" before this GPT decision and confirmed it is still foreground after the fresh screen capture. Treat the explicit open/launch/switch portion as complete; do not open the same app again. Continue with the remaining steps in the original request.\n")
+                    }
                     append("\n\nFRESH ANDROID SCREEN OBSERVATION (captured before ChatGPT was opened):\n")
                     append(screen.take(10000))
                     append("\n\nVISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
@@ -2289,9 +2369,15 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     handleGptGodotReply(reply, tree, "Initial GPT analysis")
                 }
             }
-        }, if (returnedToProjectApp) 600L else 300L)
-    }
-
+        }
+        mainHandler.postDelayed(
+            { captureInitialScreen(0) },
+            when {
+                prelaunchedApp != null -> 250L
+                returnedToProjectApp -> 600L
+                else -> 300L
+            }
+        )
     private fun buildSelectedGodotProjectInventory(tree: Uri): String {
         val root = projectRootDocumentUri() ?: return "PROJECT INVENTORY ERROR: selected folder is unavailable."
         return try {

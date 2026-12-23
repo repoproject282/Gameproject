@@ -2,6 +2,10 @@ package com.originalstudio.zerotapai
 
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -9,7 +13,45 @@ import android.widget.TextView
 import org.json.JSONObject
 import java.io.File
 import java.lang.ref.WeakReference
+import java.util.Locale
 import java.util.concurrent.Executors
+
+/**
+ * Process-local cache of Android's launchable app labels. Package lifecycle
+ * broadcasts invalidate it, so initial and recovery prompts do not repeatedly
+ * rescan PackageManager for an unchanged device app list.
+ */
+internal object InstalledAppLaunchCatalog {
+    private val lock = Any()
+    private var cachedApps: List<InstalledAppLabelCandidate>? = null
+
+    fun get(context: Context): List<InstalledAppLabelCandidate> = synchronized(lock) {
+        cachedApps?.let { return@synchronized it }
+        val packageManager = context.applicationContext.packageManager
+        val apps = try {
+            packageManager.getInstalledApplications(0).mapNotNull { app ->
+                if (packageManager.getLaunchIntentForPackage(app.packageName) == null) {
+                    return@mapNotNull null
+                }
+                val label = runCatching { packageManager.getApplicationLabel(app).toString() }
+                    .getOrDefault("")
+                    .replace(Regex("\\s+"), " ")
+                    .trim()
+                    .take(80)
+                if (label.isBlank()) null else InstalledAppLabelCandidate(label, app.packageName)
+            }.distinctBy { it.packageName.lowercase(Locale.ROOT) }
+                .sortedBy { it.label.lowercase(Locale.ROOT) }
+        } catch (_: Exception) {
+            return@synchronized emptyList()
+        }
+        cachedApps = apps
+        apps
+    }
+
+    fun invalidate() = synchronized(lock) {
+        cachedApps = null
+    }
+}
 
 /**
  * Records a local, redacted operational trace while the ZeroTap process is alive.
@@ -24,6 +66,12 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
     private var initialObservationStartedAtMs = 0L
     private var initialObservationTimeoutReported = false
 
+    private val packageChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            InstalledAppLaunchCatalog.invalidate()
+        }
+    }
+
     private val poll = object : Runnable {
         override fun run() {
             captureDiagnostics()
@@ -31,8 +79,25 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun registerPackageChangeReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(packageChangeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(packageChangeReceiver, filter)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        registerPackageChangeReceiver()
         registerActivityLifecycleCallbacks(this)
         enqueue("PROCESS", "ZeroTap diagnostics monitor started. Local-only recording is active.")
         handler.post(poll)

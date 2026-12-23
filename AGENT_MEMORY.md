@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 53aab932bc09ff1b7d4e72bb51f0a67fae30537b
+- Memory checkpoint base SHA: d4c7a085b9e60d57c03e76dcb0c873e8d58d8ebe
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1839,3 +1839,13 @@
 - The same inventory and universal GPT-only task-understanding guidance are included in recovery and app-only format-retry prompts. ZeroTap still executes one GPT-directed action at a time, validates app/control identity and safety independently, and requires fresh screen evidence before GPT plans the next action.
 - Added emulator regression coverage for task-independent app inventory, duplicate-label ambiguity, whole-request GPT planning guidance and inventory retention during format retries. Exact-head CI/build validation is pending for this commit.
 - Development branch only; main and frozen backup remain untouched. No workflow files, Groq/API planner, user settings, payment/credential handling, Godot project sources or device data changed.
+
+
+## ZeroTap cached app catalogue and explicit launch fast path — 2026-12-23
+- Memory checkpoint base SHA: d4c7a085b9e60d57c03e76dcb0c873e8d58d8ebe
+- Added a process-local launchable-app catalogue shared by the main task flow. It queries Android PackageManager once, caches user-visible labels and package names, and invalidates on package added, removed, replaced or changed broadcasts.
+- Added longest whole-label-prefix matching for explicit natural-language launch forms (open, launch, switch to). This selects the longest installed label (for example, Google Maps over Google), leaves the original complete task intact for GPT, and rejects ambiguous duplicate labels.
+- For a uniquely resolved explicit target, ZeroTap launches it before opening ChatGPT, then repeatedly checks the actual foreground app around the fresh screen capture. If the target cannot be verified, the run stops without sending a follow-on action. GPT remains the only planner for every remaining task step.
+- Non-explicit app selection remains GPT-directed and receives the cached launchable-app inventory. Existing per-action foreground, control-ID and safety validation is unchanged.
+- Regression tests for longest-prefix resolution, compound calculation/search requests, duplicate-label ambiguity and near-prefix rejection are planned in the next small commit. Exact-head Android CI and APK verification are still required; this code is not yet validated or installable. Physical Galaxy Z Fold 8 behavior is unverified.
+- Development only. Main and frozen backup untouched; no workflow files, Groq/API task planner, payment protections, credentials, user data, Godot project files or device settings changed.
