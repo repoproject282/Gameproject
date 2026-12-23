@@ -1254,6 +1254,33 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun submittedTaskIsRecognisedWhenEitherUniquePromptMarkerIsVisible() {
+        val start = "[[ZERO_TAP_PROMPT_START:task-123]]"
+        val end = "[[ZERO_TAP_REPLY_BOUNDARY:task-123]]"
+        assertTrue(
+            chatGptTaskMessageMarkerVisible(
+                lines = listOf("$start Current user task text"),
+                promptStartAnchor = start,
+                promptEndAnchor = end
+            )
+        )
+        assertTrue(
+            chatGptTaskMessageMarkerVisible(
+                lines = listOf("Current user task text $end"),
+                promptStartAnchor = start,
+                promptEndAnchor = end
+            )
+        )
+        assertFalse(
+            chatGptTaskMessageMarkerVisible(
+                lines = listOf("An older task with a different token"),
+                promptStartAnchor = start,
+                promptEndAnchor = end
+            )
+        )
+    }
+
+    @Test
     fun chatGptLivePromptVisibilityUsesNormalisedTextAndRejectsOlderPages() {
         assertTrue(
             chatGptPromptIsVisible(

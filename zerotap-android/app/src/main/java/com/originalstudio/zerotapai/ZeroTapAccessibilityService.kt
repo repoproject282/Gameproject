@@ -524,6 +524,19 @@ internal fun chatGptPromptIsVisible(lines: List<String>, promptAnchor: String): 
 }
 
 /**
+ * Either unique per-task marker proves that the submitted user message is
+ * visible. The end marker remains the only boundary used to extract assistant
+ * text, so a start marker can scroll away without accepting older replies.
+ */
+internal fun chatGptTaskMessageMarkerVisible(
+    lines: List<String>,
+    promptStartAnchor: String,
+    promptEndAnchor: String
+): Boolean =
+    chatGptPromptIsVisible(lines, promptStartAnchor) ||
+        chatGptPromptIsVisible(lines, promptEndAnchor)
+
+/**
  * The prompt must be visible before text is treated as a GPT reply. This avoids
  * mistaking the user's own long/split prompt for a stable assistant response.
  * Keep short code and bullet lines; only the pre-prompt content is discarded.
@@ -2988,9 +3001,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             composer?.recycle()
             val promptStartVisible = chatGptPromptIsVisible(lines.toList(), chatGptReplyPromptStartAnchor)
             val promptEndVisible = chatGptPromptIsVisible(lines.toList(), chatGptReplyPromptAnchor)
-            // collectChatGptLines excludes the editable subtree, so this unique marker
-            // can only confirm the posted message, not text still sitting in the composer.
-            chatGptUserMessageVisible = promptStartVisible && composerText.isBlank()
+            // Both markers carry the same unique per-task token. Accept either one
+            // because expanding the prompt can scroll its start off-screen; the
+            // end marker remains the sole assistant-reply extraction boundary.
+            chatGptUserMessageVisible = chatGptTaskMessageMarkerVisible(
+                lines = lines.toList(),
+                promptStartAnchor = chatGptReplyPromptStartAnchor,
+                promptEndAnchor = chatGptReplyPromptAnchor
+            ) && composerText.isBlank()
             val expandControlVisible = lines.any { line ->
                 isChatGptExpandPromptControl(line, null, null)
             }

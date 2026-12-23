@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 6fb4721963e8d39286ea8e101325a7ea02346fb3
+- Memory checkpoint base SHA: bea3d488a980c030b19aa8451d52140a0d15ba18
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1902,3 +1902,11 @@
 - Added emulator tests for valid report/action candidates, malformed/partial/unsupported JSON, footer recognition, immediate capture, generating-state rejection and preserved plain-text stability fallback.
 - Exact-head Android build/emulator and one-APK verification remain pending; physical Fold 8 behavior unverified.
 - Development only; main/frozen backup untouched. No workflow files, safety policy, Groq/API planner, secrets, user data, device settings or Godot files changed.
+
+
+## ZeroTap submitted-task prompt marker resilience — 2026-12-23
+- Memory checkpoint base SHA: bea3d488a980c030b19aa8451d52140a0d15ba18
+- ChatGPT submission confirmation now accepts either unique per-task marker (prompt start or reply-boundary end) while requiring the composer to be empty. It no longer depends on the start and end anchors being simultaneously visible.
+- Assistant reply extraction and backwards page merge continue to use only the exact end-of-prompt boundary token. That preserves isolation from older conversation messages and prevents content after the start marker (inside the user's own long prompt) from being mistaken for an assistant reply.
+- Added emulator coverage for start-only, end-only, and unrelated/older content. Exact-head CI and the one-APK verification remain pending; physical Fold 8 behavior unverified.
+- Development only; main/frozen backup untouched. No workflow files, safety policy, Groq/API planner, secrets, user data, device settings or Godot project files changed.
