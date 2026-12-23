@@ -48,6 +48,37 @@ internal fun isSensitiveZeroTapTextEntry(isPassword: Boolean, fieldDescription: 
         ZeroTapSafetyPolicy.isRestrictedField(fieldDescription)
 }
 
+internal data class BlenderScreenshotOcrLine(
+    val text: String,
+    val centerX: Int,
+    val centerY: Int
+)
+
+internal data class BlenderScreenshotOcrSnapshot(
+    val lines: List<BlenderScreenshotOcrLine>,
+    val status: String
+)
+
+/** Blender always gets an ML Kit OCR pass, including when local vision is loaded. */
+internal fun shouldRunBlenderScreenshotOcr(
+    observedBlenderScreen: Boolean,
+    hasLocalVisionModel: Boolean
+): Boolean = observedBlenderScreen || !hasLocalVisionModel
+
+/** Convert one ML Kit line's bounding-box centre into screenshot-relative 0..1000 coordinates. */
+internal fun normaliseBlenderScreenshotOcrLine(
+    text: String,
+    bounds: android.graphics.Rect?,
+    imageWidth: Int,
+    imageHeight: Int
+): BlenderScreenshotOcrLine? {
+    val cleanText = text.replace(Regex("\\s+"), " ").trim()
+    if (cleanText.isBlank() || bounds == null || imageWidth <= 0 || imageHeight <= 0) return null
+    val centerX = (bounds.exactCenterX() * 1000.0 / imageWidth).toInt().coerceIn(0, 1000)
+    val centerY = (bounds.exactCenterY() * 1000.0 / imageHeight).toInt().coerceIn(0, 1000)
+    return BlenderScreenshotOcrLine(cleanText, centerX, centerY)
+}
+
 internal data class ChatGptReplyMerge(
     val text: String,
     val promptBoundaryFound: Boolean
@@ -818,6 +849,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     @Volatile private var pendingBlenderScreenshotCapturedAtMillis = 0L
     @Volatile private var pendingBlenderScreenshotPackageName: String? = null
     @Volatile private var pendingBlenderScreenshotGrounding: BlenderScreenshotGrounding? = null
+    @Volatile private var pendingBlenderScreenshotOcrLines: List<BlenderScreenshotOcrLine> = emptyList()
+    @Volatile private var pendingBlenderScreenshotOcrStatus: String = "unavailable"
     private var chatGptSharedScreenshotFile: File? = null
     private var chatGptSharedScreenshotUri: Uri? = null
     private data class SharedScreenshotHandle(val file: File, val uri: Uri)
@@ -3867,8 +3900,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     if (!hasLocalVision) {
                         // Retain a compressed image only for an immediate Blender-to-ChatGPT visual review.
                         val screenshotJpeg = encodeScreenshotForHandoff(prepared)
+                        val ocrImageWidth = prepared.width
+                        val ocrImageHeight = prepared.height
                         textRecognizer.process(InputImage.fromBitmap(prepared, 0))
                             .addOnSuccessListener { ocr ->
+                                val positionedOcrLines = if (observedBlenderScreen) {
+                                    ocr.textBlocks.flatMap { block ->
+                                        block.lines.mapNotNull { line ->
+                                            normaliseBlenderScreenshotOcrLine(line.text, line.boundingBox, ocrImageWidth, ocrImageHeight)
+                                        }
+                                    }
+                                } else emptyList()
+                                val ocrStatus = if (observedBlenderScreen) {
+                                    if (positionedOcrLines.isEmpty()) "complete; no positioned text lines detected"
+                                    else "complete; ${positionedOcrLines.size} positioned text line(s)"
+                                } else "not captured for this non-Blender screen"
                                 val visibleText = readVisibleText()
                                 val controls = describeInteractiveControls()
                                 val report = if (visibleText.startsWith("SAFETY_BLOCKED:") ||
@@ -3893,7 +3939,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                     if (report.startsWith("SCREEN_OBSERVATION_ERROR:")) {
                                         clearPendingBlenderScreenshot()
                                     } else if (observedBlenderScreen && screenshotJpeg != null) {
-                                        rememberPendingBlenderScreenshot(screenshotJpeg, observedPackageName, screenshotGrounding)
+                                        rememberPendingBlenderScreenshot(screenshotJpeg, observedPackageName, screenshotGrounding, positionedOcrLines, ocrStatus)
                                     }
                                     onComplete(report)
                                 }
@@ -3902,7 +3948,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 mainHandler.post {
                                     visionBusy = false
                                     restoreOverlay()
-                                    clearPendingBlenderScreenshot()
+                                    if (observedBlenderScreen && screenshotJpeg != null) {
+                                        rememberPendingBlenderScreenshot(
+                                            screenshotJpeg, observedPackageName, screenshotGrounding,
+                                            emptyList(), "failed: ${error.localizedMessage ?: "unknown ML Kit error"}"
+                                        )
+                                    } else clearPendingBlenderScreenshot()
                                     onComplete("SCREEN_OBSERVATION_ERROR: On-device OCR failed: ${error.localizedMessage ?: "unknown error"}. No visual result was verified.")
                                 }
                             }
@@ -3912,7 +3963,14 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
                     val bytes = encodeScreenshotForHandoff(prepared)
                         ?: throw IllegalStateException("Could not encode the screen image for local analysis.")
-                    prepared.recycle()
+                    val ocrImageWidth = prepared.width
+                    val ocrImageHeight = prepared.height
+                    val blenderOcrTask = if (shouldRunBlenderScreenshotOcr(observedBlenderScreen, hasLocalVision)) {
+                        textRecognizer.process(InputImage.fromBitmap(prepared, 0))
+                    } else null
+                    // ML Kit retains the bitmap until its task completes; local vision uses the encoded JPEG bytes.
+                    if (blenderOcrTask != null) blenderOcrTask.addOnCompleteListener { prepared.recycle() }
+                    else prepared.recycle()
                     visionExecutor.execute {
                         val description = try {
                             describeScreenWithFallback(
@@ -3933,35 +3991,63 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 restoreOverlay()
                                 return@post
                             }
-                            visionBusy = false
-                            restoreOverlay()
-                            if (description.startsWith("SCREEN_OBSERVATION_ERROR:")) {
-                                clearPendingBlenderScreenshot()
-                            } else if (observedBlenderScreen) {
-                                rememberPendingBlenderScreenshot(bytes, observedPackageName, screenshotGrounding)
-                            }
                             val accessibilityText = preferredPathVisibleText.orEmpty()
                             val accessibilityControls = preferredPathControls.orEmpty()
-                            if (accessibilityText.startsWith("SAFETY_BLOCKED:") ||
-                                accessibilityControls.startsWith("SAFETY_BLOCKED:")
-                            ) {
-                                clearPendingBlenderScreenshot()
-                                onComplete("SCREEN_OBSERVATION_ERROR: A purchase or payment screen was detected during screen analysis. No screen content was returned.")
-                            } else {
-                                val combinedDescription = buildString {
-                                    append("LOCAL_VISION_SCREEN_OBSERVATION (fresh screenshot captured and processed on-device; the screenshot itself was not sent to ChatGPT).\\n")
-                                    append("Vision model fallback order: VisionPsy2, FastVLM Turbo, then Gemma when available. These models provide descriptive evidence only; ChatGPT remains the only task planner.\\n\\n")
-                                    append(description.take(7000))
-                                    if (accessibilityText.isNotBlank()) {
-                                        append("\\n\\nSUPPLEMENTARY ACCESSIBILITY TEXT:\\n")
-                                        append(accessibilityText.take(2500))
+                            val finishVisionObservation: (List<BlenderScreenshotOcrLine>, String) -> Unit = { positionedOcrLines, ocrStatus ->
+                                if (!isAutomationCurrent(generation)) {
+                                    visionBusy = false
+                                    restoreOverlay()
+                                } else {
+                                    visionBusy = false
+                                    restoreOverlay()
+                                    if (description.startsWith("SCREEN_OBSERVATION_ERROR:")) clearPendingBlenderScreenshot()
+                                    else if (observedBlenderScreen) {
+                                        rememberPendingBlenderScreenshot(bytes, observedPackageName, screenshotGrounding, positionedOcrLines, ocrStatus)
                                     }
-                                    if (accessibilityControls.isNotBlank()) {
-                                        append("\\n\\nSUPPLEMENTARY VISIBLE CONTROLS:\\n")
-                                        append(accessibilityControls.take(2000))
+                                    if (accessibilityText.startsWith("SAFETY_BLOCKED:") ||
+                                        accessibilityControls.startsWith("SAFETY_BLOCKED:")
+                                    ) {
+                                        clearPendingBlenderScreenshot()
+                                        onComplete("SCREEN_OBSERVATION_ERROR: A purchase or payment screen was detected during screen analysis. No screen content was returned.")
+                                    } else {
+                                        val combinedDescription = buildString {
+                                            append("LOCAL_VISION_SCREEN_OBSERVATION (fresh screenshot captured and processed on-device; the screenshot itself was not sent to ChatGPT).\\n")
+                                            append("Vision model fallback order: VisionPsy2, FastVLM Turbo, then Gemma when available. These models provide descriptive evidence only; ChatGPT remains the only task planner.\\n\\n")
+                                            append(description.take(7000))
+                                            if (accessibilityText.isNotBlank()) {
+                                                append("\\n\\nSUPPLEMENTARY ACCESSIBILITY TEXT:\\n")
+                                                append(accessibilityText.take(2500))
+                                            }
+                                            if (accessibilityControls.isNotBlank()) {
+                                                append("\\n\\nSUPPLEMENTARY VISIBLE CONTROLS:\\n")
+                                                append(accessibilityControls.take(2000))
+                                            }
+                                        }
+                                        onComplete(includeAppScreenContext(appContext, combinedDescription.take(12000)))
                                     }
                                 }
-                                onComplete(includeAppScreenContext(appContext, combinedDescription.take(12000)))
+                            }
+                            if (blenderOcrTask != null) {
+                                blenderOcrTask.addOnCompleteListener { ocrTask ->
+                                    val ocrResult = if (ocrTask.isSuccessful) {
+                                        try { ocrTask.result } catch (_: Exception) { null }
+                                    } else null
+                                    val positionedOcrLines = if (ocrResult != null && observedBlenderScreen) {
+                                        ocrResult.textBlocks.flatMap { block ->
+                                            block.lines.mapNotNull { line ->
+                                                normaliseBlenderScreenshotOcrLine(line.text, line.boundingBox, ocrImageWidth, ocrImageHeight)
+                                            }
+                                        }
+                                    } else emptyList()
+                                    val ocrStatus = when {
+                                        !ocrTask.isSuccessful -> "failed: ${ocrTask.exception?.localizedMessage ?: "unknown ML Kit error"}"
+                                        positionedOcrLines.isEmpty() -> "complete; no positioned text lines detected"
+                                        else -> "complete; ${positionedOcrLines.size} positioned text line(s)"
+                                    }
+                                    mainHandler.post { finishVisionObservation(positionedOcrLines, ocrStatus) }
+                                }
+                            } else {
+                                finishVisionObservation(emptyList(), "not run for this non-Blender screenshot")
                             }
                         }
                     }
@@ -4034,7 +4120,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private fun rememberPendingBlenderScreenshot(
         jpeg: ByteArray,
         packageName: String?,
-        grounding: BlenderScreenshotGrounding?
+        grounding: BlenderScreenshotGrounding?,
+        ocrLines: List<BlenderScreenshotOcrLine> = emptyList(),
+        ocrStatus: String = "unavailable"
     ) {
         if (jpeg.isEmpty() || jpeg.size > 6 * 1024 * 1024 ||
             !isBlenderPackage(packageName) ||
@@ -4048,7 +4136,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         pendingBlenderScreenshotCapturedAtMillis = grounding.capturedAtMillis
         pendingBlenderScreenshotPackageName = packageName
         pendingBlenderScreenshotGrounding = grounding
-        postActivity("Fresh Blender screenshot ready for the next ChatGPT visual-review handoff.")
+        pendingBlenderScreenshotOcrLines = ocrLines.toList()
+        pendingBlenderScreenshotOcrStatus = ocrStatus
+        postActivity("Fresh Blender screenshot and ML Kit OCR are ready for the next ChatGPT visual-review handoff.")
     }
 
     private fun clearPendingBlenderScreenshot() {
@@ -4056,6 +4146,8 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         pendingBlenderScreenshotCapturedAtMillis = 0L
         pendingBlenderScreenshotPackageName = null
         pendingBlenderScreenshotGrounding = null
+        pendingBlenderScreenshotOcrLines = emptyList()
+        pendingBlenderScreenshotOcrStatus = "unavailable"
     }
 
     /** Return frame data only when its screenshot JPEG is still eligible for the next GPT attachment. */
@@ -4075,6 +4167,15 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 ) &&
                 it.isFreshForForegroundApp(foreground, now)
         }
+    }
+
+    /** OCR is exposed only while the matching Blender screenshot remains fresh for the foreground app. */
+    internal fun pendingBlenderScreenshotOcrSnapshotForCurrentApp(): BlenderScreenshotOcrSnapshot? {
+        if (pendingBlenderScreenshotGroundingForCurrentApp() == null) return null
+        return BlenderScreenshotOcrSnapshot(
+            lines = pendingBlenderScreenshotOcrLines.toList(),
+            status = pendingBlenderScreenshotOcrStatus
+        )
     }
 
     private fun prepareScreenshotForChatGpt(
