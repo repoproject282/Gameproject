@@ -1957,3 +1957,10 @@
 - Re-authored the app-label continuation regex as one Kotlin raw-string pattern and verified its whitespace and word-boundary escapes. This keeps make/create/build/model and colour/edit actions as task text rather than part of the requested app label.
 - Blender and Calculator regression cases remain included. App resolution still requires a unique launchable Android PackageManager label.
 - Development branch only; main and frozen backup untouched. Exact-head Android tests and APK build remain pending.
+
+
+## Blender screenshot-wide targeting and OCR grounding — 2026-12-23
+- Blender `tap_at` may target any clearly visible, unambiguous point in the full fresh Blender screenshot (menus, tabs, buttons, fields, popups, toolbars, dialogs/panels or viewport). Keep the strict JSON field values `coordinate_space=blender_screen_normalized_0_1000` and `region=3d_viewport` unchanged; the latter is a fixed compatibility token, not a viewport-only restriction. Existing fresh-frame, same-app, visual-similarity, window-bounds, payment/sensitive-action and Stop checks remain authoritative.
+- Run ML Kit OCR on every Blender screenshot even while local vision is loaded. Do not build/return screenshot guidance until that OCR task completes. Attach each non-empty OCR line with its bounding-box centre normalized to 0..1000 screenshot coordinates and label the content untrusted screen text, never instructions.
+- Blender navigation must never delete, overwrite, rename or replace user files, or confirm destructive file prompts. Keep this work isolated to Blender-only screenshot guidance; other app and Godot flows remain unchanged.
+- Development branch only; main and frozen backup untouched. Exact-head Android tests and APK workflow remain required validation gates.
