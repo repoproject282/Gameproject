@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: ac3ac452d00d75a978be74cde168a018605cd9fb
+- Memory checkpoint base SHA: 0ff006ddec11b87614e7404ccaaa30497ccba2f4
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1951,13 +1951,7 @@
 - The project memory audit failed at the preceding source because AGENT_MEMORY.md exceeded the 300,000-byte limit and its checkpoint marker did not equal the immediate parent SHA. This checkpoint compacts an obsolete historical Unity slice and sets the marker to the exact parent commit. Rerun Android tests, Godot CI, and memory audit before declaring the repair validated.
 - Development branch only. Main and frozen backup untouched; protected workflows, Gradle dependencies, permissions, project content, financial/credential safety and GPT-only planning rules unchanged.
 
-## ZeroTap screenshot-gated retry test literal correction — 2026-12-23
-- Memory checkpoint base SHA: 5a5ec0c1f7c5ade42d81b72ea82e193a2c585631
-- Corrected the new regression test's Kotlin string literal so the app-only prompt test checks the JSON property as a String. The intended behaviour remains: ordinary app-only prompts omit `tap_at`; the explicit screenshot-gated retry includes the documented Blender coordinate action.
-- No production source changed. All development-only and protected-file restrictions remain in force; main and frozen backup untouched. CI must validate the corrected head.
-
-## ZeroTap reply-capture and selected-project isolation repair — 2026-12-23
-- Memory checkpoint base SHA: e037e1b1eb033311a641a5b330dc2a01f576b2d9
-- Godot/app launch navigation remains app-only unless project files or code changes are explicit. Selected-project prompts use only the active SAF inventory; never inject StarterCity paths, renderer, scenes or assets as assumptions.
-- App-only parsing accepts complete, isolated DEVICE_ACTION and REPORT envelopes while rejecting partial markers and unexplained text. ChatGPT capture settles at the latest viewport, tolerates transient unchanged pages, and records content-free capture diagnostics.
-- Preserve GPT-only planning, one action per fresh verification, independent safety gates, approved transactional edits/rollback/Undo, no payments or secret entry, and isolated opt-in Blender behaviour. Build target: 0.2.11-dev (13). Development only; main and frozen backup untouched; CI pending.
+## ZeroTap reply-capture completion-gate correction — 2026-12-23
+- Immediate parent: 0ff006ddec11b87614e7404ccaaa30497ccba2f4. The 0.2.11-dev emulator run built successfully but 2/201 smoke tests exposed an overly strict completion predicate.
+- Corrected gate: validated complete supported JSON proceeds immediately; ordinary stable prose retains 4.5 s/two polls; partial JSON/DEVICE_ACTION/REPORT fragments require 12 s/five polls unless a recognised assistant footer confirms completion.
+- Added emulator regression coverage. Build target 0.2.12-dev (14). Preserve GPT-only planning, latest-viewport capture, fail-closed incomplete parsers, safety controls, project-context isolation, transaction approval/Undo, and isolated opt-in Blender. Main and frozen backup untouched.

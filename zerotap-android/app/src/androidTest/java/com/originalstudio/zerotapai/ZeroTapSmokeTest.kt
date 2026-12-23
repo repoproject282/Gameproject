@@ -136,6 +136,15 @@ class ZeroTapSmokeTest {
                 hasAssistantReplyFooter = true
             )
         )
+        assertTrue(
+            shouldStartChatGptFullReplyRead(
+                response = action,
+                generating = false,
+                elapsedMillis = 900L,
+                stablePolls = 0,
+                hasCompleteSupportedJson = true
+            )
+        )
     }
 
     @Test
@@ -158,6 +167,9 @@ class ZeroTapSmokeTest {
                 )
             )
         }
+        val incompleteEnvelope = "---DEVICE_ACTION---"
+        assertFalse(shouldStartChatGptFullReplyRead(incompleteEnvelope, false, 5000L, 2))
+        assertTrue(shouldStartChatGptFullReplyRead(incompleteEnvelope, false, 12000L, 5))
     }
 
     @Test
@@ -191,6 +203,14 @@ class ZeroTapSmokeTest {
         assertTrue(
             shouldStartChatGptFullReplyRead(
                 response = "I am still checking the app.",
+                generating = false,
+                elapsedMillis = 5000L,
+                stablePolls = 2
+            )
+        )
+        assertFalse(
+            shouldStartChatGptFullReplyRead(
+                response = "---DEVICE_ACTION---",
                 generating = false,
                 elapsedMillis = 5000L,
                 stablePolls = 2

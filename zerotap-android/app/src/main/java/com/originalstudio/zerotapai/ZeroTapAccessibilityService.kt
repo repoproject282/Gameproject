@@ -562,12 +562,28 @@ internal fun shouldStartChatGptFullReplyRead(
     hasAssistantReplyFooter: Boolean = false
 ): Boolean {
     if (response.isBlank() || generating) return false
-    val completeJsonWithFooter = hasCompleteSupportedJson && hasAssistantReplyFooter
+
+    // A complete object has already passed the strict supported-action/report
+    // validator. It is safe to begin the boundary scroll immediately; waiting
+    // for accessibility footer labels can deadlock on ChatGPT UI variants.
+    if (hasCompleteSupportedJson) return true
+
     val stableFooter = hasAssistantReplyFooter && elapsedMillis >= 4500L && stablePolls >= 2
-    // If this ChatGPT build does not expose its response footer, use a slower
-    // stability fallback rather than accepting a short first token as final.
-    val stableWithoutFooter = elapsedMillis >= 12000L && stablePolls >= 5
-    return completeJsonWithFooter || stableFooter || stableWithoutFooter
+    val looksLikeStructuredProtocolFragment =
+        hasDeviceActionMarker(response) ||
+            response.trimStart().startsWith("{") ||
+            response.contains("---REPORT---") ||
+            response.contains("---ENDREPORT---")
+
+    // Plain assistant prose retains the established 4.5 s / two-poll stability
+    // gate. Partial JSON or marker envelopes must wait longer because a short
+    // first token can look stable while the structured response is streaming.
+    val stablePlainText = !looksLikeStructuredProtocolFragment &&
+        elapsedMillis >= 4500L && stablePolls >= 2
+    val stableStructuredFallback = looksLikeStructuredProtocolFragment &&
+        elapsedMillis >= 12000L && stablePolls >= 5
+
+    return stableFooter || stablePlainText || stableStructuredFallback
 }
 
 internal fun chatGptComposerStillContainsPrompt(composerText: String, prompt: String): Boolean {
