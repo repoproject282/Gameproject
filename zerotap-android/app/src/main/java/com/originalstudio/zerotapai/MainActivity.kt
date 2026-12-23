@@ -127,14 +127,14 @@ internal fun resolveExplicitAppLaunchTarget(
 /** Parse natural-language app launch requests without treating the phone suffix as part of the app name. */
 internal fun extractRequestedAppLabel(rawTask: String): String? {
     val text = rawTask.trim().replace(Regex("""[.!?]+$"""), "").trim()
-    val command = Regex("""(?i)^(?:please\\s+)?(?:open|launch|switch\\s+to)\\s+(.+)$""")
+    val command = Regex("""(?i)^(?:please\s+)?(?:open|launch|switch\s+to)\s+(.+)$""")
         .matchEntire(text) ?: return null
     var requested = command.groupValues[1].trim()
     // Keep the installed-app lookup limited to the launch clause, not a later UI task.
     // This applies to navigation actions and to content-creation/editing instructions.
     // Examples: "Open Google and search for cat" and "Open Blender make a red cube".
     val continuation = Regex(
-        """(?i)(?:\\s+(?:and\\s+then|and|then)\\s+|[,;]\\s*|\\s+)(?=(?:search|look\\s+up|find|navigate|scroll|tap|click|type|enter|swipe|go|play|watch|open|switch|launch|do|make|create|build|model|design|draw|generate|render|sculpt|add|paint|colour|color|set|change|assign|apply|edit|calculate|compute|solve|work\\s+out)\\b)"""
+        """(?i)(?:\s+(?:and\s+then|and|then)\s+|[,;]\s*|\s+)(?=(?:search|look\s+up|find|navigate|scroll|tap|click|type|enter|swipe|go|play|watch|open|switch|launch|do|make|create|build|model|design|draw|generate|render|sculpt|add|paint|colour|color|set|change|assign|apply|edit|calculate|compute|solve|work\s+out)\\b)"""
     ).find(requested)
     if (continuation != null) {
         requested = requested.substring(0, continuation.range.first).trim()

@@ -1945,3 +1945,9 @@
 - Added regression coverage for "Open blender make 3d cube colour red" and "Please launch Blender and create a 3D cube, then colour it red". Existing Calculator ("open calculator do 5+5"), Google search and YouTube follow-on parsing tests remain in place.
 - App launch still requires a unique, exact launchable label from Android PackageManager. This parser change does not guess or install apps and does not bypass foreground verification or action safety gates.
 - Development branch only. Main and frozen backup remain untouched; no Blender integration dependencies, Android permissions, Godot project files, workflows, financial/credential safety or GPT-only planning rules changed. Exact-head CI and the single-APK workflow are pending.
+
+## ZeroTap app-label regex escape verification — 2026-12-23
+- Memory checkpoint base SHA: dc888be82c775230b1fce21005c6922b16e9a951
+- Verified and corrected the Kotlin raw-string regex escaping in the new app-name continuation parser so whitespace tokens compile and match as regex whitespace, rather than a literal backslash sequence.
+- The final parser change remains limited to explicit app-name extraction and installed-label matching; Android PackageManager exact-label selection, one-action execution, foreground verification and safety checks are unchanged.
+- Development branch only; main and frozen backup untouched. Exact-head Android test/build workflow remains the validation gate.
