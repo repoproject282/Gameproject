@@ -172,7 +172,7 @@ internal fun buildGptDeviceRecoveryPrompt(
         .append("\n\n")
     if (appOnly) {
         if (appLaunchContext.isNotBlank()) append(appLaunchContext).append("\n\n")
-        append("Diagnose what failed and choose one next step. For an explicit open/switch app request with one unique installed candidate above, use open_app; the target not being visible is not a reason to report the task blocked. Do not use a generic Search control to locate an installed app. For tap_control, return {"type":"tap_control","control_id":1} using the integer ID printed at the beginning of exactly one numbered visible-interactive-control row. Never infer IDs from labels; do not tap if the row is missing or ambiguous. For a UI action, return exactly one standalone JSON object (no marker wrappers, code fences or prose), using one supported action type: tap_control, tap_at, type_text, swipe, go_back, open_app or wait. For a completed task or a safe blocker, return exactly {\"type\":\"report\",\"text\":\"evidence-based result\"}.\n\n")
+        append("Diagnose what failed and choose one next step. For an explicit open/switch app request with one unique installed candidate above, use open_app; the target not being visible is not a reason to report the task blocked. Do not use a generic Search control to locate an installed app. For tap_control, return {\"type\":\"tap_control\",\"control_id\":1} using the integer ID printed at the beginning of exactly one numbered visible-interactive-control row. Never infer IDs from labels; do not tap if the row is missing or ambiguous. For a UI action, return exactly one standalone JSON object (no marker wrappers, code fences or prose), using one supported action type: tap_control, tap_at, type_text, swipe, go_back, open_app or wait. For a completed task or a safe blocker, return exactly {\"type\":\"report\",\"text\":\"evidence-based result\"}.\n\n")
     } else {
         append("Diagnose what likely failed and choose one next step. If current app identity or visible controls are not trustworthy, do not issue a tap/type/swipe action; choose a bounded wait or report the exact blocker. If evidence supports another step, return exactly one complete ---DEVICE_ACTION--- JSON block with one supported action and ---ENDDEVICE_ACTION---. If the goal is verified complete or cannot safely continue, return one complete ---REPORT--- block and ---ENDREPORT---.\n\n")
     }
@@ -2208,7 +2208,7 @@ class MainActivity : Activity() {
 {"type":"tap_control","control_id":1}
 ---ENDDEVICE_ACTION---
 Supported action types (choose only one per response):
-- tap_control: exact currently visible control label.
+- tap_control: numbered control_id from exactly one row in the current visible interactive-control list.
 - tap_at: only for a clearly identified target INSIDE Blender's 3D viewport in an attached fresh Blender screenshot; JSON {"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}. x/y are normalized 0..1000 relative to the Blender screenshot panel only (RIGHT panel when a reference comparison is attached). Never use phone-screen pixels, guessed locations, menus, toolbars, dialogs, file pickers, purchase/payment controls or ambiguous targets. Do not use tap_at unless the actual screenshot pixels are visible to you.
 - type_text: {"type":"type_text","text":"non-sensitive text"}; use only for ordinary visible focused fields. Never enter passwords, passcodes, PINs, one-time codes, verification codes, recovery phrases, payment details or secrets.
 - swipe: {"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}; coordinates must be grounded in the current screenshot/control bounds and in Android screen pixels.
@@ -3855,7 +3855,7 @@ internal fun buildAppOnlyProtocolRetryPrompt(
             .append(screenObservation.take(8000)).append("\n\n")
         append("VISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
             .append(visibleControls.take(4500)).append("\n\n")
-        append("For tap_control, use only a label copied verbatim from exactly one numbered visible interactive control in the list above. Do not tap words found only in general screen text, advertisements, toolbar text or menus; if a label is missing or ambiguous, do not tap.\n")
+        append("For tap_control, choose the numbered control_id from exactly one visible interactive-control row above. IDs are valid only for this fresh screen. Do not tap using a label or words found only in general screen text, advertisements, toolbar text or menus.\n")
         append("OUTPUT CONTRACT: Return exactly one standalone JSON object, with no marker wrappers, Markdown fences or prose. ")
         append("For a UI action choose exactly one supported object: ")
         append("""{"type":"tap_control","control_id":1}""").append("; ")

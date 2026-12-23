@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 61d604a10ce408f37796da2256ca2888f1efb1f0
+- Memory checkpoint base SHA: 42022e163ef8840c22549cdee5c19f78f78efb41
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1678,3 +1678,9 @@
 - The dispatcher stores the exact control snapshot supplied to GPT. Before activating an ID, the accessibility service rebuilds the live numbered list from the active application window and requires exact snapshot equality, expected foreground-package identity, an enabled clickable target, and the existing independent payment/purchase safety checks. Stale/mismatched IDs fail closed and return to GPT for a fresh observation.
 - Added instrumentation coverage for strict integer ID parsing, bounds, duplicate labels, strict JSON keys and legacy-label compatibility. CI and physical Fold 8 execution remain pending; no claim of successful on-device operation is made.
 - Development only; main untouched. No Groq routing changes, API keys, payment/purchase safeguards, workflows, app settings, device data, credentials or Godot project files changed.
+
+## ZeroTap control-ID prompt consistency correction — 2026-12-23
+- Memory checkpoint base SHA: 42022e163ef8840c22549cdee5c19f78f78efb41
+- Follow-up source review found two prompt-only defects in the initial control-ID integration: unescaped JSON quotation marks in the GPT recovery string and a stale app-only retry instruction that still asked for label-based taps. Both are corrected; the project-mode action description also now explicitly specifies numbered control_id values.
+- This correction does not change execution or safety behavior. The exact-head Android workflow must still compile and pass all instrumentation tests before the integration is considered ready.
+- Development only; main untouched. No workflow files, Groq routing, API keys, payment controls, app data, device settings, credentials or Godot project files changed.
