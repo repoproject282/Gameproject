@@ -142,34 +142,39 @@ extends Node
     }
 
     @Test
-    fun installedAppCandidateMatchingPrefersExactLabelAndPreservesAmbiguity() {
+    fun explicitInstalledAppResolutionRequiresAnExactUnambiguousLabel() {
         val calculator = InstalledAppLabelCandidate("Calculator", "com.sec.android.app.popupcalculator")
         val samsungCalculator = InstalledAppLabelCandidate("Samsung Calculator", "com.example.samsungcalc")
         val calendar = InstalledAppLabelCandidate("Calendar", "com.example.calendar")
         assertEquals(
-            listOf(calculator),
-            matchingInstalledAppLabelCandidates("calculator", listOf(samsungCalculator, calculator, calendar))
+            calculator,
+            resolveExplicitAppLaunchTarget(
+                "Open Calculator and do 5 + 5",
+                listOf(samsungCalculator, calculator, calendar)
+            )
         )
         assertEquals(
-            listOf(calculator, samsungCalculator),
-            matchingInstalledAppLabelCandidates("calc", listOf(calculator, samsungCalculator))
+            null,
+            resolveExplicitAppLaunchTarget("Open calc", listOf(calculator, samsungCalculator))
         )
         assertEquals(
-            emptyList<InstalledAppLabelCandidate>(),
-            matchingInstalledAppLabelCandidates("missing", listOf(calendar))
+            null,
+            resolveExplicitAppLaunchTarget(
+                "Open Calculator",
+                listOf(calculator, InstalledAppLabelCandidate("Calculator", "com.other.calculator"))
+            )
         )
     }
 
     @Test
-    fun appLaunchContextTellsGptToUseUniqueInstalledLabelInsteadOfSearch() {
-        val context = formatRequestedAppLaunchContext(
-            "Calculator",
+    fun installedAppContextAdvertisesOnlyExactLabelsAndNoSearchDiscovery() {
+        val context = formatInstalledAppLaunchContext(
             listOf(InstalledAppLabelCandidate("Calculator", "com.sec.android.app.popupcalculator"))
         )
-        assertTrue(context.contains("Unique installed launchable match"))
+        assertTrue(context.contains("INSTALLED LAUNCHABLE APP INVENTORY"))
+        assertTrue(context.contains("exact, unambiguous label"))
         assertTrue(context.contains("open_app"))
         assertTrue(context.contains("Calculator"))
-        assertTrue(context.contains("Do not tap a Search field"))
     }
 
     @Test
