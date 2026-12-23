@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 56d689d255f61e2de763c4c4895d9a7d4e6936f7
+- Memory checkpoint base SHA: 2ae0ef112a8fd3e09700b1cbc69f0b30215d54f9
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1823,3 +1823,10 @@
 - Added one atomic GPT-directed `tap_and_type` action. GPT binds it to one clickable, enabled control ID in its exact observed control snapshot. ZeroTap revalidates that exact control and foreground package, taps it after returning to the target app, waits briefly for the app to expose its editor, then reacquires and independently validates the live focused editable field (visibility, enabled state, focus, bounds, sensitive-field checks and screen/payment safeguards) before setting text. It does not use a stale AccessibilityNodeInfo or type into an arbitrary field.
 - Updated app-only and full-device-action prompt contracts to prefer `tap_and_type` for search/input openers when the intended ordinary text is already known; each composite remains one GPT-directed action followed by a fresh observation. Kept standalone `type_text` guarded by its existing live focus and safety checks.
 - Added parser and exact-control-snapshot regression tests. No Groq planner, API planner, settings changes, purchases, credential entry, Godot project files or workflow files were introduced.
+
+
+## ZeroTap app-target parsing and IME submission refinement — 2026-12-23
+- Follow-up physical-device task "open calculator do 5+5" failed before launch because `extractRequestedAppLabel` treated "calculator do 5+5" as the installed app name. Expanded the continuation-verb parser to split calculation verbs (`do`, `calculate`, `compute`, `solve`, `work out`) as well as existing app-task suffixes; added tests for Calculator and Google/YouTube examples.
+- Extended the atomic `tap_and_type` contract with optional strict boolean `submit`. GPT should set it true only when the original user request explicitly asks to search, calculate/execute or submit the entered value; ordinary form filling remains unsubmitted.
+- When requested, ZeroTap re-acquires the same active app's focused field after typing, checks app identity, safety/payment screen, editable/enabled/visible/focused state, bounds and sensitive-field rules again, and dispatches Android `ACTION_IME_ENTER` only when exposed by the focused field. Android documents this accessibility action as available from API 30; older devices safely report it unavailable.
+- The prior atomic focus-safe text-entry work remains in the same release line. No Groq planner, API planner, user setting changes, checkout/payment activity, credential entry, Godot project sources or CI workflow files were changed.

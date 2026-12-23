@@ -4237,29 +4237,99 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         expectedPackageName: String,
         expectedControlsSnapshot: String,
         value: String,
-        onComplete: (Boolean) -> Unit
+        submitAfterEntry: Boolean = false,
+        onComplete: (Boolean, Boolean) -> Unit
     ) {
         if (value.isBlank() || value.length > 2000) {
             postActivity("Tap-and-type blocked: requested text was empty or too long")
-            onComplete(false)
+            onComplete(false, false)
             return
         }
         if (!hasClickableEnabledControlInSnapshot(expectedControlsSnapshot, controlId)) {
             postActivity("Tap-and-type blocked: target was not a clickable enabled row in GPT's exact snapshot")
-            onComplete(false)
+            onComplete(false, false)
             return
         }
         val clicked = clickVisibleControlById(controlId, expectedPackageName, expectedControlsSnapshot)
         if (!clicked) {
             postActivity("Tap-and-type stopped: observed control was not activated")
-            onComplete(false)
+            onComplete(false, false)
             return
         }
         // Allow the app to reveal its editor and deliver its accessibility focus event.
         mainHandler.postDelayed({
             val entered = typeIntoFocusedField(value, expectedPackageName)
-            onComplete(entered)
-        }, 250L)
+            if (!entered) {
+                onComplete(false, false)
+                return@postDelayed
+            }
+            val submitted = if (submitAfterEntry) submitImeActionOnFocusedField(expectedPackageName) else false
+            onComplete(true, submitted)
+        }, 450L)
+    }
+
+    /** Reacquire and revalidate the live text target before IME Enter/Search. */
+    private fun submitImeActionOnFocusedField(expectedPackageName: String): Boolean {
+        if (visualActionsStopped.get()) {
+            postActivity("IME submission blocked: ZeroTap is stopped")
+            return false
+        }
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            postActivity("IME submission unavailable below Android API 30")
+            return false
+        }
+        val activeWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: run {
+            postActivity("IME submission blocked: no active application window")
+            return false
+        }
+        val root = activeWindow.root ?: return false
+        val actualPackage = root.packageName?.toString()
+        if (!actualPackage.equals(expectedPackageName, ignoreCase = true)) {
+            postActivity("IME submission blocked: foreground app changed")
+            root.recycle()
+            return false
+        }
+        if (isRestrictedScreenOrAction(root)) {
+            postActivity("IME submission blocked by purchase/payment safety policy")
+            root.recycle()
+            return false
+        }
+        val focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focused == null) {
+            postActivity("IME submission blocked: no currently focused field")
+            root.recycle()
+            return false
+        }
+        val bounds = Rect()
+        focused.getBoundsInScreen(bounds)
+        val validTarget = ZeroTapSafetyPolicy.isSafeFocusedEditableTarget(
+            isEditable = focused.isEditable,
+            isEnabled = focused.isEnabled,
+            isVisibleToUser = focused.isVisibleToUser,
+            isFocused = focused.isFocused,
+            hasUsableBounds = !bounds.isEmpty && bounds.width() > 1 && bounds.height() > 1
+        )
+        val fieldDescription = listOf(
+            focused.text?.toString().orEmpty(),
+            focused.contentDescription?.toString().orEmpty(),
+            focused.viewIdResourceName.orEmpty(),
+            focused.hintText?.toString().orEmpty()
+        ).joinToString(" ")
+        if (!validTarget || isSensitiveZeroTapTextEntry(focused.isPassword, fieldDescription)) {
+            postActivity("IME submission blocked: field is not a safe focused text target")
+            focused.recycle()
+            root.recycle()
+            return false
+        }
+        val imeAction = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER
+        val actionAvailable = focused.actionList.any { it.id == imeAction.id }
+        val accepted = actionAvailable && focused.performAction(imeAction.id)
+        focused.recycle()
+        root.recycle()
+        postActivity(if (accepted) "IME Enter/Search action accepted" else "IME Enter/Search action unavailable or rejected")
+        return accepted
     }
 
     private fun clickVisibleTextInCurrentApp(label: String): Boolean {
