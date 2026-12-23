@@ -4125,7 +4125,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
 
         try {
             val activePackage = root.packageName?.toString()
-            if (!activePackage.equals(expectedPackageName, ignoreCase = true)) {
+            if (!isExpectedForegroundPackage(activePackage, expectedPackageName)) {
                 postActivity("Control ID rejected: foreground app changed")
                 return false
             }
