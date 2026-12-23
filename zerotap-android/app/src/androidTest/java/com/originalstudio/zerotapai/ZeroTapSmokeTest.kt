@@ -110,6 +110,101 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun completeSupportedChatGptJsonCanStartFullReplyReadImmediately() {
+        val report = """{"type":"report","text":"Calculator shows 10"}"""
+        val action = """{"type":"tap_control","control_id":4}"""
+        assertTrue(hasCompleteSupportedChatGptJsonObject(report))
+        assertTrue(hasCompleteSupportedChatGptJsonObject(action))
+        assertTrue(
+            shouldStartChatGptFullReplyRead(
+                response = report,
+                generating = false,
+                elapsedMillis = 700L,
+                stablePolls = 0,
+                hasCompleteSupportedJson = true
+            )
+        )
+        assertTrue(
+            shouldStartChatGptFullReplyRead(
+                response = action,
+                generating = false,
+                elapsedMillis = 900L,
+                stablePolls = 0,
+                hasCompleteSupportedJson = true,
+                hasAssistantReplyFooter = true
+            )
+        )
+    }
+
+    @Test
+    fun incompleteMalformedOrUnsupportedChatGptJsonNeverUsesEarlyReadPath() {
+        listOf(
+            """{"type":"tap_control","control_id":""",
+            """{"type":"tap_control","control_id":"x"}""",
+            """{"type":"open_settings"}""",
+            """Here is the action: {"type":"go_back"}""",
+            """{"type":"report","text":"done"} trailing prose"""
+        ).forEach { response ->
+            assertFalse("Must not be accepted as a complete action object: $response", hasCompleteSupportedChatGptJsonObject(response))
+            assertFalse(
+                shouldStartChatGptFullReplyRead(
+                    response = response,
+                    generating = false,
+                    elapsedMillis = 600L,
+                    stablePolls = 0,
+                    hasCompleteSupportedJson = hasCompleteSupportedChatGptJsonObject(response)
+                )
+            )
+        }
+    }
+
+    @Test
+    fun replyReadNeverStartsWhileChatGptIsGeneratingAndPlainTextKeepsStabilityGate() {
+        val report = """{"type":"report","text":"Calculator opened"}"""
+        assertFalse(
+            shouldStartChatGptFullReplyRead(
+                response = report,
+                generating = true,
+                elapsedMillis = 8000L,
+                stablePolls = 5,
+                hasCompleteSupportedJson = true
+            )
+        )
+        assertFalse(
+            shouldStartChatGptFullReplyRead(
+                response = "I am still checking the app.",
+                generating = false,
+                elapsedMillis = 4400L,
+                stablePolls = 2
+            )
+        )
+        assertFalse(
+            shouldStartChatGptFullReplyRead(
+                response = "I am still checking the app.",
+                generating = false,
+                elapsedMillis = 5000L,
+                stablePolls = 1
+            )
+        )
+        assertTrue(
+            shouldStartChatGptFullReplyRead(
+                response = "I am still checking the app.",
+                generating = false,
+                elapsedMillis = 5000L,
+                stablePolls = 2
+            )
+        )
+    }
+
+    @Test
+    fun assistantFooterRequiresCopyAndPositiveResponseFeedbackControl() {
+        assertTrue(hasChatGptAssistantReplyFooter(listOf("Copy", "Good response", "Bad response")))
+        assertTrue(hasChatGptAssistantReplyFooter(listOf("Copy", "Bad response")))
+        assertFalse(hasChatGptAssistantReplyFooter(listOf("Copy")))
+        assertFalse(hasChatGptAssistantReplyFooter(listOf("Share", "Good response")))
+    }
+
+    @Test
     fun chatGptBlankConversationRequiresEmptyComposerAndRecognisedFreshScreen() {
         val welcomeScreen = listOf("ChatGPT", "What can I help with?", "Create an image", "Summarize text", "New chat")
         assertTrue(isVerifiedBlankChatGptConversation(welcomeScreen, "", "Message ChatGPT android:id/message", true))

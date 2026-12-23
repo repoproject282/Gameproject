@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 4e711480b99e0a7acbe4f8c82065dd3abdf7d89c
+- Memory checkpoint base SHA: 6fb4721963e8d39286ea8e101325a7ea02346fb3
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1892,3 +1892,13 @@
 - Added emulator tests for both generic Calculator and screenshot-grounded Blender format retries. Existing runtime tap_at validation remains authoritative and unchanged.
 - Exact-head Android CI, emulator tests and single Fold 8 APK verification remain pending. Physical device behavior unverified.
 - Development only; main/frozen backup untouched. No workflow files, payment/credential safeguards, Groq/API planner, user data, device settings or Godot project files changed.
+
+
+## ZeroTap early strict-JSON reply capture — 2026-12-23
+- Memory checkpoint base SHA: 6fb4721963e8d39286ea8e101325a7ea02346fb3
+- ChatGPT polling now recognises a complete supported standalone JSON object (or the exact recognised response-footer suffix) as an early full-reply-read candidate once no stop-generation control is visible. This bypasses the fixed 4.5-second/two-stable-poll delay for valid complete JSON.
+- The early detector checks a complete balanced object, parses it to a JSON object with no trailing data, checks the supported action/report type, exact expected keys and required field types. MainActivity's full parser and all existing foreground/control/safety checks remain the final authority before execution.
+- Malformed, partial, unknown-type, markdown/prose-wrapped responses do not qualify for the early path. Non-JSON/project prose retains the previous 4.5-second/two-stable-poll gate. Any response still generating is always blocked from full-reply capture.
+- Added emulator tests for valid report/action candidates, malformed/partial/unsupported JSON, footer recognition, immediate capture, generating-state rejection and preserved plain-text stability fallback.
+- Exact-head Android build/emulator and one-APK verification remain pending; physical Fold 8 behavior unverified.
+- Development only; main/frozen backup untouched. No workflow files, safety policy, Groq/API planner, secrets, user data, device settings or Godot files changed.

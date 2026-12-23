@@ -32,6 +32,8 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
+import org.json.JSONObject
+import org.json.JSONTokener
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -380,13 +382,134 @@ internal fun chatGptSubmissionConfirmed(
  * completed response. Admit it to the full scroll capture once it is stable;
  * parsing still requires the complete, validated action block.
  */
+/**
+ * True only when the visible assistant response begins with one complete
+ * supported JSON object. A recognized ChatGPT response-footer suffix is
+ * permitted; prose, markdown fences, partial JSON and unsupported actions are
+ * rejected. The full MainActivity parser remains the final execution gate.
+ */
+internal fun hasCompleteSupportedChatGptJsonObject(response: String): Boolean {
+    val candidate = response.trim()
+    if (!candidate.startsWith("{")) return false
+
+    var depth = 0
+    var inString = false
+    var escaped = false
+    var objectEnd = -1
+    for (index in candidate.indices) {
+        val char = candidate[index]
+        if (inString) {
+            if (escaped) {
+                escaped = false
+            } else {
+                when (char) {
+                    '\\' -> escaped = true
+                    '"' -> inString = false
+                    in '\u0000'..'\u001f' -> return false
+                }
+            }
+        } else {
+            when (char) {
+                '"' -> inString = true
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth < 0) return false
+                    if (depth == 0) {
+                        objectEnd = index + 1
+                        break
+                    }
+                }
+                in '\u0000'..'\u001f' -> if (char != '\n' && char != '\r' && char != '\t') return false
+            }
+        }
+    }
+    if (objectEnd <= 0 || inString || escaped || depth != 0) return false
+
+    val suffix = candidate.substring(objectEnd).trim()
+    if (suffix.isNotEmpty()) {
+        val labels = suffix.lineSequence()
+            .map { it.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim() }
+            .filter { it.isNotBlank() }
+            .toList()
+        val allowedFooter = setOf("good response", "bad response", "read aloud", "share", "more actions")
+        if (labels.firstOrNull() != "copy" ||
+            labels.drop(1).count { it in allowedFooter } < 2
+        ) return false
+    }
+
+    val jsonText = candidate.substring(0, objectEnd)
+    val json = try {
+        val tokener = JSONTokener(jsonText)
+        val value = tokener.nextValue() as? JSONObject ?: return false
+        if (tokener.nextClean() != 0.toChar()) return false
+        value
+    } catch (_: Exception) {
+        return false
+    }
+
+    val keys = mutableSetOf<String>()
+    val iterator = json.keys()
+    while (iterator.hasNext()) keys.add(iterator.next())
+    val type = json.opt("type") as? String ?: return false
+    fun hasText(key: String, maxLength: Int = Int.MAX_VALUE): Boolean =
+        (json.opt(key) as? String)?.let { it.isNotBlank() && it.length <= maxLength } == true
+    fun isPositiveInteger(value: Any?): Boolean =
+        value is Number && value.toDouble().isFinite() &&
+            value.toDouble() >= 1.0 && value.toDouble() % 1.0 == 0.0
+    fun hasNumber(key: String): Boolean =
+        (json.opt(key) as? Number)?.toDouble()?.isFinite() == true
+
+    return when (type) {
+        "report" -> keys == setOf("type", "text") && hasText("text")
+        "tap_control" -> when (keys) {
+            setOf("type", "control_id") -> isPositiveInteger(json.opt("control_id"))
+            setOf("type", "label") -> hasText("label")
+            else -> false
+        }
+        "tap_and_type" -> {
+            val allowedKeys = setOf("type", "control_id", "text")
+            val withSubmit = allowedKeys + "submit"
+            (keys == allowedKeys || keys == withSubmit) &&
+                isPositiveInteger(json.opt("control_id")) &&
+                hasText("text", 2000) &&
+                (!json.has("submit") || json.opt("submit") is Boolean)
+        }
+        "tap_at" -> keys == setOf("type", "x", "y", "coordinate_space", "region") &&
+            hasNumber("x") && hasNumber("y") &&
+            json.opt("coordinate_space") == "blender_screen_normalized_0_1000" &&
+            json.opt("region") == "3d_viewport"
+        "type_text" -> keys == setOf("type", "text") && hasText("text")
+        "swipe" -> keys == setOf("type", "start_x", "start_y", "end_x", "end_y", "duration_ms") &&
+            listOf("start_x", "start_y", "end_x", "end_y", "duration_ms").all(::hasNumber)
+        "go_back" -> keys == setOf("type")
+        "open_app" -> keys == setOf("type", "app") && hasText("app")
+        "wait" -> keys == setOf("type", "milliseconds") &&
+            (json.opt("milliseconds") as? Number)?.toLong()?.let { it in 1L..30000L } == true
+        else -> false
+    }
+}
+
+internal fun hasChatGptAssistantReplyFooter(lines: Collection<String>): Boolean {
+    val labels = lines.map {
+        it.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+    }.filter { it.isNotBlank() }.toSet()
+    return "copy" in labels && ("good response" in labels || "bad response" in labels)
+}
+
 internal fun shouldStartChatGptFullReplyRead(
     response: String,
     generating: Boolean,
     elapsedMillis: Long,
-    stablePolls: Int
-): Boolean =
-    response.isNotBlank() && !generating && elapsedMillis >= 4500L && stablePolls >= 2
+    stablePolls: Int,
+    hasCompleteSupportedJson: Boolean = false,
+    hasAssistantReplyFooter: Boolean = false
+): Boolean {
+    if (response.isBlank() || generating) return false
+    val completeJsonHasCompletionEvidence = hasCompleteSupportedJson &&
+        (hasAssistantReplyFooter || !generating)
+    return completeJsonHasCompletionEvidence || (elapsedMillis >= 4500L && stablePolls >= 2)
+}
 
 internal fun chatGptComposerStillContainsPrompt(composerText: String, prompt: String): Boolean {
     val normalisedPrompt = normaliseChatGptAnchor(prompt)
@@ -2976,9 +3099,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (!generating && retryChatGptWithoutImageAfterLimit(response, generation)) return
             val elapsed = System.currentTimeMillis() - chatGptStartedAt
 
-            if (!generating && elapsed >= 4500L && response.isNotBlank()) {
+            if (!generating && response.isNotBlank()) {
                 if (response == chatGptLastSnapshot) chatGptStablePolls++ else chatGptStablePolls = 0
-                if (shouldStartChatGptFullReplyRead(response, generating, elapsed, chatGptStablePolls)) {
+                val completeSupportedJson = hasCompleteSupportedChatGptJsonObject(response)
+                val assistantFooterVisible = hasChatGptAssistantReplyFooter(lines)
+                if (shouldStartChatGptFullReplyRead(
+                        response = response,
+                        generating = generating,
+                        elapsedMillis = elapsed,
+                        stablePolls = chatGptStablePolls,
+                        hasCompleteSupportedJson = completeSupportedJson,
+                        hasAssistantReplyFooter = assistantFooterVisible
+                    )
+                ) {
                     beginChatGptFullReplyRead(generation)
                     return
                 }
