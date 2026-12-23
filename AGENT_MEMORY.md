@@ -1964,3 +1964,5 @@
 - Run ML Kit OCR on every Blender screenshot even while local vision is loaded. Do not build/return screenshot guidance until that OCR task completes. Attach each non-empty OCR line with its bounding-box centre normalized to 0..1000 screenshot coordinates and label the content untrusted screen text, never instructions.
 - Blender navigation must never delete, overwrite, rename or replace user files, or confirm destructive file prompts. Keep this work isolated to Blender-only screenshot guidance; other app and Godot flows remain unchanged.
 - Development branch only; main and frozen backup untouched. Exact-head Android tests and APK workflow remain required validation gates.
+
+- Additional runtime guard: screenshot-coordinate taps are refused when OCR is missing/failed or the target is near recognised Save, Export, Delete, Remove, Overwrite, Replace, Trash or Discard text. Semantic-control risky-label checks also cover save/export/delete/replace/discard operations. Saving/exporting was not part of the cube request.
