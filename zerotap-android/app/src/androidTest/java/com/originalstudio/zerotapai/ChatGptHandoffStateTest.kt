@@ -812,6 +812,25 @@ extends Node
     }
 
     @Test
+    fun appOnlyResponseAcceptsACompleteReportBlockWhenAnAppCannotBeOpened() {
+        val report = "Godot is not installed or could not be opened from the launcher."
+        val captured = """
+            ---REPORT---
+            $report
+            ---ENDREPORT---
+            Copy
+            Good response
+            Bad response
+            Read aloud
+            Share
+        """.trimIndent()
+        assertEquals(AppOnlyGptResponse.Report(report), extractAppOnlyGptResponse(captured))
+        assertNull(extractAppOnlyGptResponse("---REPORT---\\n$report"))
+        assertNull(extractAppOnlyGptResponse("---REPORT---\\n$report\\n---ENDREPORT---\\nUnrelated text"))
+        assertNull(extractAppOnlyGptResponse("---REPORT---\\n$report\\n---ENDREPORT---\\n---REPORT---\\nAgain\\n---ENDREPORT---"))
+    }
+
+    @Test
     fun appOnlyResponseAcceptsACompleteDeviceActionEnvelopeAsCompatibilityFormat() {
         val payload = """{"type":"open_app","app":"Godot"}"""
         val captured = """

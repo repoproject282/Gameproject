@@ -4270,8 +4270,24 @@ private fun isRecognisedChatGptUiSuffix(suffix: String): Boolean {
     return labels.drop(1).count { it in responseControls } >= 2
 }
 
+internal fun extractAppOnlyReportBlock(reply: String): String? {
+    val cleaned = stripChatGptReplyEdgeUiLabels(reply).trim()
+    val startMarker = "---REPORT---"
+    val endMarker = "---ENDREPORT---"
+    if (cleaned.lineSequence().count { it.trim() == startMarker } != 1 ||
+        cleaned.lineSequence().count { it.trim() == endMarker } != 1
+    ) return null
+    val match = Regex("""(?s)^---REPORT---\r?\n(.+?)\r?\n---ENDREPORT---$""")
+        .matchEntire(cleaned) ?: return null
+    return match.groupValues[1].trim().takeIf { it.isNotEmpty() }
+}
+
 internal fun extractAppOnlyGptResponse(reply: String): AppOnlyGptResponse? {
     val cleaned = stripChatGptReplyEdgeUiLabels(reply).trim()
+    if (cleaned.contains("---REPORT---") || cleaned.contains("---ENDREPORT---")) {
+        val report = extractAppOnlyReportBlock(cleaned) ?: return null
+        return AppOnlyGptResponse.Report(report)
+    }
     // Some ChatGPT clients follow the documented marker-block protocol even on
     // app-only turns. Accept only a complete, isolated block; partial markers
     // and any unexplained text still fail closed.
