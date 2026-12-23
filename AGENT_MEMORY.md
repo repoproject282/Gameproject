@@ -1951,3 +1951,9 @@
 - Verified and corrected the Kotlin raw-string regex escaping in the new app-name continuation parser so whitespace tokens compile and match as regex whitespace, rather than a literal backslash sequence.
 - The final parser change remains limited to explicit app-name extraction and installed-label matching; Android PackageManager exact-label selection, one-action execution, foreground verification and safety checks are unchanged.
 - Development branch only; main and frozen backup untouched. Exact-head Android test/build workflow remains the validation gate.
+
+## ZeroTap final parser pattern verification — 2026-12-23
+- Memory checkpoint base SHA: 2f7b272a3c0d0a2ae8829e3839e287372eff5412
+- Re-authored the app-label continuation regex as one Kotlin raw-string pattern and verified its whitespace and word-boundary escapes. This keeps make/create/build/model and colour/edit actions as task text rather than part of the requested app label.
+- Blender and Calculator regression cases remain included. App resolution still requires a unique launchable Android PackageManager label.
+- Development branch only; main and frozen backup untouched. Exact-head Android tests and APK build remain pending.

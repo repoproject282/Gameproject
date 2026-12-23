@@ -134,7 +134,7 @@ internal fun extractRequestedAppLabel(rawTask: String): String? {
     // This applies to navigation actions and to content-creation/editing instructions.
     // Examples: "Open Google and search for cat" and "Open Blender make a red cube".
     val continuation = Regex(
-        """(?i)(?:\s+(?:and\s+then|and|then)\s+|[,;]\s*|\s+)(?=(?:search|look\s+up|find|navigate|scroll|tap|click|type|enter|swipe|go|play|watch|open|switch|launch|do|make|create|build|model|design|draw|generate|render|sculpt|add|paint|colour|color|set|change|assign|apply|edit|calculate|compute|solve|work\s+out)\\b)"""
+        """(?i)(?:\s+(?:and\s+then|and|then)\s+|[,;]\s*|\s+)(?=(?:search|look\s+up|find|navigate|scroll|tap|click|type|enter|swipe|go|play|watch|open|switch|launch|do|make|create|build|model|design|draw|generate|render|sculpt|add|paint|colour|color|set|change|assign|apply|edit|calculate|compute|solve|work\s+out)\b)"""
     ).find(requested)
     if (continuation != null) {
         requested = requested.substring(0, continuation.range.first).trim()
