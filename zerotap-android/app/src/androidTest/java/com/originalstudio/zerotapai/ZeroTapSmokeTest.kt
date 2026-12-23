@@ -476,6 +476,18 @@ class ZeroTapSmokeTest {
         assertTrue(guidance.contains("region=3d_viewport"))
         assertTrue(guidance.contains("Never delete, overwrite"))
         assertFalse(guidance.contains("only for a clearly visible target inside the 3D viewport"))
+        assertTrue(guidance.contains("Do not use Save, Save As or Export"))
+
+        val destructiveSnapshot = BlenderScreenshotOcrSnapshot(
+            listOf(BlenderScreenshotOcrLine("Overwrite", 520, 500)),
+            "complete; 1 positioned text line(s)"
+        )
+        assertTrue(isBlenderDestructiveScreenshotTarget(530.0, 470.0, destructiveSnapshot))
+        assertFalse(isBlenderDestructiveScreenshotTarget(
+            530.0, 470.0,
+            BlenderScreenshotOcrSnapshot(listOf(BlenderScreenshotOcrLine("File menu", 520, 500)), "complete")
+        ))
+        assertFalse(isBlenderDestructiveScreenshotTarget(900.0, 900.0, destructiveSnapshot))
     }
 
     @Test
