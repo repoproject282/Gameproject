@@ -133,6 +133,7 @@ extends Node
         assertEquals("Calculator", extractRequestedAppLabel("Switch to the Calculator application on this phone"))
         assertNull(extractRequestedAppLabel("Read screen"))
         assertNull(extractRequestedAppLabel("Open the app"))
+        assertNull(extractRequestedAppLabel("Open app"))
     }
 
     @Test

@@ -95,7 +95,7 @@ internal fun extractRequestedAppLabel(rawTask: String): String? {
         .replace(Regex("""(?i)\s+please$"""), "")
         .replace(Regex("""(?i)\s+on\s+(?:my|this)\s+phone$"""), "")
         .replace(Regex("""(?i)\s+(?:app|application)$"""), "")
-        .replace(Regex("""(?i)^the\s+"""), "")
+        .replace(Regex("""(?i)^the(?:\s+|$)"""), "")
         .trim()
     return requested.takeIf { it.isNotBlank() && it.length <= 80 && !it.contains('\n') }
 }
@@ -3803,6 +3803,7 @@ internal fun buildAppOnlyProtocolRetryPrompt(
             .append(screenObservation.take(8000)).append("\n\n")
         append("VISIBLE INTERACTIVE CONTROLS AND SCREEN-PIXEL BOUNDS:\n")
             .append(visibleControls.take(4500)).append("\n\n")
+        append("For tap_control, use only a label copied verbatim from exactly one numbered visible interactive control in the list above. Do not tap words found only in general screen text, advertisements, toolbar text or menus; if a label is missing or ambiguous, do not tap.\\n")
         append("OUTPUT CONTRACT: Return exactly one standalone JSON object, with no marker wrappers, Markdown fences or prose. ")
         append("For a UI action choose exactly one supported object: ")
         append("""{"type":"tap_control","label":"exact visible control text"}""").append("; ")

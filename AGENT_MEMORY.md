@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: fe0b02c796f5fbdb6e7688896db213496a0a4992
+- Memory checkpoint base SHA: e836c0583d651e95425aa176e1d9488b9177b83a
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1656,3 +1656,11 @@
 - Preserved the existing application IDs, signing configuration and app data location; no uninstall or data clear is part of this change.
 - The matching 0.2.8 APK must still pass emulator smoke tests, single-APK verification and ARM64 artifact upload before it is ready to install.
 - Development only; main untouched. No workflow files, app data, device settings, purchases, payment actions, secrets or Godot project files changed.
+
+## ZeroTap 0.2.8 Android instrumentation regression repair — 2026-12-23
+- Memory checkpoint base SHA: e836c0583d651e95425aa176e1d9488b9177b83a
+- Exact-head ZeroTap workflow 51189253787 built the 0.2.8 APK successfully, then failed two of 164 emulator instrumentation tests. One regression was `extractRequestedAppLabel("Open the app")` returning the article `the`; the other was a stale retry-prompt contract that omitted the explicit numbered-interactive-control rule.
+- Corrected article stripping so an article-only/app-only target resolves to null, and added regression coverage for both “Open the app” and “Open app”.
+- Strengthened app-only format-retry guidance to require a verbatim label from exactly one numbered visible interactive control, rejecting general page text and ambiguous labels. The accessibility service already numbers only visible interactive controls.
+- The failing emulator tests have not yet been rerun on the repaired source. No new APK is available until exact-head emulator tests pass and the existing single-APK/ARM64 artifact gates complete.
+- Development only. No workflow files, payment/purchase safeguards, app data, device settings, credentials, or main branch changes.
