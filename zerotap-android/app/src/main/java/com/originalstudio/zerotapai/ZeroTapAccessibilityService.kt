@@ -129,6 +129,31 @@ internal fun chatGptWindowPriority(isActive: Boolean, isFocused: Boolean): Int =
 internal fun shouldRetryChatGptNewChatVerification(attempt: Int): Boolean =
     attempt + 1 < CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS
 
+internal const val CHATGPT_REPLY_POSITIONING_STABLE_PAGE_LIMIT = 2
+internal const val CHATGPT_REPLY_PAGE_REPEAT_LIMIT = 2
+internal const val CHATGPT_REPLY_POSITIONING_POLL_DELAY_MS = 600L
+internal const val CHATGPT_REPLY_PAGE_POLL_DELAY_MS = 600L
+
+internal fun shouldContinueChatGptReplyPositioning(
+    previousPage: List<String>?,
+    currentPage: List<String>,
+    repeatedPageCount: Int,
+    attempts: Int
+): Boolean =
+    attempts < MAX_CHATGPT_REPLY_SCROLL_PAGES &&
+        (previousPage == null || previousPage != currentPage ||
+            repeatedPageCount < CHATGPT_REPLY_POSITIONING_STABLE_PAGE_LIMIT)
+
+internal fun shouldContinueChatGptReplyPageCollection(
+    promptVisible: Boolean,
+    repeatedPageCount: Int,
+    scrollAttempts: Int
+): Boolean =
+    !promptVisible &&
+        repeatedPageCount < CHATGPT_REPLY_PAGE_REPEAT_LIMIT &&
+        scrollAttempts < MAX_CHATGPT_REPLY_SCROLL_PAGES
+
+
 /** Keep screenshot OCR bounded: one first-pass check and two spaced retries. */
 internal fun shouldCaptureChatGptWelcomeOcr(attempt: Int): Boolean =
     attempt == 0 || attempt == 6 || attempt == 12
@@ -537,9 +562,12 @@ internal fun shouldStartChatGptFullReplyRead(
     hasAssistantReplyFooter: Boolean = false
 ): Boolean {
     if (response.isBlank() || generating) return false
-    val completeJsonHasCompletionEvidence = hasCompleteSupportedJson &&
-        (hasAssistantReplyFooter || !generating)
-    return completeJsonHasCompletionEvidence || (elapsedMillis >= 4500L && stablePolls >= 2)
+    val completeJsonWithFooter = hasCompleteSupportedJson && hasAssistantReplyFooter
+    val stableFooter = hasAssistantReplyFooter && elapsedMillis >= 4500L && stablePolls >= 2
+    // If this ChatGPT build does not expose its response footer, use a slower
+    // stability fallback rather than accepting a short first token as final.
+    val stableWithoutFooter = elapsedMillis >= 12000L && stablePolls >= 5
+    return completeJsonWithFooter || stableFooter || stableWithoutFooter
 }
 
 internal fun chatGptComposerStillContainsPrompt(composerText: String, prompt: String): Boolean {
@@ -843,6 +871,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptPromptExpansionLogged = false
     private var chatGptPromptBoundaryMissingSinceMs = 0L
     private var chatGptReplyRootRetries = 0
+    private var chatGptReplyPositioningAttempts = 0
+    private var chatGptReplyPositioningLastPage: List<String>? = null
+    private var chatGptReplyPositioningRepeatedPages = 0
     @Volatile private var lastExternalPackageName: String? = null
     // Keep only the latest fresh Blender frame for the immediate, user-started GPT handoff.
     @Volatile private var pendingBlenderScreenshotJpeg: ByteArray? = null
@@ -3262,6 +3293,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptReplyLastPage = null
         chatGptReplyRepeatedPages = 0
         chatGptReplyRootRetries = 0
+        chatGptReplyPositioningAttempts = 0
+        chatGptReplyPositioningLastPage = null
+        chatGptReplyPositioningRepeatedPages = 0
         if (chatGptReplyPromptAnchor.isBlank()) {
             chatGptReplyReading = false
             finishChatGptTask(
@@ -3270,6 +3304,68 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             )
             return
         }
+        positionChatGptReplyAtBottom(generation)
+    }
+
+    /**
+     * Prompt expansion can leave ChatGPT scrolled above the answer. First
+     * settle at the newest viewport, then collect pages backwards to the
+     * unique prompt boundary.
+     */
+    private fun positionChatGptReplyAtBottom(generation: Long) {
+        if (!chatGptActive || chatGptSessionGeneration != generation ||
+            !isAutomationCurrent(generation) || !chatGptReplyReading
+        ) return
+
+        val root = chatGptRoot()
+        if (root == null) {
+            if (chatGptReplyRootRetries++ < 3) {
+                mainHandler.postDelayed({ positionChatGptReplyAtBottom(generation) }, CHATGPT_ROOT_RETRY_DELAY_MS)
+            } else {
+                postActivity("ChatGPT latest-reply positioning could not read the app window; continuing with bounded capture.")
+                chatGptReplyRootRetries = 0
+                collectNextChatGptReplyPage(generation)
+            }
+            return
+        }
+
+        val page = collectChatGptLines(root).toList()
+        if (page == chatGptReplyPositioningLastPage) {
+            chatGptReplyPositioningRepeatedPages++
+        } else {
+            chatGptReplyPositioningRepeatedPages = 0
+            chatGptReplyPositioningLastPage = page
+        }
+        val shouldScroll = shouldContinueChatGptReplyPositioning(
+            previousPage = if (chatGptReplyPositioningRepeatedPages == 0) null else chatGptReplyPositioningLastPage,
+            currentPage = page,
+            repeatedPageCount = chatGptReplyPositioningRepeatedPages,
+            attempts = chatGptReplyPositioningAttempts
+        )
+        val moved = try {
+            shouldScroll && performChatGptScroll(root, backwards = false)
+        } finally {
+            root.recycle()
+        }
+
+        if (moved) {
+            chatGptReplyPositioningAttempts++
+            mainHandler.postDelayed(
+                { positionChatGptReplyAtBottom(generation) },
+                CHATGPT_REPLY_POSITIONING_POLL_DELAY_MS
+            )
+            return
+        }
+
+        postActivity(
+            "ChatGPT reply capture positioned at latest viewport: forwardScrolls=$chatGptReplyPositioningAttempts; " +
+                "stableRepeats=$chatGptReplyPositioningRepeatedPages."
+        )
+        chatGptReplyRootRetries = 0
+        chatGptReplyPages.clear()
+        chatGptReplyScrollAttempts = 0
+        chatGptReplyLastPage = null
+        chatGptReplyRepeatedPages = 0
         collectNextChatGptReplyPage(generation)
     }
 
@@ -3303,9 +3399,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
 
         val promptVisible = chatGptPromptIsVisible(lines, chatGptReplyPromptAnchor)
-        val reachedPageLimit = chatGptReplyScrollAttempts >= MAX_CHATGPT_REPLY_SCROLL_PAGES
-        val repeatedPage = chatGptReplyRepeatedPages >= 1
-        val shouldScrollBack = !promptVisible && !reachedPageLimit && !repeatedPage
+        val shouldScrollBack = shouldContinueChatGptReplyPageCollection(
+            promptVisible = promptVisible,
+            repeatedPageCount = chatGptReplyRepeatedPages,
+            scrollAttempts = chatGptReplyScrollAttempts
+        )
         val scrolled = try {
             shouldScrollBack && performChatGptScroll(root, backwards = true)
         } finally {
@@ -3315,7 +3413,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         if (!isAutomationCurrent(generation)) return
         if (scrolled) {
             chatGptReplyScrollAttempts++
-            mainHandler.postDelayed({ collectNextChatGptReplyPage(generation) }, 350)
+            mainHandler.postDelayed({ collectNextChatGptReplyPage(generation) }, CHATGPT_REPLY_PAGE_POLL_DELAY_MS)
         } else {
             finishChatGptFullReplyRead(generation)
         }
@@ -3331,9 +3429,22 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             promptAnchor = chatGptReplyPromptAnchor,
             maxChars = 22000
         )
+        val capturedLines = chatGptReplyPages.flatten()
+        val assistantFooter = hasChatGptAssistantReplyFooter(capturedLines)
+        val replyLength = merged.text.length
+        val pageCount = chatGptReplyPages.size
+        val hasActionStart = merged.text.contains("---DEVICE_ACTION---")
+        val hasActionEnd = merged.text.contains("---ENDDEVICE_ACTION---") ||
+            merged.text.contains("---END_DEVICE_ACTION---")
+        postActivity(
+            "ChatGPT reply capture diagnostics: pages=$pageCount; forwardScrolls=$chatGptReplyPositioningAttempts; " +
+                "backwardScrolls=$chatGptReplyScrollAttempts; promptBoundary=${merged.promptBoundaryFound}; " +
+                "replyChars=$replyLength; assistantFooter=$assistantFooter; " +
+                "deviceActionStart=$hasActionStart; deviceActionEnd=$hasActionEnd."
+        )
         val result = if (merged.promptBoundaryFound && merged.text.isNotBlank()) {
-            "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary.\n\n" +
-                merged.text
+            "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap captured the new reply through its unique user-prompt boundary. " +
+                "Captured reply length: $replyLength characters.\n\n" + merged.text
         } else {
             "CHATGPT_CONTEXT_INCOMPLETE: ZeroTap could not locate the latest user prompt while scrolling. " +
                 "Only the visible reply portion is available; do not assume missing GPT instructions were read.\n\n" +
@@ -3446,6 +3557,9 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         clearChatGptSharedScreenshot()
         chatGptReplyReading = false
         chatGptReplyPages.clear()
+        chatGptReplyPositioningAttempts = 0
+        chatGptReplyPositioningLastPage = null
+        chatGptReplyPositioningRepeatedPages = 0
         val callback = chatGptResultCallback
         chatGptResultCallback = null
         showFloatingAssistant()

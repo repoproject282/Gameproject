@@ -613,6 +613,28 @@ extends Node
     }
 
     @Test
+    fun launchingGodotIsAnAppOnlyTaskUnlessProjectFilesAreExplicitlyRequested() {
+        val task = "Open the Godot app on this phone."
+        assertTrue(isStandaloneAppNavigationTask(task))
+        assertFalse(taskNeedsGodotProjectFolder(task))
+        assertTrue(isStandaloneAppNavigationTask("Open Godot Project Manager and choose a project."))
+        assertFalse(isStandaloneAppNavigationTask("Open Godot and read project.godot."))
+        assertTrue(taskNeedsGodotProjectFolder("Open Godot and read project.godot."))
+    }
+
+    @Test
+    fun selectedProjectPromptUsesOnlyTheCurrentFolderInventory() {
+        val context = formatSelectedGodotProjectContext("project.godot")
+        assertTrue(context.contains("project.godot"))
+        assertTrue(context.contains("Android SAF-selected project root"))
+        assertTrue(context.contains("Do not infer the project name, renderer, main scene"))
+        assertFalse(context.contains("StarterCity"))
+        assertFalse(context.contains("city_map.tscn"))
+        assertFalse(context.contains("Forward Mobile"))
+        assertFalse(context.contains("UAL1_Standard.glb"))
+    }
+
+    @Test
     fun standaloneBlenderCreationDoesNotRequireAGodotProjectFolder() {
         assertFalse(
             taskNeedsGodotProjectFolder(
@@ -642,14 +664,34 @@ extends Node
     }
 
     @Test
-    fun shortStableCompletedReplyEntersFullCaptureInsteadOfWaitingForFiftyCharacters() {
+    fun shortStableCompletedReplyWaitsForCompletionEvidenceBeforeFullCapture() {
         val firstVisibleFragment = "---DEVICE_ACTION---"
         assertTrue(firstVisibleFragment.length < 50)
-        assertTrue(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 2))
-        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, true, 4500L, 2))
-        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4499L, 2))
-        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 1))
-        assertFalse(shouldStartChatGptFullReplyRead("", false, 4500L, 2))
+        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 2))
+        assertTrue(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 2, hasAssistantReplyFooter = true))
+        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, true, 12000L, 5, hasAssistantReplyFooter = true))
+        assertTrue(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 12000L, 5))
+        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 11999L, 5))
+        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 12000L, 4))
+        assertFalse(shouldStartChatGptFullReplyRead("", false, 12000L, 5))
+    }
+
+    @Test
+    fun replyPositioningSettlesAtTheLatestViewportBeforeReadingBackwards() {
+        assertTrue(shouldContinueChatGptReplyPositioning(null, listOf("answer"), 0, 0))
+        assertTrue(shouldContinueChatGptReplyPositioning(listOf("old"), listOf("new"), 0, 3))
+        assertTrue(shouldContinueChatGptReplyPositioning(listOf("same"), listOf("same"), 1, 3))
+        assertFalse(shouldContinueChatGptReplyPositioning(listOf("same"), listOf("same"), 2, 3))
+        assertFalse(shouldContinueChatGptReplyPositioning(listOf("same"), listOf("new"), 0, 18))
+        assertTrue(shouldContinueChatGptReplyPageCollection(false, 0, 0))
+        assertTrue(shouldContinueChatGptReplyPageCollection(false, 1, 2))
+        assertFalse(shouldContinueChatGptReplyPageCollection(false, 2, 2))
+        assertFalse(shouldContinueChatGptReplyPageCollection(true, 0, 0))
+        assertFalse(shouldContinueChatGptReplyPageCollection(false, 0, 18))
+        assertEquals(2, CHATGPT_REPLY_POSITIONING_STABLE_PAGE_LIMIT)
+        assertEquals(2, CHATGPT_REPLY_PAGE_REPEAT_LIMIT)
+        assertEquals(600L, CHATGPT_REPLY_POSITIONING_POLL_DELAY_MS)
+        assertEquals(600L, CHATGPT_REPLY_PAGE_POLL_DELAY_MS)
     }
 
     @Test
@@ -665,7 +707,8 @@ extends Node
     @Test
     fun shortDeviceActionSurvivesTheFullReplyCaptureStatusEnvelope() {
         val firstVisibleFragment = "---DEVICE_ACTION---"
-        assertTrue(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 2))
+        assertFalse(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 2))
+        assertTrue(shouldStartChatGptFullReplyRead(firstVisibleFragment, false, 4500L, 2, hasAssistantReplyFooter = true))
 
         val payload = """{"type":"open_app","app":"Calculator"}"""
         val capturedReply = """
@@ -756,6 +799,25 @@ extends Node
         """.trimIndent()
 
         assertEquals(AppOnlyGptResponse.DeviceAction(payload), extractAppOnlyGptResponse(captured))
+    }
+
+    @Test
+    fun appOnlyResponseAcceptsACompleteDeviceActionEnvelopeAsCompatibilityFormat() {
+        val payload = """{"type":"open_app","app":"Godot"}"""
+        val captured = """
+            ---DEVICE_ACTION---
+            $payload
+            ---ENDDEVICE_ACTION---
+            Copy
+            Good response
+            Bad response
+            Read aloud
+            Share
+            More actions
+        """.trimIndent()
+        assertEquals(AppOnlyGptResponse.DeviceAction(payload), extractAppOnlyGptResponse(captured))
+        assertNull(extractAppOnlyGptResponse("---DEVICE_ACTION---\n" + payload + "\nCopy\nGood response\nBad response"))
+        assertNull(extractAppOnlyGptResponse("---DEVICE_ACTION---\n" + payload + "\n---ENDDEVICE_ACTION---\nUnrelated text"))
     }
 
     @Test
