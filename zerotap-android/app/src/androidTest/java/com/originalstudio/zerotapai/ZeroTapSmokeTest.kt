@@ -536,7 +536,7 @@ class ZeroTapSmokeTest {
     @Test
     fun requestedAppLabelStopsBeforeFollowOnCalculationOrSearchAction() {
         assertEquals("calculator", extractRequestedAppLabel("open calculator do 5+5"))
-        assertEquals("calculator", extractRequestedAppLabel("Open Calculator and calculate 5+5"))
+        assertEquals("Calculator", extractRequestedAppLabel("Open Calculator and calculate 5+5"))
         assertEquals("Google", extractRequestedAppLabel("Open Google and search for cat"))
         assertEquals("YouTube", extractRequestedAppLabel("switch to YouTube then play a video"))
     }

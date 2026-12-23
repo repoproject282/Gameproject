@@ -721,7 +721,7 @@ extends Node
         assertTrue(prompt.contains("do not repeat any earlier action"))
         assertTrue(prompt.contains("""{"type":"open_app","app":"exact installed app label"}"""))
         assertTrue(prompt.contains("""{"type":"tap_control","control_id":1}"""))
-        assertTrue(prompt.contains("""{"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}"""))
+        assertFalse(prompt.contains('"type":"tap_at"'))
         assertTrue(prompt.contains("""{"type":"type_text","text":"ordinary non-sensitive text"}"""))
         assertTrue(prompt.contains("""{"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}"""))
         assertTrue(prompt.contains("""{"type":"go_back"}"""))
@@ -826,6 +826,32 @@ extends Node
         assertFalse(hasFocusedEditableControlInSnapshot(nonEditable))
         assertFalse(hasFocusedEditableControlInSnapshot("No controls were exposed."))
         assertFalse(hasFocusedEditableControlInSnapshot(null))
+    }
+
+    @Test
+    fun appOnlyFormatRetryIncludesTapAtOnlyWhenScreenshotGateIsEnabled() {
+        val ordinaryPrompt = buildAppOnlyProtocolRetryPrompt(
+            originalRequest = "Open Calculator",
+            retryNumber = 1,
+            phase = "format retry",
+            previousActionResult = "",
+            screenObservation = "Foreground app: Calculator",
+            visibleControls = "1. Calculator icon",
+            allowTapAt = false
+        )
+        assertFalse(ordinaryPrompt.contains('"type":"tap_at"'))
+
+        val blenderPrompt = buildAppOnlyProtocolRetryPrompt(
+            originalRequest = "Create a red cube in Blender",
+            retryNumber = 1,
+            phase = "format retry",
+            previousActionResult = "",
+            screenObservation = "Foreground app: Blender",
+            visibleControls = "1. 3D View",
+            allowTapAt = true
+        )
+        assertTrue(blenderPrompt.contains("""{"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}"""))
+        assertTrue(blenderPrompt.contains("fresh attached Blender screenshot"))
     }
 
     @Test

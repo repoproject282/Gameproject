@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 4135c922084f9e93204acc5d412fd059830f968e
+- Memory checkpoint base SHA: fa5e63ebb5cd7c0abe6857ab8693bfbf6f9b838d
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -169,36 +169,11 @@
 - Immediate parent for this memory checkpoint: 0184d2159558a968e68c2eff978d619c4623ee91.
 
 
-## Unity 6 first gameplay vertical slice — implementation added, validation pending (2026-12-06)
-- Source parent HEAD: 0184d2159558a968e68c2eff978d619c4623ee91. Work remains on development only; Godot project and workflows remain preserved as fallback/reference.
-- Added Unity/Assets/Scripts/UnityGameplayBootstrap.cs. The editor bootstrap imports the existing CC0 hero GLB through Unity glTFast and creates/registers Assets/Scenes/InvincibleGameplay.unity during editor initialization. The generated scene includes the hero, third-person camera, collision controller, a stepped/chamfered Meridian street canyon, emissive window geometry, sidewalks, trees, and street furniture.
-- Added InvincibleFlightController: keyboard/mouse and touch controls, grounded movement/jump, toggleable flight, momentum-based cruise/boost, vertical lift/descent, turn banking, speed FOV, and mobile flight/boost buttons. This is a first playable foundation, not final animation polish.
-- Reused the existing assets/characters/quaternius_superhero_male_cc0.glb blob under Unity/Assets/Art/Characters/InvincibleHero.glb, with its CC0 licence alongside it. The base model is not the requested final 70k-triangle hero: the recorded body mesh is about 14,318 triangles, with armour/ink bringing the older total render geometry to about 156,932. Keep it as a temporary integration base pending a genuinely upgraded original hero model, validated skeleton and animation retarget.
-- Added Unity glTFast 6.14.1 to the package manifest; the official Unity glTFast documentation supports editor import of GLB files as native Unity assets and supports Unity 6. The editor bootstrap sets product/package identity (com.originalstudio.superherogame), Android IL2CPP ARM64, OpenGL ES 3, linear color space and 60 FPS target. These are configuration choices, not measured Fold 8 performance.
-- Updated the already-authorised Unity Actions workflow: preflight now recognises the editor scene generator and bundled hero asset, and validates the glTFast dependency. Android/Linux player builds and rendered MP4/filmstrip remain gated by UNITY_CI_ENABLED=true and the Unity licence/email/password repository secrets.
-- Exact-parent evidence on 0184d2159558a968e68c2eff978d619c4623ee91: Godot CI run 47653942400 SUCCESS, all 10 jobs; Android ARM64 debug APK run 47653942305 SUCCESS. Unity preflight run 47653942462 SUCCESS, but Unity Android/Linux builds and gameplay capture were SKIPPED at that earlier scaffold commit because no scene generator/model asset was present yet.
-- The new Unity slice has not yet been opened or compiled by the Unity editor. No Unity APK, Linux player, rendered Unity footage, or Fold 8 performance result is claimed until the next exact-HEAD workflow runs and its jobs/artifacts are inspected.
-- Character rig retargeting, bespoke high-poly hero replacement, authored animation clips, combat, mission/campaign, save systems, device profiling and visual sign-off remain outstanding migration work.
-- Immediate parent for this memory checkpoint: 77863115d6284743eb68fe888782a03203f07d5f.
-
-- Unity follow-up source hygiene: split the runtime MonoBehaviour into Unity/Assets/Scripts/InvincibleFlightController.cs (matching Unity's script asset identity convention) and kept the editor scene generator in Unity/Assets/Scripts/UnityGameplayBootstrap.cs. This is a source-organization correction, not a runtime validation result.
-
-- Unity capture review improvement: InvincibleFlightController now detects the opt-in -invincible-capture argument and drives a deterministic flight route (takeoff, sweeping bank, timed boost, gentle vertical variation) during capture. The capture-only HUD reports mode, speed, altitude and FPS; ordinary gameplay remains unaffected. This is source-level implementation only until a licensed Unity player is built and its footage is inspected.
-
-- Unity environment collision correction: generated stepped tower meshes now receive static MeshCollider components, so the hero's CharacterController cannot pass through the main city facades. The GLB window overlay remains non-colliding. Collision behavior still awaits Unity runtime verification.
-
-- Unity editor bootstrap compile correction (2026-12-06): fixed the static constructor identifier to match UnityGameplayBootstrap. The prior source had a class/constructor name mismatch, which would have prevented the editor bootstrap from compiling; the correction is committed, but Unity Editor compilation still requires the licensed Unity CI job to run.
-
-- Unity animation audit preflight tightened: the GitHub preflight now checks that the CC0 animation library, editor retarget audit, rest-pose reporting and safe no-auto-enable behavior are present. Corrected the clip filter to rely only on stable AnimationClip name data. This still validates source/package presence, not actual Unity Editor compilation or imported clip results.
-
-- Immediate parent for this memory checkpoint: 247eb1e649596acd959204d7d056ae6dc44390da.
-
-- Unity animation-library packaging correction: the first audit commit contained the editor audit but accidentally omitted the GLB asset from the committed Unity subtree. Added the existing Quaternius CC0 animation-library blob and its licence to the Unity asset folder so glTFast can import it. The previous CI preflight failure was a useful detection of this omission; the next run must prove the packaging check passes.
-
-- Unity preflight hardening: verify the animation-library payload begins with the GLB magic bytes (not an LFS pointer or placeholder) and verify the editor bootstrap static constructor name matches its class. These checks run before any licensed Unity build.
-
-- Unity camera obstruction handling: third-person camera now sphere-casts from the hero's look target toward its desired orbit position and shortens the boom before it intersects generated city/building colliders. This reduces wall/building clipping while preserving smoothed camera movement. Collision response awaits Unity Editor/player runtime verification.
-
+## Unity 6 first gameplay vertical slice — historical checkpoint (2026-12-06)
+- Unity 6.3 LTS/URP migration was approved as a staged option; preserve Godot as fallback until feature parity and evidence gates pass.
+- The early slice added an editor-generated `InvincibleGameplay.unity`, `UnityGameplayBootstrap.cs`, `InvincibleFlightController.cs`, glTFast and the existing CC0 hero GLB. It included a blockout city, camera, collision controller, keyboard/touch movement, jumping and momentum-based flight/boost.
+- This remained source implementation, not a verified playable Unity build. Unity Editor import/compilation, Android/Linux player builds, rendered footage and Fold 8 runtime/performance were not verified; licensed Unity CI credentials and follow-up validation were outstanding.
+- Later camera, mesh and animation work is recorded in subsequent entries. Do not claim Unity feature parity or production readiness. Keep Godot sources and workflows preserved as fallback.
 
 ## Unity camera collision refinement — 2026-12-06
 - Parent HEAD: 2c1638dd3dc0bf034c92098e80bc8747cecd0ea8; branch: development only.
@@ -1967,3 +1942,11 @@
 
 - Additional runtime guard: Blender screenshot-coordinate taps are refused when OCR is missing/failed or the target is near recognised Save, Export, Delete, Remove, Overwrite, Replace, Trash or Discard text. Existing generic semantic-control checks are unchanged so other apps retain their prior behaviour. Saving/exporting was not part of the cube request.
 - Pass every positioned ML Kit OCR line in Blender tap guidance without line-count or text-length truncation; the smoke test includes a long OCR line to guard this.
+
+## ZeroTap GPT project-file workflow and CI repair — 2026-12-23
+- Memory checkpoint base SHA: fa5e63ebb5cd7c0abe6857ab8693bfbf6f9b838d
+- Confirmed the existing GPT-only Godot project route is already implemented: the selected project folder is granted through Android SAF; GPT READ/FILE blocks are parsed; text-file edits require a Review GPT project changes approval; originals are backed up transactionally with rollback and Undo; Godot is opened after successful writes and a fresh screen observation is collected. Do not add a parallel writer or bypass the approval dialog.
+- The 2026-12-23 Android ARM64 debug build workflow passed on source fa5e63ebb5cd7c0abe6857ab8693bfbf6f9b838d. The ZeroTap emulator suite exposed two stale test expectations: ordinary app-only retries must omit Blender-only tap_at unless the screenshot gate is enabled, and app-target extraction preserves the user's original casing while installed-app resolution returns the exact PackageManager label.
+- Updated regression tests to enforce screenshot-gated tap_at in both directions and exact app-label casing. No production task routing, file-writing, Blender or Godot code was changed in this repair.
+- The project memory audit failed at the preceding source because AGENT_MEMORY.md exceeded the 300,000-byte limit and its checkpoint marker did not equal the immediate parent SHA. This checkpoint compacts an obsolete historical Unity slice and sets the marker to the exact parent commit. Rerun Android tests, Godot CI, and memory audit before declaring the repair validated.
+- Development branch only. Main and frozen backup untouched; protected workflows, Gradle dependencies, permissions, project content, financial/credential safety and GPT-only planning rules unchanged.
