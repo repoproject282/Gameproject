@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: f272549baad3151d9629ec0c689e137a9c0035f1
+- Memory checkpoint base SHA: 1a58221a55b59ea6573a2ea5d103ba3f581b6893
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1690,3 +1690,9 @@
 - Removed character-count truncations from the numbered-control lists sent in initial, recovery, post-action review and protocol-retry prompts. The list remains bounded to 80 controls and accessibility traversal to 500 visible nodes; the complete list GPT sees now matches the stored snapshot used by the live ID resolver.
 - Reused the accessibility service's existing guarded foreground-package comparator in the ID resolver.
 - This is a safety/consistency refinement. Build and instrumentation tests for the current exact head are pending. Development only; main untouched; no independent safety restrictions or payment safeguards changed.
+
+## ZeroTap control-ID prompt language alignment — 2026-12-23
+- Memory checkpoint base SHA: 1a58221a55b59ea6573a2ea5d103ba3f581b6893
+- Replaced the two remaining label-oriented prompt instructions with the numbered control-ID contract. Older non-GPT legacy action code remains label-compatible; the GPT-first device action path prefers IDs and validates them against the full fresh snapshot.
+- No execution code or safety behavior changed. Exact-head Android instrumentation and APK validation remain pending.
+- Development only; main untouched. No workflow files, API keys, Groq routing, payment safeguards, device data, credentials or Godot project files changed.
