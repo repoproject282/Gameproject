@@ -676,7 +676,7 @@ extends Node
         assertTrue(prompt.contains("Android accepted a launch request for Settings."))
         assertTrue(prompt.contains("do not repeat any earlier action"))
         assertTrue(prompt.contains("""{"type":"open_app","app":"exact installed app label"}"""))
-        assertTrue(prompt.contains("""{"type":"tap_control","label":"exact visible control text"}"""))
+        assertTrue(prompt.contains("""{"type":"tap_control","control_id":1}"""))
         assertTrue(prompt.contains("""{"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}"""))
         assertTrue(prompt.contains("""{"type":"type_text","text":"ordinary non-sensitive text"}"""))
         assertTrue(prompt.contains("""{"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}"""))
@@ -733,6 +733,44 @@ extends Node
             )
         )
         assertTrue(isExplicitAppLaunchReportVerified("Read screen", null, null))
+    }
+
+    @Test
+    fun numberedControlIdsAreStrictIntegersWithinTheVisibleControlLimit() {
+        assertEquals(1, parseVisibleControlId(1))
+        assertEquals(80, parseVisibleControlId(80))
+        assertNull(parseVisibleControlId(0))
+        assertNull(parseVisibleControlId(81))
+        assertNull(parseVisibleControlId(1.5))
+        assertNull(parseVisibleControlId("1"))
+        assertNull(parseVisibleControlId(null))
+        assertNull(parseVisibleControlId(Double.NaN))
+    }
+
+    @Test
+    fun numberedControlIdsResolveDuplicateLabelsOnlyInsideTheObservedSnapshot() {
+        val snapshot = """
+            1. Search bounds=0,0,100,40 click=true scroll=false edit=false enabled=true
+            2. Search bounds=0,50,100,90 click=true scroll=false edit=false enabled=true
+        """.trimIndent()
+        assertTrue(hasVisibleControlIdInSnapshot(snapshot, 1))
+        assertTrue(hasVisibleControlIdInSnapshot(snapshot, 2))
+        assertFalse(hasVisibleControlIdInSnapshot(snapshot, 3))
+        assertFalse(hasVisibleControlIdInSnapshot(snapshot, 0))
+        assertFalse(hasVisibleControlIdInSnapshot("2. Search", 1))
+        assertFalse(hasVisibleControlIdInSnapshot(null, 1))
+    }
+
+    @Test
+    fun appOnlyJsonResponseAcceptsNumberedControlIdsAndRetainsLegacyLabelCompatibility() {
+        val numbered = """{"type":"tap_control","control_id":2}"""
+        assertEquals(AppOnlyGptResponse.DeviceAction(numbered), extractAppOnlyGptResponse(numbered))
+        assertNull(extractAppOnlyGptResponse("""{"type":"tap_control","control_id":0}"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"tap_control","control_id":2.5}"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"tap_control","control_id":81}"""))
+        assertNull(extractAppOnlyGptResponse("""{"type":"tap_control","control_id":2,"label":"Search"}"""))
+        val legacy = """{"type":"tap_control","label":"Search"}"""
+        assertEquals(AppOnlyGptResponse.DeviceAction(legacy), extractAppOnlyGptResponse(legacy))
     }
 
     @Test

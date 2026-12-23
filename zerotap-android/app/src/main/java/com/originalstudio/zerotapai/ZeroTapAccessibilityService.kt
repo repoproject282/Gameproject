@@ -4047,9 +4047,12 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             return "SAFETY_BLOCKED: purchase/payment screen."
         }
         val controls = mutableListOf<String>()
+        var visited = 0
         fun visit(node: AccessibilityNodeInfo?) {
-            if (node == null || controls.size >= maxControls.coerceIn(1, 120)) return
-            if (node.isVisibleToUser && (node.isClickable || node.isScrollable || node.isEditable)) {
+            if (node == null || visited >= 500 || controls.size >= maxControls.coerceIn(1, 120)) return
+            if (!node.isVisibleToUser) return
+            visited++
+            if (node.isClickable || node.isScrollable || node.isEditable) {
                 val bounds = Rect()
                 node.getBoundsInScreen(bounds)
                 if (!bounds.isEmpty && bounds.width() > 1 && bounds.height() > 1) {
@@ -4079,6 +4082,121 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         root.recycle()
         return controls.joinToString("\n").ifBlank {
             "No labelled interactive controls exposed. Use screenshot/OCR to inspect the app canvas before planning a coordinate gesture."
+        }
+    }
+
+    /**
+     * Activates one numbered control only when the live accessibility list still
+     * exactly matches the list supplied to GPT. IDs never outlive their observation.
+     */
+    fun clickVisibleControlById(
+        controlId: Int,
+        expectedPackageName: String?,
+        expectedControlsSnapshot: String?
+    ): Boolean {
+        if (visualActionsStopped.get() || controlId !in 1..80 ||
+            expectedPackageName.isNullOrBlank() || expectedControlsSnapshot.isNullOrBlank()
+        ) {
+            postActivity("Control ID rejected: missing or invalid observation")
+            return false
+        }
+        val activeWindow = windows.firstOrNull {
+            it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive
+        } ?: run {
+            postActivity("Control ID rejected: no active application window")
+            return false
+        }
+        val root = activeWindow.root ?: return false
+        val controlLines = mutableListOf<String>()
+        var visited = 0
+        var selectedLabel = ""
+        var selectedTarget: AccessibilityNodeInfo? = null
+
+        fun clickableAncestor(start: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            var current: AccessibilityNodeInfo? = AccessibilityNodeInfo.obtain(start)
+            while (current != null) {
+                if (current.isClickable && current.isEnabled && current.isVisibleToUser) return current
+                val parent = current.parent
+                current.recycle()
+                current = parent
+            }
+            return null
+        }
+
+        try {
+            val activePackage = root.packageName?.toString()
+            if (!activePackage.equals(expectedPackageName, ignoreCase = true)) {
+                postActivity("Control ID rejected: foreground app changed")
+                return false
+            }
+            if (isRestrictedScreenOrAction(root)) {
+                postActivity("Control ID blocked by the purchase/payment safety policy")
+                return false
+            }
+
+            fun visit(node: AccessibilityNodeInfo?) {
+                if (node == null || visited >= 500 || controlLines.size >= 80 || !node.isVisibleToUser) return
+                visited++
+                if (node.isClickable || node.isScrollable || node.isEditable) {
+                    val bounds = Rect()
+                    node.getBoundsInScreen(bounds)
+                    if (!bounds.isEmpty && bounds.width() > 1 && bounds.height() > 1) {
+                        val label = if (node.isEditable) {
+                            listOf(node.hintText?.toString(), node.contentDescription?.toString())
+                                .filterNotNull().firstOrNull { it.isNotBlank() } ?: "editable field"
+                        } else {
+                            listOf(node.text?.toString(), node.contentDescription?.toString(), node.viewIdResourceName)
+                                .filterNotNull().firstOrNull { it.isNotBlank() } ?: "unlabelled control"
+                        }
+                        controlLines.add(
+                            "${controlLines.size + 1}. ${safeOverlayText(label, 64)} " +
+                                "bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom} " +
+                                "click=${node.isClickable} scroll=${node.isScrollable} " +
+                                "edit=${node.isEditable} enabled=${node.isEnabled}"
+                        )
+                        if (controlLines.size == controlId) {
+                            selectedLabel = label
+                            if (node.isClickable || node.isEditable) selectedTarget = clickableAncestor(node)
+                        }
+                    }
+                }
+                for (index in 0 until node.childCount) {
+                    val child = node.getChild(index) ?: continue
+                    try {
+                        visit(child)
+                    } finally {
+                        child.recycle()
+                    }
+                    if (visited >= 500 || controlLines.size >= 80) break
+                }
+            }
+            visit(root)
+
+            val liveSnapshot = controlLines.joinToString("\n").ifBlank {
+                "No labelled interactive controls exposed. Use screenshot/OCR to inspect the app canvas before planning a coordinate gesture."
+            }
+            if (liveSnapshot != expectedControlsSnapshot) {
+                postActivity("Control ID rejected: visible controls changed after GPT observation")
+                return false
+            }
+            val target = selectedTarget
+            if (target == null) {
+                postActivity("Control ID rejected: selected row is not an enabled clickable control")
+                return false
+            }
+            if (isZeroTapSelfRunControl(activePackage.orEmpty(), selectedLabel) ||
+                ZeroTapSafetyPolicy.isRestrictedAction(selectedLabel) ||
+                isRestrictedScreenOrAction(root, selectedLabel)
+            ) {
+                postActivity("Control ID blocked by ZeroTap safety policy")
+                return false
+            }
+            val clicked = target.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            postActivity(if (clicked) "Numbered visible control activated" else "Numbered visible control activation failed")
+            return clicked
+        } finally {
+            selectedTarget?.recycle()
+            root.recycle()
         }
     }
 

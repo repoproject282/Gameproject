@@ -47,7 +47,7 @@
 - Animation source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Current branch HEAD before this memory repair: f4779ba808933ea0ee73a5af15cfe3572ac59989. main ref last inspected at 75ef02c5a3bd4f4cf6c46bfd4d7aa4dc670c4322; no main changes authorised.
 - Memory size before compaction: 199,876 bytes (124 bytes below 200,000-byte ceiling). This file is intentionally being compacted to retain current truth without rolling-log duplication.
 
-- Memory checkpoint base SHA: 9f980de93513c89651e8911c260420e887b24931
+- Memory checkpoint base SHA: 61d604a10ce408f37796da2256ca2888f1efb1f0
 
 ## Active State & Known Blockers
 - Original animation director source commit: a12e7ccbc21b1744905c4a230f6510bdf36a424e. Import/parse/headless QA passed on exact SHA in run 47652001794. Eight rendered domain jobs were in progress at last inspection; memory audit failed due this file's missing required headings and checkpoint marker. The Android workflow for a12e7cc is not yet confirmed.
@@ -1670,3 +1670,11 @@
 - Corrected the retry-guidance string escape so the numbered-control instruction is separated cleanly from the JSON output contract when sent to ChatGPT. This is a prompt formatting correction only; action validation and safety policy are unchanged.
 - The next exact-head ZeroTap workflow must rerun all Android emulator tests before an installable 0.2.8 update can be considered ready.
 - Development only; main untouched. No payment/purchase safeguards, workflows, app data, device settings, credentials or Godot files changed.
+
+## ZeroTap AgentLoop control-ID integration — 2026-12-23
+- Memory checkpoint base SHA: 61d604a10ce408f37796da2256ca2888f1efb1f0
+- Reviewed the uploaded AgentLoop.kt (182 lines). Adopted its numbered-control action concept, not its generic runtime loop: the draft retained AccessibilityNodeInfo references without reliably recycling every node, used simplified safety rules, and returned Done without independently verifying task completion. Those parts were not imported.
+- GPT remains the primary planner. Numbered visible controls are now actionable by control_id; the legacy label payload remains accepted for compatibility. GPT is instructed to select an ID from the exact visible-control list it receives.
+- The dispatcher stores the exact control snapshot supplied to GPT. Before activating an ID, the accessibility service rebuilds the live numbered list from the active application window and requires exact snapshot equality, expected foreground-package identity, an enabled clickable target, and the existing independent payment/purchase safety checks. Stale/mismatched IDs fail closed and return to GPT for a fresh observation.
+- Added instrumentation coverage for strict integer ID parsing, bounds, duplicate labels, strict JSON keys and legacy-label compatibility. CI and physical Fold 8 execution remain pending; no claim of successful on-device operation is made.
+- Development only; main untouched. No Groq routing changes, API keys, payment/purchase safeguards, workflows, app settings, device data, credentials or Godot project files changed.
