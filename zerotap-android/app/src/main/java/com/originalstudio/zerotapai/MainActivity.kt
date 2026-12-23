@@ -189,7 +189,8 @@ internal fun buildGptDeviceRecoveryPrompt(
     latestScreenObservation: String,
     latestVisibleControls: String,
     appOnly: Boolean = false,
-    installedAppContext: String = ""
+    installedAppContext: String = "",
+    allowTapAt: Boolean = false
 ): String = buildString {
     append("You are ZeroTap's primary GPT agent and the ONLY task planner. A recoverable failure occurred during the same user task. Diagnose it using the evidence and choose the safest next step; do not ask the user to diagnose it.\n\n")
     append("ORIGINAL USER REQUEST:\n").append(task).append("\n\n")
@@ -210,7 +211,15 @@ internal fun buildGptDeviceRecoveryPrompt(
         if (installedAppContext.isNotBlank()) append(installedAppContext).append("\n\n")
         append(APP_ONLY_TASK_UNDERSTANDING_GUIDANCE).append("\n\n")
         append(APP_ONLY_INPUT_FOCUS_GUIDANCE).append("\n\n")
-        append("Diagnose what failed and choose one next step. For any task that needs a different app, choose an exact unambiguous label from the installed-app inventory, whether the app is explicitly named or implied by the request. Use open_app for that label; do not use Search to discover installed apps. For tap_control, return {\"type\":\"tap_control\",\"control_id\":1} using the integer ID printed at the beginning of exactly one numbered visible-interactive-control row. Never infer IDs from labels; do not tap if the row is missing or ambiguous. For a UI action, return exactly one standalone JSON object (no marker wrappers, code fences or prose), using one supported action type: tap_control, tap_and_type, tap_at, type_text, swipe, go_back, open_app or wait. For a completed task or a safe blocker, return exactly {\"type\":\"report\",\"text\":\"evidence-based result\"}.\n\n")
+        val appOnlyActionTypes = if (allowTapAt) {
+            "tap_control, tap_and_type, tap_at, type_text, swipe, go_back, open_app or wait"
+        } else {
+            "tap_control, tap_and_type, type_text, swipe, go_back, open_app or wait"
+        }
+        append("Diagnose what failed and choose one next step. For any task that needs a different app, choose an exact unambiguous label from the installed-app inventory, whether the app is explicitly named or implied by the request. Use open_app for that label; do not use Search to discover installed apps. For tap_control, return {\"type\":\"tap_control\",\"control_id\":1} using the integer ID printed at the beginning of exactly one numbered visible-interactive-control row. Never infer IDs from labels; do not tap if the row is missing or ambiguous. For a UI action, return exactly one standalone JSON object (no marker wrappers, code fences or prose), using one supported action type: ")
+            .append(appOnlyActionTypes)
+            .append(". For a completed task or a safe blocker, return exactly {\"type\":\"report\",\"text\":\"evidence-based result\"}.\\n\\n")
+        if (allowTapAt) append("tap_at requires a fresh attached Blender screenshot and a clearly identified target inside its 3D viewport; use normalized 0..1000 coordinates relative to that screenshot panel. ")
     } else {
         append("Diagnose what likely failed and choose one next step. If current app identity or visible controls are not trustworthy, do not issue a tap/type/swipe action; choose a bounded wait or report the exact blocker. If evidence supports another step, return exactly one complete ---DEVICE_ACTION--- JSON block with one supported action and ---ENDDEVICE_ACTION---. If the goal is verified complete or cannot safely continue, return one complete ---REPORT--- block and ---ENDREPORT---.\n\n")
     }
@@ -2270,14 +2279,13 @@ Never invent controls, coordinates, app labels or text. ZeroTap validates the fo
                 append("""9. For an explicitly requested Android UI step, return exactly ONE standalone JSON object (not a marker block, Markdown fence or prose). Use exactly one supported shape:
 {"type":"tap_control","control_id":1}
 {"type":"tap_and_type","control_id":6,"text":"ordinary non-sensitive text","submit":true}
-{"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}
 {"type":"type_text","text":"ordinary non-sensitive text"}
 {"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}
 {"type":"go_back"}
 {"type":"open_app","app":"exact installed app label"}
 {"type":"wait","milliseconds":1000}
 For a report or safe blocker, return exactly {"type":"report","text":"evidence-based result"}.
-For tap_control, return {"type":"tap_control","control_id":1} using the integer ID printed at the beginning of exactly one row in the numbered visible-interactive-control list. For tap_and_type, use {"type":"tap_and_type","control_id":6,"text":"cat","submit":true} only when the exact row is click=true and enabled=true and clearly identifies the intended field or its opener. This is one GPT-directed operation: ZeroTap taps the verified control after the handoff, then independently checks the live focused editable target before typing. Set submit=true only when the original task asks to search, calculate/execute or submit that value; the optional IME Enter action is also focus- and safety-checked. Never infer the ID from a label or list order after the observation; do not tap if the row is missing or ambiguous. When an installed-app inventory is supplied, choose only its exact, unambiguous labels for open_app, including for implied app targets. If no inventory is supplied, do not invent an app label; continue in the current app or report the blocker. Never use Search to discover installed apps. Use only numbered control IDs from the current visible-interactive-control list and screenshot-grounded coordinates. tap_at is allowed only for a clearly identified target inside Blender's 3D viewport in a fresh attached Blender screenshot, with normalized 0..1000 coordinates relative to that image panel. Swipe coordinates are Android screen pixels grounded in the current observation. Never invent controls, coordinates, app labels or text. Do not enter passwords, PINs, one-time codes, payment details or secrets. Do not change settings unless explicitly requested. Never buy, pay, subscribe, checkout, order, transfer, donate or perform any financial transaction. ZeroTap validates the foreground app and independent safety gates before each action, then captures a fresh screen and asks GPT again before another action. Do not repeat a successful action.
+For tap_control, return {"type":"tap_control","control_id":1} using the integer ID printed at the beginning of exactly one row in the numbered visible-interactive-control list. For tap_and_type, use {"type":"tap_and_type","control_id":6,"text":"cat","submit":true} only when the exact row is click=true and enabled=true and clearly identifies the intended field or its opener. This is one GPT-directed operation: ZeroTap taps the verified control after the handoff, then independently checks the live focused editable target before typing. Set submit=true only when the original task asks to search, calculate/execute or submit that value; the optional IME Enter action is also focus- and safety-checked. Never infer the ID from a label or list order after the observation; do not tap if the row is missing or ambiguous. When an installed-app inventory is supplied, choose only its exact, unambiguous labels for open_app, including for implied app targets. If no inventory is supplied, do not invent an app label; continue in the current app or report the blocker. Never use Search to discover installed apps. Use only numbered control IDs from the current visible-interactive-control list. Swipe coordinates are Android screen pixels grounded in the current observation. Never invent controls, coordinates, app labels or text. Do not enter passwords, PINs, one-time codes, payment details or secrets. Do not change settings unless explicitly requested. Never buy, pay, subscribe, checkout, order, transfer, donate or perform any financial transaction. ZeroTap validates the foreground app and independent safety gates before each action, then captures a fresh screen and asks GPT again before another action. Do not repeat a successful action.
 """)
             }
         }
@@ -2362,7 +2370,10 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                         append("\n\n").append(APP_ONLY_INPUT_FOCUS_GUIDANCE)
                     }
                     append("\n\nChoose a tap only from these currently visible controls. The foreground app identity in the screen report is authoritative. Do not invent coordinates or labels.\n\n")
-                    append(buildBlenderScreenshotTapGuidance(gptGodotScreenshotGrounding))
+                    if (gptGodotScreenshotGrounding != null) {
+                        append("""Additional supported action for this turn: {"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}. Use it only for a clearly visible target inside the Blender 3D viewport in this attached fresh screenshot; never use phone-screen pixels or guess.\\n""")
+                        append(buildBlenderScreenshotTapGuidance(gptGodotScreenshotGrounding))
+                    }
                 }
                 status.text = "Sending the live Android app screen to ChatGPT"
                 output.text = "ZeroTap captured the current Android screen and visible controls. ChatGPT is choosing the next safe action from that evidence."
@@ -2503,7 +2514,8 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     latestScreenObservation = recoveryScreen,
                     latestVisibleControls = controls,
                     appOnly = tree == Uri.EMPTY,
-                    installedAppContext = if (tree == Uri.EMPTY) buildInstalledAppLaunchContext() else ""
+                    installedAppContext = if (tree == Uri.EMPTY) buildInstalledAppLaunchContext() else "",
+                    allowTapAt = tree == Uri.EMPTY && gptGodotScreenshotGrounding != null
                 )
                 val recoveryCallback: (String) -> Unit = { recoveryReply ->
                     handleGptGodotReply(

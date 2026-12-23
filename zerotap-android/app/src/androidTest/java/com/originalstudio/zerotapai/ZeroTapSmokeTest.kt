@@ -412,6 +412,34 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun appOnlyRecoveryIncludesTapAtOnlyWhenBlenderScreenshotIsAttached() {
+        val generic = buildGptDeviceRecoveryPrompt(
+            task = "Open Calculator and do 5+5",
+            phase = "post-action verification",
+            recoveryRound = 1,
+            failure = "The result is not visible yet.",
+            previousActionResult = "Calculator opened.",
+            latestScreenObservation = "Foreground: Calculator",
+            latestVisibleControls = "1. Display",
+            appOnly = true
+        )
+        assertFalse(generic.contains("tap_at"))
+
+        val blender = buildGptDeviceRecoveryPrompt(
+            task = "Select a mesh in Blender",
+            phase = "viewport action",
+            recoveryRound = 1,
+            failure = "A viewport target is needed.",
+            previousActionResult = "No action dispatched.",
+            latestScreenObservation = "Foreground: Blender",
+            latestVisibleControls = "3. 3D viewport",
+            appOnly = true,
+            allowTapAt = true
+        )
+        assertTrue(blender.contains("tap_at"))
+    }
+
+    @Test
     fun tapAndTypeCanRequestSubmissionButRequiresAJsonBoolean() {
         assertTrue(
             extractAppOnlyGptResponse(

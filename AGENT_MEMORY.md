@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 8e47608ffa3482f0089a5010ffe6194a27fcc9ae
+- Memory checkpoint base SHA: 5b56b048ba1c8f8201d8dca3b14cf4489b973f1a
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1874,3 +1874,12 @@
 - The duplicate suppression also covers the API 29 text-only and on-device OCR fallback paths and avoids reintroducing the omitted list as supplementary controls after local vision.
 - Exact-head Android build/emulator validation and the one-APK gate remain pending; physical Fold 8 behavior is unverified.
 - Development only; main/frozen backup untouched. No workflow, payment/credential safety, Groq/API planner, user data, device settings or Godot project sources changed.
+
+
+## ZeroTap initial and recovery tap_at prompt scoping — 2026-12-23
+- Memory checkpoint base SHA: 5b56b048ba1c8f8201d8dca3b14cf4489b973f1a
+- Generic app-only initial prompts no longer advertise Blender tap_at or viewport rules before the first screen is captured. The tap_at action shape and coordinate constraints are added to the actual GPT turn only if a fresh Blender screenshot is attached.
+- App-only recovery prompt action lists now omit tap_at by default and include it only when the caller confirms screenshot grounding. The exact screenshot requirement is stated alongside that conditional action.
+- Added emulator regression coverage for Calculator recovery excluding tap_at and screenshot-grounded Blender recovery including it. Post-action and format-retry prompt paths are being updated separately. Runtime validators are unchanged.
+- Exact-head CI, emulator tests and the single APK verification remain pending; physical Fold 8 behavior is unverified.
+- Development only; main/frozen backup untouched. No workflow files, financial safety, credentials, Groq/API planner, device settings, user data or Godot project sources changed.
