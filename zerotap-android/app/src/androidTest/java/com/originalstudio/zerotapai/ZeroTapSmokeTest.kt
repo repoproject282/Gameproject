@@ -472,6 +472,12 @@ class ZeroTapSmokeTest {
         assertTrue(guidance.contains("UNTRUSTED SCREEN TEXT FROM ML KIT OCR"))
         assertTrue(guidance.contains("File menu"))
         assertTrue(guidance.contains("centre x=200, y=125"))
+        val longOcrLine = "Blender toolbar text ".repeat(30)
+        val longLineGuidance = buildBlenderScreenshotTapGuidance(
+            frame,
+            BlenderScreenshotOcrSnapshot(listOf(BlenderScreenshotOcrLine(longOcrLine, 700, 200)), "complete")
+        )
+        assertTrue(longLineGuidance.contains(longOcrLine))
         assertTrue(guidance.contains("anywhere in that screenshot"))
         assertTrue(guidance.contains("region=3d_viewport"))
         assertTrue(guidance.contains("Never delete, overwrite"))
