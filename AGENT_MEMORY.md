@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 662b499d1aeea12b1c911b24ef35aa44e0d04509
+- Memory checkpoint base SHA: d1f49fa6b8b3f6123a25ba754ec2ae64fb789bff
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1764,3 +1764,10 @@
 - Updated ChatGPT welcome-OCR cadence tests and asserted the faster but bounded polling/retry intervals.
 - The exact-head Android instrumentation suite must pass, followed by the single installable APK and ARM64 artifact gates. No physical Fold 8 test is implied.
 - Development only; main and frozen backup remain unchanged.
+
+
+## ZeroTap 0.2.9 forward-update package version — 2026-12-23
+- Memory checkpoint base SHA: d1f49fa6b8b3f6123a25ba754ec2ae64fb789bff
+- Bumped the Android app from versionName 0.2.8 / versionCode 10 to versionName 0.2.9 / versionCode 11 so the tested update can install over the user's existing 0.2.8-dev (10) app without uninstalling or clearing app data.
+- Standard and VisionPsy2 flavors retain their existing application IDs and `-dev` suffix. The next exact-head CI must rebuild, rerun emulator tests and verify/upload the single Galaxy Fold 8 APK.
+- Development only; main and the frozen 0.2.8 backup remain unchanged. No workflow files, app data, device settings, purchases, credentials or project assets changed.
