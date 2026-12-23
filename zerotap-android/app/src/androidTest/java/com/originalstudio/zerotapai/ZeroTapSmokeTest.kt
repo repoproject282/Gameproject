@@ -333,6 +333,44 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun explicitAppLaunchUsesLongestWholeInstalledLabelPrefix() {
+        val installed = listOf(
+            InstalledAppLabelCandidate("Google", "com.google.android.googlequicksearchbox"),
+            InstalledAppLabelCandidate("Google Maps", "com.google.android.apps.maps"),
+            InstalledAppLabelCandidate("Calculator", "com.samsung.android.calculator"),
+            InstalledAppLabelCandidate("YouTube", "com.google.android.youtube")
+        )
+
+        assertEquals(
+            "Google Maps",
+            resolveExplicitAppLaunchTarget("Open Google Maps and search for cat", installed)?.label
+        )
+        assertEquals(
+            "Calculator",
+            resolveExplicitAppLaunchTarget("open calculator do 5+5", installed)?.label
+        )
+        assertEquals(
+            "Calculator",
+            resolveExplicitAppLaunchTarget("Open the Calculator app and calculate 5+5", installed)?.label
+        )
+        assertEquals(
+            "YouTube",
+            resolveExplicitAppLaunchTarget("switch to YouTube then play a video", installed)?.label
+        )
+        assertTrue(resolveExplicitAppLaunchTarget("calculate 5+5", installed) == null)
+        assertTrue(resolveExplicitAppLaunchTarget("open calculatorish", installed) == null)
+    }
+
+    @Test
+    fun explicitAppLaunchRejectsAmbiguousDuplicateLabels() {
+        val installed = listOf(
+            InstalledAppLabelCandidate("Calculator", "com.samsung.android.calculator"),
+            InstalledAppLabelCandidate("Calculator", "com.example.calculator")
+        )
+        assertTrue(resolveExplicitAppLaunchTarget("open calculator do 5+5", installed) == null)
+    }
+
+    @Test
     fun installedAppInventoryIsIndependentOfTaskWordingAndFlagsAmbiguousLabels() {
         val inventory = formatInstalledAppLaunchContext(
             listOf(

@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: d4c7a085b9e60d57c03e76dcb0c873e8d58d8ebe
+- Memory checkpoint base SHA: 98bd5e3f66216023c99868d8a3525f123ca7fbce
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1849,3 +1849,11 @@
 - Non-explicit app selection remains GPT-directed and receives the cached launchable-app inventory. Existing per-action foreground, control-ID and safety validation is unchanged.
 - Regression tests for longest-prefix resolution, compound calculation/search requests, duplicate-label ambiguity and near-prefix rejection are planned in the next small commit. Exact-head Android CI and APK verification are still required; this code is not yet validated or installable. Physical Galaxy Z Fold 8 behavior is unverified.
 - Development only. Main and frozen backup untouched; no workflow files, Groq/API task planner, payment protections, credentials, user data, Godot project files or device settings changed.
+
+ 
+## ZeroTap explicit app launch regression tests — 2026-12-23
+- Memory checkpoint base SHA: 98bd5e3f66216023c99868d8a3525f123ca7fbce
+- Added emulator regression coverage for longest-label resolution (Google Maps before Google), compound calculator/search requests, "switch to" phrasing, optional article/app suffixes, duplicate-label ambiguity and near-prefix rejection.
+- The test cases confirm that app resolution is performed only for explicit launch phrases; ordinary commands such as "calculate 5+5" are not intercepted as launch requests.
+- The exact-head ZeroTap Android workflow must pass emulator tests and the single Fold 8 APK verification gate before the cached direct-launch change is considered validated. Physical device behavior remains unverified.
+- Development only; main and frozen backup untouched. No workflow files, safety policy, Groq/API task planner, credentials, purchases, app data, device settings or Godot project files changed.
