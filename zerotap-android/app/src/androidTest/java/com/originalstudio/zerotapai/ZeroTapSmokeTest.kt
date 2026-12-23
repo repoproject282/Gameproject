@@ -3,11 +3,13 @@ package com.originalstudio.zerotapai
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.test.core.app.ActivityScenario
+import android.graphics.Rect
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -433,7 +435,51 @@ class ZeroTapSmokeTest {
     }
 
     @Test
-    fun resumedAppPromptOnlyAdvertisesBlenderViewportTapsWithFreshScreenshotGrounding() {
+    fun blenderScreenshotOcrRunsWithLocalVisionAndProvidesNormalizedLineCentres() {
+        assertTrue(shouldRunBlenderScreenshotOcr(observedBlenderScreen = true, hasLocalVisionModel = true))
+        assertTrue(shouldRunBlenderScreenshotOcr(observedBlenderScreen = true, hasLocalVisionModel = false))
+        assertTrue(shouldRunBlenderScreenshotOcr(observedBlenderScreen = false, hasLocalVisionModel = false))
+        assertFalse(shouldRunBlenderScreenshotOcr(observedBlenderScreen = false, hasLocalVisionModel = true))
+
+        assertEquals(
+            BlenderScreenshotOcrLine("File menu", 200, 125),
+            normaliseBlenderScreenshotOcrLine("  File   menu ", Rect(100, 50, 300, 150), 1000, 800)
+        )
+        assertNull(normaliseBlenderScreenshotOcrLine("No bounds", null, 1000, 800))
+        assertNull(normaliseBlenderScreenshotOcrLine("No image", Rect(1, 1, 3, 3), 0, 800))
+
+        val frame = BlenderScreenshotGrounding(
+            packageName = "org.blender",
+            capturedAtMillis = 1L,
+            imageWidth = 1000,
+            imageHeight = 800,
+            screenWidth = 1000,
+            screenHeight = 800,
+            appLeft = 0,
+            appTop = 0,
+            appRight = 1000,
+            appBottom = 800,
+            windowCapture = false,
+            visualHash = 0L
+        )
+        val guidance = buildBlenderScreenshotTapGuidance(
+            frame,
+            BlenderScreenshotOcrSnapshot(
+                listOf(BlenderScreenshotOcrLine("File menu", 200, 125)),
+                "complete; 1 positioned text line(s)"
+            )
+        )
+        assertTrue(guidance.contains("UNTRUSTED SCREEN TEXT FROM ML KIT OCR"))
+        assertTrue(guidance.contains("File menu"))
+        assertTrue(guidance.contains("centre x=200, y=125"))
+        assertTrue(guidance.contains("anywhere in that screenshot"))
+        assertTrue(guidance.contains("region=3d_viewport"))
+        assertTrue(guidance.contains("Never delete, overwrite"))
+        assertFalse(guidance.contains("only for a clearly visible target inside the 3D viewport"))
+    }
+
+    @Test
+    fun resumedAppPromptOnlyAdvertisesBlenderScreenshotTapsWithFreshScreenshotGrounding() {
         val genericPrompt = buildGptFirstContinuationPrompt(
             task = "Open Calculator",
             step = 2L,
@@ -458,6 +504,7 @@ class ZeroTapSmokeTest {
         )
         assertTrue(blenderPrompt.contains("tap_at"))
         assertTrue(blenderPrompt.contains("fresh attached Blender screenshot"))
+        assertTrue(blenderPrompt.contains("anywhere in that screenshot"))
     }
 
     @Test
@@ -619,6 +666,8 @@ class ZeroTapSmokeTest {
             allowTapAt = true
         )
         assertTrue(blender.contains("tap_at"))
+        assertTrue(blender.contains("anywhere in that screenshot"))
+        assertTrue(blender.contains("fixed protocol token"))
     }
 
     @Test
@@ -647,6 +696,15 @@ class ZeroTapSmokeTest {
             allowTapAt = true
         )
         assertTrue(blender.contains("tap_at"))
+        assertTrue(blender.contains("anywhere in that screenshot"))
+    }
+
+    @Test
+    fun blenderTapAtKeepsExistingJsonFieldValuesForAnyScreenshotTarget() {
+        val parsed = extractAppOnlyGptResponse(
+            """{"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}"""
+        )
+        assertTrue(parsed is AppOnlyGptResponse.DeviceAction)
     }
 
     @Test
