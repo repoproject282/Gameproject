@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: dcedb5309640fde76d8df8fa2fed38f3986beaa6
+- Memory checkpoint base SHA: 4135c922084f9e93204acc5d412fd059830f968e
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1928,3 +1928,13 @@
 - Added prompt-builder regression tests for single-target compaction, normal implicit-app inventory, and Godot context omission.
 - Exact-head build/emulator/one-APK verification remains pending; physical Fold 8 behavior unverified.
 - Development only; main/frozen backup untouched. No workflow files, safety policy, Groq/API planner, secrets, user data, device settings or Godot project sources changed.
+
+
+## ZeroTap Blender integration isolation and build-baseline repair — 2026-12-23
+- Memory checkpoint base SHA: 4135c922084f9e93204acc5d412fd059830f968e
+- Audited the existing Blender feature: its asset plan is validated, data-only JSON; executable Blender Python is produced from the bundled trusted template; the Android builder uses its own activities and selected workspace; screenshot capture/attachment is restricted to a fresh foreground Blender package; the separate Blender asset workflow is path-filtered and grants only contents:read.
+- No Blender-specific Gradle dependency, Android permission, global service, or shared app setting was added. The Blender workspace is separate from the selected Godot project folder. Standalone Blender tasks remain app-only; Godot context is required only when a Blender request explicitly targets Godot/StarterCity or a concrete project file.
+- Hardened the shared GPT continuation and post-action prompts so Blender-only viewport tap_at is not advertised for ordinary app or Godot turns unless a fresh Blender screenshot is attached. Existing runtime tap_at validation and one-action/fresh-observation checks remain authoritative.
+- Added regression tests covering standalone Blender routing versus Godot-bound Blender work, ordinary Calculator prompts, and screenshot-gated continuation tap_at.
+- Repaired the unrelated Kotlin escaped-JSON literal reported by exact-head Android build run 51411515316 at MainActivity.kt:3178. That run failed compilation before emulator smoke tests; the repair must still pass exact-head CI before being called validated.
+- Development branch only. Did not alter main, the frozen backup, protected GitHub workflow files, Gradle dependencies, Android permissions, Godot project content, financial/credential safety, or the GPT-only task-planning contract. Physical Fold 8 validation remains pending.

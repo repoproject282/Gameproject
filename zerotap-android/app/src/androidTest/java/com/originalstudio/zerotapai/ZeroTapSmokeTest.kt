@@ -421,6 +421,43 @@ class ZeroTapSmokeTest {
             assertTrue("Godot-bound asset task must include the selected project context: $request",
                 taskNeedsGodotProjectFolder(request))
         }
+        listOf(
+            "Create an original sci-fi rifle prop in Blender",
+            "Model an original character in Blender",
+            "Export a standalone Blender scene as GLB"
+        ).forEach { request ->
+            assertFalse("Standalone Blender work must stay app-only: $request",
+                taskNeedsGodotProjectFolder(request))
+        }
+        assertFalse(taskNeedsGodotProjectFolder("Open calculator and do 5+5"))
+    }
+
+    @Test
+    fun resumedAppPromptOnlyAdvertisesBlenderViewportTapsWithFreshScreenshotGrounding() {
+        val genericPrompt = buildGptFirstContinuationPrompt(
+            task = "Open Calculator",
+            step = 2L,
+            latestGptGuidance = "Check the calculator screen.",
+            previousActionResult = "Calculator is foreground.",
+            screenObservation = "Foreground app: Calculator.",
+            projectInventory = ""
+        )
+        assertFalse(genericPrompt.contains("tap_at"))
+        assertFalse(genericPrompt.contains("Blender screenshot"))
+        assertTrue(genericPrompt.contains("type_text"))
+        assertTrue(genericPrompt.contains("open_app"))
+
+        val blenderPrompt = buildGptFirstContinuationPrompt(
+            task = "Inspect the Blender viewport",
+            step = 2L,
+            latestGptGuidance = "Inspect the visible model.",
+            previousActionResult = "Blender is foreground.",
+            screenObservation = "Foreground app: Blender.",
+            projectInventory = "",
+            allowTapAt = true
+        )
+        assertTrue(blenderPrompt.contains("tap_at"))
+        assertTrue(blenderPrompt.contains("fresh attached Blender screenshot"))
     }
 
     @Test
