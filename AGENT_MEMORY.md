@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 452a7a5a7094159c8d379b74bc64fc84feda5744
+- Memory checkpoint base SHA: 6446b519eca159744eb5f7cec554845531096855
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1725,3 +1725,11 @@
 - Existing classifier behavior, screenshot-grounded viewport checks, GPT-only planning and purchase/payment safety gates are unchanged.
 - The standalone Blender routing regression tests and exact-head Android CI must pass before this build is considered ready. Physical Galaxy Z Fold 8 execution remains unverified.
 - Development only; main and workflow files untouched.
+
+
+## ZeroTap Godot export task classification — 2026-12-23
+- Memory checkpoint base SHA: 6446b519eca159744eb5f7cec554845531096855
+- Added export to the project-operation intent vocabulary. A Blender model explicitly destined for a Godot/StarterCity project now correctly triggers project-folder selection even when the user phrases the task as an export rather than create/edit.
+- Standalone Blender modelling still remains app-only and does not require the Godot SAF folder. Explicit Godot integration remains project-aware.
+- Existing screenshot-grounded viewport actions, fresh-frame checks, foreground validation, GPT-only planning and independent no-purchase controls remain unchanged.
+- Exact-head CI is required; physical Fold 8 execution remains unverified. Development only; main/workflows untouched.
