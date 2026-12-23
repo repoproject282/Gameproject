@@ -2002,7 +2002,7 @@ class MainActivity : Activity() {
                     mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
                     return
                 }
-                val risky = Regex("save|delete|remove|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
+                val risky = Regex("save|save as|export|delete|remove|replace|trash|discard|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
                 // Capture a fresh screen immediately before every dispatch. The app
                 // must still be the same package that the planner actually observed.
                 // Re-check after the confirmation dialog too, since the user may
@@ -3991,7 +3991,7 @@ internal fun isBlenderDestructiveScreenshotTarget(
     // Without a successful OCR pass, a coordinate tap cannot prove it avoids destructive controls.
     val verifiedOcr = ocrSnapshot ?: return true
     if (!verifiedOcr.status.startsWith("complete", ignoreCase = true)) return true
-    val destructiveControl = Regex("""\b(delete|remove|overwrite|replace|trash|discard)\b""", RegexOption.IGNORE_CASE)
+    val destructiveControl = Regex("""\b(save|export|delete|remove|overwrite|replace|trash|discard)\b""", RegexOption.IGNORE_CASE)
     return verifiedOcr.lines.any { line ->
         destructiveControl.containsMatchIn(line.text) &&
             kotlin.math.abs(line.centerX - normalizedX.toInt()) <= 80 &&
