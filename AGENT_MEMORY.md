@@ -1771,3 +1771,11 @@
 - Bumped the Android app from versionName 0.2.8 / versionCode 10 to versionName 0.2.9 / versionCode 11 so the tested update can install over the user's existing 0.2.8-dev (10) app without uninstalling or clearing app data.
 - Standard and VisionPsy2 flavors retain their existing application IDs and `-dev` suffix. The next exact-head CI must rebuild, rerun emulator tests and verify/upload the single Galaxy Fold 8 APK.
 - Development only; main and the frozen 0.2.8 backup remain unchanged. No workflow files, app data, device settings, purchases, credentials or project assets changed.
+
+
+## ZeroTap canonical visible-control snapshot formatting — 2026-12-23
+- Memory checkpoint base SHA: 3164ff37ea9fe7b83f74de5f851d49b70503af41
+- Fixed a deterministic control-ID mismatch: the screen description included each row's `focused=true/false` value, but the live tap resolver omitted it before exact snapshot comparison. Both paths now use one canonical visible-control row formatter with identical field order and focus state.
+- Added instrumentation tests for an ordinary clickable Google search control row and a focused editable field row.
+- Control IDs still fail closed if the live snapshot differs; foreground package verification and independent purchase/payment/credential protections remain unchanged.
+- Development only; main and the frozen 0.2.8 backup untouched. No workflows, Groq routing, app data, device settings, credentials or Godot project files changed.

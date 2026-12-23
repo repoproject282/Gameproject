@@ -64,6 +64,22 @@ internal fun selectForegroundApplicationPackage(
     activeApplicationPackage?.takeIf { it.isNotBlank() }
         ?: fallbackApplicationPackage?.takeIf { it.isNotBlank() }
 
+internal fun formatVisibleControlSnapshotRow(
+    index: Int,
+    label: String,
+    left: Int,
+    top: Int,
+    right: Int,
+    bottom: Int,
+    clickable: Boolean,
+    scrollable: Boolean,
+    editable: Boolean,
+    focused: Boolean,
+    enabled: Boolean
+): String =
+    "$index. $label bounds=$left,$top,$right,$bottom " +
+        "click=$clickable scroll=$scrollable edit=$editable focused=$focused enabled=$enabled"
+
 internal const val SCREEN_CAPTURE_BLOCK_PAYMENT = -2
 internal const val SCREEN_CAPTURE_BLOCK_UNVERIFIED = -4
 internal const val CHATGPT_COLLAPSED_PROMPT_TIMEOUT_MS = 15000L
@@ -4068,10 +4084,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             .filterNotNull().firstOrNull { it.isNotBlank() } ?: "unlabelled control"
                     }
                     controls.add(
-                        "${controls.size + 1}. ${safeOverlayText(label, 64)} " +
-                            "bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom} " +
-                            "click=${node.isClickable} scroll=${node.isScrollable} " +
-                            "edit=${node.isEditable} focused=${node.isFocused} enabled=${node.isEnabled}"
+                        formatVisibleControlSnapshotRow(
+                            controls.size + 1,
+                            safeOverlayText(label, 64),
+                            bounds.left, bounds.top, bounds.right, bounds.bottom,
+                            node.isClickable, node.isScrollable, node.isEditable,
+                            node.isFocused, node.isEnabled
+                        )
                     )
                 }
             }
@@ -4153,10 +4172,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                                 .filterNotNull().firstOrNull { it.isNotBlank() } ?: "unlabelled control"
                         }
                         controlLines.add(
-                            "${controlLines.size + 1}. ${safeOverlayText(label, 64)} " +
-                                "bounds=${bounds.left},${bounds.top},${bounds.right},${bounds.bottom} " +
-                                "click=${node.isClickable} scroll=${node.isScrollable} " +
-                                "edit=${node.isEditable} enabled=${node.isEnabled}"
+                            formatVisibleControlSnapshotRow(
+                                controlLines.size + 1,
+                                safeOverlayText(label, 64),
+                                bounds.left, bounds.top, bounds.right, bounds.bottom,
+                                node.isClickable, node.isScrollable, node.isEditable,
+                                node.isFocused, node.isEnabled
+                            )
                         )
                         if (controlLines.size == controlId) {
                             selectedLabel = label
