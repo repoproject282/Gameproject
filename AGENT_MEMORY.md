@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 2ae0ef112a8fd3e09700b1cbc69f0b30215d54f9
+- Memory checkpoint base SHA: 53aab932bc09ff1b7d4e72bb51f0a67fae30537b
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1830,3 +1830,12 @@
 - Extended the atomic `tap_and_type` contract with optional strict boolean `submit`. GPT should set it true only when the original user request explicitly asks to search, calculate/execute or submit the entered value; ordinary form filling remains unsubmitted.
 - When requested, ZeroTap re-acquires the same active app's focused field after typing, checks app identity, safety/payment screen, editable/enabled/visible/focused state, bounds and sensitive-field rules again, and dispatches Android `ACTION_IME_ENTER` only when exposed by the focused field. Android documents this accessibility action as available from API 30; older devices safely report it unavailable.
 - The prior atomic focus-safe text-entry work remains in the same release line. No Groq planner, API planner, user setting changes, checkout/payment activity, credential entry, Godot project sources or CI workflow files were changed.
+
+
+## ZeroTap universal natural-language app-task pipeline — 2026-12-23
+- Memory checkpoint base SHA: 53aab932bc09ff1b7d4e72bb51f0a67fae30537b
+- Replaced the GPT-first app-only workflow's request-prefix/verb parser as its app-discovery gate with a task-agnostic inventory of the device's launchable Android app labels. The complete original user request is sent to GPT alongside exact available app labels for every app-only task, including implicit app targets and follow-on actions.
+- Duplicate visible app labels are marked ambiguous in the inventory; the existing exact-label app launcher remains the authority for resolving and launching the app. Parser-derived report/completion blockers were removed from the GPT-first path so flexible natural-language wording cannot prevent a valid GPT-directed task from completing.
+- The same inventory and universal GPT-only task-understanding guidance are included in recovery and app-only format-retry prompts. ZeroTap still executes one GPT-directed action at a time, validates app/control identity and safety independently, and requires fresh screen evidence before GPT plans the next action.
+- Added emulator regression coverage for task-independent app inventory, duplicate-label ambiguity, whole-request GPT planning guidance and inventory retention during format retries. Exact-head CI/build validation is pending for this commit.
+- Development branch only; main and frozen backup remain untouched. No workflow files, Groq/API planner, user settings, payment/credential handling, Godot project sources or device data changed.

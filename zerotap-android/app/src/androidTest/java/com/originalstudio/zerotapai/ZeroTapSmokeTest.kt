@@ -333,6 +333,47 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun installedAppInventoryIsIndependentOfTaskWordingAndFlagsAmbiguousLabels() {
+        val inventory = formatInstalledAppLaunchContext(
+            listOf(
+                InstalledAppLabelCandidate("YouTube", "com.google.android.youtube"),
+                InstalledAppLabelCandidate(" Calculator ", "com.samsung.android.calculator"),
+                InstalledAppLabelCandidate("Calculator", "com.example.calculator")
+            )
+        )
+        assertTrue(inventory.contains("INSTALLED LAUNCHABLE APP INVENTORY"))
+        assertTrue(inventory.contains("Calculator"))
+        assertTrue(inventory.contains("YouTube"))
+        assertTrue(inventory.contains("ambiguous label: 2"))
+        assertTrue(inventory.indexOf("Calculator") < inventory.indexOf("YouTube"))
+        assertFalse(inventory.contains("com.samsung.android.calculator"))
+        assertTrue(formatInstalledAppLaunchContext(emptyList()).contains("No launchable app labels"))
+    }
+
+    @Test
+    fun universalTaskGuidanceAndFormatRetryRetainGptPlanningContext() {
+        assertTrue(APP_ONLY_TASK_UNDERSTANDING_GUIDANCE.contains("complete original user request"))
+        assertTrue(APP_ONLY_TASK_UNDERSTANDING_GUIDANCE.contains("fixed command grammar"))
+        assertTrue(APP_ONLY_TASK_UNDERSTANDING_GUIDANCE.contains("only task planner"))
+
+        val inventory = formatInstalledAppLaunchContext(
+            listOf(InstalledAppLabelCandidate("Calculator", "com.samsung.android.calculator"))
+        )
+        val retry = buildAppOnlyProtocolRetryPrompt(
+            originalRequest = "open calculator do 5+5",
+            retryNumber = 1,
+            phase = "action format retry",
+            previousActionResult = "No action was dispatched.",
+            screenObservation = "App: Home",
+            visibleControls = "No controls",
+            installedAppContext = inventory
+        )
+        assertTrue(retry.contains(inventory))
+        assertTrue(retry.contains(APP_ONLY_TASK_UNDERSTANDING_GUIDANCE))
+        assertTrue(retry.contains("open calculator do 5+5"))
+    }
+
+    @Test
     fun tapAndTypeCanRequestSubmissionButRequiresAJsonBoolean() {
         assertTrue(
             extractAppOnlyGptResponse(
