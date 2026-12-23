@@ -2002,7 +2002,7 @@ class MainActivity : Activity() {
                     mainHandler.postDelayed({ advanceAutonomousTask() }, 700)
                     return
                 }
-                val risky = Regex("save|save as|export|delete|remove|replace|trash|discard|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
+                val risky = Regex("save|delete|remove|install|uninstall|factory reset|overwrite", RegexOption.IGNORE_CASE).containsMatchIn(label)
                 // Capture a fresh screen immediately before every dispatch. The app
                 // must still be the same package that the planner actually observed.
                 // Re-check after the confirmation dialog too, since the user may
