@@ -825,9 +825,9 @@ extends Node
             Share
         """.trimIndent()
         assertEquals(AppOnlyGptResponse.Report(report), extractAppOnlyGptResponse(captured))
-        assertNull(extractAppOnlyGptResponse("---REPORT---\\n$report"))
-        assertNull(extractAppOnlyGptResponse("---REPORT---\\n$report\\n---ENDREPORT---\\nUnrelated text"))
-        assertNull(extractAppOnlyGptResponse("---REPORT---\\n$report\\n---ENDREPORT---\\n---REPORT---\\nAgain\\n---ENDREPORT---"))
+        assertNull(extractAppOnlyGptResponse("---REPORT---\n$report"))
+        assertNull(extractAppOnlyGptResponse("---REPORT---\n$report\n---ENDREPORT---\nUnrelated text"))
+        assertNull(extractAppOnlyGptResponse("---REPORT---\n$report\n---ENDREPORT---\n---REPORT---\nAgain\n---ENDREPORT---"))
     }
 
     @Test
