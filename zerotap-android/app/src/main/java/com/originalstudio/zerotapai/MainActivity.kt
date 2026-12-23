@@ -2300,7 +2300,7 @@ class MainActivity : Activity() {
 Supported action types (choose only one per response):
 - tap_control: numbered control_id from exactly one row in the current visible interactive-control list.
 - tap_and_type: {"type":"tap_and_type","control_id":6,"text":"ordinary non-sensitive text","submit":true}; use an exact click=true, enabled=true row such as a search-box opener. ZeroTap taps it, rechecks live focus and text-entry safeguards, and invokes IME Enter/Search only when submit=true was explicitly requested.
-- tap_at: only for a clearly identified target INSIDE Blender's 3D viewport in an attached fresh Blender screenshot; JSON {"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}. x/y are normalized 0..1000 relative to the Blender screenshot panel only (RIGHT panel when a reference comparison is attached). Never use phone-screen pixels, guessed locations, menus, toolbars, dialogs, file pickers, purchase/payment controls or ambiguous targets. Do not use tap_at unless the actual screenshot pixels are visible to you.
+- tap_at: only for a clearly visible, unambiguous target ANYWHERE in the full attached fresh Blender screenshot, including menus, menu entries, tabs, buttons, toolbars, fields, popups, dialogs, panels and the 3D viewport; JSON {"type":"tap_at","x":520,"y":470,"coordinate_space":"blender_screen_normalized_0_1000","region":"3d_viewport"}. Keep both JSON field values unchanged: coordinate_space=blender_screen_normalized_0_1000 and region=3d_viewport (a fixed protocol token, not a viewport-only restriction). x/y are normalized 0..1000 relative to the full Blender screenshot panel. Never use phone-screen pixels or guess coordinates. Never delete, overwrite, rename or replace user files or confirm destructive delete/overwrite prompts. Never tap purchase/payment controls or an ambiguous target. Do not use tap_at unless the actual screenshot pixels are visible to you.
 - type_text: {"type":"type_text","text":"non-sensitive text"}; use only for ordinary visible focused fields. Never enter passwords, passcodes, PINs, one-time codes, verification codes, recovery phrases, payment details or secrets.
 - swipe: {"type":"swipe","start_x":120,"start_y":700,"end_x":120,"end_y":300,"duration_ms":350}; coordinates must be grounded in the current screenshot/control bounds and in Android screen pixels.
 - go_back: {"type":"go_back"}; one Back action only.
@@ -2910,7 +2910,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                 ) {
                     returnRecoverableFailureToGpt(
                         tree, "$phase (tap_at not grounded)",
-                        "ZeroTap rejected tap_at because it was not grounded in a fresh attached Blender screenshot of the 3D viewport. No tap was attempted. Replan using exact visible semantic controls unless a new screenshot-grounded viewport target is available."
+                        "ZeroTap rejected tap_at because it was not grounded in a fresh attached Blender screenshot. No tap was attempted. Replan using exact visible semantic controls unless a clearly visible screenshot-wide target is available."
                     )
                     return
                 }
@@ -3023,7 +3023,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     ) {
                         returnRecoverableFailureToGpt(
                             tree, "$phase (stale Blender screenshot)",
-                            "ZeroTap refused the coordinate tap because the Blender screen no longer matches the screenshot GPT reviewed, the frame is stale, or the viewport geometry changed. No tap was attempted.",
+                            "ZeroTap refused the coordinate tap because the Blender screen no longer matches the screenshot GPT reviewed, the frame is stale, or the screenshot/app-window geometry changed. No tap was attempted.",
                             screenObservation = currentScreen,
                             visibleControls = service.describeInteractiveControls()
                         )
@@ -3039,10 +3039,10 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                         )
                         return@captureCurrentScreenDescription
                     }
-                    status.text = "Tapping Blender 3D viewport • screenshot grounded"
+                    status.text = "Tapping Blender screen target • screenshot grounded"
                     actionAccepted = service.tapAt(target.x.toFloat(), target.y.toFloat(), activePackage)
                     actionSummary = if (actionAccepted) {
-                        "Android accepted one screenshot-grounded Blender viewport tap at normalized image coordinates ($imageX, $imageY), mapped to the current app window. Fresh-frame similarity was checked first; the resulting screen still needs verification."
+                        "Android accepted one screenshot-grounded Blender screen tap at normalized image coordinates ($imageX, $imageY), mapped to the current app window. Fresh-frame similarity was checked first; the resulting screen still needs verification."
                     } else {
                         "ZeroTap's guarded coordinate tap was rejected by the active-window, Stop or purchase/payment safety gate."
                     }
