@@ -2349,9 +2349,9 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                 val observedPrompt = buildString {
                     append(prompt)
                     if (prelaunchedApp != null) {
-                        append("\n\nDIRECT APP LAUNCH ALREADY VERIFIED: ZeroTap opened ")
+                        append("\n\nDIRECT APP LAUNCH ALREADY VERIFIED: ZeroTap resolved the explicit app target and confirmed ")
                             .append(prelaunchedApp.label)
-                            .append(" before this GPT decision and confirmed it is still foreground after the fresh screen capture. Treat the explicit open/launch/switch portion as complete; do not open the same app again. Continue with the remaining steps in the original request.\n")
+                            .append(" is still the foreground app after the fresh screen capture. Treat the explicit open/launch/switch portion as complete; do not open the same app again. Continue with the remaining steps in the original request.\n")
                     }
                     append("\n\nFRESH ANDROID SCREEN OBSERVATION (captured before ChatGPT was opened):\n")
                     append(screen.take(10000))
@@ -2378,6 +2378,8 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                 else -> 300L
             }
         )
+    }
+
     private fun buildSelectedGodotProjectInventory(tree: Uri): String {
         val root = projectRootDocumentUri() ?: return "PROJECT INVENTORY ERROR: selected folder is unavailable."
         return try {

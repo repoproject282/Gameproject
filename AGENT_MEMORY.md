@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 98bd5e3f66216023c99868d8a3525f123ca7fbce
+- Memory checkpoint base SHA: 4ab8f7079ee45faa3b42c605900403f067cb9a34
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1857,3 +1857,11 @@
 - The test cases confirm that app resolution is performed only for explicit launch phrases; ordinary commands such as "calculate 5+5" are not intercepted as launch requests.
 - The exact-head ZeroTap Android workflow must pass emulator tests and the single Fold 8 APK verification gate before the cached direct-launch change is considered validated. Physical device behavior remains unverified.
 - Development only; main and frozen backup untouched. No workflow files, safety policy, Groq/API task planner, credentials, purchases, app data, device settings or Godot project files changed.
+
+
+## ZeroTap explicit launch fast-path compile and wording correction — 2026-12-23
+- Memory checkpoint base SHA: 4ab8f7079ee45faa3b42c605900403f067cb9a34
+- Closed the initial task-start function after replacing its original screen-capture block with the explicit-launch verification callback. This keeps the new local capture routine scoped correctly and restores valid Kotlin function structure.
+- Corrected the prompt wording so it does not claim the app was opened when the explicit target was already in the foreground; it now states only that the target remained foreground through the fresh capture.
+- The exact-head Android workflow must still complete compilation, emulator tests and one-APK verification. No installable result or physical-device success is claimed.
+- Development only; main/frozen backup untouched. No workflow, safety-policy, purchase, credentials, Groq/API planner, user settings, app data or Godot sources changed.
