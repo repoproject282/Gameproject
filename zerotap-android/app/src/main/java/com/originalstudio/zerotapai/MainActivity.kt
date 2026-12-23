@@ -97,6 +97,10 @@ internal fun extractRequestedAppLabel(rawTask: String): String? {
         .replace(Regex("""(?i)\s+(?:app|application)$"""), "")
         .replace(Regex("""(?i)^the(?:\s+|$)"""), "")
         .trim()
+    // A generic "app" target is not an installed application name.
+    if (requested.equals("app", ignoreCase = true) ||
+        requested.equals("application", ignoreCase = true)
+    ) return null
     return requested.takeIf { it.isNotBlank() && it.length <= 80 && !it.contains('\n') }
 }
 

@@ -1696,3 +1696,12 @@
 - Replaced the two remaining label-oriented prompt instructions with the numbered control-ID contract. Older non-GPT legacy action code remains label-compatible; the GPT-first device action path prefers IDs and validates them against the full fresh snapshot.
 - No execution code or safety behavior changed. Exact-head Android instrumentation and APK validation remain pending.
 - Development only; main untouched. No workflow files, API keys, Groq routing, payment safeguards, device data, credentials or Godot project files changed.
+
+
+## ZeroTap generic app-target and control-ID retry test repair — 2026-12-23
+- Memory checkpoint base SHA: 00e8a65a475eaa6b43e4c14cb9059419ad042d1d
+- The exact-head ZeroTap APK build compiled, but its emulator suite reported 2 failures out of 167 tests. The launch parser returned the literal generic target "app" for "Open app"; the other failure was an outdated test assertion that still expected label-oriented retry wording after the prompt had moved to numbered control_id instructions.
+- Updated extractRequestedAppLabel to reject generic "app" and "application" targets after normalizing optional device suffixes. Added regression cases for "Open application" and "Open app on my phone" while retaining valid named-app parsing.
+- Updated the retry-prompt instrumentation assertion to require the current contract: choose control_id from exactly one visible interactive-control row. No prompt behavior or action dispatch was weakened.
+- The next exact-head CI run must pass all Android instrumentation tests, single APK verification and artifact upload before an installable ZeroTap APK is considered available. Physical Galaxy Z Fold 8 execution remains unverified.
+- Development only. Main untouched; no workflow files, Groq routing, API keys, purchases, payment actions, app data, device settings, credentials or Godot project files changed.

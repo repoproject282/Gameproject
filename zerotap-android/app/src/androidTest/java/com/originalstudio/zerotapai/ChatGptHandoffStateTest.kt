@@ -134,6 +134,8 @@ extends Node
         assertNull(extractRequestedAppLabel("Read screen"))
         assertNull(extractRequestedAppLabel("Open the app"))
         assertNull(extractRequestedAppLabel("Open app"))
+        assertNull(extractRequestedAppLabel("Open application"))
+        assertNull(extractRequestedAppLabel("Open app on my phone"))
     }
 
     @Test
@@ -684,7 +686,7 @@ extends Node
         assertTrue(prompt.contains("""{"type":"wait","milliseconds":1000}"""))
         assertTrue(prompt.contains("""{"type":"report","text":"only what the fresh observation proves"}"""))
         assertTrue(prompt.contains("one standalone JSON object"))
-        assertTrue(prompt.contains("one numbered visible interactive control"))
+        assertTrue(prompt.contains("numbered control_id from exactly one visible interactive-control row above"))
         assertFalse(prompt.contains("---DEVICE_ACTION---"))
         assertFalse(prompt.contains("---ENDDEVICE_ACTION---"))
         assertFalse(prompt.contains("---REPORT---"))
