@@ -1787,3 +1787,10 @@
 - Added an instrumentation regression test proving the new ZeroTap security guidance does not classify an ordinary active ChatGPT message screen as a transaction screen. Existing tests that block genuine checkout, payment-entry, card and banking screens are unchanged.
 - No transaction regexes, restricted action labels, package checks, or safety exceptions were weakened.
 - Development only; main and frozen backup untouched. No workflow files, Groq routing, app data, credentials, device settings or Godot project files changed.
+
+
+## ZeroTap 0.2.10 forward-update package version — 2026-12-23
+- Memory checkpoint base SHA: 11342c67a4a82052f196d6b7c2a9353fecfbbc03
+- Bumped the Android app from versionName 0.2.9 / versionCode 11 to versionName 0.2.10 / versionCode 12 so the corrected build can update the installed 0.2.9-dev (11) package without uninstalling or clearing app data.
+- Standard and VisionPsy2 flavors retain their existing application IDs and `-dev` suffix. Exact-head CI and APK verification must pass before this is treated as installable.
+- Development only; main and the frozen 0.2.8 backup remain unchanged. No workflow files, app data, device settings, purchase/payment safeguards, credentials or Godot project files changed.
