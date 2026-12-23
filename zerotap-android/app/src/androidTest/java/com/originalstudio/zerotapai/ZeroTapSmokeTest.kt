@@ -483,6 +483,10 @@ class ZeroTapSmokeTest {
             "complete; 1 positioned text line(s)"
         )
         assertTrue(isBlenderDestructiveScreenshotTarget(530.0, 470.0, destructiveSnapshot))
+        assertTrue(isBlenderDestructiveScreenshotTarget(
+            530.0, 470.0,
+            BlenderScreenshotOcrSnapshot(listOf(BlenderScreenshotOcrLine("Save", 520, 500)), "complete")
+        ))
         assertTrue(isBlenderDestructiveScreenshotTarget(530.0, 470.0, null))
         assertTrue(isBlenderDestructiveScreenshotTarget(
             530.0, 470.0, BlenderScreenshotOcrSnapshot(emptyList(), "failed: recognizer unavailable")
