@@ -102,12 +102,10 @@ internal fun resolveExplicitAppLaunchTarget(
     rawTask: String,
     installedApps: Collection<InstalledAppLabelCandidate>
 ): InstalledAppLabelCandidate? {
-    val command = Regex("""(?i)^(?:please\s+)?(?:open|launch|switch\s+to)\s+(.+)$""")
-        .matchEntire(rawTask.trim()) ?: return null
-    val requested = command.groupValues[1]
-        .replace(Regex("\\s+"), " ")
-        .trim()
-        .replace(Regex("""(?i)^the\s+"""), "")
+    val requested = extractRequestedAppLabel(rawTask)
+        ?.replace(Regex("\\s+"), " ")
+        ?.trim()
+        ?: return null
     if (requested.isBlank()) return null
 
     val matches = installedApps
@@ -129,15 +127,14 @@ internal fun resolveExplicitAppLaunchTarget(
 /** Parse natural-language app launch requests without treating the phone suffix as part of the app name. */
 internal fun extractRequestedAppLabel(rawTask: String): String? {
     val text = rawTask.trim().replace(Regex("""[.!?]+$"""), "").trim()
-    var requested = when {
-        text.startsWith("open ", ignoreCase = true) -> text.substring("open ".length)
-        text.startsWith("switch to ", ignoreCase = true) -> text.substring("switch to ".length)
-        else -> return null
-    }.trim()
+    val command = Regex("""(?i)^(?:please\\s+)?(?:open|launch|switch\\s+to)\\s+(.+)$""")
+        .matchEntire(text) ?: return null
+    var requested = command.groupValues[1].trim()
     // Keep the installed-app lookup limited to the launch clause, not a later UI task.
-    // Example: "Open Google and search for cat" must resolve the app as "Google".
+    // This applies to navigation actions and to content-creation/editing instructions.
+    // Examples: "Open Google and search for cat" and "Open Blender make a red cube".
     val continuation = Regex(
-        """(?i)(?:\s+(?:and\s+then|and|then)\s+|[,;]\s*|\s+)(?=(?:search|look\s+up|find|navigate|scroll|tap|click|type|enter|swipe|go|play|watch|open|switch|launch|do|calculate|compute|solve|work\s+out)\b)"""
+        """(?i)(?:\\s+(?:and\\s+then|and|then)\\s+|[,;]\\s*|\\s+)(?=(?:search|look\\s+up|find|navigate|scroll|tap|click|type|enter|swipe|go|play|watch|open|switch|launch|do|make|create|build|model|design|draw|generate|render|sculpt|add|paint|colour|color|set|change|assign|apply|edit|calculate|compute|solve|work\\s+out)\\b)"""
     ).find(requested)
     if (continuation != null) {
         requested = requested.substring(0, continuation.range.first).trim()

@@ -1938,3 +1938,10 @@
 - Added regression tests covering standalone Blender routing versus Godot-bound Blender work, ordinary Calculator prompts, and screenshot-gated continuation tap_at.
 - Repaired the unrelated Kotlin escaped-JSON literal reported by exact-head Android build run 51411515316 at MainActivity.kt:3178. That run failed compilation before emulator smoke tests; the repair must still pass exact-head CI before being called validated.
 - Development branch only. Did not alter main, the frozen backup, protected GitHub workflow files, Gradle dependencies, Android permissions, Godot project content, financial/credential safety, or the GPT-only task-planning contract. Physical Fold 8 validation remains pending.
+
+## ZeroTap natural-language app target parsing — 2026-12-23
+- Memory checkpoint base SHA: cc93485fb7f4e892d47f4856ca2ce276e382f6cd
+- Unified explicit launch-target resolution with the shared natural-language app-label extractor. The extractor now accepts polite open/launch/switch phrasing and stops the app name before follow-on task verbs such as make, create, build, model, paint, colour/color, set, change and edit.
+- Added regression coverage for "Open blender make 3d cube colour red" and "Please launch Blender and create a 3D cube, then colour it red". Existing Calculator ("open calculator do 5+5"), Google search and YouTube follow-on parsing tests remain in place.
+- App launch still requires a unique, exact launchable label from Android PackageManager. This parser change does not guess or install apps and does not bypass foreground verification or action safety gates.
+- Development branch only. Main and frozen backup remain untouched; no Blender integration dependencies, Android permissions, Godot project files, workflows, financial/credential safety or GPT-only planning rules changed. Exact-head CI and the single-APK workflow are pending.

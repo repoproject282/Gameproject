@@ -469,6 +469,24 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun blenderLaunchTargetStopsBeforeNaturalLanguageModelingInstructions() {
+        val installed = listOf(
+            InstalledAppLabelCandidate("Blender", "org.blender.Blender")
+        )
+        val request = "Open blender make 3d cube colour red"
+
+        assertEquals("blender", extractRequestedAppLabel(request))
+        assertEquals("Blender", resolveExplicitAppLaunchTarget(request, installed)?.label)
+        assertEquals(
+            "Blender",
+            resolveExplicitAppLaunchTarget(
+                "Please launch Blender and create a 3D cube, then colour it red",
+                installed
+            )?.label
+        )
+    }
+
+    @Test
     fun explicitAppLaunchUsesLongestWholeInstalledLabelPrefix() {
         val installed = listOf(
             InstalledAppLabelCandidate("Google", "com.google.android.googlequicksearchbox"),
