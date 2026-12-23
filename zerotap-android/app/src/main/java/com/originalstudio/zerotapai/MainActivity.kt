@@ -3988,7 +3988,7 @@ internal fun isBlenderDestructiveScreenshotTarget(
     if (!normalizedX.isFinite() || !normalizedY.isFinite() ||
         normalizedX !in 0.0..1000.0 || normalizedY !in 0.0..1000.0
     ) return true
-    val destructiveControl = Regex("""\\b(delete|remove|overwrite|replace|trash|discard)\\b""", RegexOption.IGNORE_CASE)
+    val destructiveControl = Regex("""\b(delete|remove|overwrite|replace|trash|discard)\b""", RegexOption.IGNORE_CASE)
     return ocrSnapshot?.lines.orEmpty().any { line ->
         destructiveControl.containsMatchIn(line.text) &&
             kotlin.math.abs(line.centerX - normalizedX.toInt()) <= 80 &&
