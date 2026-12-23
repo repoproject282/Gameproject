@@ -131,6 +131,9 @@ extends Node
         assertEquals("calculator", extractRequestedAppLabel("Open calculator"))
         assertEquals("Calculator", extractRequestedAppLabel("Open the Calculator app on my phone."))
         assertEquals("Calculator", extractRequestedAppLabel("Switch to the Calculator application on this phone"))
+        assertEquals("Google", extractRequestedAppLabel("Open Google and search for cat"))
+        assertEquals("TikTok", extractRequestedAppLabel("Open TikTok and scroll through the feed 5 times"))
+        assertEquals("Calendar", extractRequestedAppLabel("Open Calendar and navigate to February 2027"))
         assertNull(extractRequestedAppLabel("Read screen"))
         assertNull(extractRequestedAppLabel("Open the app"))
         assertNull(extractRequestedAppLabel("Open app"))
@@ -459,13 +462,18 @@ extends Node
     }
 
     @Test
-    fun chatGptWelcomeOcrIsLimitedToThreeSpacedChecks() {
+    fun chatGptWelcomeOcrUsesThreeEarlierBoundedChecks() {
         assertTrue(shouldCaptureChatGptWelcomeOcr(0))
-        assertTrue(shouldCaptureChatGptWelcomeOcr(10))
-        assertTrue(shouldCaptureChatGptWelcomeOcr(20))
+        assertTrue(shouldCaptureChatGptWelcomeOcr(6))
+        assertTrue(shouldCaptureChatGptWelcomeOcr(12))
         assertFalse(shouldCaptureChatGptWelcomeOcr(1))
-        assertFalse(shouldCaptureChatGptWelcomeOcr(9))
-        assertFalse(shouldCaptureChatGptWelcomeOcr(29))
+        assertFalse(shouldCaptureChatGptWelcomeOcr(5))
+        assertFalse(shouldCaptureChatGptWelcomeOcr(13))
+        assertEquals(24, CHATGPT_NEW_CHAT_VERIFY_MAX_ATTEMPTS)
+        assertEquals(350L, CHATGPT_ACCESSIBILITY_EVENT_POLL_DELAY_MS)
+        assertEquals(450L, CHATGPT_NEW_CHAT_VERIFY_RETRY_DELAY_MS)
+        assertEquals(450L, CHATGPT_REPLY_POLL_DELAY_MS)
+        assertEquals(650L, CHATGPT_ROOT_RETRY_DELAY_MS)
     }
 
     @Test
@@ -790,6 +798,29 @@ extends Node
         assertFalse(hasVisibleControlIdInSnapshot(snapshot, 0))
         assertFalse(hasVisibleControlIdInSnapshot("2. Search", 1))
         assertFalse(hasVisibleControlIdInSnapshot(null, 1))
+    }
+
+    @Test
+    fun appOnlyTypingRequiresFreshEnabledEditableFocusedControlRow() {
+        val focused = """
+            1. Search bounds=0,0,100,40 click=true scroll=false edit=true focused=true enabled=true
+        """.trimIndent()
+        val unfocused = """
+            1. Search bounds=0,0,100,40 click=true scroll=false edit=true focused=false enabled=true
+        """.trimIndent()
+        val disabled = """
+            1. Search bounds=0,0,100,40 click=true scroll=false edit=true focused=true enabled=false
+        """.trimIndent()
+        val nonEditable = """
+            1. Search bounds=0,0,100,40 click=true scroll=false edit=false focused=true enabled=true
+        """.trimIndent()
+
+        assertTrue(hasFocusedEditableControlInSnapshot(focused))
+        assertFalse(hasFocusedEditableControlInSnapshot(unfocused))
+        assertFalse(hasFocusedEditableControlInSnapshot(disabled))
+        assertFalse(hasFocusedEditableControlInSnapshot(nonEditable))
+        assertFalse(hasFocusedEditableControlInSnapshot("No controls were exposed."))
+        assertFalse(hasFocusedEditableControlInSnapshot(null))
     }
 
     @Test

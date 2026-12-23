@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 6d98e7aa4d91903051d1c9b0d9856ea0eaf62f26
+- Memory checkpoint base SHA: 662b499d1aeea12b1c911b24ef35aa44e0d04509
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1755,3 +1755,12 @@
 - No blank-chat proof, reply-boundary verification, Stop handling, foreground identity checks, stale-control checks or independent purchase/credential safety checks were removed.
 - Exact-head emulator instrumentation, one-APK verification and ARM64 artifact workflow must pass before installation. Physical Fold 8 behaviour remains unverified.
 - Development only; main and frozen backup untouched. No workflow files, purchases, payment actions, credentials, app data, device settings or Godot project files changed.
+
+
+## ZeroTap compound task, focus and performance regression tests — 2026-12-23
+- Memory checkpoint base SHA: 662b499d1aeea12b1c911b24ef35aa44e0d04509
+- Added instrumentation cases proving compound app/action requests resolve only the launch app name for Google search, TikTok scrolling and Calendar month navigation.
+- Added focused-input snapshot tests: typing is permitted only when a numbered row is editable, enabled and currently focused; unfocused, disabled, non-editable, missing and empty snapshots are rejected.
+- Updated ChatGPT welcome-OCR cadence tests and asserted the faster but bounded polling/retry intervals.
+- The exact-head Android instrumentation suite must pass, followed by the single installable APK and ARM64 artifact gates. No physical Fold 8 test is implied.
+- Development only; main and frozen backup remain unchanged.
