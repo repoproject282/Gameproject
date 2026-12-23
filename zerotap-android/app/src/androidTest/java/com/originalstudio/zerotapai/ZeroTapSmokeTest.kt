@@ -1127,6 +1127,60 @@ class ZeroTapSmokeTest {
     }
 
     @Test
+    fun appOnlyResponseAcceptsAtomicTapAndTypeWithExactControlAndText() {
+        val response = extractAppOnlyGptResponse(
+            """{"type":"tap_and_type","control_id":6,"text":"cat"}"""
+        )
+        assertTrue(response is AppOnlyGptResponse.DeviceAction)
+        assertTrue(isSupportedZeroTapDeviceAction("tap_and_type"))
+        assertTrue(
+            hasClickableEnabledControlInSnapshot(
+                "6. googleapp_facade_search_box bounds=45,477,1203,691 click=true scroll=false edit=false focused=false enabled=true",
+                6
+            )
+        )
+    }
+
+    @Test
+    fun tapAndTypeRejectsMissingDisabledOrNonClickableObservedTargets() {
+        assertFalse(hasClickableEnabledControlInSnapshot("", 6))
+        assertFalse(
+            hasClickableEnabledControlInSnapshot(
+                "6. Search bounds=0,0,100,100 click=false scroll=false edit=false focused=false enabled=true",
+                6
+            )
+        )
+        assertFalse(
+            hasClickableEnabledControlInSnapshot(
+                "6. Search bounds=0,0,100,100 click=true scroll=false edit=false focused=false enabled=false",
+                6
+            )
+        )
+        assertFalse(
+            hasClickableEnabledControlInSnapshot(
+                "5. Search bounds=0,0,100,100 click=true scroll=false edit=false focused=false enabled=true",
+                6
+            )
+        )
+    }
+
+    @Test
+    fun appOnlyParserRejectsExtraOrEmptyTapAndTypePayloadFields() {
+        assertEquals(
+            null,
+            extractAppOnlyGptResponse(
+                """{"type":"tap_and_type","control_id":6,"text":"cat","extra":true}"""
+            )
+        )
+        assertEquals(
+            null,
+            extractAppOnlyGptResponse(
+                """{"type":"tap_and_type","control_id":6,"text":""}"""
+            )
+        )
+    }
+
+    @Test
     fun foregroundRunServiceIsNotConfiguredToStopWhenAppTaskIsRemoved() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val info = context.packageManager.getServiceInfo(

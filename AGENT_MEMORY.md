@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 15207d21a9afb3bc104efdbf315e3d7d2df86a1e
+- Memory checkpoint base SHA: 56d689d255f61e2de763c4c4895d9a7d4e6936f7
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1815,3 +1815,11 @@
 - The Godot CI run for 15207d21a9afb3bc104efdbf315e3d7d2df86a1e identified that the top-level continuity marker still pointed to an older checkpoint; its immediate parent was d1d0dec32a7db065bf837a2d1b01559a658bcdf8.
 - Corrected only the top-level marker to this commit's immediate parent. Historical checkpoint references elsewhere in this file were retained.
 - The ZeroTap Android APK workflow and the separate Android ARM64 APK workflow both passed on 15207d21a9afb3bc104efdbf315e3d7d2df86a1e; the single Fold 8 APK artifact is available from run 51384177305.
+
+
+## ZeroTap Android handoff focus correction — 2026-12-23
+- Physical-device test on 0.2.10-dev (12), Galaxy Z Fold 8 / Android API 37, reached Google successfully and opened its search UI. GPT then selected `type_text("cat")`; after returning from the ChatGPT handoff, Google had dismissed the search-entry surface and Android no longer exposed a focused input. ZeroTap correctly refused typing, so no text was entered.
+- Root cause: an editable/focused control snapshot captured before opening ChatGPT was being treated as proof that focus would remain after the ChatGPT -> target-app switch. The focus was stale across the handoff.
+- Added one atomic GPT-directed `tap_and_type` action. GPT binds it to one clickable, enabled control ID in its exact observed control snapshot. ZeroTap revalidates that exact control and foreground package, taps it after returning to the target app, waits briefly for the app to expose its editor, then reacquires and independently validates the live focused editable field (visibility, enabled state, focus, bounds, sensitive-field checks and screen/payment safeguards) before setting text. It does not use a stale AccessibilityNodeInfo or type into an arbitrary field.
+- Updated app-only and full-device-action prompt contracts to prefer `tap_and_type` for search/input openers when the intended ordinary text is already known; each composite remains one GPT-directed action followed by a fresh observation. Kept standalone `type_text` guarded by its existing live focus and safety checks.
+- Added parser and exact-control-snapshot regression tests. No Groq planner, API planner, settings changes, purchases, credential entry, Godot project files or workflow files were introduced.

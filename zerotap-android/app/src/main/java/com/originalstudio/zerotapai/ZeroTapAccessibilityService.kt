@@ -4226,6 +4226,42 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * Atomic text-entry path for apps whose search/input surface is opened by a
+     * clickable control. The tap is bound to the exact GPT-observed snapshot;
+     * after the tap, focus is reacquired from the live target app window and
+     * passed through the same independent text-entry safety checks as type_text.
+     */
+    fun clickVisibleControlAndTypeText(
+        controlId: Int,
+        expectedPackageName: String,
+        expectedControlsSnapshot: String,
+        value: String,
+        onComplete: (Boolean) -> Unit
+    ) {
+        if (value.isBlank() || value.length > 2000) {
+            postActivity("Tap-and-type blocked: requested text was empty or too long")
+            onComplete(false)
+            return
+        }
+        if (!hasClickableEnabledControlInSnapshot(expectedControlsSnapshot, controlId)) {
+            postActivity("Tap-and-type blocked: target was not a clickable enabled row in GPT's exact snapshot")
+            onComplete(false)
+            return
+        }
+        val clicked = clickVisibleControlById(controlId, expectedPackageName, expectedControlsSnapshot)
+        if (!clicked) {
+            postActivity("Tap-and-type stopped: observed control was not activated")
+            onComplete(false)
+            return
+        }
+        // Allow the app to reveal its editor and deliver its accessibility focus event.
+        mainHandler.postDelayed({
+            val entered = typeIntoFocusedField(value, expectedPackageName)
+            onComplete(entered)
+        }, 250L)
+    }
+
     private fun clickVisibleTextInCurrentApp(label: String): Boolean {
         val expectedPackage = currentForegroundApplicationPackageName() ?: return false
         return clickVisibleText(label, expectedPackage)
