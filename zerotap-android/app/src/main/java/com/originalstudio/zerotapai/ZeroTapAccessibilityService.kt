@@ -3596,8 +3596,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 ReplyCaptureQuality.PARTIAL_REPLY
             actionBlockReject != null && actionBlockReject != ParseRejectCode.NONE ->
                 ReplyCaptureQuality.MALFORMED_REPLY
-            (strippedReply.contains("---READ:") && !strippedReply.contains("---ENDREAD---")) ||
-                (strippedReply.contains("---FILE:") && !strippedReply.contains("---ENDFILE---")) ||
+            (strippedReply.contains("---FILE:") && !strippedReply.contains("---ENDFILE---")) ||
                 (strippedReply.contains("---REPORT---") && !strippedReply.contains("---ENDREPORT---")) ->
                 ReplyCaptureQuality.MALFORMED_REPLY
             else -> ReplyCaptureQuality.VALID_REPLY

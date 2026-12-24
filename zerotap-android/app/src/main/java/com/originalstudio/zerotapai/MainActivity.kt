@@ -2971,6 +2971,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                 if (controlId == null ||
                     !hasClickableEnabledControlInSnapshot(observedControlSnapshot, controlId)
                 ) {
+                    logGptParse(listOf("DEVICE_ACTION"), "tap_and_type", false, ParseRejectCode.UNKNOWN_CONTROL_ID, payload)
                     returnRecoverableFailureToGpt(
                         tree, "$phase (tap-and-type target not verified)",
                         "ZeroTap rejected tap_and_type because the exact numbered-control snapshot does not contain that enabled clickable target. No tap or text entry was attempted. Re-observe and use an exact click=true, enabled=true control_id."
@@ -2997,6 +2998,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                     if (controlId == null ||
                         !hasVisibleControlIdInSnapshot(observedControlSnapshot, controlId)
                     ) {
+                        logGptParse(listOf("DEVICE_ACTION"), "tap_control", false, ParseRejectCode.UNKNOWN_CONTROL_ID, payload)
                         returnRecoverableFailureToGpt(
                             tree, "$phase (invalid or stale control ID)",
                             "ZeroTap rejected the control ID because it was not present in the exact numbered control list supplied to GPT. No tap was attempted. Re-observe and choose an ID from the fresh list."

@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 40a8e310c984de3efa46121255aa20e87a90f7ea
+- Memory checkpoint base SHA: c200ddea6e7aef6495b58c6bae60f0f1b29a9887
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1964,5 +1964,5 @@
 
 - Memory checkpoint base SHA: bc8785eff94518937af5c134c14353e0ad6f1476. GPT capture now logs prompt expansion verification and ReplyCaptureQuality after scoped chrome stripping; UI-only, partial and malformed captures return a non-authorising incomplete result. Blank-chat checks unchanged.
 
-- Memory checkpoint base SHA: db2c227fc2acb6ca629702f8673964191e8e911f
-- Fixed the V2 start hook for newly submitted tasks (checkpoint resume was already covered) and corrected event line serialization.
+- Memory checkpoint base SHA: c200ddea6e7aef6495b58c6bae60f0f1b29a9887
+- V2 starts new-task runs; event logs are line-delimited. READ remains a single-line marker; only FILE/REPORT require block terminators. Unknown control IDs now record their exact rejection code.
