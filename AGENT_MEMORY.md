@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 74d5faa3d59dd592c3dea5d5aa03378706f16cbf
+- Memory checkpoint base SHA: 3f40a4f1e1d1860c53a1e880d0850a5d783457a8
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1199,9 +1199,6 @@
 
 ## ZeroTap expanded diagnostic history and copy controls — 2026-12-22
 
-## Red Magic car Stage 1 — bodywork and silhouette — 2026-12-24
-- Source parent: 74d5faa3d59dd592c3dea5d5aa03378706f16cbf on `development`. This focused pass changes only `red_magic_car_demo/red_magic_car.gd`, `red_magic_car_demo/project.godot`, and this memory file.
-- Added layered side skirts, front corner canards, a second splitter edge, segmented wheel-arch lips with small panel retainers, paired bonnet extractor wells with raised slats, and separated rear diffuser fences. These are authored as deliberate body/aero details using the existing paint and obsidian material surfaces; no unrelated game systems were changed.
-- Corrected the standalone demo project target from the stale Godot 4.4 Forward+ setting to Godot 4.8 Mobile, matching the active mobile renderer target. The scene remains isolated under `red_magic_car_demo`.
-- This is a source-level Stage 1 implementation only. No Godot 4.8 import/parse, rendered capture, Android export, or physical-device visual/performance validation is claimed yet. Stage 2 mechanical assembly, Stage 3 material refinement, Stage 4 showroom, and Stage 5 animation/effects remain outstanding.
-- Main branch and protected workflow files were not modified.
+## Red Magic Stage 1 geometry placement correction — 2026-12-24
+- Follow-up source parent: 3f40a4f1e1d1860c53a1e880d0850a5d783457a8. Corrected the raised front splitter edge placement so it is generated once, outside the left/right canard loop, rather than duplicated at the same coordinates. No other geometry or project settings changed.
+- The first Stage 1 commit remains source-level only; Godot 4.8 import/parse and rendered visual validation are still pending.

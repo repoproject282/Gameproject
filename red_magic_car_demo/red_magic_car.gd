@@ -364,7 +364,8 @@ func _build_bodywork_details() -> void:
 		add_box_b(Vector3(side * 0.835 * sx, 2.245 * sy, 0.275), Vector3(0.34 * sx, 0.22 * sy, 0.065), Vector3(0.0, 0.0, -0.24 * side), Vector2(0.82, 0.72), MAT_OBSIDIAN)
 		add_box_b(Vector3(side * 0.955 * sx, 2.205 * sy, 0.315), Vector3(0.16 * sx, 0.12 * sy, 0.045), Vector3(0.0, 0.0, -0.24 * side), Vector2.ONE, MAT_PAINT)
 
-		# A narrow raised splitter edge gives the front lip a second material break.
+
+	# A narrow raised splitter edge gives the front lip a second material break.
 	add_box_b(Vector3(0.0, 2.445 * sy, 0.145), Vector3(2.12 * sx, 0.105 * sy, 0.038), Vector3.ZERO, Vector2(0.97, 0.90), MAT_OBSIDIAN)
 
 	# Sculpted wheel-arch lips follow the tyre radius instead of using square guards.
