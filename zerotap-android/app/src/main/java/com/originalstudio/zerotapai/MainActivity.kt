@@ -1614,6 +1614,12 @@ class MainActivity : Activity() {
             pendingAutonomousTask = prefs.getString(KEY_PENDING_TASK, null)
             return false
         }
+        val restoredNeedsProjectFolder = taskNeedsGodotProjectFolder(task)
+        val restoredProjectContextAvailable =
+            restoredNeedsProjectFolder && selectedGodotTreeUri() != null
+        val restoredForegroundPackage = runCatching {
+            ZeroTapAccessibilityService.instance?.activeVisualPackage()
+        }.getOrNull() ?: "unknown"
         val diagnosticLaunchPath = if (task.contains("image share", true) || task.contains("screenshot", true)) {
             LaunchPath.IMAGE_SHARE
         } else {
@@ -1622,11 +1628,11 @@ class MainActivity : Activity() {
         diagnosticRunStarted = runCatching {
             (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.startRun(
                 taskPreview = task,
-                routeMode = if (projectContextAvailable) "PROJECT" else "APP_ONLY",
-                needsFolder = needsProjectFolder,
-                attachedFolder = if (projectContextAvailable) "selected" else null,
+                routeMode = if (restoredProjectContextAvailable) "PROJECT" else "APP_ONLY",
+                needsFolder = restoredNeedsProjectFolder,
+                attachedFolder = if (restoredProjectContextAvailable) "selected" else null,
                 launchPath = diagnosticLaunchPath,
-                foregroundPkg = runCatching { service.activeVisualPackage() }.getOrNull() ?: "unknown"
+                foregroundPkg = restoredForegroundPackage
             ) != null
         }.getOrDefault(false)
         autonomousTask = task
