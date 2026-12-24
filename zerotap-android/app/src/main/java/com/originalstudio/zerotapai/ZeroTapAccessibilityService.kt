@@ -35,6 +35,8 @@ import java.util.UUID
 import org.json.JSONObject
 import org.json.JSONTokener
 import com.originalstudio.zerotapai.diagnostics.LaunchPath
+import com.originalstudio.zerotapai.diagnostics.ParseRejectCode
+import com.originalstudio.zerotapai.diagnostics.ReplyCaptureQuality
 import com.originalstudio.zerotapai.diagnostics.ZeroTapDiagnosticLoggerV2
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -2614,6 +2616,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         val root = chatGptRoot()
         if (root == null) {
             chatGptLastBlankChatBlockReason = "ChatGPT's application window is not currently accessible."
+            runCatching {
+                (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.logComposerCheck(
+                    checkNumber = ++chatGptComposerCheckCounter,
+                    launchPath = if (chatGptImageHandoffPending) LaunchPath.IMAGE_SHARE else chatGptLaunchPath,
+                    welcomeCards = 0,
+                    editable = false,
+                    composerText = "",
+                    expectedPromptUuid = chatGptPromptUuid,
+                    expectedPromptLength = chatGptPrompt.length,
+                    verdict = "BLOCKED_ROOT_UNAVAILABLE",
+                    reason = chatGptLastBlankChatBlockReason
+                )
+            }
             if (!shouldRetryChatGptNewChatVerification(attempt)) {
                 val reason = chatGptLastBlankChatBlockReason
                 postActivity("ChatGPT new-chat verification stopped after $chatGptBlankChatVerificationAttempts checks: $reason")
@@ -2845,6 +2860,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 }
             } else {
                 blockReason = "ChatGPT's application window is not currently accessible."
+                runCatching {
+                    (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.logComposerCheck(
+                        checkNumber = ++chatGptComposerCheckCounter,
+                        launchPath = if (chatGptImageHandoffPending) LaunchPath.IMAGE_SHARE else chatGptLaunchPath,
+                        welcomeCards = countChatGptWelcomeSuggestionEvidence(ocrLines),
+                        editable = false,
+                        composerText = "",
+                        expectedPromptUuid = chatGptPromptUuid,
+                        expectedPromptLength = chatGptPrompt.length,
+                        verdict = "BLOCKED_OCR_ROOT_UNAVAILABLE",
+                        reason = blockReason
+                    )
+                }
                 postActivity(
                     "ChatGPT new-chat evidence (content-free): " +
                         buildChatGptWelcomeOcrEvidenceSummary(
@@ -3144,6 +3172,21 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             val composerFound = composer != null
             val composerText = composer?.text?.toString().orEmpty()
             composer?.recycle()
+            if (chatGptAwaitingSubmission) {
+                runCatching {
+                    (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.logComposerCheck(
+                        checkNumber = ++chatGptComposerCheckCounter,
+                        launchPath = if (chatGptImageHandoffPending) LaunchPath.IMAGE_SHARE else chatGptLaunchPath,
+                        welcomeCards = countChatGptWelcomeSuggestionEvidence(lines),
+                        editable = composerFound,
+                        composerText = composerText,
+                        expectedPromptUuid = chatGptPromptUuid,
+                        expectedPromptLength = chatGptPrompt.length,
+                        verdict = if (composerText.isBlank()) "SUBMISSION_PENDING_EMPTY" else "SUBMISSION_PENDING_DRAFT",
+                        reason = if (composerText.isBlank()) "Waiting for visible unique task-message receipt." else "Draft remains in composer; no reply is accepted."
+                    )
+                }
+            }
             val promptStartVisible = chatGptPromptIsVisible(lines.toList(), chatGptReplyPromptStartAnchor)
             val promptEndVisible = chatGptPromptIsVisible(lines.toList(), chatGptReplyPromptAnchor)
             // Both markers carry the same unique per-task token. Accept either one
@@ -3159,6 +3202,11 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             }
             val collapsedPrompt = !chatGptAwaitingSubmission && !generating &&
                 promptStartVisible && !promptEndVisible
+            if (chatGptPromptExpandPendingVerification && promptEndVisible) {
+                chatGptPromptExpandVerified = true
+                chatGptPromptExpandPendingVerification = false
+                postActivity("ChatGPT prompt expansion was verified: its unique end-of-prompt boundary is visible.")
+            }
             if (!collapsedPrompt) {
                 chatGptPromptBoundaryMissingSinceMs = 0L
                 chatGptPromptExpandAttempts = 0
@@ -3175,6 +3223,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
             if (shouldTryPromptExpansion) {
                 // Count every attempt, including an accessibility lookup miss, to avoid a retry loop.
                 chatGptPromptExpandAttempts++
+                chatGptPromptExpandAttempted = true
                 val expandNode = findChatGptPromptExpandNode(root, chatGptReplyPromptStartAnchor)
                 if (expandNode != null) {
                     promptExpanded = try {
@@ -3184,6 +3233,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     }
                 }
                 if (promptExpanded) {
+                    chatGptPromptExpandPendingVerification = true
                     postActivity("Expanded the current ZeroTap task prompt in ChatGPT to expose its reply-capture boundary.")
                 } else {
                     postActivity("ChatGPT exposed Show more, but ZeroTap could not activate the prompt expansion control.")
@@ -3500,6 +3550,25 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun deviceActionCaptureReject(reply: String): ParseRejectCode {
+        val open = "---DEVICE_ACTION---"
+        val start = reply.indexOf(open)
+        if (start < 0) return ParseRejectCode.MISSING_OPEN_MARKER
+        val endMarkers = listOf("---ENDDEVICE_ACTION---", "---END_DEVICE_ACTION---")
+        val end = endMarkers.mapNotNull { marker ->
+            val index = reply.indexOf(marker, start + open.length)
+            if (index >= 0) index to marker else null
+        }.minByOrNull { it.first } ?: return ParseRejectCode.MISSING_END_MARKER
+        val body = reply.substring(start + open.length, end.first).trim()
+        if (body.isBlank()) return ParseRejectCode.EMPTY_BLOCK_BODY
+        if (reply.substring(0, start).isNotBlank() || reply.substring(end.first + end.second.length).isNotBlank()) {
+            return ParseRejectCode.TRAILING_TEXT_AFTER_END
+        }
+        val json = runCatching { JSONObject(body) }.getOrNull() ?: return ParseRejectCode.INVALID_JSON
+        return if (isSupportedZeroTapDeviceAction(json.optString("type").trim())) ParseRejectCode.NONE
+        else ParseRejectCode.WRONG_CONTRACT
+    }
+
     private fun finishChatGptFullReplyRead(generation: Long) {
         if (!chatGptActive || chatGptSessionGeneration != generation ||
             !isAutomationCurrent(generation) || !chatGptReplyReading
@@ -3512,24 +3581,57 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         )
         val capturedLines = chatGptReplyPages.flatten()
         val assistantFooter = hasChatGptAssistantReplyFooter(capturedLines)
-        val replyLength = merged.text.length
-        val pageCount = chatGptReplyPages.size
-        val hasActionStart = merged.text.contains("---DEVICE_ACTION---")
-        val hasActionEnd = merged.text.contains("---ENDDEVICE_ACTION---") ||
-            merged.text.contains("---END_DEVICE_ACTION---")
+        val rawScopedReply = merged.text
+        val strippedReply = stripChatGptReplyEdgeUiLabels(rawScopedReply).trim()
+        val strippedChromeLines = (rawScopedReply.lines().size - strippedReply.lines().size).coerceAtLeast(0)
+        val hasActionStart = strippedReply.contains("---DEVICE_ACTION---")
+        val hasActionEnd = strippedReply.contains("---ENDDEVICE_ACTION---") ||
+            strippedReply.contains("---END_DEVICE_ACTION---")
+        val actionBlockReject = if (hasActionStart) deviceActionCaptureReject(strippedReply) else null
+        val quality = when {
+            !merged.promptBoundaryFound -> ReplyCaptureQuality.PROMPT_BOUNDARY_MISSING
+            rawScopedReply.isBlank() -> ReplyCaptureQuality.NO_REPLY
+            strippedReply.isBlank() -> ReplyCaptureQuality.UI_ONLY
+            rawScopedReply.contains("middle of the GPT reply omitted", ignoreCase = true) ->
+                ReplyCaptureQuality.PARTIAL_REPLY
+            actionBlockReject != null && actionBlockReject != ParseRejectCode.NONE ->
+                ReplyCaptureQuality.MALFORMED_REPLY
+            (strippedReply.contains("---READ:") && !strippedReply.contains("---ENDREAD---")) ||
+                (strippedReply.contains("---FILE:") && !strippedReply.contains("---ENDFILE---")) ||
+                (strippedReply.contains("---REPORT---") && !strippedReply.contains("---ENDREPORT---")) ->
+                ReplyCaptureQuality.MALFORMED_REPLY
+            else -> ReplyCaptureQuality.VALID_REPLY
+        }
+        runCatching {
+            (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.logReplyCapture(
+                attempt = chatGptReplyScrollAttempts + 1,
+                retryRound = if (chatGptImageTextFallbackUsed) 1 else 0,
+                expectedUuid = chatGptPromptUuid.ifBlank { "unknown" },
+                foundUuid = if (merged.promptBoundaryFound) chatGptPromptUuid else null,
+                expandAttempted = chatGptPromptExpandAttempted,
+                expandVerified = chatGptPromptExpandVerified,
+                boundaryVisible = merged.promptBoundaryFound,
+                pages = chatGptReplyPages.size,
+                rawChars = capturedLines.joinToString("\n").length,
+                scopedChars = rawScopedReply.length,
+                strippedChromeLines = strippedChromeLines,
+                footerFound = assistantFooter,
+                quality = quality
+            )
+        }
         postActivity(
-            "ChatGPT reply capture diagnostics: pages=$pageCount; forwardScrolls=$chatGptReplyPositioningAttempts; " +
+            "ChatGPT reply capture diagnostics: pages=${chatGptReplyPages.size}; forwardScrolls=$chatGptReplyPositioningAttempts; " +
                 "backwardScrolls=$chatGptReplyScrollAttempts; promptBoundary=${merged.promptBoundaryFound}; " +
-                "replyChars=$replyLength; assistantFooter=$assistantFooter; " +
+                "replyChars=${strippedReply.length}; strippedChromeLines=$strippedChromeLines; " +
+                "assistantFooter=$assistantFooter; captureQuality=${quality.name}; " +
                 "deviceActionStart=$hasActionStart; deviceActionEnd=$hasActionEnd."
         )
-        val result = if (merged.promptBoundaryFound && merged.text.isNotBlank()) {
-            "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scrolled through the complete new reply to its user-prompt boundary.\n\n" +
-                merged.text
+        val result = if (quality == ReplyCaptureQuality.VALID_REPLY) {
+            "CHATGPT_FULL_REPLY_CAPTURED: ZeroTap scoped the assistant content after the unique prompt boundary and removed recognised ChatGPT UI chrome.\n\n" +
+                strippedReply
         } else {
-            "CHATGPT_CONTEXT_INCOMPLETE: ZeroTap could not locate the latest user prompt while scrolling. " +
-                "Only the visible reply portion is available; do not assume missing GPT instructions were read.\n\n" +
-                chatGptLastSnapshot
+            "CHATGPT_CONTEXT_INCOMPLETE: Reply capture rejected with quality ${quality.name}; promptBoundary=${merged.promptBoundaryFound}, scopedChars=${rawScopedReply.length}, strippedChars=${strippedReply.length}. UI chrome, partial content, or an incomplete block cannot authorize an action.\n\n" +
+                "No device action or project-file change was attempted."
         }
         restoreChatGptReplyToBottom(result, 0, generation)
     }
@@ -3584,11 +3686,25 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         chatGptImageTextFallbackUsed = true
         chatGptImageHandoffPending = false
         chatGptImageNotAttached = true
-        val promptBoundary = buildChatGptPromptBoundary(
-            textOnlyPrompt,
-            UUID.randomUUID().toString()
-        )
+        val fallbackPromptUuid = UUID.randomUUID().toString()
+        val promptBoundary = buildChatGptPromptBoundary(textOnlyPrompt, fallbackPromptUuid)
         chatGptPrompt = promptBoundary.prompt
+        chatGptPromptUuid = fallbackPromptUuid
+        chatGptLaunchPath = LaunchPath.FOLLOW_UP_RETRY
+        chatGptComposerCheckCounter = 0
+        chatGptPromptExpandAttempted = false
+        chatGptPromptExpandVerified = false
+        chatGptPromptExpandPendingVerification = false
+        runCatching {
+            (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.logPromptPrepared(
+                uuid = fallbackPromptUuid,
+                fullPrompt = chatGptPrompt,
+                allowedContracts = if (chatGptPrompt.contains("APP-ONLY TASK:", true)) listOf("DEVICE_ACTION_JSON", "REPORT_JSON") else listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"),
+                saveExportAllowed = false,
+                intentAction = null,
+                extraText = null
+            )
+        }
         chatGptReplyPromptAnchor = promptBoundary.anchor
         chatGptReplyPromptStartAnchor = promptBoundary.startAnchor
         chatGptPromptExpandAttempts = 0
