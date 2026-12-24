@@ -195,7 +195,10 @@ void fragment() {
 	_emit_material.set_shader_parameter("color_b", emission_core_color)
 	_emit_material.set_shader_parameter("noise_scale", 7.5)
 	_emit_material.set_shader_parameter("emission_strength", emission_strength * emission_strength_tweak)
-	_materials = [paint, trim, _emit_material]
+	_materials.clear()
+	_materials.append(paint)
+	_materials.append(trim)
+	_materials.append(_emit_material)
 
 func _paint_face_color(center_b: Vector3) -> Color:
 	var c := crimson_color
@@ -281,16 +284,16 @@ func add_crystal_b(origin: Vector3, direction: Vector3, length: float, radius: f
 func _ring_points(ring: Array) -> Array[Vector3]:
 	var y: float = float(ring[0]) * (car_length / 4.60)
 	var sx := car_width / 2.10
-	return [
-		Vector3(float(ring[1]) * sx, y, float(ring[5])),
-		Vector3(float(ring[2]) * sx, y, float(ring[6])),
-		Vector3(float(ring[3]) * sx, y, float(ring[7])),
-		Vector3(float(ring[4]) * sx, y, float(ring[8])),
-		Vector3(-float(ring[4]) * sx, y, float(ring[8])),
-		Vector3(-float(ring[3]) * sx, y, float(ring[7])),
-		Vector3(-float(ring[2]) * sx, y, float(ring[6])),
-		Vector3(-float(ring[1]) * sx, y, float(ring[5]))
-	]
+	var points: Array[Vector3] = []
+	points.append(Vector3(float(ring[1]) * sx, y, float(ring[5])))
+	points.append(Vector3(float(ring[2]) * sx, y, float(ring[6])))
+	points.append(Vector3(float(ring[3]) * sx, y, float(ring[7])))
+	points.append(Vector3(float(ring[4]) * sx, y, float(ring[8])))
+	points.append(Vector3(-float(ring[4]) * sx, y, float(ring[8])))
+	points.append(Vector3(-float(ring[3]) * sx, y, float(ring[7])))
+	points.append(Vector3(-float(ring[2]) * sx, y, float(ring[6])))
+	points.append(Vector3(-float(ring[1]) * sx, y, float(ring[5])))
+	return points
 
 func _build_chassis() -> void:
 	var sx := car_width / 2.10
