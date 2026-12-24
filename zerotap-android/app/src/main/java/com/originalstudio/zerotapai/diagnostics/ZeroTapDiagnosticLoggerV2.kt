@@ -279,16 +279,16 @@ class ZeroTapDiagnosticLoggerV2(
             file.parentFile?.mkdirs()
             val timestamp = timeFmt.format(Date())
             val payload = fields.joinToString(" | ") { (key, value) ->
-                "$key=${value?.toString()?.replace("\\n", " ") ?: "none"}"
+                "$key=${value?.toString()?.replace("\n", " ") ?: "none"}"
             }
-            file.appendText("[$timestamp] $event $payload\\n", Charsets.UTF_8)
+            file.appendText("[$timestamp] $event $payload\n", Charsets.UTF_8)
         } catch (_: Exception) {
             // Diagnostics must never interrupt automation.
         }
     }
 
     private fun appendRaw(value: String) {
-        runCatching { logFile.appendText(value.take(2000) + "\\n", Charsets.UTF_8) }
+        runCatching { logFile.appendText(value.take(2000) + "\n", Charsets.UTF_8) }
     }
 
     private fun sha256Prefix(value: String): String {
@@ -298,7 +298,7 @@ class ZeroTapDiagnosticLoggerV2(
 
     private fun redactTelemetrySafe(value: String): String {
         val protected = mutableListOf<String>()
-        val pattern = Regex("(?im)^((?:chatGpt)?(?:StartedAt|Timestamp|TimeMs|Polls|StablePolls|SubmissionChecks|SendAttempts|ReplyScrollAttempts|ReplyRepeatedPages|ReplyRootRetries|durationMs|chars|pages|attempt|round|check|composerChars|promptChars|lenDelta)\\s*=\\s*)([^\\r\\n]+)")
+        val pattern = Regex("(?im)^((?:chatGpt)?(?:StartedAt|Timestamp|TimeMs|Polls|StablePolls|SubmissionChecks|SendAttempts|ReplyScrollAttempts|ReplyRepeatedPages|ReplyRootRetries|durationMs|chars|pages|attempt|round|check|composerChars|promptChars|lenDelta)\\s*=\\s*)([^\\r\n]+)")
         var safe = pattern.replace(value) { match ->
             val token = "ZXNUM${protected.size}XZ"
             protected.add(match.groupValues[2])
