@@ -4,10 +4,9 @@ config_version=5
 [application]
 config/name="Red Magic"
 run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
 
 [rendering]
 renderer/rendering_method="forward_plus"
 anti_aliasing/quality/msaa_3d=2
 
-[config]
-features=PackedStringArray("4.4", "Forward Plus")
