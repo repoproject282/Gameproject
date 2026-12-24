@@ -117,7 +117,6 @@ func _rebuild() -> void:
 	_build_chassis()
 	_build_bodywork_details()
 	_build_spoiler()
-	_build_wheels()
 	_commit_meshes()
 	if create_preview_rig:
 		_build_preview_rig()

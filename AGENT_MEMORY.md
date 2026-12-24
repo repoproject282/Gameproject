@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 00a4a3c9c01182d4070c0c6b5f1249433706edb1
+- Memory checkpoint base SHA: dd64fc1299ba2e9a36c6cd874854bd6136cb8bd5
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1199,14 +1199,7 @@
 
 ## ZeroTap expanded diagnostic history and copy controls — 2026-12-22
 
-## Red Magic Solaris-standard showcase — complete source pass — 2026-12-24
-- Parent checkpoint: 00a4a3c9c01182d4070c0c6b5f1249433706edb1 on `development`. Rebuilt the isolated demo scene around a dedicated `red_magic_showcase.gd` director and separate turntable/car nodes. Main superhero game files and main branch remain untouched.
-- Stage 1 — bodywork/silhouette: retained segmented wheel-arch lips, layered side skirts, split front aero/canards, bonnet extractor banks, rear diffuser fences and spoiler; added raised tinted canopy, structural rails/pillars, LED blades and twin exhaust housings.
-- Stage 2 — mechanical assemblies: added four rotating five-spoke forged wheel overlays with titanium rim lips, rotor hats, centre-lock hubs, gold fasteners, vent-port MultiMeshes, fixed monoblock calipers, upper/lower control arms, damper cores and machined suspension pivots. Base tyres now use dedicated low-gloss rubber and 12 radial segments.
-- Stage 3 — material identities: crimson clearcoat, obsidian ceramic, carbon composite, rubber, titanium, gold, brake steel, tinted glass and separate red/amber emissives. Repeated spokes, fasteners and vent details use MultiMesh.
-- Stage 4 — showroom: added polished dark floor/plinth, machined rings, backdrop halo, light pylons, ACES, restrained glow, depth fog, one shadow-casting directional key, three accent lights and one UPDATE_ONCE reflection probe. No volumetric fog or SSR is used on Mobile.
-- Stage 5 — motion/energy: camera orbit/zoom controls, optional turntable rotation, rotating rims, B/button boost, paired GPUParticles3D exhaust emitters and spark systems, visible exhaust cores; base car emission channels continue to pulse.
-- Stage 6 — mobile budget: Godot 4.8 Mobile renderer and 2x MSAA, 12-sided base tyres, batched body surfaces, MultiMesh wheel details, 24 particles per exhaust by default, one-shot reflection capture, no volumetric fog/SSR and no runtime node allocation in per-frame loops.
-- Added a standalone README with controls and validation caveat; startup assertions verify four wheel roots and paired exhaust/spark systems.
-- Source has not yet been run through Godot 4.8 in this turn. Headless import, standalone scene launch, rendered visual inspection and physical Fold 8 performance remain pending. Do not claim the visual target is approved until rendered and reviewed.
-- Files changed by this pass: `red_magic_car_demo/red_magic_car.gd`, new `red_magic_car_demo/red_magic_showcase.gd`, `red_magic_car_demo/main.tscn`, new `red_magic_car_demo/README.md`, and this memory entry. Existing Godot 4.8 Mobile project configuration was preserved. Main and workflow files were not modified.
+## Red Magic wheel and static-type refinements — 2026-12-24
+- Parent: dd64fc1299ba2e9a36c6cd874854bd6136cb8bd5. The base procedural body no longer generates a static duplicate wheel assembly. The showcase now owns four complete wheel units and creates a dedicated rubber tyre cylinder in the same rotating node as the rim, rotor and hub. This makes the tyre and forged wheel rotate together instead of leaving a stationary tread behind a spinning rim overlay.
+- Added a distinct low-gloss rubber material to the showcase. Replaced the mixed Variant light-spec array with an explicitly typed helper call for each named light to reduce GDScript type-inference/conversion risk.
+- No scene architecture, renderer, or main-game files changed. Godot 4.8 parse/render validation is still pending because no Godot executable is available in this runtime.

@@ -106,6 +106,7 @@ func _make_materials() -> void:
 	_m["titanium"] = _mat(Color("#737d8b"), 0.92, 0.23)
 	_m["gold"] = _mat(Color("#b88945"), 0.88, 0.20)
 	_m["brake"] = _mat(Color("#343b47"), 0.74, 0.34)
+	_m["rubber"] = _mat(Color("#101014"), 0.02, 0.82)
 	_m["glass"] = _mat(Color("#081723"), 0.68, 0.10, 1.0)
 	_m["red"] = _emissive(Color("#ff294d"), 3.0)
 	_m["amber"] = _emissive(Color("#ff8b42"), 2.0)
@@ -221,6 +222,7 @@ func _build_wheels() -> void:
 			wheel.position = center
 			_turntable.add_child(wheel)
 			_wheels.append(wheel)
+			_cylinder(wheel, "RM_Performance_Tyre", WHEEL_RADIUS, 0.34, _m["rubber"], Vector3.ZERO)
 			_cylinder(wheel, "RM_Vented_Brake_Rotor", 0.238, 0.026, _m["brake"], Vector3(side * 0.112, 0.0, 0.0))
 			_cylinder(wheel, "RM_Rotor_Hat", 0.112, 0.048, _m["titanium"], Vector3(side * 0.135, 0.0, 0.0))
 			_torus(wheel, "RM_Forged_Rim_Lip", 0.264, 0.302, _m["titanium"], Vector3(side * 0.174, 0.0, 0.0), true)
@@ -343,17 +345,9 @@ func _build_showroom() -> void:
 	key.rotation_degrees = Vector3(-43.0, -34.0, 0.0)
 	add_child(key)
 
-	for spec in [
-		[Color("#ff2148"), 1.8, 8.5, Vector3(-3.7, 2.3, 2.7)],
-		[Color("#547dff"), 1.55, 9.0, Vector3(3.8, 2.6, -2.5)],
-		[Color("#ffd5c4"), 2.1, 7.0, Vector3(0.0, 4.5, 0.5)]
-	]:
-		var light := OmniLight3D.new()
-		light.light_color = spec[0]
-		light.light_energy = spec[1]
-		light.omni_range = spec[2]
-		light.position = spec[3]
-		add_child(light)
+	_add_omni_light("RM_Red_Rim_Light", Color("#ff2148"), 1.8, 8.5, Vector3(-3.7, 2.3, 2.7))
+	_add_omni_light("RM_Cool_Fill_Light", Color("#547dff"), 1.55, 9.0, Vector3(3.8, 2.6, -2.5))
+	_add_omni_light("RM_Overhead_Softbox", Color("#ffd5c4"), 2.1, 7.0, Vector3(0.0, 4.5, 0.5))
 
 	var probe := ReflectionProbe.new()
 	probe.name = "RM_Showroom_Reflection_Probe"
@@ -362,6 +356,15 @@ func _build_showroom() -> void:
 	probe.update_mode = ReflectionProbe.UPDATE_ONCE
 	probe.position = Vector3(0.0, 1.8, 0.0)
 	add_child(probe)
+
+func _add_omni_light(node_name: String, color: Color, energy: float, reach: float, pos: Vector3) -> void:
+	var light := OmniLight3D.new()
+	light.name = node_name
+	light.light_color = color
+	light.light_energy = energy
+	light.omni_range = reach
+	light.position = pos
+	add_child(light)
 
 func _build_camera() -> void:
 	_pivot = Node3D.new()
