@@ -4235,7 +4235,8 @@ internal fun hasDeviceActionMarker(reply: String): Boolean =
         reply.contains("---END_DEVICE_ACTION---")
 
 private fun normaliseChatGptReplyEdgeLabel(value: String): String =
-    value.trim().trim('[', ']').replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
+    value.trim().trim('[', ']').trimEnd('.', ':', '•', '·')
+        .replace(Regex("\\s+"), " ").lowercase(Locale.ROOT)
 
 private fun isChatGptReplyEdgeUiLabel(value: String): Boolean =
     normaliseChatGptReplyEdgeLabel(value) in setOf(
