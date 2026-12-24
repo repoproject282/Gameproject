@@ -176,8 +176,12 @@ float value_noise(vec3 p) {
 	float x11 = mix(n011, n111, f.x);
 	return mix(mix(x00, x10, f.y), mix(x01, x11, f.y), f.z);
 }
+varying vec3 local_position;
+void vertex() {
+	local_position = VERTEX;
+}
 void fragment() {
-	float n = value_noise(VERTEX * noise_scale);
+	float n = value_noise(local_position * noise_scale);
 	vec3 col = mix(color_a.rgb, color_b.rgb, smoothstep(0.28, 0.82, n));
 	ALBEDO = col;
 	ROUGHNESS = 0.12;
@@ -195,7 +199,8 @@ void fragment() {
 
 func _paint_face_color(center_b: Vector3) -> Color:
 	var c := crimson_color
-	var h := absf(sin(center_b.dot(Vector3(12.9898, 78.233, 37.719))) * 43758.5453)
+	var sample_center := center_b * (facet_variation_scale / 18.0)
+	var h := absf(sin(sample_center.dot(Vector3(12.9898, 78.233, 37.719))) * 43758.5453)
 	var f := (h - floorf(h)) * 0.65
 	var dark := Color(c.r * 0.68, c.g * 0.68, c.b * 0.72, 1.0)
 	return c.lerp(dark, f)
