@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: 6383b71f205c6fbbdb557660ac58c1eb062526d0
+- Memory checkpoint base SHA: d34c4ebdb872543b010fe7c6948d528efc7f53cc
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1768,11 +1768,5 @@
 - V2 covers new tasks and restored runs. Event logs are line-delimited; READ is single-line; FILE/REPORT require terminators; unknown controls are logged.
 
 
-## SOLARIS-IX Stage 1 — 2026-12-24
-- Added isolated Godot 4.8 Forward+ showcase at `showcases/SOLARIS-IX`; reusable procedural reactor and separate stage preview. Stage 1 only; root Mobile game unchanged. Runtime QA pending.
-
-## SOLARIS-IX Stage 2 — 2026-12-24
-- Implemented Stage 2 in the isolated Godot 4.8 showcase: ratio/phase-driven rear and deck gear rotation; three independently counter-rotating gimbal pivots; hovering/rotating core and crystal cage; five eased camera presets; touch drag orbit, pinch zoom and mouse orbit/scroll; FPS HUD; high/low mobile quality toggle.
-- Kept Stage 3 explode mode and Stage 4 energy/Activate/FX systems out of scope. Existing procedural model geometry and root game project remain in place; no imported assets added.
-- Source changes are committed on the development branch. Godot import/parse, visual runtime, sustained FPS and physical Fold 8 behaviour remain pending user test; no 60 FPS claim made.
-- Exact next task: user runs the updated SOLARIS-IX project in Godot 4.8 on the Fold 8, checks visible gear/gimbal/core motion, camera presets, drag/pinch and FPS/quality UI, then provides a screenshot or any parser/runtime error. Wait for user approval before Stage 3.
+## SOLARIS-IX — 2026-12-24
+- Isolated Godot 4.8 Forward+ showcase; Stage 1 model preserved. Stage 2 `d34c4eb` adds gear/gimbal/core motion, camera presets, touch orbit/zoom, FPS and quality toggle. Stages 3–4 deferred; runtime and Fold 8 QA pending. Next: user test.
