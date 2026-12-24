@@ -11,7 +11,7 @@ extends Node3D
 @export var car_width: float = 2.10
 @export var wheel_radius: float = 0.44
 @export var wheel_width: float = 0.34
-@export_range(4, 16, 1) var wheel_sides: int = 8
+@export_range(8, 24, 1) var wheel_sides: int = 12
 @export var wheel_base_y: float = 1.38
 @export var track_x: float = 1.00
 
@@ -43,6 +43,7 @@ extends Node3D
 const MAT_PAINT := 0
 const MAT_OBSIDIAN := 1
 const MAT_EMIT := 2
+const MAT_RUBBER := 3
 
 var _materials: Array[Material] = []
 var _tools: Array[SurfaceTool] = []
@@ -109,7 +110,7 @@ func _rebuild() -> void:
 	_time = 0.0
 	_create_materials()
 	_tools.clear()
-	for i in 3:
+	for i in 4:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_tools.append(st)
@@ -117,7 +118,6 @@ func _rebuild() -> void:
 	_build_bodywork_details()
 	_build_spoiler()
 	_build_wheels()
-	_build_exhaust_burst()
 	_commit_meshes()
 	if create_preview_rig:
 		_build_preview_rig()
@@ -143,6 +143,11 @@ func _create_materials() -> void:
 	trim.clearcoat = coat_weight
 	trim.clearcoat_roughness = coat_roughness
 	trim.metallic_specular = 0.65
+
+	var rubber := StandardMaterial3D.new()
+	rubber.albedo_color = Color("#101014")
+	rubber.metallic = 0.02
+	rubber.roughness = 0.82
 
 	var shader := Shader.new()
 	shader.code = """
@@ -200,6 +205,7 @@ void fragment() {
 	_materials.append(paint)
 	_materials.append(trim)
 	_materials.append(_emit_material)
+	_materials.append(rubber)
 
 func _paint_face_color(center_b: Vector3) -> Color:
 	var c := crimson_color
@@ -462,7 +468,7 @@ func _build_wheel(center: Vector3, right: bool) -> void:
 			var b := Vector3(center.x + x1, center.y + cos(ang0) * r0, center.z + sin(ang0) * r0)
 			var c := Vector3(center.x + x1, center.y + cos(ang1) * r1, center.z + sin(ang1) * r1)
 			var d := Vector3(center.x + x0, center.y + cos(ang1) * r1, center.z + sin(ang1) * r1)
-			_add_quad_b(MAT_OBSIDIAN, a, b, c, d, center)
+			_add_quad_b(MAT_RUBBER, a, b, c, d, center)
 		for sgn in [-1.0, 1.0]:
 			var xo := center.x + sgn * 0.88 * half_w
 			var xr := center.x + sgn * 0.56 * half_w
@@ -470,7 +476,7 @@ func _build_wheel(center: Vector3, right: bool) -> void:
 			var b1 := Vector3(xo, outer[j].y, outer[j].z)
 			var c1 := Vector3(center.x + sgn * 0.88 * half_w, rim[j].y, rim[j].z)
 			var d1 := Vector3(center.x + sgn * 0.88 * half_w, rim[i].y, rim[i].z)
-			_add_quad_b(MAT_OBSIDIAN, a1, b1, c1, d1, center)
+			_add_quad_b(MAT_RUBBER, a1, b1, c1, d1, center)
 			var e := Vector3(center.x + sgn * 0.56 * half_w, rim[i].y, rim[i].z)
 			var f := Vector3(center.x + sgn * 0.56 * half_w, rim[j].y, rim[j].z)
 			var g := Vector3(xr, dish[j].y, dish[j].z)
@@ -516,8 +522,8 @@ func _build_exhaust_burst() -> void:
 		add_crystal_b(Vector3(ox, oy, oz), dir, length, radius, sides, _rng.randf_range(0.24, 0.42), 0.35, _rng.randf_range(0.0, PI))
 
 func _commit_meshes() -> void:
-	var names := ["RM_Paint", "RM_Obsidian", "RM_Emission"]
-	for i in 3:
+	var names := ["RM_Paint", "RM_Obsidian", "RM_Emission", "RM_Rubber"]
+	for i in 4:
 		var mesh := _tools[i].commit()
 		if mesh == null or mesh.get_surface_count() == 0:
 			continue
