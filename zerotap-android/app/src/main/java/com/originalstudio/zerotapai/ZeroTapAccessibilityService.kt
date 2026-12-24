@@ -34,6 +34,8 @@ import java.io.File
 import java.util.UUID
 import org.json.JSONObject
 import org.json.JSONTokener
+import com.originalstudio.zerotapai.diagnostics.LaunchPath
+import com.originalstudio.zerotapai.diagnostics.ZeroTapDiagnosticLoggerV2
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -861,6 +863,13 @@ class ZeroTapAccessibilityService : AccessibilityService() {
     private var chatGptPackageName: String? = null
     private val knownAssistantPackages = mutableSetOf<String>()
     private var chatGptPrompt = ""
+    private var chatGptPromptUuid = ""
+    private var chatGptShareExtraText: String? = null
+    private var chatGptLaunchPath = LaunchPath.NORMAL_NEW_CHAT
+    private var chatGptComposerCheckCounter = 0
+    private var chatGptPromptExpandAttempted = false
+    private var chatGptPromptExpandVerified = false
+    private var chatGptPromptExpandPendingVerification = false
     private var chatGptStartedAt = 0L
     private var chatGptLastSnapshot = ""
     private var chatGptStablePolls = 0
@@ -1925,6 +1934,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
         screenshotJpeg: ByteArray? = null,
         startNewConversation: Boolean = false
     ) {
+        var actionSendExtraText: String? = null
         if (!isAutomationCurrent(generation)) return
         if (chatGptActive) {
             reportHandoffFailure("A request is already running in $appLabel.", onComplete, generation)
@@ -2010,6 +2020,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                     // Type the same effective text into the composer instead of replacing it
                     // with the pre-contact-sheet prompt.
                     val effectiveSharePrompt = shareIntent.getStringExtra(Intent.EXTRA_TEXT)
+                    actionSendExtraText = shareIntent.getStringExtra(Intent.EXTRA_TEXT)
                     if (!effectiveSharePrompt.isNullOrBlank()) {
                         chatGptPrompt = compactPlannerText(effectiveSharePrompt, 20000)
                         chatGptTextOnlyFallbackPrompt = compactPlannerText(
@@ -2040,13 +2051,37 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 if (isAutomationCurrent(generation) && chatGptActive &&
                     chatGptSessionGeneration == generation
                 ) {
-                    val promptBoundary = buildChatGptPromptBoundary(
-                        chatGptPrompt,
-                        UUID.randomUUID().toString()
-                    )
+                    val promptUuid = UUID.randomUUID().toString()
+                    val promptBoundary = buildChatGptPromptBoundary(chatGptPrompt, promptUuid)
                     chatGptPrompt = promptBoundary.prompt
+                    chatGptPromptUuid = promptUuid
                     chatGptReplyPromptAnchor = promptBoundary.anchor
                     chatGptReplyPromptStartAnchor = promptBoundary.startAnchor
+                    chatGptShareExtraText = actionSendExtraText
+                    chatGptLaunchPath = when {
+                        chatGptImageHandoffPending -> LaunchPath.IMAGE_SHARE
+                        startNewConversation -> LaunchPath.NORMAL_NEW_CHAT
+                        else -> LaunchPath.FOLLOW_UP_RETRY
+                    }
+                    chatGptComposerCheckCounter = 0
+                    chatGptPromptExpandAttempted = false
+                    chatGptPromptExpandVerified = false
+                    chatGptPromptExpandPendingVerification = false
+                    val contracts = if (chatGptPrompt.contains("APP-ONLY TASK:", ignoreCase = true)) {
+                        listOf("DEVICE_ACTION_JSON", "REPORT_JSON")
+                    } else {
+                        listOf("DEVICE_ACTION", "READ", "FILE", "REPORT")
+                    }
+                    runCatching {
+                        (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.logPromptPrepared(
+                            uuid = promptUuid,
+                            fullPrompt = chatGptPrompt,
+                            allowedContracts = contracts,
+                            saveExportAllowed = false,
+                            intentAction = if (chatGptImageHandoffPending) Intent.ACTION_SEND else null,
+                            extraText = chatGptShareExtraText
+                        )
+                    }
                     if (startNewConversation) {
                         prepareNewChatGptConversation(
                             attempt = 0,
@@ -2610,14 +2645,30 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                 composer?.contentDescription?.toString().orEmpty(),
                 composer?.viewIdResourceName.orEmpty()
             ).joinToString(" ")
+            val visibleLines = collectChatGptLines(root)
+            val composerAvailable = composer?.let { it.isEnabled && it.isVisibleToUser } == true
+            val editable = composer?.isEditable == true && composerAvailable
             val blockReason = chatGptBlankConversationBlockReason(
-                visibleLines = collectChatGptLines(root),
+                visibleLines = visibleLines,
                 composerText = composerText,
                 composerIdentity = identity,
-                composerAvailable = composer?.let { it.isEnabled && it.isVisibleToUser } == true,
+                composerAvailable = composerAvailable,
                 allowImageAttachmentMetadata = chatGptImageHandoffPending,
                 allowExplicitNewChatTitle = chatGptNewChatClicked
             )
+            runCatching {
+                (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.logComposerCheck(
+                    checkNumber = ++chatGptComposerCheckCounter,
+                    launchPath = if (chatGptImageHandoffPending) LaunchPath.IMAGE_SHARE else chatGptLaunchPath,
+                    welcomeCards = countChatGptWelcomeSuggestionEvidence(visibleLines),
+                    editable = editable,
+                    composerText = composerText.orEmpty(),
+                    expectedPromptUuid = chatGptPromptUuid,
+                    expectedPromptLength = chatGptPrompt.length,
+                    verdict = if (blockReason.isBlank()) "VERIFIED_BLANK" else "BLOCKED",
+                    reason = blockReason.ifBlank { "Blank conversation verified by existing independent evidence." }
+                )
+            }
             composer?.recycle()
             chatGptLastBlankChatBlockReason = if (blockReason.isBlank()) {
                 "Verified blank conversation: empty enabled composer and no unrecognised visible conversation text."
@@ -2750,6 +2801,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             composer?.viewIdResourceName.orEmpty()
                         ).joinToString(" ")
                         val accessibilityLines = collectChatGptLines(root)
+                        val composerText = composer?.text?.toString().orEmpty()
                         val composerAvailable = composer?.let { it.isEnabled && it.isVisibleToUser } == true
                         val composerEmpty = composerAvailable && composer?.text.isNullOrBlank()
                         val composerLabelRecognised = hasChatGptComposerIdentity(identity)
@@ -2764,7 +2816,7 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                         )
                         blockReason = chatGptBlankConversationBlockReason(
                             visibleLines = accessibilityLines + ocrLines,
-                            composerText = composer?.text?.toString(),
+                            composerText = composerText,
                             composerIdentity = identity,
                             composerAvailable = composerAvailable,
                             allowImageAttachmentMetadata = chatGptImageHandoffPending,
@@ -2772,6 +2824,19 @@ class ZeroTapAccessibilityService : AccessibilityService() {
                             allowVerifiedWelcomeSuggestions = welcomeSuggestionCount >= 2
                         )
                         verified = blockReason.isBlank()
+                        runCatching {
+                            (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.logComposerCheck(
+                                checkNumber = ++chatGptComposerCheckCounter,
+                                launchPath = if (chatGptImageHandoffPending) LaunchPath.IMAGE_SHARE else chatGptLaunchPath,
+                                welcomeCards = welcomeSuggestionCount,
+                                editable = composer?.isEditable == true && composerAvailable,
+                                composerText = composerText,
+                                expectedPromptUuid = chatGptPromptUuid,
+                                expectedPromptLength = chatGptPrompt.length,
+                                verdict = if (verified) "VERIFIED_BLANK_OCR" else "BLOCKED_OCR",
+                                reason = blockReason
+                            )
+                        }
                     } finally {
                         composer?.recycle()
                     }

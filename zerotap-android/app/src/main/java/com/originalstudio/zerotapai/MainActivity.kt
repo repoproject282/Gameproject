@@ -37,6 +37,9 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
+import com.originalstudio.zerotapai.diagnostics.LaunchPath
+import com.originalstudio.zerotapai.diagnostics.RunOutcome
+import com.originalstudio.zerotapai.diagnostics.StopOrigin
 
 /**
  * Stops a planner that keeps issuing the same action without making progress.
@@ -453,6 +456,7 @@ class MainActivity : Activity() {
     private var autonomousNeedsGptReview = false
     private var autonomousLastAppliedChangeSummary = ""
     private var autonomousStartedAtMs = 0L
+    private var diagnosticRunStarted = false
     private val autonomousActionGuard = AutonomousActionGuard()
 
 
@@ -829,6 +833,7 @@ class MainActivity : Activity() {
         stopAutonomousKeepAlive()
         refreshAutonomousRunControls()
         logZeroTapActivity("Stopped by user")
+        endDiagnosticRun("User pressed Stop", completed = false, userCancelled = true)
         status.text = "Stopped by you"
         output.text = "Stopped. ZeroTap will take no further actions. Any unsaved editor preview is still only in ZeroTap and has not changed the project file."
     }
@@ -1607,6 +1612,21 @@ class MainActivity : Activity() {
             pendingAutonomousTask = prefs.getString(KEY_PENDING_TASK, null)
             return false
         }
+        val diagnosticLaunchPath = if (task.contains("image share", true) || task.contains("screenshot", true)) {
+            LaunchPath.IMAGE_SHARE
+        } else {
+            LaunchPath.NORMAL_NEW_CHAT
+        }
+        diagnosticRunStarted = runCatching {
+            (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.startRun(
+                taskPreview = task,
+                routeMode = if (projectContextAvailable) "PROJECT" else "APP_ONLY",
+                needsFolder = needsProjectFolder,
+                attachedFolder = if (projectContextAvailable) "selected" else null,
+                launchPath = diagnosticLaunchPath,
+                foregroundPkg = runCatching { service.activeVisualPackage() }.getOrNull() ?: "unknown"
+            ) != null
+        }.getOrDefault(false)
         autonomousTask = task
         autonomousStep = migrateAutonomousStep(prefs.getInt(KEY_STEP, 0), if (prefs.contains(KEY_STEP_LONG)) prefs.getLong(KEY_STEP_LONG, 0L) else null)
         autonomousLastSpecialistReply = prefs.getString(KEY_LAST_REPLY, "").orEmpty()
@@ -3455,8 +3475,39 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         }
     }
 
+    private fun endDiagnosticRun(
+        message: String,
+        completed: Boolean,
+        userCancelled: Boolean = false
+    ) {
+        if (!diagnosticRunStarted) return
+        val isSafetyBlock = message.startsWith("ZEROTAP_SAFETY_BLOCKED:") ||
+            message.contains("protected by ZeroTap's safety policy", ignoreCase = true)
+        val isTimeout = Regex("\\b(timeout|timed out)\\b", RegexOption.IGNORE_CASE).containsMatchIn(message)
+        val outcome = when {
+            completed -> RunOutcome.TASK_COMPLETE
+            isSafetyBlock -> RunOutcome.BLOCKED
+            isTimeout -> RunOutcome.STOPPED
+            userCancelled -> RunOutcome.STOPPED
+            else -> RunOutcome.ERROR
+        }
+        val origin = when {
+            userCancelled -> StopOrigin.USER_CANCELLED
+            completed -> StopOrigin.NONE
+            isSafetyBlock -> StopOrigin.SAFETY_GATE
+            isTimeout -> StopOrigin.TIMEOUT
+            else -> StopOrigin.INTERNAL_ABORT
+        }
+        runCatching {
+            (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2
+                ?.endRun(outcome, origin, message.take(300))
+        }
+        diagnosticRunStarted = false
+    }
+
     private fun finishGptGodotTask(message: String, completed: Boolean = false) {
         if (!autonomousInProgress) return
+        endDiagnosticRun(message, completed)
         autonomousInProgress = false
         autonomousAwaitingSave = false
         autonomousNeedsGptReview = false

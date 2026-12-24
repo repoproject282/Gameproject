@@ -1960,3 +1960,5 @@
 - Updated diagnostics copy/export to prefer V2 while retaining legacy report and clear paths. No automation behavior or safety gate changed in this phase; exact-head build/tests pending.
 
 - Memory checkpoint base SHA: 6d20ea0c7d13f31907b2dc6f21a5b478910390cf. Diagnostics V2 redaction now preserves timestamp and numeric telemetry values before applying PII filters; legacy fallback retained.
+
+- Memory checkpoint base SHA: 05c1ed288d8ef996fc35ea70661f83e001ba5529. Wired V2 run start/end, user-only StopOrigin, prompt hashes/intent metadata and privacy-safe composer checks across normal and OCR blank-chat/image-share paths. Blank-chat predicates unchanged; build/tests pending.
