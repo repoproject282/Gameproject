@@ -986,8 +986,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if touch_event.pressed:
 			_touch_points[touch_event.index] = touch_event.position
 			if _touch_points.size() == 2:
-				var values: Array = _touch_points.values()
-				_pinch_distance = (values[0] as Vector2).distance_to(values[1] as Vector2)
+				var pressed_touch_positions: Array = _touch_points.values()
+				var pressed_first_touch: Vector2 = pressed_touch_positions[0]
+				var pressed_second_touch: Vector2 = pressed_touch_positions[1]
+				_pinch_distance = pressed_first_touch.distance_to(pressed_second_touch)
 		else:
 			_touch_points.erase(touch_event.index)
 			if _touch_points.size() < 2:
@@ -998,8 +1000,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		_touch_points[drag_event.index] = drag_event.position
 		if _touch_points.size() >= 2:
-			var values: Array = _touch_points.values()
-			var new_distance := (values[0] as Vector2).distance_to(values[1] as Vector2)
+			var dragged_touch_positions: Array = _touch_points.values()
+			var dragged_first_touch: Vector2 = dragged_touch_positions[0]
+			var dragged_second_touch: Vector2 = dragged_touch_positions[1]
+			var new_distance := dragged_first_touch.distance_to(dragged_second_touch)
 			if _pinch_distance > 0.0:
 				_zoom_camera((_pinch_distance - new_distance) * 0.012)
 			_pinch_distance = new_distance

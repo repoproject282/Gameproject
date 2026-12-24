@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: d34c4ebdb872543b010fe7c6948d528efc7f53cc
+- Memory checkpoint base SHA: 3a7966edd2686ce67bd6eb2886ad385f1df5e379
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1769,4 +1769,4 @@
 
 
 ## SOLARIS-IX — 2026-12-24
-- Isolated Godot 4.8 Forward+ showcase; Stage 1 model preserved. Stage 2 `d34c4eb` adds gear/gimbal/core motion, camera presets, touch orbit/zoom, FPS and quality toggle. Stages 3–4 deferred; runtime and Fold 8 QA pending. Next: user test.
+- Stage 2 `d34c4eb`: animated mechanics, five camera views, touch orbit/zoom, FPS and quality toggle; Stage 1 preserved. Stage 3/4 deferred. Godot and Fold 8 runtime QA pending.
