@@ -453,7 +453,7 @@ func _build_fx() -> void:
 
 		var sparks := GPUParticles3D.new()
 		sparks.name = "RM_Exhaust_Sparks"
-		sparks.amount = maxi(8, exhaust_particle_count / 2)
+		sparks.amount = maxi(8, int(exhaust_particle_count / 2))
 		sparks.lifetime = 0.28
 		sparks.emitting = false
 		sparks.local_coords = true
@@ -531,9 +531,9 @@ func _button(caption: String, callback: Callable) -> Button:
 
 func _toggle_rotate() -> void:
 	_rotating = not _rotating
-	if _rotate_button:
+	if _rotate_button != null:
 		_rotate_button.text = "AUTO ROTATE: ON" if _rotating else "AUTO ROTATE: OFF"
-	if _status:
+	if _status != null:
 		_status.text = "TURNTABLE ACTIVE" if _rotating else "SHOWCASE READY"
 
 func _boost() -> void:

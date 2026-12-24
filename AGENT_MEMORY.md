@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: dd64fc1299ba2e9a36c6cd874854bd6136cb8bd5
+- Memory checkpoint base SHA: 97997a20f74c942391a9d2eb2f652abbe8c642bf
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1199,7 +1199,6 @@
 
 ## ZeroTap expanded diagnostic history and copy controls — 2026-12-22
 
-## Red Magic wheel and static-type refinements — 2026-12-24
-- Parent: dd64fc1299ba2e9a36c6cd874854bd6136cb8bd5. The base procedural body no longer generates a static duplicate wheel assembly. The showcase now owns four complete wheel units and creates a dedicated rubber tyre cylinder in the same rotating node as the rim, rotor and hub. This makes the tyre and forged wheel rotate together instead of leaving a stationary tread behind a spinning rim overlay.
-- Added a distinct low-gloss rubber material to the showcase. Replaced the mixed Variant light-spec array with an explicitly typed helper call for each named light to reduce GDScript type-inference/conversion risk.
-- No scene architecture, renderer, or main-game files changed. Godot 4.8 parse/render validation is still pending because no Godot executable is available in this runtime.
+## Red Magic showcase GDScript typing refinement — 2026-12-24
+- Parent: 97997a20f74c942391a9d2eb2f652abbe8c642bf. Made the exhaust spark amount explicitly integer-valued and changed HUD object checks to explicit null comparisons. This reduces static typing ambiguity without changing showcase behaviour or design.
+- No files outside the standalone Red Magic demo and continuity memory were changed. Godot 4.8 runtime parsing remains unverified in this environment.
