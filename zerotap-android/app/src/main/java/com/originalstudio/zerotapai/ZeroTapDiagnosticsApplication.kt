@@ -403,7 +403,7 @@ internal object ZeroTapDiagnosticsLog {
             protected.add(match.groupValues[2])
             match.groupValues[1] + token
         }
-        var safe = value
+        var safe = input
         safe = safe.replace(
             Regex("(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+"),
             "\$1[REDACTED]"

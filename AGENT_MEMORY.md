@@ -1958,3 +1958,5 @@
 - Memory checkpoint base SHA: 166d1afb187c1e56c66564d98dad3d4e6d42ed5c
 - Added local-only run-oriented diagnostics with prompt hashes/lengths, privacy-safe composer telemetry, capture/parse/retry events, summary export and legacy-log fallback. Verbose prompt bodies remain disabled.
 - Updated diagnostics copy/export to prefer V2 while retaining legacy report and clear paths. No automation behavior or safety gate changed in this phase; exact-head build/tests pending.
+
+- Memory checkpoint base SHA: 6d20ea0c7d13f31907b2dc6f21a5b478910390cf. Diagnostics V2 redaction now preserves timestamp and numeric telemetry values before applying PII filters; legacy fallback retained.

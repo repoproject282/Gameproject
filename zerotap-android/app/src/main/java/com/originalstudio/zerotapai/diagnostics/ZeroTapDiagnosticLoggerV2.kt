@@ -298,7 +298,7 @@ class ZeroTapDiagnosticLoggerV2(
 
     private fun redactTelemetrySafe(value: String): String {
         val protected = mutableListOf<String>()
-        val pattern = Regex("(?im)^((?:chatGpt)?(?:StartedAt|Polls|StablePolls|SubmissionChecks|SendAttempts|ReplyScrollAttempts|ReplyRepeatedPages|ReplyRootRetries|durationMs|chars|pages|attempt|round|check|composerChars|promptChars|lenDelta)\\s*=\\s*)([^\\r\\n]+)")
+        val pattern = Regex("(?im)^((?:chatGpt)?(?:StartedAt|Timestamp|TimeMs|Polls|StablePolls|SubmissionChecks|SendAttempts|ReplyScrollAttempts|ReplyRepeatedPages|ReplyRootRetries|durationMs|chars|pages|attempt|round|check|composerChars|promptChars|lenDelta)\\s*=\\s*)([^\\r\\n]+)")
         var safe = pattern.replace(value) { match ->
             val token = "ZXNUM${protected.size}XZ"
             protected.add(match.groupValues[2])
