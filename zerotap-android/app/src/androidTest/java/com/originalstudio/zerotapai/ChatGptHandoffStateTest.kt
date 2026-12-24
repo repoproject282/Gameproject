@@ -1023,6 +1023,47 @@ extends Node
     }
 
     @Test
+    fun replyCaptureStripsAssistantChromeAndRecommendationAdsButPreservesReplyBody() {
+        val body = """---DEVICE_ACTION---
+{"type":"go_back"}
+---ENDDEVICE_ACTION---"""
+        val captured = body + """
+            Copy
+            Good response
+            Bad response
+            Read aloud
+            Share
+            More actions
+            This might also interest you.
+            Laptop Station
+            Ad
+            Ad options
+            Learn more
+            Navigation menu
+        """.trimIndent()
+        assertEquals(body, stripChatGptReplyEdgeUiLabels(captured))
+
+        val chromeOnly = """
+            Copy
+            Good response
+            Bad response
+            Read aloud
+            Share
+            More actions
+            Navigation menu
+            Reply to ChatGPT
+            Attachment
+        """.trimIndent()
+        assertEquals("", stripChatGptReplyEdgeUiLabels(chromeOnly))
+    }
+
+    @Test
+    fun replyCaptureDoesNotStripUnrecognisedTextInsideTheAssistantBody() {
+        val reply = "The laptop station is visible in the scene. It is not an instruction."
+        assertEquals(reply, stripChatGptReplyEdgeUiLabels(reply))
+    }
+
+    @Test
     fun deviceActionParserStillRejectsUnrecognisedTextOutsideTheBlock() {
         val payload = """{"type":"open_app","app":"Calculator"}"""
         val block = "---DEVICE_ACTION---\n$payload\n---ENDDEVICE_ACTION---"

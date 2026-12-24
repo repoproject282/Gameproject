@@ -1962,3 +1962,5 @@
 - Memory checkpoint base SHA: 6d20ea0c7d13f31907b2dc6f21a5b478910390cf. Diagnostics V2 redaction now preserves timestamp and numeric telemetry values before applying PII filters; legacy fallback retained.
 
 - Memory checkpoint base SHA: 05c1ed288d8ef996fc35ea70661f83e001ba5529. Wired V2 run start/end, user-only StopOrigin, prompt hashes/intent metadata and privacy-safe composer checks across normal and OCR blank-chat/image-share paths. Blank-chat predicates unchanged; build/tests pending.
+
+- Memory checkpoint base SHA: c86c2c45877e93ffac2fa2a4d7386bada9cf5d00. Phase 2 now logs DEVICE_ACTION/READ/FILE/REPORT acceptance and rejection codes, retry contracts, and strips recognised assistant footer/ad chrome; parser safety rules remain fail-closed.

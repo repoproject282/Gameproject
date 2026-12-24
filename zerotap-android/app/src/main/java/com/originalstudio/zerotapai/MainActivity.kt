@@ -38,6 +38,8 @@ import java.util.concurrent.Executors
 import org.json.JSONArray
 import org.json.JSONObject
 import com.originalstudio.zerotapai.diagnostics.LaunchPath
+import com.originalstudio.zerotapai.diagnostics.ParseRejectCode
+import com.originalstudio.zerotapai.diagnostics.ReplyCaptureQuality
 import com.originalstudio.zerotapai.diagnostics.RunOutcome
 import com.originalstudio.zerotapai.diagnostics.StopOrigin
 
@@ -2621,6 +2623,63 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         }, if (returnedToObservedApp) 1000L else 250L)
     }
 
+    private fun diagnosticsLogger() =
+        (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2
+
+    private fun logGptParse(
+        expected: List<String>,
+        found: String?,
+        valid: Boolean,
+        code: ParseRejectCode,
+        snippet: String
+    ) {
+        runCatching { diagnosticsLogger()?.logParseResult(expected, found, valid, code, snippet.take(300)) }
+    }
+
+    private fun deviceActionParseRejectCode(reply: String): ParseRejectCode {
+        val clean = stripChatGptReplyEdgeUiLabels(reply)
+        val open = "---DEVICE_ACTION---"
+        val start = clean.indexOf(open)
+        if (start < 0) return ParseRejectCode.MISSING_OPEN_MARKER
+        if (clean.indexOf(open, start + open.length) >= 0) return ParseRejectCode.WRONG_CONTRACT
+        val endMarkers = listOf("---ENDDEVICE_ACTION---", "---END_DEVICE_ACTION---")
+        val end = endMarkers.mapNotNull { marker ->
+            val index = clean.indexOf(marker, start + open.length)
+            if (index >= 0) index to marker else null
+        }.minByOrNull { it.first } ?: return ParseRejectCode.MISSING_END_MARKER
+        if (clean.substring(0, start).isNotBlank()) return ParseRejectCode.TRAILING_TEXT_AFTER_END
+        val body = clean.substring(start + open.length, end.first).trim()
+        if (body.isBlank()) return ParseRejectCode.EMPTY_BLOCK_BODY
+        if (clean.substring(end.first + end.second.length).isNotBlank()) return ParseRejectCode.TRAILING_TEXT_AFTER_END
+        val json = try { JSONObject(body) } catch (_: Exception) { return ParseRejectCode.INVALID_JSON }
+        return if (isSupportedZeroTapDeviceAction(json.optString("type").trim())) ParseRejectCode.NONE
+        else ParseRejectCode.WRONG_CONTRACT
+    }
+
+    private fun appOnlyParseRejectCode(reply: String): ParseRejectCode {
+        val clean = stripChatGptReplyEdgeUiLabels(reply).trim()
+        if (clean.isBlank()) return ParseRejectCode.EMPTY_EXTRACTED_REPLY
+        if (clean.contains("---REPORT---") || clean.contains("---ENDREPORT---")) {
+            val start = clean.indexOf("---REPORT---")
+            val end = clean.indexOf("---ENDREPORT---")
+            if (start < 0) return ParseRejectCode.MISSING_OPEN_MARKER
+            if (end < 0) return ParseRejectCode.MISSING_END_MARKER
+            if (clean.substring(start + "---REPORT---".length, end).isBlank()) return ParseRejectCode.EMPTY_BLOCK_BODY
+            if (clean.substring(0, start).isNotBlank() || clean.substring(end + "---ENDREPORT---".length).isNotBlank()) {
+                return ParseRejectCode.TRAILING_TEXT_AFTER_END
+            }
+            return ParseRejectCode.WRONG_CONTRACT
+        }
+        if (hasDeviceActionMarker(clean)) return deviceActionParseRejectCode(clean)
+        val objectEnd = firstJsonObjectEnd(clean) ?: return ParseRejectCode.INVALID_JSON
+        if (clean.substring(objectEnd).isNotBlank()) return ParseRejectCode.TRAILING_TEXT_AFTER_END
+        val json = try { JSONObject(clean.substring(0, objectEnd)) }
+            catch (_: Exception) { return ParseRejectCode.INVALID_JSON }
+        val type = json.optString("type").trim()
+        return if (type == "report" || isSupportedZeroTapDeviceAction(type)) ParseRejectCode.NONE
+        else ParseRejectCode.WRONG_CONTRACT
+    }
+
     private fun handleGptGodotReply(reply: String, tree: Uri, phase: String) {
         if (!autonomousInProgress) return
         val replyWithoutCaptureStatus = stripChatGptFullReplyCaptureStatus(reply)
@@ -2664,18 +2723,29 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         }
 
         if (tree == Uri.EMPTY) {
-            when (val appResponse = extractAppOnlyGptResponse(reply)) {
+            val appResponse = extractAppOnlyGptResponse(reply)
+            when (appResponse) {
                 is AppOnlyGptResponse.DeviceAction -> {
+                    logGptParse(listOf("DEVICE_ACTION_JSON", "REPORT_JSON"), "DEVICE_ACTION_JSON", true, ParseRejectCode.NONE, appResponse.payload)
                     gptGodotProtocolRetryRound = 0
                     handleGptGodotDeviceAction(appResponse.payload, tree, phase)
                     return
                 }
                 is AppOnlyGptResponse.Report -> {
+                    logGptParse(listOf("DEVICE_ACTION_JSON", "REPORT_JSON"), "REPORT_JSON", true, ParseRejectCode.NONE, appResponse.text)
                     gptGodotProtocolRetryRound = 0
                     finishGptGodotTask(appResponse.text, completed = true)
                     return
                 }
                 null -> {
+                    val reject = appOnlyParseRejectCode(reply)
+                    val found = when {
+                        reply.contains("---REPORT---") || reply.contains("---ENDREPORT---") -> "REPORT"
+                        hasDeviceActionMarker(reply) -> "DEVICE_ACTION"
+                        reply.trimStart().startsWith("{") -> "JSON"
+                        else -> null
+                    }
+                    logGptParse(listOf("DEVICE_ACTION_JSON", "REPORT_JSON"), found, false, reject, reply)
                     retryGptGodotActionProtocol(tree, "$phase (invalid app-only JSON response)")
                     return
                 }
@@ -2684,7 +2754,14 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
 
         if (hasDeviceActionMarker(reply)) {
             val payload = extractDeviceActionPayload(reply)
-            if (payload == null) {
+            val reject = if (payload == null) deviceActionParseRejectCode(reply) else {
+                val json = runCatching { JSONObject(payload) }.getOrNull()
+                if (json == null) ParseRejectCode.INVALID_JSON
+                else if (!isSupportedZeroTapDeviceAction(json.optString("type").trim())) ParseRejectCode.WRONG_CONTRACT
+                else ParseRejectCode.NONE
+            }
+            logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), "DEVICE_ACTION", reject == ParseRejectCode.NONE, reject, payload ?: reply)
+            if (payload == null || reject != ParseRejectCode.NONE) {
                 retryGptGodotActionProtocol(tree, "$phase (malformed DEVICE_ACTION)")
             } else {
                 gptGodotProtocolRetryRound = 0
@@ -2698,10 +2775,14 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         if (GodotProjectWriter.hasIncompleteFileBlock(reply) ||
             GodotProjectWriter.hasIncompleteReadMarker(reply) ||
             GodotProjectWriter.hasIncompleteReportBlock(reply)) {
+            val hasOpen = reply.contains("---READ:") || reply.contains("---FILE:") || reply.contains("---REPORT---")
+            val code = if (hasOpen) ParseRejectCode.MISSING_END_MARKER else ParseRejectCode.MISSING_OPEN_MARKER
+            logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), "INCOMPLETE_BLOCK", false, code, reply)
             retryGptGodotActionProtocol(tree, "$phase (incomplete action block)")
             return
         }
         val actions = try { GodotProjectWriter.parseActions(reply) } catch (error: Exception) {
+            logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), null, false, ParseRejectCode.INVALID_JSON, reply)
             retryGptGodotActionProtocol(tree, "$phase (unparseable action block)")
             return
         }
@@ -2716,29 +2797,35 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
                 it is GodotProjectWriter.Action.Report
         }
         if (unsupported.isNotEmpty()) {
+            logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), "UNSUPPORTED", false, ParseRejectCode.WRONG_CONTRACT, reply)
             finishGptGodotTask("ChatGPT returned a destructive or unsupported project action. ZeroTap refused it; no such action was run.")
             return
         }
         if (listOf(reads.isNotEmpty(), writes.isNotEmpty(), reports.isNotEmpty()).count { it } > 1) {
+            logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), "MIXED", false, ParseRejectCode.WRONG_CONTRACT, reply)
             finishGptGodotTask("ChatGPT mixed READ, FILE and REPORT actions in one reply. ZeroTap refused the mixed response; no project files were changed.")
             return
         }
 
         if (reports.isNotEmpty()) {
             if (reports.size != 1 || reports.single().contents.isBlank()) {
+                logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), "REPORT", false, ParseRejectCode.EMPTY_BLOCK_BODY, reply)
                 finishGptGodotTask("ChatGPT returned an empty or ambiguous REPORT block. No project files were changed.")
             } else {
+                logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), "REPORT", true, ParseRejectCode.NONE, reports.single().contents)
                 finishGptGodotTask(reports.single().contents.take(6000), completed = true)
             }
             return
         }
 
         if ((reads.isNotEmpty() || writes.isNotEmpty()) && tree == Uri.EMPTY) {
+            logGptParse(listOf("DEVICE_ACTION_JSON", "REPORT_JSON"), if (reads.isNotEmpty()) "READ" else "FILE", false, ParseRejectCode.WRONG_CONTRACT, reply)
             finishGptGodotTask("ChatGPT requested Godot project file access during an app-only run. No files were read or changed. Select the actual Godot project folder and retry the project-file task.")
             return
         }
 
         if (reads.isNotEmpty()) {
+            logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), "READ", true, ParseRejectCode.NONE, reads.joinToString { it.path })
             if (++gptGodotReadRound > 4 || reads.size > 8) {
                 finishGptGodotTask("The GPT project-read limit was reached. No additional files were changed.")
                 return
@@ -2767,6 +2854,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         }
 
         if (writes.isNotEmpty()) {
+            logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), "FILE", true, ParseRejectCode.NONE, writes.joinToString { it.path })
             if (GodotProjectWriter.hasIncompleteFileBlock(reply)) {
                 finishGptGodotTask("ChatGPT returned an incomplete FILE block. The entire batch was rejected; no project files were changed.")
                 return
@@ -2802,6 +2890,8 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
             return
         }
 
+        logGptParse(listOf("DEVICE_ACTION", "READ", "FILE", "REPORT"), null, false,
+            if (reply.isBlank()) ParseRejectCode.EMPTY_EXTRACTED_REPLY else ParseRejectCode.WRONG_CONTRACT, reply)
         retryGptGodotActionProtocol(tree, "$phase (no supported action block)")
     }
 
@@ -2812,6 +2902,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
             return
         }
         val action = try { JSONObject(payload) } catch (_: Exception) {
+            logGptParse(listOf("DEVICE_ACTION"), "DEVICE_ACTION", false, ParseRejectCode.INVALID_JSON, payload)
             returnRecoverableFailureToGpt(
                 tree, "$phase (invalid DEVICE_ACTION JSON)",
                 "ChatGPT returned malformed DEVICE_ACTION JSON. No screen action was attempted. Re-evaluate the current evidence and return one valid supported action or a REPORT.",
@@ -2821,6 +2912,7 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         }
         val type = action.optString("type").trim()
         if (!isSupportedZeroTapDeviceAction(type)) {
+            logGptParse(listOf("DEVICE_ACTION"), "DEVICE_ACTION", false, ParseRejectCode.WRONG_CONTRACT, payload)
             returnRecoverableFailureToGpt(
                 tree, "$phase (unsupported action type)",
                 "ZeroTap rejected GPT's unsupported device action type '$type'. No action was attempted. Choose one of the documented supported action types or return a REPORT."
@@ -3375,6 +3467,17 @@ For tap_control, return {"type":"tap_control","control_id":1} using the integer 
         }
         gptGodotProtocolRetryRound++
         val retryNumber = gptGodotProtocolRetryRound
+        val retryContracts = if (tree == Uri.EMPTY) listOf("DEVICE_ACTION_JSON", "REPORT_JSON")
+            else listOf("DEVICE_ACTION", "READ", "FILE", "REPORT")
+        runCatching {
+            diagnosticsLogger()?.logRetryTrigger(
+                retryRound = retryNumber,
+                reason = phase,
+                previousQuality = diagnosticsLogger()?.currentCaptureQuality() ?: ReplyCaptureQuality.NO_REPLY,
+                previousContracts = retryContracts,
+                nextContracts = retryContracts
+            )
+        }
         val service = ZeroTapAccessibilityService.instance
         if (service == null) {
             finishGptGodotTask("ChatGPT's reply contained no supported file actions, and ZeroTap accessibility disconnected before a format retry. No project files were changed.")
@@ -4126,7 +4229,8 @@ private fun isChatGptReplyEdgeUiLabel(value: String): Boolean =
         "reply to chatgpt",
         "attachment",
         "dictation",
-        "start a voice conversation"
+        "start a voice conversation",
+        "this might also interest you"
     )
 
 /**
@@ -4134,7 +4238,7 @@ private fun isChatGptReplyEdgeUiLabel(value: String): Boolean =
  * message. Remove only exact, known UI labels at the outer edges; never strip
  * arbitrary prose from inside or beside the machine-readable action.
  */
-private fun stripChatGptReplyEdgeUiLabels(reply: String): String {
+internal fun stripChatGptReplyEdgeUiLabels(reply: String): String {
     val lines = reply.lines()
     var first = 0
     var last = lines.lastIndex
@@ -4156,6 +4260,22 @@ private fun stripChatGptReplyEdgeUiLabels(reply: String): String {
         ) {
             last--
             changed = true
+        }
+        // Trim recommendation cards only when their heading follows the assistant footer.
+        if (first <= last) {
+            val visible = lines.subList(first, last + 1)
+            val recommendationIndex = visible.indexOfFirst {
+                normaliseChatGptReplyEdgeLabel(it) == "this might also interest you"
+            }
+            if (recommendationIndex >= 0) {
+                val preceding = visible.take(recommendationIndex).map(::normaliseChatGptReplyEdgeLabel)
+                val hasAssistantFooter = "copy" in preceding &&
+                    ("good response" in preceding || "bad response" in preceding)
+                if (hasAssistantFooter) {
+                    last = first + recommendationIndex - 1
+                    changed = true
+                }
+            }
         }
 
         // "Yes"/"No" are removed only as part of ChatGPT's exact feedback
