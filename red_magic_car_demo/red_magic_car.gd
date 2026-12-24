@@ -114,6 +114,7 @@ func _rebuild() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_tools.append(st)
 	_build_chassis()
+	_build_bodywork_details()
 	_build_spoiler()
 	_build_wheels()
 	_build_exhaust_burst()
@@ -348,6 +349,69 @@ func _build_chassis() -> void:
 	add_box_b(Vector3(0, 2.48 * sy, 0.23), Vector3(1.84 * sx, 0.06 * sy, 0.05), Vector3.ZERO, Vector2.ONE, MAT_EMIT)
 	add_box_b(Vector3(0, -2.31 * sy, 0.78), Vector3(1.80 * sx, 0.09 * sy, 0.10), Vector3.ZERO, Vector2.ONE, MAT_EMIT)
 	add_box_b(Vector3(0, -2.33 * sy, 0.68), Vector3(0.72 * sx, 0.07 * sy, 0.05), Vector3.ZERO, Vector2.ONE, MAT_EMIT)
+
+
+func _build_bodywork_details() -> void:
+	var sx := car_width / 2.10
+	var sy := car_length / 4.60
+
+	# Layered carbon side skirts and their raised painted shoulder.
+	for side in [-1.0, 1.0]:
+		add_box_b(Vector3(side * 1.005 * sx, 0.0, 0.235), Vector3(0.105 * sx, 1.62 * sy, 0.105), Vector3(0.0, 0.0, -0.035 * side), Vector2(0.92, 0.82), MAT_OBSIDIAN)
+		add_box_b(Vector3(side * 1.025 * sx, 0.0, 0.292), Vector3(0.055 * sx, 1.46 * sy, 0.035), Vector3(0.0, 0.0, -0.035 * side), Vector2.ONE, MAT_PAINT)
+
+		# Front corner canards extend the splitter into the front wheel wake.
+		add_box_b(Vector3(side * 0.835 * sx, 2.245 * sy, 0.275), Vector3(0.34 * sx, 0.22 * sy, 0.065), Vector3(0.0, 0.0, -0.24 * side), Vector2(0.82, 0.72), MAT_OBSIDIAN)
+		add_box_b(Vector3(side * 0.955 * sx, 2.205 * sy, 0.315), Vector3(0.16 * sx, 0.12 * sy, 0.045), Vector3(0.0, 0.0, -0.24 * side), Vector2.ONE, MAT_PAINT)
+
+		# A narrow raised splitter edge gives the front lip a second material break.
+	add_box_b(Vector3(0.0, 2.445 * sy, 0.145), Vector3(2.12 * sx, 0.105 * sy, 0.038), Vector3.ZERO, Vector2(0.97, 0.90), MAT_OBSIDIAN)
+
+	# Sculpted wheel-arch lips follow the tyre radius instead of using square guards.
+	for side in [-1.0, 1.0]:
+		for wheel_y in [-wheel_base_y, wheel_base_y]:
+			_build_wheel_arch(side, wheel_y, sx)
+
+	# Functional-looking bonnet extractor banks: recessed black wells with raised slats.
+	for side in [-1.0, 1.0]:
+		add_box_b(Vector3(side * 0.465 * sx, 1.035 * sy, 1.015), Vector3(0.265 * sx, 0.445 * sy, 0.026), Vector3(0.0, 0.0, -0.025 * side), Vector2(0.88, 0.92), MAT_OBSIDIAN)
+		for louver in range(3):
+			var louver_y := (0.885 + float(louver) * 0.145) * sy
+			add_box_b(Vector3(side * 0.465 * sx, louver_y, 1.034), Vector3(0.225 * sx, 0.028 * sy, 0.018), Vector3(0.0, 0.0, -0.025 * side), Vector2.ONE, MAT_PAINT)
+
+	# Rear diffuser fences are separated from the undertray for a readable layered silhouette.
+	for fin_x in [-0.78, -0.48, 0.0, 0.48, 0.78]:
+		add_box_b(Vector3(fin_x * sx, -2.205 * sy, 0.255), Vector3(0.038 * sx, 0.40 * sy, 0.205), Vector3(0.0, 0.0, 0.0), Vector2(0.78, 0.88), MAT_OBSIDIAN)
+	for side in [-1.0, 1.0]:
+		add_box_b(Vector3(side * 0.91 * sx, -2.19 * sy, 0.36), Vector3(0.13 * sx, 0.34 * sy, 0.085), Vector3(0.0, 0.0, 0.08 * side), Vector2(0.84, 0.90), MAT_PAINT)
+
+
+func _build_wheel_arch(side: float, wheel_y: float, sx: float) -> void:
+	var segments := 12
+	var arch_radius := wheel_radius * 1.13
+	var segment_angle := PI / float(segments)
+	for i in range(segments):
+		var angle := (float(i) + 0.5) * segment_angle
+		var arch_y := wheel_y + cos(angle) * arch_radius
+		var arch_z := wheel_radius + sin(angle) * arch_radius
+		var segment_length := arch_radius * segment_angle * 1.12
+		add_box_b(
+			Vector3(side * 1.045 * sx, arch_y, arch_z),
+			Vector3(0.052 * sx, segment_length, 0.052),
+			Vector3(angle + PI * 0.5, 0.0, 0.0),
+			Vector2.ONE,
+			MAT_OBSIDIAN
+		)
+		# Small machined retainers make the arch trim read as an assembled panel.
+		if i in [1, 5, 10]:
+			add_box_b(
+				Vector3(side * 1.076 * sx, arch_y, arch_z),
+				Vector3(0.018 * sx, 0.035, 0.035),
+				Vector3.ZERO,
+				Vector2.ONE,
+				MAT_PAINT
+			)
+
 
 func _build_spoiler() -> void:
 	var sx := car_width / 2.10
