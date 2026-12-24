@@ -2257,6 +2257,21 @@ class MainActivity : Activity() {
             resolveExplicitAppLaunchTarget(task, installedAppCandidates)
         }
 
+        if (!diagnosticRunStarted) {
+            val diagnosticLaunchPath = if (task.contains("image share", true) ||
+                task.contains("screenshot", true)
+            ) LaunchPath.IMAGE_SHARE else LaunchPath.NORMAL_NEW_CHAT
+            diagnosticRunStarted = runCatching {
+                (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.startRun(
+                    taskPreview = task,
+                    routeMode = if (projectContextAvailable) "PROJECT" else "APP_ONLY",
+                    needsFolder = needsProjectFolder,
+                    attachedFolder = if (projectContextAvailable) "selected" else null,
+                    launchPath = diagnosticLaunchPath,
+                    foregroundPkg = service.activeVisualPackage() ?: "unknown"
+                ) != null
+            }.getOrDefault(false)
+        }
         autonomousTask = task
         autonomousLastSpecialistReply = ""
         autonomousLastSpecialistGuidance = ""

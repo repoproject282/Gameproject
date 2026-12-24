@@ -1,6 +1,6 @@
 # INVINCIBLE — Agent Continuity Memory
 
-- Memory checkpoint base SHA: e4e935cabd5e9e5a4555eadca13cd68ef4251b7f
+- Memory checkpoint base SHA: db2c227fc2acb6ca629702f8673964191e8e911f
 
 ## Legacy Unavailable Commit References
 - b3fd79533fdb9fcedd077744f7e120920eb6cc97 — Git blob SHA for the Quaternius character asset; not a commit reference.
@@ -1914,9 +1914,6 @@
 - Repaired the unrelated Kotlin escaped-JSON literal reported by exact-head Android build run 51411515316 at MainActivity.kt:3178. That run failed compilation before emulator smoke tests; the repair must still pass exact-head CI before being called validated.
 - Development branch only. Did not alter main, the frozen backup, protected GitHub workflow files, Gradle dependencies, Android permissions, Godot project content, financial/credential safety, or the GPT-only task-planning contract. Physical Fold 8 validation remains pending.
 
-## Earlier app-target parser history (2026-12-23)
-- Natural-language app-name parsing and explicit installed-label resolution are covered by Android regression tests; see the Git history for individual regex checkpoints. The resolver still requires a unique exact launchable Android package label.
-
 ## ZeroTap app-label regex escape verification — 2026-12-23
 - Memory checkpoint base SHA: dc888be82c775230b1fce21005c6922b16e9a951
 - Verified and corrected the Kotlin raw-string regex escaping in the new app-name continuation parser so whitespace tokens compile and match as regex whitespace, rather than a literal backslash sequence.
@@ -1966,3 +1963,6 @@
 - Memory checkpoint base SHA: c86c2c45877e93ffac2fa2a4d7386bada9cf5d00. Phase 2 now logs DEVICE_ACTION/READ/FILE/REPORT acceptance and rejection codes, retry contracts, and strips recognised assistant footer/ad chrome; parser safety rules remain fail-closed.
 
 - Memory checkpoint base SHA: bc8785eff94518937af5c134c14353e0ad6f1476. GPT capture now logs prompt expansion verification and ReplyCaptureQuality after scoped chrome stripping; UI-only, partial and malformed captures return a non-authorising incomplete result. Blank-chat checks unchanged.
+
+- Memory checkpoint base SHA: db2c227fc2acb6ca629702f8673964191e8e911f
+- Fixed the V2 start hook for newly submitted tasks (checkpoint resume was already covered) and corrected event line serialization.
