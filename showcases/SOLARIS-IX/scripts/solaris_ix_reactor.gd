@@ -361,11 +361,11 @@ func _build_pylons_and_crown() -> void:
 	_build_pylon(left_points, -1.0)
 	_build_pylon(right_points, 1.0)
 
-	_add_torus(self, 0.24, 0.04, gold, Vector3(0, 5.85, -0.2))
+	_add_torus(self, 0.24, 0.04, gold, Vector3(0, 5.85, -0.2), Vector3(PI * 0.5, 0, 0))
 	_add_sphere(self, 0.17, gold, Vector3(0, 5.85, -0.2), 24, 16)
 	_add_sphere(self, 0.105, slate_ceramic, Vector3(0, 5.85, -0.2), 16, 10)
 	_add_cylinder(self, 0.07, 0.12, 0.42, 8, gold, Vector3(0, 6.22, -0.2))
-	_add_torus(self, 0.13, 0.022, copper, Vector3(0, 6.10, -0.2))
+	_add_torus(self, 0.13, 0.022, copper, Vector3(0, 6.10, -0.2), Vector3(PI * 0.5, 0, 0))
 	_add_cylinder(self, 0.13, 0.18, 0.30, 12, copper, Vector3(2.45, 4.50, 0))
 	_add_sphere(self, 0.09, gold, Vector3(2.45, 4.73, 0), 20, 12)
 
@@ -390,8 +390,7 @@ func _build_pylon(points: Array[Vector3], side_sign: float) -> void:
 	_rod_between(self, Vector3(side_sign * 1.75, 0.85, 0.65), Vector3(side_sign * 2.62, 2.5, 0.12), 0.055, titanium)
 	_rod_between(self, Vector3(side_sign * 1.75, 0.85, 0.65), Vector3(side_sign * 2.20, 1.70, 0.38), 0.085, copper)
 	_rod_between(self, Vector3(side_sign * 2.55, 3.4, 0), Vector3(side_sign * 1.86, 3.4, 0), 0.10, gold)
-	var trunnion := _add_torus(self, 0.20, 0.045, copper, Vector3(side_sign * 2.42, 3.4, 0), Vector3(PI * 0.5, 0, 0))
-	trunnion.rotation = Vector3(PI * 0.5, 0, 0)
+	var trunnion := _add_torus(self, 0.20, 0.045, copper, Vector3(side_sign * 2.42, 3.4, 0), Vector3(0, 0, -PI * 0.5))
 	var pylon_jewel_material: Material = slate_ceramic if side_sign < 0.0 else ivory_ceramic
 	_add_sphere(self, 0.11, pylon_jewel_material, Vector3(side_sign * 2.62, 3.4, 0), 16, 10)
 	_add_sphere(self, 0.055, pylon_jewel_material, Vector3(side_sign * 2.62, 3.4, 0.075), 16, 10)
