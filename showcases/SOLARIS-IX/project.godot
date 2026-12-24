@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="SOLARIS-IX — Triaxial Harmonic Core"
-config/description="Procedural mechanical fusion gyroscope showcase. Stage 1: static assembly."
+config/description="Procedural mechanical fusion gyroscope showcase. Stage 2: animated mechanics, camera views and touch controls."
 run/main_scene="res://scenes/stage1_preview.tscn"
 
 [display]

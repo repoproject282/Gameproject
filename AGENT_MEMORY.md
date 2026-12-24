@@ -1770,3 +1770,9 @@
 
 ## SOLARIS-IX Stage 1 — 2026-12-24
 - Added isolated Godot 4.8 Forward+ showcase at `showcases/SOLARIS-IX`; reusable procedural reactor and separate stage preview. Stage 1 only; root Mobile game unchanged. Runtime QA pending.
+
+## SOLARIS-IX Stage 2 — 2026-12-24
+- Implemented Stage 2 in the isolated Godot 4.8 showcase: ratio/phase-driven rear and deck gear rotation; three independently counter-rotating gimbal pivots; hovering/rotating core and crystal cage; five eased camera presets; touch drag orbit, pinch zoom and mouse orbit/scroll; FPS HUD; high/low mobile quality toggle.
+- Kept Stage 3 explode mode and Stage 4 energy/Activate/FX systems out of scope. Existing procedural model geometry and root game project remain in place; no imported assets added.
+- Source changes are committed on the development branch. Godot import/parse, visual runtime, sustained FPS and physical Fold 8 behaviour remain pending user test; no 60 FPS claim made.
+- Exact next task: user runs the updated SOLARIS-IX project in Godot 4.8 on the Fold 8, checks visible gear/gimbal/core motion, camera presets, drag/pinch and FPS/quality UI, then provides a screenshot or any parser/runtime error. Wait for user approval before Stage 3.

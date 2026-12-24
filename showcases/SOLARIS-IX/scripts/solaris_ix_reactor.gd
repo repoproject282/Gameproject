@@ -1,7 +1,7 @@
 extends Node3D
 
-# SOLARIS-IX Stage 1: static procedural mechanical assembly.
-# Motion, user controls, explode mode, UI and energy effects are later stages.
+# SOLARIS-IX Stage 2: animated procedural mechanical assembly.
+# Explode mode and energy effects remain deferred to Stages 3 and 4.
 
 const TAU_VALUE := PI * 2.0
 const GEAR_MODULE := 0.042
@@ -19,6 +19,45 @@ var glass_material: ShaderMaterial
 var crystal_material: StandardMaterial3D
 var core_material: StandardMaterial3D
 
+var _animated_gears: Array[Dictionary] = []
+var _gimbal_pivots: Array[Node3D] = []
+var _core_motion_pivot: Node3D
+var _crystal_motion_pivot: Node3D
+var _elapsed := 0.0
+var _spin := 0.0
+
+var _camera: Camera3D
+var _camera_view_names: Array[String] = ["HERO", "FRONT", "SIDE", "REAR", "MACRO"]
+var _camera_view_positions: Array[Vector3] = [
+	Vector3(-7.5, 6.0, 10.5), Vector3(0.0, 3.4, 14.0),
+	Vector3(14.0, 3.4, 0.0), Vector3(2.5, 3.8, -11.0),
+	Vector3(2.6, 3.0, 5.2)
+]
+var _camera_view_targets: Array[Vector3] = [
+	Vector3(0.0, 2.8, 0.0), Vector3(0.0, 3.0, 0.0),
+	Vector3(0.0, 3.0, 0.0), Vector3(0.0, 2.5, 0.0),
+	Vector3(0.3, 2.4, 0.0)
+]
+var _camera_view_index := 0
+var _camera_current_target := Vector3(0.0, 2.8, 0.0)
+var _camera_goal_target := Vector3(0.0, 2.8, 0.0)
+var _camera_yaw := 0.0
+var _camera_goal_yaw := 0.0
+var _camera_pitch := 0.0
+var _camera_goal_pitch := 0.0
+var _camera_distance := 14.0
+var _camera_goal_distance := 14.0
+var _camera_easing := false
+var _mouse_dragging := false
+var _touch_points: Dictionary = {}
+var _pinch_distance := 0.0
+
+var _fps_label: Label
+var _camera_label: Label
+var _quality_button: Button
+var _low_quality := false
+var _fps_refresh_time := 0.0
+
 
 func _ready() -> void:
 	_create_materials()
@@ -30,6 +69,7 @@ func _ready() -> void:
 	_build_rear_bridge()
 	_build_domes_and_core()
 	print("SOLARIS_IX_STAGE_1=READY|STATIC_MODEL=COMPLETE|IMPORTED_ASSETS=0")
+	call_deferred("_setup_stage_two")
 
 
 func _create_materials() -> void:
@@ -396,16 +436,22 @@ func _build_pylon(points: Array[Vector3], side_sign: float) -> void:
 	_add_sphere(self, 0.055, pylon_jewel_material, Vector3(side_sign * 2.62, 3.4, 0.075), 16, 10)
 
 
+
 func _build_gimbals() -> void:
 	for ring_index in range(GIMBAL_RADII.size()):
 		var radius := GIMBAL_RADII[ring_index]
 		var accent_material: Material = copper if ring_index % 2 == 0 else gold
 		var band_material: Material = ivory_ceramic if ring_index % 2 == 0 else slate_ceramic
-		# Three.js torus lies in XY; Godot TorusMesh is in XZ, hence +90° X.
-		_add_torus(self, radius, 0.065, titanium, CORE_CENTER, Vector3(PI * 0.5, 0, 0), 192, 24)
-		_add_torus(self, radius, 0.014, accent_material, CORE_CENTER + Vector3(0, 0, 0.068), Vector3(PI * 0.5, 0, 0), 192, 12)
-		_add_torus(self, radius, 0.014, accent_material, CORE_CENTER - Vector3(0, 0, 0.068), Vector3(PI * 0.5, 0, 0), 192, 12)
-		_add_torus(self, radius + 0.073, 0.018, band_material, CORE_CENTER, Vector3(PI * 0.5, 0, 0), 192, 10)
+		var pivot := Node3D.new()
+		pivot.name = "Gimbal_%d_Pivot" % (ring_index + 1)
+		pivot.position = CORE_CENTER
+		add_child(pivot)
+		_gimbal_pivots.append(pivot)
+
+		_add_torus(pivot, radius, 0.065, titanium, Vector3.ZERO, Vector3(PI * 0.5, 0, 0), 192, 24)
+		_add_torus(pivot, radius, 0.014, accent_material, Vector3(0, 0, 0.068), Vector3(PI * 0.5, 0, 0), 192, 12)
+		_add_torus(pivot, radius, 0.014, accent_material, Vector3(0, 0, -0.068), Vector3(PI * 0.5, 0, 0), 192, 12)
+		_add_torus(pivot, radius + 0.073, 0.018, band_material, Vector3.ZERO, Vector3(PI * 0.5, 0, 0), 192, 10)
 
 		var tick_mesh := BoxMesh.new()
 		tick_mesh.size = Vector3(0.105, 0.016, 0.022)
@@ -413,15 +459,14 @@ func _build_gimbals() -> void:
 		for index in range(48):
 			var angle := TAU_VALUE * float(index) / 48.0
 			var tick_radius := radius + (0.075 if index % 4 == 0 else 0.0)
-			var origin := CORE_CENTER + Vector3(cos(angle) * tick_radius, sin(angle) * tick_radius, 0.09)
+			var origin := Vector3(cos(angle) * tick_radius, sin(angle) * tick_radius, 0.09)
 			tick_transforms.append(Transform3D(Basis(Vector3.BACK, angle), origin))
-		_add_multimesh(self, tick_mesh, gold, tick_transforms)
+		_add_multimesh(pivot, tick_mesh, gold, tick_transforms)
 
 		for sign_value in [-1.0, 1.0]:
-			_rod_between(self, CORE_CENTER + Vector3(sign_value * radius, 0, 0), CORE_CENTER + Vector3(sign_value * (radius + 0.20), 0, 0), 0.075, gold)
-			_rod_between(self, CORE_CENTER + Vector3(0, sign_value * radius, 0), CORE_CENTER + Vector3(0, sign_value * (radius + 0.17), 0), 0.060, titanium)
-			_add_sphere(self, 0.075, accent_material, CORE_CENTER + Vector3(sign_value * (radius + 0.20), 0, 0), 18, 10)
-
+			_rod_between(pivot, Vector3(sign_value * radius, 0, 0), Vector3(sign_value * (radius + 0.20), 0, 0), 0.075, gold)
+			_rod_between(pivot, Vector3(0, sign_value * radius, 0), Vector3(0, sign_value * (radius + 0.17), 0), 0.060, titanium)
+			_add_sphere(pivot, 0.075, accent_material, Vector3(sign_value * (radius + 0.20), 0, 0), 18, 10)
 
 func _build_coil_pods() -> void:
 	for pod_index in range(COIL_ANGLES.size()):
@@ -454,8 +499,8 @@ func _build_coil_pods() -> void:
 		_add_sphere(pod, 0.07, pod_jewel_material, Vector3(0, 0.76, 0), 16, 10)
 
 
+
 func _build_rear_gear_trains() -> void:
-	# Four meshing rear gears. Their pitch radii use module × teeth / 2.
 	var rear := Node3D.new()
 	rear.position = Vector3(0, 0, -2.25)
 	add_child(rear)
@@ -465,20 +510,32 @@ func _build_rear_gear_trains() -> void:
 	var second_teeth := 16
 	var third_teeth := 24
 	var fourth_teeth := 12
-	var second := first + Vector3(cos(0.0), sin(0.0), 0.0) * (GEAR_MODULE * float(first_teeth + second_teeth) * 0.5)
-	var third := second + Vector3(cos(0.9), sin(0.9), 0.0) * (GEAR_MODULE * float(second_teeth + third_teeth) * 0.5)
-	var fourth := first + Vector3(cos(3.6), sin(3.6), 0.0) * (GEAR_MODULE * float(first_teeth + fourth_teeth) * 0.5)
-	_build_gear(rear, first_teeth, first, copper)
-	_build_gear(rear, second_teeth, second, gold)
-	_build_gear(rear, third_teeth, third, copper)
-	_build_gear(rear, fourth_teeth, fourth, gold)
+
+	var second_contact := 0.0
+	var second_phase := _gear_phase(second_contact, 0.0, first_teeth, second_teeth)
+	var second_ratio := -float(first_teeth) / float(second_teeth)
+	var second := first + Vector3(cos(second_contact), sin(second_contact), 0.0) * (GEAR_MODULE * float(first_teeth + second_teeth) * 0.5)
+
+	var third_contact := 0.9
+	var third_phase := _gear_phase(third_contact, second_phase, second_teeth, third_teeth)
+	var third_ratio := -second_ratio * float(second_teeth) / float(third_teeth)
+	var third := second + Vector3(cos(third_contact), sin(third_contact), 0.0) * (GEAR_MODULE * float(second_teeth + third_teeth) * 0.5)
+
+	var fourth_contact := 3.6
+	var fourth_phase := _gear_phase(fourth_contact, 0.0, first_teeth, fourth_teeth)
+	var fourth_ratio := -float(first_teeth) / float(fourth_teeth)
+	var fourth := first + Vector3(cos(fourth_contact), sin(fourth_contact), 0.0) * (GEAR_MODULE * float(first_teeth + fourth_teeth) * 0.5)
+
+	_build_gear(rear, first_teeth, first, copper, 1.0, 0.0)
+	_build_gear(rear, second_teeth, second, gold, second_ratio, second_phase)
+	_build_gear(rear, third_teeth, third, copper, third_ratio, third_phase)
+	_build_gear(rear, fourth_teeth, fourth, gold, fourth_ratio, fourth_phase)
 
 	var idler_group := Node3D.new()
 	idler_group.position = Vector3(0, 0, -0.16)
 	rear.add_child(idler_group)
-	_build_gear(idler_group, 20, Vector3(-0.35, 1.60, 0), gold)
+	_build_gear(idler_group, 20, Vector3(-0.35, 1.60, 0), gold, 1.0, 0.0)
 
-	# Deck gear train is rotated to lie flat on the pedestal.
 	var deck := Node3D.new()
 	deck.position = Vector3(0, 0.91, 0)
 	deck.rotation.x = -PI * 0.5
@@ -488,20 +545,31 @@ func _build_rear_gear_trains() -> void:
 	var deck_a_teeth := 48
 	var deck_b_teeth := 12
 	var deck_c_teeth := 14
-	var deck_b := deck_root + Vector3(cos(-PI * 0.5), sin(-PI * 0.5), 0) * (GEAR_MODULE * float(deck_a_teeth + deck_b_teeth) * 0.5)
-	var deck_c := deck_root + Vector3(cos(PI * 0.95), sin(PI * 0.95), 0) * (GEAR_MODULE * float(deck_a_teeth + deck_c_teeth) * 0.5)
-	_build_gear(deck, deck_a_teeth, deck_root, gold)
-	_build_gear(deck, deck_b_teeth, deck_b, copper)
-	_build_gear(deck, deck_c_teeth, deck_c, copper)
+	var deck_b_contact := -PI * 0.5
+	var deck_c_contact := PI * 0.95
+	var deck_b_phase := _gear_phase(deck_b_contact, 0.0, deck_a_teeth, deck_b_teeth)
+	var deck_c_phase := _gear_phase(deck_c_contact, 0.0, deck_a_teeth, deck_c_teeth)
+	var deck_b_ratio := -float(deck_a_teeth) / float(deck_b_teeth)
+	var deck_c_ratio := -float(deck_a_teeth) / float(deck_c_teeth)
+	var deck_b := deck_root + Vector3(cos(deck_b_contact), sin(deck_b_contact), 0.0) * (GEAR_MODULE * float(deck_a_teeth + deck_b_teeth) * 0.5)
+	var deck_c := deck_root + Vector3(cos(deck_c_contact), sin(deck_c_contact), 0.0) * (GEAR_MODULE * float(deck_a_teeth + deck_c_teeth) * 0.5)
+
+	_build_gear(deck, deck_a_teeth, deck_root, gold, 1.0, 0.0)
+	_build_gear(deck, deck_b_teeth, deck_b, copper, deck_b_ratio, deck_b_phase)
+	_build_gear(deck, deck_c_teeth, deck_c, copper, deck_c_ratio, deck_c_phase)
 
 
-func _build_gear(parent: Node3D, tooth_count: int, center: Vector3, material: Material) -> void:
+func _gear_phase(contact_angle: float, parent_phase: float, parent_teeth: int, child_teeth: int) -> float:
+	var tooth_fraction := fposmod((contact_angle - parent_phase) / (TAU_VALUE / float(parent_teeth)), 1.0)
+	return contact_angle + PI - (0.5 - tooth_fraction) * TAU_VALUE / float(child_teeth)
+
+
+func _build_gear(parent: Node3D, tooth_count: int, center: Vector3, material: Material, angular_ratio: float = 1.0, phase: float = 0.0) -> Node3D:
 	var pitch_radius := GEAR_MODULE * float(tooth_count) * 0.5
 	var gear_root := Node3D.new()
 	gear_root.position = center
 	parent.add_child(gear_root)
 
-	# Disc, rim, hub, spokes and individual teeth are separate meshes.
 	_add_cylinder(gear_root, pitch_radius * 0.78, pitch_radius * 0.78, 0.075, maxi(48, tooth_count * 3), dark_steel, Vector3.ZERO, Vector3(PI * 0.5, 0, 0))
 	_add_torus(gear_root, pitch_radius * 0.74, 0.035, material, Vector3(0, 0, 0.045), Vector3(PI * 0.5, 0, 0), maxi(64, tooth_count * 4), 12)
 	_add_cylinder(gear_root, pitch_radius * 0.23, pitch_radius * 0.23, 0.14, 32, gold, Vector3.ZERO, Vector3(PI * 0.5, 0, 0))
@@ -524,12 +592,14 @@ func _build_gear(parent: Node3D, tooth_count: int, center: Vector3, material: Ma
 		var origin := Vector3(cos(angle), sin(angle), 0) * pitch_radius * 0.34
 		spoke_transforms.append(Transform3D(Basis(Vector3.BACK, angle), origin))
 	_add_multimesh(gear_root, spoke_mesh, material, spoke_transforms)
-	_add_torus(gear_root, pitch_radius * 0.29, 0.012, ivory_ceramic, Vector3(0, 0, 0.079), Vector3(PI * 0.5, 0, 0), 64, 8)
 
+	_add_torus(gear_root, pitch_radius * 0.29, 0.012, ivory_ceramic, Vector3(0, 0, 0.079), Vector3(PI * 0.5, 0, 0), 64, 8)
 	for index in range(6):
 		var angle := TAU_VALUE * float(index) / 6.0
 		_add_sphere(gear_root, 0.026, ivory_ceramic, Vector3(cos(angle) * pitch_radius * 0.18, sin(angle) * pitch_radius * 0.18, 0.11), 12, 8)
 
+	_animated_gears.append({"node": gear_root, "ratio": angular_ratio, "phase": phase})
+	return gear_root
 
 func _build_rear_bridge() -> void:
 	var bridge_points: Array[Vector3] = [
@@ -551,8 +621,8 @@ func _build_rear_bridge() -> void:
 	_rod_between(self, Vector3(1.8, 0.9, -1.9), Vector3(2.1, 2.9, -1.9), 0.025, copper)
 
 
+
 func _build_domes_and_core() -> void:
-	# Two clear Fresnel caps open toward the core, aligned along +/- Z.
 	var upper := _add_mesh(self, _hemisphere_mesh(2.12, 64, 24, 0.72), glass_material, CORE_CENTER)
 	upper.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var lower := _add_mesh(self, _hemisphere_mesh(2.12, 64, 24, 0.72), glass_material, CORE_CENTER)
@@ -561,10 +631,18 @@ func _build_domes_and_core() -> void:
 	_add_torus(self, 2.12 * sin(0.72), 0.022, gold, CORE_CENTER + Vector3(0, 0, 2.12 * cos(0.72)), Vector3(PI * 0.5, 0, 0), 192, 12)
 	_add_torus(self, 2.12 * sin(0.72), 0.022, gold, CORE_CENTER - Vector3(0, 0, 2.12 * cos(0.72)), Vector3(PI * 0.5, 0, 0), 192, 12)
 
-	_add_sphere(self, 0.30, core_material, CORE_CENTER, 48, 32)
-	_add_mesh(self, _icosahedron_mesh(0.52), crystal_material, CORE_CENTER)
+	_core_motion_pivot = Node3D.new()
+	_core_motion_pivot.name = "MoltenCoreMotion"
+	_core_motion_pivot.position = CORE_CENTER
+	add_child(_core_motion_pivot)
+	_add_sphere(_core_motion_pivot, 0.30, core_material, Vector3.ZERO, 48, 32)
 
-	# Gold wire cage follows the exact icosahedron edges around the crystal.
+	_crystal_motion_pivot = Node3D.new()
+	_crystal_motion_pivot.name = "CrystalMotion"
+	_crystal_motion_pivot.position = CORE_CENTER
+	add_child(_crystal_motion_pivot)
+	_add_mesh(_crystal_motion_pivot, _icosahedron_mesh(0.52), crystal_material, Vector3.ZERO)
+
 	var ico := _icosahedron_data()
 	var ico_vertices: Array[Vector3] = ico["vertices"]
 	var ico_faces: PackedInt32Array = ico["faces"]
@@ -579,10 +657,9 @@ func _build_domes_and_core() -> void:
 			if seen_edges.has(edge_key):
 				continue
 			seen_edges[edge_key] = true
-			_rod_between(self, CORE_CENTER + ico_vertices[low_index] * 0.535, CORE_CENTER + ico_vertices[high_index] * 0.535, 0.009, gold, 12)
+			_rod_between(_crystal_motion_pivot, ico_vertices[low_index] * 0.535, ico_vertices[high_index] * 0.535, 0.009, gold, 12)
 	for vertex in ico_vertices:
-		_add_sphere(self, 0.028, gold, CORE_CENTER + vertex * 0.535, 12, 8)
-
+		_add_sphere(_crystal_motion_pivot, 0.028, gold, vertex * 0.535, 12, 8)
 
 func _hemisphere_mesh(radius: float, radial_segments: int, rings: int, theta_limit: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
@@ -642,3 +719,300 @@ func _icosahedron_mesh(radius: float) -> ArrayMesh:
 		var normal := (b - a).cross(c - a).normalized()
 		_add_triangle(surface, a, b, c, normal, normal, normal)
 	return surface.commit()
+
+func _setup_stage_two() -> void:
+	if get_parent() != null:
+		_camera = get_parent().get_node_or_null("Camera3D") as Camera3D
+	if _camera == null:
+		_camera = get_viewport().get_camera_3d()
+	if _camera == null:
+		push_warning("SOLARIS-IX Stage 2: no active Camera3D was found.")
+		return
+	_camera.fov = 35.0
+	_create_stage_two_hud()
+	_apply_camera_view(0, true)
+	_apply_quality_mode()
+	print("SOLARIS_IX_STAGE_2=READY|MOTION=ACTIVE|CAMERA=READY|HUD=READY")
+
+
+func _process(delta: float) -> void:
+	_elapsed += delta
+	_spin += delta
+	for gear_state in _animated_gears:
+		var gear_node := gear_state["node"] as Node3D
+		if is_instance_valid(gear_node):
+			gear_node.rotation.z = float(gear_state["phase"]) + _spin * 0.45 * float(gear_state["ratio"])
+
+	if _gimbal_pivots.size() == 3:
+		_gimbal_pivots[0].rotation.x = _spin * 0.22
+		_gimbal_pivots[1].rotation.y = -_spin * 0.33
+		var third_basis := Basis(Vector3.RIGHT, _spin * 0.47) * Basis(Vector3.UP, 0.0) * Basis(Vector3.BACK, _spin * 0.29)
+		var third_transform := _gimbal_pivots[2].transform
+		third_transform.basis = third_basis
+		_gimbal_pivots[2].transform = third_transform
+
+	var hover := sin(_elapsed * 1.3) * 0.05
+	if is_instance_valid(_core_motion_pivot):
+		_core_motion_pivot.position.y = CORE_CENTER.y + hover
+		_core_motion_pivot.rotation.y = -_spin * 0.5
+	if is_instance_valid(_crystal_motion_pivot):
+		_crystal_motion_pivot.position.y = CORE_CENTER.y + hover
+		var crystal_basis := Basis(Vector3.RIGHT, _elapsed * 0.21) * Basis(Vector3.UP, _spin * 0.3) * Basis(Vector3.BACK, 0.0)
+		var crystal_transform := _crystal_motion_pivot.transform
+		crystal_transform.basis = crystal_basis
+		_crystal_motion_pivot.transform = crystal_transform
+
+	if is_instance_valid(_camera):
+		_process_camera(delta)
+
+	_fps_refresh_time += delta
+	if _fps_label != null and _fps_refresh_time >= 0.25:
+		_fps_refresh_time = 0.0
+		var quality_text := "LOW" if _low_quality else "HIGH"
+		_fps_label.text = "%d FPS  /  %s" % [Engine.get_frames_per_second(), quality_text]
+
+
+func _create_stage_two_hud() -> void:
+	var layer := CanvasLayer.new()
+	layer.name = "SOLARIS_IX_Stage2_HUD"
+	layer.layer = 10
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+
+	var fps_panel := PanelContainer.new()
+	fps_panel.position = Vector2(16, 16)
+	fps_panel.custom_minimum_size = Vector2(154, 40)
+	fps_panel.add_theme_stylebox_override("panel", _make_hud_panel_style())
+	root.add_child(fps_panel)
+	_fps_label = Label.new()
+	_fps_label.text = "60 FPS  /  HIGH"
+	_fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fps_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_fps_label.add_theme_color_override("font_color", Color(0.82, 0.91, 1.0))
+	_fps_label.add_theme_font_size_override("font_size", 13)
+	fps_panel.add_child(_fps_label)
+
+	var view_panel := PanelContainer.new()
+	view_panel.anchor_left = 1.0
+	view_panel.anchor_right = 1.0
+	view_panel.offset_left = -196
+	view_panel.offset_right = -16
+	view_panel.offset_top = 16
+	view_panel.offset_bottom = 56
+	view_panel.add_theme_stylebox_override("panel", _make_hud_panel_style())
+	root.add_child(view_panel)
+	_camera_label = Label.new()
+	_camera_label.text = "CAMERA  /  HERO"
+	_camera_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_camera_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_camera_label.add_theme_color_override("font_color", Color(0.92, 0.77, 0.49))
+	_camera_label.add_theme_font_size_override("font_size", 12)
+	view_panel.add_child(_camera_label)
+
+	var hint := Label.new()
+	hint.anchor_left = 0.5
+	hint.anchor_right = 0.5
+	hint.offset_left = -160
+	hint.offset_right = 160
+	hint.offset_top = 68
+	hint.offset_bottom = 92
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.text = "DRAG TO ORBIT  •  PINCH TO ZOOM"
+	hint.add_theme_color_override("font_color", Color(0.66, 0.76, 0.91, 0.78))
+	hint.add_theme_font_size_override("font_size", 10)
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hint)
+
+	var controls_panel := PanelContainer.new()
+	controls_panel.anchor_left = 0.5
+	controls_panel.anchor_right = 0.5
+	controls_panel.anchor_top = 1.0
+	controls_panel.anchor_bottom = 1.0
+	controls_panel.offset_left = -184
+	controls_panel.offset_right = 184
+	controls_panel.offset_top = -78
+	controls_panel.offset_bottom = -14
+	controls_panel.add_theme_stylebox_override("panel", _make_hud_panel_style())
+	root.add_child(controls_panel)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	controls_panel.add_child(row)
+	row.add_child(_make_hud_button("CAMERA", _on_next_view_pressed, 98))
+	row.add_child(_make_hud_button("RESET", _on_reset_camera_pressed, 98))
+	_quality_button = _make_hud_button("QUALITY: HIGH", _on_quality_toggle_pressed, 132)
+	row.add_child(_quality_button)
+
+
+func _make_hud_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.012, 0.020, 0.040, 0.88)
+	style.border_color = Color(0.67, 0.52, 0.30, 0.78)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(9)
+	style.content_margin_left = 9.0
+	style.content_margin_right = 9.0
+	style.content_margin_top = 4.0
+	style.content_margin_bottom = 4.0
+	return style
+
+
+func _make_hud_button(caption: String, callback: Callable, width: float) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(width, 48)
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_color_override("font_color", Color(0.91, 0.94, 1.0))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 0.87, 0.61))
+	button.add_theme_color_override("font_pressed_color", Color(0.10, 0.14, 0.20))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.045, 0.060, 0.090, 0.96)
+	normal.border_color = Color(0.42, 0.49, 0.62, 0.82)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(7)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.12, 0.15, 0.20, 0.98)
+	hover.border_color = Color(0.83, 0.68, 0.43, 1.0)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.70, 0.56, 0.34, 0.98)
+	pressed.border_color = Color(1.0, 0.83, 0.55, 1.0)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.pressed.connect(callback)
+	return button
+
+
+func _on_next_view_pressed() -> void:
+	_camera_view_index = (_camera_view_index + 1) % _camera_view_names.size()
+	_apply_camera_view(_camera_view_index)
+
+
+func _on_reset_camera_pressed() -> void:
+	_apply_camera_view(0)
+
+
+func _on_quality_toggle_pressed() -> void:
+	_low_quality = not _low_quality
+	_apply_quality_mode()
+
+
+func _apply_quality_mode() -> void:
+	var scene_root := get_tree().current_scene
+	if scene_root != null:
+		var key_light := scene_root.find_child("KeyLight", true, false) as DirectionalLight3D
+		if key_light != null:
+			key_light.shadow_enabled = not _low_quality
+		var world_environment := scene_root.find_child("WorldEnvironment", true, false) as WorldEnvironment
+		if world_environment != null and world_environment.environment != null:
+			world_environment.environment.glow_enabled = not _low_quality
+	get_viewport().scaling_3d_scale = 0.80 if _low_quality else 1.0
+	if _quality_button != null:
+		_quality_button.text = "QUALITY: LOW" if _low_quality else "QUALITY: HIGH"
+	if _fps_label != null:
+		_fps_label.text = "%d FPS  /  %s" % [Engine.get_frames_per_second(), "LOW" if _low_quality else "HIGH"]
+
+
+func _apply_camera_view(view_index: int, instant: bool = false) -> void:
+	if _camera == null:
+		return
+	_camera_view_index = clampi(view_index, 0, _camera_view_names.size() - 1)
+	_camera_goal_target = _camera_view_targets[_camera_view_index]
+	var offset := _camera_view_positions[_camera_view_index] - _camera_goal_target
+	_camera_goal_yaw = atan2(offset.x, offset.z)
+	_camera_goal_pitch = atan2(offset.y, Vector2(offset.x, offset.z).length())
+	_camera_goal_distance = offset.length()
+	_camera_easing = not instant
+	if instant:
+		_camera_current_target = _camera_goal_target
+		_camera_yaw = _camera_goal_yaw
+		_camera_pitch = _camera_goal_pitch
+		_camera_distance = _camera_goal_distance
+		_update_camera_transform()
+	if _camera_label != null:
+		_camera_label.text = "CAMERA  /  " + _camera_view_names[_camera_view_index]
+
+
+func _process_camera(delta: float) -> void:
+	if _camera_easing:
+		var weight := 1.0 - exp(-5.5 * delta)
+		_camera_yaw = lerp_angle(_camera_yaw, _camera_goal_yaw, weight)
+		_camera_pitch = lerpf(_camera_pitch, _camera_goal_pitch, weight)
+		_camera_distance = lerpf(_camera_distance, _camera_goal_distance, weight)
+		_camera_current_target = _camera_current_target.lerp(_camera_goal_target, weight)
+		if absf(wrapf(_camera_goal_yaw - _camera_yaw, -PI, PI)) < 0.001 and absf(_camera_goal_distance - _camera_distance) < 0.002 and _camera_current_target.distance_to(_camera_goal_target) < 0.002:
+			_camera_easing = false
+	_update_camera_transform()
+
+
+func _update_camera_transform() -> void:
+	if _camera == null:
+		return
+	var horizontal_distance := cos(_camera_pitch) * _camera_distance
+	var offset := Vector3(sin(_camera_yaw) * horizontal_distance, sin(_camera_pitch) * _camera_distance, cos(_camera_yaw) * horizontal_distance)
+	_camera.global_position = _camera_current_target + offset
+	_camera.look_at(_camera_current_target, Vector3.UP)
+
+
+func _orbit_camera(relative_motion: Vector2) -> void:
+	_camera_easing = false
+	_camera_yaw = wrapf(_camera_yaw - relative_motion.x * 0.0055, -PI, PI)
+	_camera_pitch = clampf(_camera_pitch - relative_motion.y * 0.0055, -0.18, 1.20)
+	_camera_goal_yaw = _camera_yaw
+	_camera_goal_pitch = _camera_pitch
+	_camera_goal_distance = _camera_distance
+	_camera_goal_target = _camera_current_target
+	if _camera_label != null:
+		_camera_label.text = "CAMERA  /  FREE ORBIT"
+
+
+func _zoom_camera(distance_delta: float) -> void:
+	_camera_easing = false
+	_camera_distance = clampf(_camera_distance + distance_delta, 3.2, 34.0)
+	_camera_goal_distance = _camera_distance
+	_camera_goal_yaw = _camera_yaw
+	_camera_goal_pitch = _camera_pitch
+	_camera_goal_target = _camera_current_target
+	if _camera_label != null:
+		_camera_label.text = "CAMERA  /  FREE ORBIT"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch_event := event as InputEventScreenTouch
+		if touch_event.pressed:
+			_touch_points[touch_event.index] = touch_event.position
+			if _touch_points.size() == 2:
+				var values: Array = _touch_points.values()
+				_pinch_distance = (values[0] as Vector2).distance_to(values[1] as Vector2)
+		else:
+			_touch_points.erase(touch_event.index)
+			if _touch_points.size() < 2:
+				_pinch_distance = 0.0
+	elif event is InputEventScreenDrag:
+		var drag_event := event as InputEventScreenDrag
+		if not _touch_points.has(drag_event.index):
+			return
+		_touch_points[drag_event.index] = drag_event.position
+		if _touch_points.size() >= 2:
+			var values: Array = _touch_points.values()
+			var new_distance := (values[0] as Vector2).distance_to(values[1] as Vector2)
+			if _pinch_distance > 0.0:
+				_zoom_camera((_pinch_distance - new_distance) * 0.012)
+			_pinch_distance = new_distance
+		else:
+			_orbit_camera(drag_event.relative)
+	elif event is InputEventMouseButton:
+		var mouse_button := event as InputEventMouseButton
+		if mouse_button.button_index == MOUSE_BUTTON_LEFT:
+			_mouse_dragging = mouse_button.pressed
+		elif mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_camera(-0.9)
+		elif mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_camera(0.9)
+	elif event is InputEventMouseMotion and _mouse_dragging:
+		var mouse_motion := event as InputEventMouseMotion
+		_orbit_camera(mouse_motion.relative)
