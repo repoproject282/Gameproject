@@ -50,6 +50,7 @@ def hex_to_linear(hex_color: str) -> tuple[float, float, float, float]:
 
 def get_mix_sockets(node: bpy.types.ShaderNodeMix, socket_type: str):
     """Return Factor, A, B and Result sockets for Blender 4.3 ShaderNodeMix."""
+    socket_type = {"VALUE": "FLOAT"}.get(socket_type, socket_type)
     node.data_type = socket_type
     factor = node.inputs.get("Factor")
     socket_a = node.inputs.get("A")
