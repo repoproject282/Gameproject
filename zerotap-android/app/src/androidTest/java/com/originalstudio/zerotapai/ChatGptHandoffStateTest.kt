@@ -1027,7 +1027,7 @@ extends Node
         val body = """---DEVICE_ACTION---
 {"type":"go_back"}
 ---ENDDEVICE_ACTION---"""
-        val captured = body + """
+        val captured = body + "\n" + """
             Copy
             Good response
             Bad response
