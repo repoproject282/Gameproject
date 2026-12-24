@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://materials/redmagic_car.gdshader" id="1_shader"]
+
+[resource]
+shader = ExtResource("1_shader")
+shader_parameter/crimson_paint = Color(0.71, 0.071, 0.169, 1)
+shader_parameter/obsidian_trim = Color(0.063, 0.075, 0.106, 1)
+shader_parameter/emission_red = Color(1, 0.008, 0.048, 1)
+shader_parameter/emission_core = Color(1, 0.7, 0.78, 1)
+shader_parameter/use_vertex_masks = false
+shader_parameter/facet_variation_scale = 38.0
+shader_parameter/facet_variation_strength = 0.18
+shader_parameter/paint_roughness = 0.24
+shader_parameter/trim_roughness = 0.31
+shader_parameter/paint_metallic = 0.72
+shader_parameter/trim_metallic = 0.58
+shader_parameter/paint_specular = 0.65
+shader_parameter/emission_strength = 6.0
+shader_parameter/pulse_period = 2.0
+shader_parameter/pulse_minimum = 0.15
+shader_parameter/emission_noise_scale = 7.5
+shader_parameter/emission_core_mix = 0.28
