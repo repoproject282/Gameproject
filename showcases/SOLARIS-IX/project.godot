@@ -1,0 +1,18 @@
+; SOLARIS-IX standalone showcase — Godot 4.8
+config_version=5
+
+[application]
+config/name="SOLARIS-IX — Triaxial Harmonic Core"
+config/description="Procedural mechanical fusion gyroscope showcase. Stage 1: static assembly."
+run/main_scene="res://scenes/stage1_preview.tscn"
+
+[display]
+window/size/viewport_width=1440
+window/size/viewport_height=1080
+window/stretch/mode="disabled"
+
+[rendering]
+renderer/rendering_method="forward_plus"
+renderer/rendering_method.mobile="mobile"
+environment/defaults/default_clear_color=Color(0.003, 0.004, 0.01, 1)
+textures/default_filters/use_nearest_mipmap_filter=true

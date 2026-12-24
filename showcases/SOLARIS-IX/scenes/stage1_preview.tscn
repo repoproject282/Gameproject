@@ -1,0 +1,115 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/solaris_ix_reactor.tscn" id="1_reactor"]
+
+[sub_resource type="Environment" id="Environment_stage1"]
+background_mode = 1
+background_color = Color(0.003, 0.004, 0.01, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.28, 0.34, 0.52, 1)
+ambient_light_energy = 0.42
+tonemap_mode = 3
+glow_enabled = true
+glow_intensity = 0.62
+glow_strength = 1.15
+glow_bloom = 0.08
+glow_hdr_threshold = 1.0
+fog_enabled = true
+fog_light_color = Color(0.018, 0.024, 0.055, 1)
+fog_density = 0.018
+
+[sub_resource type="PlaneMesh" id="Plane_stage_floor"]
+size = Vector2(120, 120)
+
+[sub_resource type="StandardMaterial3D" id="Material_obsidian"]
+albedo_color = Color(0.047, 0.055, 0.086, 1)
+metallic = 0.6
+roughness = 0.42
+
+[sub_resource type="TorusMesh" id="Torus_stage_copper"]
+inner_radius = 3.382
+outer_radius = 3.418
+rings = 8
+ring_segments = 192
+
+[sub_resource type="TorusMesh" id="Torus_stage_gold"]
+inner_radius = 4.588
+outer_radius = 4.612
+rings = 8
+ring_segments = 192
+
+[sub_resource type="StandardMaterial3D" id="Material_stage_copper"]
+albedo_color = Color(0.48, 0.23, 0.17, 1)
+metallic = 1.0
+roughness = 0.28
+
+[sub_resource type="StandardMaterial3D" id="Material_stage_gold"]
+albedo_color = Color(0.72, 0.57, 0.32, 1)
+metallic = 1.0
+roughness = 0.2
+
+[node name="SOLARIS_IX_Stage1_Preview" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_stage1")
+
+[node name="Reactor" parent="." instance=ExtResource("1_reactor")]
+
+[node name="ObsidianFloor" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.12, 0)
+mesh = SubResource("Plane_stage_floor")
+material_override = SubResource("Material_obsidian")
+
+[node name="ReflectionProbe" type="ReflectionProbe3D" parent="."]
+position = Vector3(0, 2.7, 0)
+size = Vector3(17, 9, 17)
+box_projection = true
+
+[node name="FloorCopperInlay" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.065, 0)
+mesh = SubResource("Torus_stage_copper")
+material_override = SubResource("Material_stage_copper")
+
+[node name="FloorGoldInlay" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.061, 0)
+mesh = SubResource("Torus_stage_gold")
+material_override = SubResource("Material_stage_gold")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-38, -34, 0)
+light_color = Color(1, 0.79, 0.57, 1)
+light_energy = 3.2
+shadow_enabled = true
+
+[node name="CoolRimLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-14, 145, 0)
+light_color = Color(0.34, 0.52, 1, 1)
+light_energy = 2.6
+shadow_enabled = true
+
+[node name="TopSoftbox" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-82, 8, 0)
+light_color = Color(0.78, 0.86, 1, 1)
+light_energy = 1.05
+
+[node name="CopperEdgeLight" type="SpotLight3D" parent="."]
+position = Vector3(-6, 5, 3)
+rotation_degrees = Vector3(-38, -55, 0)
+light_color = Color(1, 0.49, 0.24, 1)
+light_energy = 8.0
+spot_range = 18.0
+spot_angle = 48.0
+
+[node name="CoreFillLight" type="OmniLight3D" parent="."]
+position = Vector3(0, 3.65, 1.2)
+light_color = Color(1, 0.48, 0.16, 1)
+light_energy = 1.8
+omni_range = 5.5
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(-7.5, 6, 10.5)
+rotation_degrees = Vector3(-14.4, -35.6, 0)
+current = true
+fov = 35.0
+near = 0.1
+far = 120.0
