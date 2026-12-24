@@ -1202,11 +1202,3 @@
 ## Red Magic showcase GDScript typing refinement — 2026-12-24
 - Parent: 97997a20f74c942391a9d2eb2f652abbe8c642bf. Made the exhaust spark amount explicitly integer-valued and changed HUD object checks to explicit null comparisons. This reduces static typing ambiguity without changing showcase behaviour or design.
 - No files outside the standalone Red Magic demo and continuity memory were changed. Godot 4.8 runtime parsing remains unverified in this environment.
-
-
-## Issue #4 red voxel rocket car asset — 2026-12-24
-- Added `scripts/red_magic_voxel_rocket_car.gd`, reusable scene `scenes/vehicles/red_magic_voxel_rocket_car.tscn`, and isolated visual-review scene `scenes/vehicles/red_magic_voxel_rocket_car_showcase.tscn` to the Godot 4.8 project on `development`.
-- Procedural Godot-native recreation from the screen recording attached to GitHub issue #4: squared red body panels, dark glazing, roof/rear-deck silver louvres, four low-poly wheels, glowing diamond side emblems, block accents, rear spoiler, and twin stepped/pulsing emissive exhaust plumes. No third-party assets or external services are used.
-- Static mesh geometry is batched by material; wheel subassemblies remain separate. The showcase is separate from the gameplay bootstrap and does not change the main scene or existing Red Magic demo.
-- The issue provides a screen recording rather than the original model file, so this is a visual reconstruction, not a geometry-identical 1:1 copy of the original mesh.
-- Static source/scene reference audit passed. Godot 4.8 editor parse/import, runtime visual comparison, and Fold 8 performance checks were not run in the authoring environment because the Godot executable was unavailable.
