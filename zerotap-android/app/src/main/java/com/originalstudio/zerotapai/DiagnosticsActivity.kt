@@ -122,8 +122,16 @@ class DiagnosticsActivity : Activity() {
         (application as? ZeroTapDiagnosticsApplication)?.captureNow()
         statusView.text = "Recording locally • updated automatically • no network upload"
         handler.postDelayed({
-            reportView.text = ZeroTapDiagnosticsLog.buildReport(application)
+            reportView.text = buildDiagnosticReport()
         }, 180L)
+    }
+
+    private fun buildDiagnosticReport(): String {
+        val app = application as? ZeroTapDiagnosticsApplication
+        return runCatching { app?.diagnosticLoggerV2?.exportReport() }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: ZeroTapDiagnosticsLog.buildReport(application)
     }
 
     private fun copyReport() {
@@ -133,7 +141,7 @@ class DiagnosticsActivity : Activity() {
         (application as? ZeroTapDiagnosticsApplication)?.captureNow()
         handler.postDelayed({
             try {
-                val report = ZeroTapDiagnosticsLog.buildReport(application)
+                val report = buildDiagnosticReport()
                 val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText("ZeroTap full diagnostic log", report))
                 reportView.text = report
@@ -154,6 +162,7 @@ class DiagnosticsActivity : Activity() {
             .setMessage("This deletes the locally stored ZeroTap diagnostic report. It does not change your project or app settings.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Clear") { _, _ ->
+                runCatching { (application as? ZeroTapDiagnosticsApplication)?.diagnosticLoggerV2?.clear() }
                 ZeroTapDiagnosticsLog.clear(application)
                 reportView.text = "Diagnostic history cleared. New events will be recorded automatically."
                 Toast.makeText(this, "Diagnostic history cleared", Toast.LENGTH_SHORT).show()

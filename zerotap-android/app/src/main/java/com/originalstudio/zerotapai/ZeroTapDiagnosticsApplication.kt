@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.widget.TextView
+import com.originalstudio.zerotapai.diagnostics.ZeroTapDiagnosticLoggerV2
 import org.json.JSONObject
 import java.io.File
 import java.lang.ref.WeakReference
@@ -59,6 +60,16 @@ internal object InstalledAppLaunchCatalog {
  * reasoning. No diagnostic data is sent over the network.
  */
 class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecycleCallbacks {
+    val diagnosticLoggerV2: ZeroTapDiagnosticLoggerV2 by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        ZeroTapDiagnosticLoggerV2(
+            context = this,
+            appVersion = BuildConfig.VERSION_NAME,
+            deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}",
+            apiLevel = Build.VERSION.SDK_INT,
+            verbosePrompts = false
+        )
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private val writer = Executors.newSingleThreadExecutor()
     private var mainActivity = WeakReference<MainActivity>(null)
@@ -119,6 +130,9 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
 
     private fun enqueue(kind: String, details: String) {
         writer.execute {
+            // V2 is authoritative for run-oriented telemetry; the legacy JSONL trace
+            // remains a fallback so existing diagnostics are never lost on migration.
+            runCatching { diagnosticLoggerV2.logLegacy(kind, details) }
             ZeroTapDiagnosticsLog.append(this, kind, details)
         }
     }
@@ -156,7 +170,6 @@ class ZeroTapDiagnosticsApplication : Application(), Application.ActivityLifecyc
                     "$name = ${readField(service, name) ?: "[not available]"}"
                 }
                 recordWhenChanged("GPT_HANDOFF_STATE", state)
-                recordWhenChanged("GPT_PROMPT_PREPARED", readField(service, "chatGptPrompt")?.toString())
                 recordWhenChanged("GPT_SEND_ACTION_ACCEPTED", readField(service, "chatGptSendActionAccepted")?.toString())
                 recordWhenChanged("GPT_USER_MESSAGE_VISIBLE", readField(service, "chatGptUserMessageVisible")?.toString())
                 recordWhenChanged("GPT_SUBMISSION_CONFIRMED", readField(service, "chatGptSubmissionVerified")?.toString())
@@ -381,6 +394,15 @@ internal object ZeroTapDiagnosticsLog {
     }
 
     internal fun redact(value: String): String {
+        // Preserve telemetry values before applying PII redaction. Timestamps and
+        // counters are operational facts, not phone numbers or credentials.
+        val protected = mutableListOf<String>()
+        val pattern = Regex("(?im)^((?:chatGpt)?(?:StartedAt|Polls|StablePolls|SubmissionChecks|SendAttempts|ReplyScrollAttempts|ReplyRepeatedPages|ReplyRootRetries|durationMs|chars|pages|attempt|round|check|composerChars|promptChars|lenDelta)\\s*=\\s*)([^\\r\\n]+)")
+        var input = pattern.replace(value) { match ->
+            val token = "ZXNUM${protected.size}XZ"
+            protected.add(match.groupValues[2])
+            match.groupValues[1] + token
+        }
         var safe = value
         safe = safe.replace(
             Regex("(?i)(authorization\\s*[:=]\\s*bearer\\s+)\\S+"),
@@ -402,9 +424,9 @@ internal object ZeroTapDiagnosticsLog {
             Regex("\\b(?:\\+?\\d[\\d ()-]{7,}\\d)\\b"),
             "[PHONE/NUMBER REDACTED]"
         )
+        protected.forEachIndexed { index, original -> safe = safe.replace("ZXNUM${index}XZ", original) }
         return safe
     }
-
     private fun trim(file: File) {
         val bytes = file.readBytes()
         if (bytes.size <= RETAIN_BYTES) return

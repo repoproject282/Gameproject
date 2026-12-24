@@ -1914,12 +1914,8 @@
 - Repaired the unrelated Kotlin escaped-JSON literal reported by exact-head Android build run 51411515316 at MainActivity.kt:3178. That run failed compilation before emulator smoke tests; the repair must still pass exact-head CI before being called validated.
 - Development branch only. Did not alter main, the frozen backup, protected GitHub workflow files, Gradle dependencies, Android permissions, Godot project content, financial/credential safety, or the GPT-only task-planning contract. Physical Fold 8 validation remains pending.
 
-## ZeroTap natural-language app target parsing — 2026-12-23
-- Memory checkpoint base SHA: cc93485fb7f4e892d47f4856ca2ce276e382f6cd
-- Unified explicit launch-target resolution with the shared natural-language app-label extractor. The extractor now accepts polite open/launch/switch phrasing and stops the app name before follow-on task verbs such as make, create, build, model, paint, colour/color, set, change and edit.
-- Added regression coverage for "Open blender make 3d cube colour red" and "Please launch Blender and create a 3D cube, then colour it red". Existing Calculator ("open calculator do 5+5"), Google search and YouTube follow-on parsing tests remain in place.
-- App launch still requires a unique, exact launchable label from Android PackageManager. This parser change does not guess or install apps and does not bypass foreground verification or action safety gates.
-- Development branch only. Main and frozen backup remain untouched; no Blender integration dependencies, Android permissions, Godot project files, workflows, financial/credential safety or GPT-only planning rules changed. Exact-head CI and the single-APK workflow are pending.
+## Earlier app-target parser history (2026-12-23)
+- Natural-language app-name parsing and explicit installed-label resolution are covered by Android regression tests; see the Git history for individual regex checkpoints. The resolver still requires a unique exact launchable Android package label.
 
 ## ZeroTap app-label regex escape verification — 2026-12-23
 - Memory checkpoint base SHA: dc888be82c775230b1fce21005c6922b16e9a951
@@ -1952,6 +1948,13 @@
 - Development branch only. Main and frozen backup untouched; protected workflows, Gradle dependencies, permissions, project content, financial/credential safety and GPT-only planning rules unchanged.
 
 ## ZeroTap reply-capture completion-gate correction — 2026-12-23
+- Memory checkpoint base SHA: 166d1afb187c1e56c66564d98dad3d4e6d42ed5c
 - Immediate parent: 0ff006ddec11b87614e7404ccaaa30497ccba2f4. The 0.2.11-dev emulator run built successfully but 2/201 smoke tests exposed an overly strict completion predicate.
 - Corrected gate: validated complete supported JSON proceeds immediately; ordinary stable prose retains 4.5 s/two polls; partial JSON/DEVICE_ACTION/REPORT fragments require 12 s/five polls unless a recognised assistant footer confirms completion.
 - Added emulator regression coverage. Build target 0.2.12-dev (14). Preserve GPT-only planning, latest-viewport capture, fail-closed incomplete parsers, safety controls, project-context isolation, transaction approval/Undo, and isolated opt-in Blender. Main and frozen backup untouched.
+
+
+## ZeroTap diagnostics V2 migration — 2026-12-24
+- Memory checkpoint base SHA: 166d1afb187c1e56c66564d98dad3d4e6d42ed5c
+- Added local-only run-oriented diagnostics with prompt hashes/lengths, privacy-safe composer telemetry, capture/parse/retry events, summary export and legacy-log fallback. Verbose prompt bodies remain disabled.
+- Updated diagnostics copy/export to prefer V2 while retaining legacy report and clear paths. No automation behavior or safety gate changed in this phase; exact-head build/tests pending.
